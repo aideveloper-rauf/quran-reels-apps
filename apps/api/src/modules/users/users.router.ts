@@ -1,0 +1,95 @@
+import { Router } from 'express';
+import type mysql from 'mysql2/promise';
+import { UserPreferencesUpdateSchema } from '@quran-reels/shared-types';
+import { getMysqlPool } from '../../database/mysql.js';
+import { requireAuth } from '../../middleware/auth.js';
+
+export const usersRouter = Router();
+
+usersRouter.get('/me', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const userId = req.authUser!.userId;
+    const [userRows] = await pool.query<mysql.RowDataPacket[]>(
+      'SELECT id, email, display_name FROM users WHERE id = ? AND is_active = TRUE',
+      [userId],
+    );
+    if (userRows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User not found.' } });
+      return;
+    }
+
+    const [prefRows] = await pool.query<mysql.RowDataPacket[]>(
+      'SELECT ui_language, theme, default_quran_edition_id FROM user_preferences WHERE user_id = ?',
+      [userId],
+    );
+    const pref = prefRows[0];
+
+    res.json({
+      id: String(userRows[0].id),
+      email: String(userRows[0].email),
+      displayName: String(userRows[0].display_name),
+      roles: req.authUser!.roles,
+      preferences: {
+        uiLanguage: pref ? String(pref.ui_language) : 'en',
+        theme: pref?.theme ?? 'dark',
+        defaultQuranEditionId: pref?.default_quran_edition_id ?? null,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+usersRouter.patch('/me/preferences', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const parsed = UserPreferencesUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: { code: 'VALIDATION_ERROR', message: 'Invalid preferences payload.' },
+      });
+      return;
+    }
+
+    const userId = req.authUser!.userId;
+    const updates: string[] = [];
+    const values: unknown[] = [];
+
+    if (parsed.data.uiLanguage !== undefined) {
+      updates.push('ui_language = ?');
+      values.push(parsed.data.uiLanguage);
+    }
+    if (parsed.data.theme !== undefined) {
+      updates.push('theme = ?');
+      values.push(parsed.data.theme);
+    }
+    if (parsed.data.defaultQuranEditionId !== undefined) {
+      updates.push('default_quran_edition_id = ?');
+      values.push(parsed.data.defaultQuranEditionId);
+    }
+
+    if (updates.length > 0) {
+      values.push(userId);
+      await pool.query(`UPDATE user_preferences SET ${updates.join(', ')} WHERE user_id = ?`, values);
+    }
+
+    res.json({ updated: true });
+  } catch (err) {
+    next(err);
+  }
+});

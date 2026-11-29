@@ -8,6 +8,10 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
 
+  JWT_SECRET: z.string().default('dev-only-change-me-before-production-32chars'),
+  JWT_ACCESS_EXPIRES_SECONDS: z.coerce.number().int().positive().default(900),
+  JWT_REFRESH_EXPIRES_DAYS: z.coerce.number().int().positive().default(14),
+
   MYSQL_HOST: z.string().optional().default(''),
   MYSQL_PORT: z.coerce.number().int().positive().default(3306),
   MYSQL_USER: z.string().optional().default(''),
@@ -22,6 +26,10 @@ const EnvSchema = z.object({
 });
 
 export const env = EnvSchema.parse(process.env);
+
+if (env.NODE_ENV === 'production' && env.JWT_SECRET.startsWith('dev-only')) {
+  throw new Error('JWT_SECRET must be set to a strong secret in production.');
+}
 
 export function isMysqlConfigured(): boolean {
   return Boolean(env.MYSQL_HOST && env.MYSQL_USER && env.MYSQL_DATABASE);

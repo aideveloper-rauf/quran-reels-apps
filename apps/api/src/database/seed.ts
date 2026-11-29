@@ -1,0 +1,214 @@
+import mysql from 'mysql2/promise';
+import { getMysqlPool } from './mysql.js';
+import { SURAHS_114 } from './surahs-data.js';
+
+/**
+ * Normalizes Arabic text strictly for the separate search_text_normalized column.
+ * Canonical text_canonical is NEVER altered or normalized.
+ */
+export function normalizeArabicForSearch(text: string): string {
+  return text
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .trim();
+}
+
+const DEMO_EDITION_ID = 'tanzil-uthmani-dev-sample-v1';
+const DEMO_TRANSLATION_ID = 'en-sahih-dev-sample-v1';
+
+const SAMPLE_AYAHS: Array<{
+  surah: number;
+  ayah: number;
+  arabic: string;
+  english: string;
+  juz: number;
+  page: number;
+}> = [
+  {
+    surah: 1,
+    ayah: 1,
+    arabic: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+    english: 'In the name of Allah, the Entirely Merciful, the Especially Merciful.',
+    juz: 1,
+    page: 1,
+  },
+  {
+    surah: 1,
+    ayah: 2,
+    arabic: 'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ',
+    english: '[All] praise is [due] to Allah, Lord of the worlds -',
+    juz: 1,
+    page: 1,
+  },
+  {
+    surah: 1,
+    ayah: 3,
+    arabic: 'الرَّحْمَٰنِ الرَّحِيمِ',
+    english: 'The Entirely Merciful, the Especially Merciful,',
+    juz: 1,
+    page: 1,
+  },
+  {
+    surah: 1,
+    ayah: 4,
+    arabic: 'مَالِكِ يَوْمِ الدِّينِ',
+    english: 'Sovereign of the Day of Recompense.',
+    juz: 1,
+    page: 1,
+  },
+  {
+    surah: 1,
+    ayah: 5,
+    arabic: 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ',
+    english: 'It is You we worship and You we ask for help.',
+    juz: 1,
+    page: 1,
+  },
+  {
+    surah: 1,
+    ayah: 6,
+    arabic: 'اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ',
+    english: 'Guide us to the straight path -',
+    juz: 1,
+    page: 1,
+  },
+  {
+    surah: 1,
+    ayah: 7,
+    arabic: 'صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ',
+    english: 'The path of those upon whom You have bestowed favor, not of those who have evoked [Your] anger or of those who are astray.',
+    juz: 1,
+    page: 1,
+  },
+  {
+    surah: 112,
+    ayah: 1,
+    arabic: 'قُلْ هُوَ اللَّهُ أَحَدٌ',
+    english: 'Say, "He is Allah, [who is] One,',
+    juz: 30,
+    page: 604,
+  },
+  {
+    surah: 112,
+    ayah: 2,
+    arabic: 'اللَّهُ الصَّمَدُ',
+    english: 'Allah, the Eternal Refuge.',
+    juz: 30,
+    page: 604,
+  },
+  {
+    surah: 112,
+    ayah: 3,
+    arabic: 'لَمْ يَلِدْ وَلَمْ يُولَدْ',
+    english: 'He neither begets nor is born,',
+    juz: 30,
+    page: 604,
+  },
+  {
+    surah: 112,
+    ayah: 4,
+    arabic: 'وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ',
+    english: 'Nor is there to Him any equivalent."',
+    juz: 30,
+    page: 604,
+  },
+];
+
+export async function runSeed(): Promise<void> {
+  const pool = getMysqlPool();
+  if (!pool) {
+    throw new Error('MySQL environment variables are not configured.');
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    // 1. Seed Roles
+    for (const [name, desc] of [
+      ['user', 'Standard creator account'],
+      ['reviewer', 'Quran/alignment verification reviewer'],
+      ['admin', 'Platform and canonical edition administrator'],
+    ]) {
+      await conn.query(
+        'INSERT INTO roles (name, description) VALUES (?, ?) ON DUPLICATE KEY UPDATE description = VALUES(description)',
+        [name, desc],
+      );
+    }
+
+    // 2. Seed 114 Surahs
+    for (const s of SURAHS_114) {
+      await conn.query(
+        `INSERT INTO quran_surahs (surah_number, name_arabic, name_transliteration, name_english, revelation_place, ayah_count)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE name_arabic = VALUES(name_arabic)`,
+        [s.number, s.arabic, s.translit, s.english, s.place, s.ayahs],
+      );
+    }
+
+    // 3. Seed Dev-Sample Quran Edition (explicitly marked is_demo_sample = TRUE)
+    await conn.query(
+      `INSERT INTO quran_editions (id, code, name, reading, script_type, source_name, source_url, license_name, version, is_approved, is_active, is_demo_sample)
+       VALUES (?, 'uthmani-dev-sample', 'Uthmani (Dev Sample: Al-Fatihah & Al-Ikhlas)', 'hafs_an_asim', 'uthmani', 'Tanzil Project (Dev Subset)', 'https://tanzil.net/', 'CC-BY-3.0', '1.0.0-dev', TRUE, TRUE, TRUE)
+       ON DUPLICATE KEY UPDATE name = VALUES(name)`,
+      [DEMO_EDITION_ID],
+    );
+
+    // 4. Seed Sample Translation
+    await conn.query(
+      `INSERT INTO translations (id, language_code, name, translator_name, source_name, license_name, version, is_approved)
+       VALUES (?, 'en', 'Sahih International (Dev Sample)', 'Saheeh International', 'Tanzil / Public Reference', 'Attribution Required', '1.0.0-dev', TRUE)
+       ON DUPLICATE KEY UPDATE name = VALUES(name)`,
+      [DEMO_TRANSLATION_ID],
+    );
+
+    // 5. Seed Canonical Ayahs & Word Tokens
+    for (const item of SAMPLE_AYAHS) {
+      const normalized = normalizeArabicForSearch(item.arabic);
+      await conn.query(
+        `INSERT IGNORE INTO quran_ayahs (edition_id, surah_number, ayah_number, text_canonical, search_text_normalized, juz_number, page_number)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [DEMO_EDITION_ID, item.surah, item.ayah, item.arabic, normalized, item.juz, item.page],
+      );
+
+      const [ayahRows] = await conn.query<mysql.RowDataPacket[]>(
+        'SELECT id FROM quran_ayahs WHERE edition_id = ? AND surah_number = ? AND ayah_number = ?',
+        [DEMO_EDITION_ID, item.surah, item.ayah],
+      );
+      const ayahId = ayahRows[0]?.id as number;
+
+      const tokens = item.arabic.split(/\s+/).filter(Boolean);
+      for (let i = 0; i < tokens.length; i++) {
+        await conn.query(
+          `INSERT IGNORE INTO quran_words (edition_id, ayah_id, word_position, token_canonical)
+           VALUES (?, ?, ?, ?)`,
+          [DEMO_EDITION_ID, ayahId, i + 1, tokens[i]],
+        );
+      }
+
+      await conn.query(
+        `INSERT IGNORE INTO ayah_translations (translation_id, surah_number, ayah_number, text_translated)
+         VALUES (?, ?, ?, ?)`,
+        [DEMO_TRANSLATION_ID, item.surah, item.ayah, item.english],
+      );
+    }
+
+    await conn.commit();
+    console.log('Seed complete (roles, 114 surahs, dev sample edition & ayahs).');
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+    await pool.end();
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('seed.ts')) {
+  runSeed().catch((err) => {
+    console.error('Seed failed:', err);
+    process.exit(1);
+  });
+}
