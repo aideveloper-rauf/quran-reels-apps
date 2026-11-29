@@ -135,3 +135,119 @@ export interface QuranAyah {
   translationText: string | null;
   words: QuranWord[];
 }
+
+// --- Phase 2: Reciters, Recitations, Projects & Alignment ---
+export interface Reciter {
+  id: string;
+  name: string;
+  nameArabic: string | null;
+  reading: string;
+  style: string | null;
+}
+
+export interface Recitation {
+  id: string;
+  reciterId: string | null;
+  reciterName: string | null;
+  surahNumber: number;
+  ayahStart: number;
+  ayahEnd: number;
+  reading: string;
+  durationMs: number;
+  licenseType: string;
+  attributionText: string | null;
+  isUserUpload: boolean;
+}
+
+export const CreateProjectRequestSchema = z.object({
+  title: z.string().min(1).max(255),
+  editionId: z.string().min(1).max(64),
+  translationId: z.string().max(64).nullable().optional(),
+  recitationId: z.string().max(36).nullable().optional(),
+  targetDurationSec: z.number().int().min(30).max(180).default(60),
+  verses: z
+    .array(
+      z.object({
+        surahNumber: z.number().int().min(1).max(114),
+        ayahNumber: z.number().int().min(1).max(286),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+export type CreateProjectRequest = z.infer<typeof CreateProjectRequestSchema>;
+
+export const UpdateProjectRequestSchema = z.object({
+  title: z.string().min(1).max(255).optional(),
+  translationId: z.string().max(64).nullable().optional(),
+  recitationId: z.string().max(36).nullable().optional(),
+  targetDurationSec: z.number().int().min(30).max(180).optional(),
+});
+export type UpdateProjectRequest = z.infer<typeof UpdateProjectRequestSchema>;
+
+export type ProjectStatus =
+  | 'draft'
+  | 'uploading'
+  | 'aligning'
+  | 'verification_pending'
+  | 'ready_to_render'
+  | 'rendering'
+  | 'completed'
+  | 'failed'
+  | 'expired';
+
+export interface ProjectSummary {
+  id: string;
+  title: string;
+  editionId: string;
+  status: ProjectStatus;
+  targetDurationSec: number;
+  updatedAt: string;
+}
+
+export type AlignmentStatus =
+  | 'queued'
+  | 'processing'
+  | 'needs_review'
+  | 'approved'
+  | 'rejected'
+  | 'failed';
+
+export interface WordTimingEntry {
+  wordId: number;
+  wordPosition: number;
+  tokenCanonical: string;
+  surahNumber: number;
+  ayahNumber: number;
+  startMs: number;
+  endMs: number;
+  confidence: number;
+  isManualOverride: boolean;
+}
+
+export interface AlignmentJobDetail {
+  id: string;
+  projectId: string;
+  recitationId: string;
+  modelVersion: string;
+  reading: string;
+  status: AlignmentStatus;
+  overallConfidence: number | null;
+  errorMessage: string | null;
+  approvedAt: string | null;
+  words: WordTimingEntry[];
+}
+
+export const AlignmentCorrectionsSchema = z.object({
+  approve: z.boolean().default(true),
+  timings: z
+    .array(
+      z.object({
+        wordId: z.number().int().positive(),
+        startMs: z.number().int().min(0),
+        endMs: z.number().int().positive(),
+      }),
+    )
+    .min(1),
+});
+export type AlignmentCorrectionsRequest = z.infer<typeof AlignmentCorrectionsSchema>;

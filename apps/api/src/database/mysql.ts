@@ -26,6 +26,13 @@ export function getMysqlPool(): mysql.Pool | null {
   return pool;
 }
 
+export async function closeMysqlPool(): Promise<void> {
+  if (pool) {
+    await pool.end();
+    pool = null;
+  }
+}
+
 export async function checkMysqlHealth(): Promise<{
   status: 'ok' | 'unconfigured' | 'error';
   latencyMs: number | null;

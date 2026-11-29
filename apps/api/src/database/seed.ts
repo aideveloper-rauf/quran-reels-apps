@@ -195,8 +195,33 @@ export async function runSeed(): Promise<void> {
       );
     }
 
+    // 6. Seed Dev Sample Reciters & Recitation Metadata (licensed/sample metadata only)
+    for (const [id, name, nameAr, reading, style] of [
+      ['reciter-husary-dev', 'Mahmoud Khalil Al-Husary (Dev Sample)', 'محمود خليل الحصري', 'hafs_an_asim', 'Murattal'],
+      ['reciter-mishary-dev', 'Mishary Rashid Alafasy (Dev Sample)', 'مشاري راشد العفاسي', 'hafs_an_asim', 'Murattal'],
+    ]) {
+      await conn.query(
+        `INSERT INTO reciters (id, name, name_arabic, reading, style, is_active)
+         VALUES (?, ?, ?, ?, ?, TRUE)
+         ON DUPLICATE KEY UPDATE name = VALUES(name)`,
+        [id, name, nameAr, reading, style],
+      );
+    }
+
+    for (const [id, reciterId, surah, aStart, aEnd, durMs] of [
+      ['11111111-1111-4111-8111-111111111001', 'reciter-husary-dev', 1, 1, 7, 38000],
+      ['11111111-1111-4111-8111-111111111112', 'reciter-mishary-dev', 112, 1, 4, 15000],
+    ] as const) {
+      await conn.query(
+        `INSERT IGNORE INTO recitations
+         (id, reciter_id, surah_number, ayah_start, ayah_end, reading, duration_ms, license_type, attribution_text)
+         VALUES (?, ?, ?, ?, ?, 'hafs_an_asim', ?, 'Dev Sample Metadata', 'Demo recitation metadata for alignment PoC')`,
+        [id, reciterId, surah, aStart, aEnd, durMs],
+      );
+    }
+
     await conn.commit();
-    console.log('Seed complete (roles, 114 surahs, dev sample edition & ayahs).');
+    console.log('Seed complete (roles, 114 surahs, dev sample edition, ayahs, and reciters).');
   } catch (err) {
     await conn.rollback();
     throw err;

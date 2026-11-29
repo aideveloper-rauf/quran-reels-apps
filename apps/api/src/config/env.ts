@@ -23,6 +23,8 @@ const EnvSchema = z.object({
   R2_BUCKET_NAME: z.string().optional().default(''),
   R2_ACCESS_KEY_ID: z.string().optional().default(''),
   R2_SECRET_ACCESS_KEY: z.string().optional().default(''),
+
+  ALIGNMENT_WORKER_URL: z.string().default('http://127.0.0.1:5050'),
 });
 
 export const env = EnvSchema.parse(process.env);

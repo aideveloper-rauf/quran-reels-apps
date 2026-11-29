@@ -1,9 +1,13 @@
 import type {
+  AlignmentJobDetail,
   AuthResponse,
   HealthCheckResponse,
+  ProjectSummary,
   QuranAyah,
   QuranEdition,
   QuranSurah,
+  Recitation,
+  Reciter,
   UserProfile,
 } from '@quran-reels/shared-types';
 
@@ -89,4 +93,59 @@ export const api = {
         textCanonical: string;
       }>;
     }>(`/quran/search?q=${encodeURIComponent(q)}`),
+
+  getReciters: () => request<{ reciters: Reciter[] }>('/reciters'),
+  getRecitations: (surahNumber?: number) =>
+    request<{ recitations: Recitation[] }>(
+      `/recitations${surahNumber ? `?surahNumber=${surahNumber}` : ''}`,
+    ),
+
+  listProjects: (accessToken: string) =>
+    request<{ projects: ProjectSummary[] }>('/projects', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  createProject: (
+    accessToken: string,
+    payload: {
+      title: string;
+      editionId: string;
+      recitationId?: string | null;
+      verses: Array<{ surahNumber: number; ayahNumber: number }>;
+    },
+  ) =>
+    request<{ id: string; title: string; status: string }>('/projects', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload),
+    }),
+
+  runAlignment: (accessToken: string, projectId: string, recitationId?: string) =>
+    request<{ jobId: string; status: string; wordCount: number }>(
+      `/projects/${projectId}/alignment`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ recitationId }),
+      },
+    ),
+
+  getAlignmentJob: (accessToken: string, jobId: string) =>
+    request<{ alignment: AlignmentJobDetail }>(`/alignment/${jobId}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  saveAlignmentCorrections: (
+    accessToken: string,
+    jobId: string,
+    payload: {
+      approve: boolean;
+      timings: Array<{ wordId: number; startMs: number; endMs: number }>;
+    },
+  ) =>
+    request<{ jobId: string; status: string }>(`/alignment/${jobId}/corrections`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload),
+    }),
 };

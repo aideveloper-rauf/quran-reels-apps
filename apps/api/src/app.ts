@@ -4,10 +4,13 @@ import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { env } from './config/env.js';
 import { adminRouter } from './modules/admin/admin.router.js';
+import { alignmentRouter } from './modules/alignment/alignment.router.js';
 import { authRouter } from './modules/auth/auth.router.js';
 import { healthRouter } from './modules/health/health.router.js';
 import { mediaRouter } from './modules/media/media.router.js';
+import { projectsRouter } from './modules/projects/projects.router.js';
 import { quranRouter } from './modules/quran/quran.router.js';
+import { recitersRouter } from './modules/reciters/reciters.router.js';
 import { usersRouter } from './modules/users/users.router.js';
 
 export function createApp() {
@@ -33,6 +36,9 @@ export function createApp() {
   app.use('/api/v1/auth', authLimiter, authRouter);
   app.use('/api/v1', usersRouter);
   app.use('/api/v1/quran', quranRouter);
+  app.use('/api/v1', recitersRouter);
+  app.use('/api/v1/projects', projectsRouter);
+  app.use('/api/v1', alignmentRouter);
   app.use('/api/v1/media', mediaRouter);
   app.use('/api/v1/admin', adminRouter);
 
@@ -58,6 +64,16 @@ export function createApp() {
           get: { summary: 'Get canonical Ayahs, word tokens, and translations for a Surah' },
         },
         '/api/v1/quran/search': { get: { summary: 'Search canonical Ayahs using normalized Arabic index' } },
+        '/api/v1/reciters': { get: { summary: 'List active reciter profiles' } },
+        '/api/v1/recitations': { get: { summary: 'List licensed recitation metadata' } },
+        '/api/v1/recitations/upload-intent': { post: { summary: 'Request presigned URL for user audio upload' } },
+        '/api/v1/projects': {
+          get: { summary: 'List user projects' },
+          post: { summary: 'Create a new Quran Reel project' },
+        },
+        '/api/v1/projects/{projectId}/alignment': { post: { summary: 'Submit word-level audio alignment job' } },
+        '/api/v1/alignment/{jobId}': { get: { summary: 'Get word timings and confidence scores' } },
+        '/api/v1/alignment/{jobId}/corrections': { post: { summary: 'Save manual word timing corrections and approve' } },
         '/api/v1/media/upload-intent': {
           post: { summary: 'Request a short-lived presigned URL for direct-to-storage upload' },
         },

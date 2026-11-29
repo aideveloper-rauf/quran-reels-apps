@@ -16,26 +16,26 @@
 
 ---
 
-## Phase 1 — Core Foundation (Current Phase)
-- [ ] **1.1** MySQL 8.x (`utf8mb4`, InnoDB, UTC) migration runner & initial schema (`001_initial_schema.sql`):
+## Phase 1 — Core Foundation (Complete)
+- [x] **1.1** MySQL 8.x (`utf8mb4`, InnoDB, UTC) migration runner & initial schema (`001_initial_schema.sql`):
   - `users`, `user_preferences`, `roles`, `user_roles`
   - `quran_editions`, `quran_surahs`, `quran_ayahs`, `quran_words` (immutable/versioned canonical records)
   - `translations`, `ayah_translations`, `reciters`, `recitations`
   - `projects`, `project_verses`, `media_assets`, `templates`
   - `alignment_jobs`, `word_timings`, `verification_reports`, `render_jobs`, `exports`, `audit_logs`
-- [ ] **1.2** Canonical Quran seed & validation script (114 Surahs metadata + sample verified edition/verses for dev, strictly labeled)
-- [ ] **1.3** Authentication & User module (`/api/v1/auth/register`, `login`, `logout`, `refresh`, `GET /api/v1/me`, `PATCH /api/v1/me/preferences`) with Argon2id + short-lived JWT + refresh rotation + ownership/RBAC middleware
-- [ ] **1.4** Read-only Quran Library API (`/api/v1/quran/editions`, `surahs`, `surahs/:surahNumber/ayahs`, `search`) + Admin edition management (`/api/v1/admin/editions`) with audit logging
-- [ ] **1.5** Frontend Auth (Register/Login), Navigation Shell, Quran Library Explorer (RTL Arabic + search), and Admin Edition Status view
-- [ ] **1.6** Typechecks, build, and automated API tests for Auth & Quran integrity
+- [x] **1.2** Canonical Quran seed & validation script (114 Surahs metadata + sample verified edition/verses for dev, strictly labeled)
+- [x] **1.3** Authentication & User module (`/api/v1/auth/register`, `login`, `logout`, `refresh`, `GET /api/v1/me`, `PATCH /api/v1/me/preferences`) with Argon2id + short-lived JWT + refresh rotation + ownership/RBAC middleware
+- [x] **1.4** Read-only Quran Library API (`/api/v1/quran/editions`, `surahs`, `surahs/:surahNumber/ayahs`, `search`) + Admin edition management (`/api/v1/admin/editions`) with audit logging
+- [x] **1.5** Frontend Auth (Register/Login), Navigation Shell, Quran Library Explorer (RTL Arabic + search), and Admin Edition Status view
+- [x] **1.6** Typechecks, build, and automated API tests for Auth & Quran integrity
 
 ---
 
-## Phase 2 — Audio & Word-Level Alignment PoC
-- [ ] **2.1** Reciters & Recitations API (`/api/v1/reciters`, `/api/v1/recitations`, `/api/v1/recitations/upload-intent`)
-- [ ] **2.2** Python `workers/alignment-worker` HTTP contract (`/align`) with confidence scoring & token order validation
-- [ ] **2.3** Alignment job endpoints (`POST /api/v1/projects/:projectId/alignment`, `GET /api/v1/alignment/:jobId`, `POST /api/v1/alignment/:jobId/corrections`)
-- [ ] **2.4** Frontend Word Timing Correction & Confidence Review UI (canonical Arabic tokens strictly read-only)
+## Phase 2 — Audio & Word-Level Alignment PoC (Complete)
+- [x] **2.1** Reciters & Recitations API (`/api/v1/reciters`, `/api/v1/recitations`, `/api/v1/recitations/upload-intent`)
+- [x] **2.2** Python `workers/alignment-worker` HTTP contract (`/align`) with confidence scoring & token order validation
+- [x] **2.3** Alignment job endpoints (`POST /api/v1/projects/:projectId/alignment`, `GET /api/v1/alignment/:jobId`, `POST /api/v1/alignment/:jobId/corrections`)
+- [x] **2.4** Frontend Word Timing Correction & Confidence Review UI (canonical Arabic tokens strictly read-only)
 
 ---
 

@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { createApp } from '../src/app.js';
+import { closeMysqlPool } from '../src/database/mysql.js';
+
+after(async () => {
+  await closeMysqlPool();
+});
 
 test('GET /api/v1/health returns structured status payload', async () => {
   const app = createApp();

@@ -5,11 +5,12 @@ import type {
   ServiceCheckStatus,
   UserProfile,
 } from '@quran-reels/shared-types';
+import { AlignmentStudio } from './components/AlignmentStudio.tsx';
 import { AuthPanel } from './components/AuthPanel.tsx';
 import { QuranLibrary } from './components/QuranLibrary.tsx';
 import { api } from './services/api.ts';
 
-type NavTab = 'status' | 'quran' | 'account';
+type NavTab = 'status' | 'quran' | 'alignment' | 'account';
 
 const STATUS_BADGE: Record<ServiceCheckStatus, string> = {
   ok: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
@@ -27,6 +28,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [rtl, setRtl] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
 
   async function fetchHealth() {
@@ -48,6 +50,7 @@ export default function App() {
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as { accessToken: string; refreshToken: string };
+        setAccessToken(parsed.accessToken);
         setRefreshToken(parsed.refreshToken);
         void api
           .getMe(parsed.accessToken)
@@ -61,6 +64,7 @@ export default function App() {
 
   function handleAuthenticated(auth: AuthResponse) {
     setUser(auth.user);
+    setAccessToken(auth.accessToken);
     setRefreshToken(auth.refreshToken);
     localStorage.setItem(
       STORAGE_KEY,
@@ -74,6 +78,7 @@ export default function App() {
     }
     localStorage.removeItem(STORAGE_KEY);
     setUser(null);
+    setAccessToken(null);
     setRefreshToken(null);
   }
 
@@ -110,6 +115,7 @@ export default function App() {
             [
               ['status', 'System Status'],
               ['quran', 'Quran Library'],
+              ['alignment', 'Alignment Studio'],
               ['account', user ? 'Account' : 'Sign In / Register'],
             ] as const
           ).map(([key, label]) => (
@@ -213,6 +219,8 @@ export default function App() {
         )}
 
         {tab === 'quran' && <QuranLibrary />}
+
+        {tab === 'alignment' && <AlignmentStudio accessToken={accessToken} />}
 
         {tab === 'account' && (
           <AuthPanel
