@@ -641,34 +641,36 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
                         <label htmlFor="adv-font" className="block text-[#AAB5C3] mb-1">
                           Arabic Font Preference
                         </label>
-                        <select
+                        <StudioSelect
                           id="adv-font"
+                          ariaLabel="Arabic Font Preference"
                           value={settings.arabicFont}
                           onChange={() => setSettings((s) => ({ ...s, arabicFont: 'Amiri' }))}
-                          className="w-full rounded-lg border border-[#D4AF6A]/20 bg-[#101C2C] px-3 py-2 text-[#F5F1E8]"
-                        >
-                          <option value="Amiri">Amiri (Verified Quranic Shaping)</option>
-                        </select>
+                          options={[
+                            { value: 'Amiri', label: 'Amiri (Verified Quranic Shaping)' },
+                          ]}
+                        />
                       </div>
                       <div>
                         <label htmlFor="adv-highlight" className="block text-[#AAB5C3] mb-1">
                           Word Highlight Style
                         </label>
-                        <select
+                        <StudioSelect
                           id="adv-highlight"
+                          ariaLabel="Word Highlight Style"
                           value={settings.highlightStyle}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             setSettings((s) => ({
                               ...s,
-                              highlightStyle: e.target.value as ProjectSetupSettings['highlightStyle'],
+                              highlightStyle: val as ProjectSetupSettings['highlightStyle'],
                             }))
                           }
-                          className="w-full rounded-lg border border-[#D4AF6A]/20 bg-[#101C2C] px-3 py-2 text-[#F5F1E8]"
-                        >
-                          <option value="gold-glow">Gold Glow</option>
-                          <option value="emerald-fill">Emerald Fill</option>
-                          <option value="subtle-underline">Subtle Underline</option>
-                        </select>
+                          options={[
+                            { value: 'gold-glow', label: 'Gold Glow' },
+                            { value: 'emerald-fill', label: 'Emerald Fill' },
+                            { value: 'subtle-underline', label: 'Subtle Underline' },
+                          ]}
+                        />
                       </div>
                       <div className="flex flex-col justify-center gap-2 pt-2">
                         <label className="flex items-center gap-2 text-[#F5F1E8]">

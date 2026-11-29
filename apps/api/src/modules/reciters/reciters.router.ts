@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { promisify } from 'node:util';
 import { Router } from 'express';
 import jwt from 'jsonwebtoken';
@@ -21,6 +22,35 @@ import {
 } from '../../providers/object-storage/r2.js';
 
 const execFileAsync = promisify(execFile);
+
+async function resolveMediaBin(name: 'ffmpeg' | 'ffprobe'): Promise<string> {
+  const envPath = name === 'ffmpeg' ? process.env.FFMPEG_PATH : process.env.FFPROBE_PATH;
+  const exeName = process.platform === 'win32' ? `${name}.exe` : name;
+  const candidates = [
+    envPath,
+    name,
+    path.join(
+      process.env.LOCALAPPDATA || '',
+      'Microsoft',
+      'WinGet',
+      'Packages',
+      'Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe',
+      'ffmpeg-9.1-full_build',
+      'bin',
+      exeName,
+    ),
+  ].filter((x): x is string => Boolean(x));
+
+  for (const bin of candidates) {
+    try {
+      await execFileAsync(bin, ['-version'], { timeout: 5000 });
+      return bin;
+    } catch {
+      // Try next candidate
+    }
+  }
+  return name;
+}
 
 export const recitersRouter = Router();
 
@@ -451,10 +481,10 @@ recitersRouter.post('/recitations/extract-from-video', requireAuth, async (req, 
     const recitationId = crypto.randomUUID();
     const outKey = generateSafeObjectKey('audio', `extracted.${format}`);
     const outPath = resolveLocalObjectPath(outKey);
-    await fs.mkdir(outPath.slice(0, outPath.lastIndexOf(process.platform === 'win32' ? '\\' : '/')), { recursive: true });
+    await fs.mkdir(path.dirname(outPath), { recursive: true });
 
-    const ffmpegBin = process.env.FFMPEG_PATH || 'ffmpeg';
-    const ffprobeBin = process.env.FFPROBE_PATH || 'ffprobe';
+    const ffmpegBin = await resolveMediaBin('ffmpeg');
+    const ffprobeBin = await resolveMediaBin('ffprobe');
 
     const args =
       format === 'wav'
