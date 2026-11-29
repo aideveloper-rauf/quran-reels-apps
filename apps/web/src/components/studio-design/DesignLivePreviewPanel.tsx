@@ -104,10 +104,10 @@ export function DesignLivePreviewPanel({
 
   const frameAspectClass =
     aspectRatio === '9:16'
-      ? 'aspect-[9/16] max-h-[500px] w-auto'
+      ? 'w-[268px] sm:w-[288px] aspect-[9/16]'
       : aspectRatio === '1:1'
-        ? 'aspect-square max-h-[420px] w-auto'
-        : 'aspect-video w-full';
+        ? 'w-[300px] sm:w-[340px] aspect-square'
+        : 'w-full max-w-[440px] aspect-video';
 
   function togglePlay() {
     const el = audioRef.current;
@@ -179,6 +179,9 @@ export function DesignLivePreviewPanel({
               <img
                 src={backgroundMediaUrl}
                 alt="Custom background"
+                onError={(e) => {
+                  e.currentTarget.src = defaultTemplateImage;
+                }}
                 className="absolute inset-0 h-full w-full object-cover"
               />
             )

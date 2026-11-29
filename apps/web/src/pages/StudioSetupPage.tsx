@@ -227,7 +227,7 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
   }
 
   return (
-    <div className="flex min-h-screen bg-[#07111F] text-[#F5F1E8]">
+    <div className="flex h-screen overflow-hidden bg-[#07111F] text-[#F5F1E8]">
       <StudioSidebar
         activeSection="home"
         onSelectSection={(sec) => navigate(`/app/studio?section=${sec}`)}
@@ -236,7 +236,7 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
         <StudioHeader
           pageTitle="New Video Project"
           user={user}
@@ -254,7 +254,7 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
           onLogout={onLogout}
         />
 
-        <main className="w-full flex-1 space-y-5 px-3.5 py-3.5 pb-28 sm:px-5 md:pb-6">
+        <main className="w-full flex-1 space-y-5 overflow-y-auto px-3.5 py-3.5 pb-28 sm:px-5 md:pb-6">
           <CreationProgressStepper currentStep={1} />
 
           {error && (

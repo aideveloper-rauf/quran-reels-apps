@@ -223,7 +223,7 @@ export function TemplateLibraryPanel({
       </div>
 
       {/* Template Cards Grid */}
-      <div className="grid flex-1 grid-cols-2 gap-2.5 overflow-y-auto pr-1">
+      <div className="grid flex-1 auto-rows-max grid-cols-2 gap-2.5 overflow-y-auto pr-1">
         {filteredTemplates.length === 0 ? (
           <div className="col-span-2 flex h-40 items-center justify-center rounded-xl border border-dashed border-[#D4AF6A]/20 text-xs text-[#AAB5C3]">
             No templates match this category.
@@ -238,7 +238,7 @@ export function TemplateLibraryPanel({
                 key={tpl.id}
                 type="button"
                 onClick={() => onSelectTemplate(tpl)}
-                className={`group relative flex aspect-[9/14] flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition ${
+                className={`group relative flex h-[176px] w-full flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition ${
                   active
                     ? 'border-[#D4AF6A] ring-2 ring-[#D4AF6A]/50'
                     : 'border-[#D4AF6A]/25 hover:border-[#D4AF6A]/65'

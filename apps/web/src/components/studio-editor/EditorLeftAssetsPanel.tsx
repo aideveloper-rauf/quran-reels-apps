@@ -143,7 +143,7 @@ export function EditorLeftAssetsPanel({
             ))}
           </div>
 
-          <div className="grid flex-1 grid-cols-2 gap-2 overflow-y-auto pr-1">
+          <div className="grid flex-1 auto-rows-max grid-cols-2 gap-2 overflow-y-auto pr-1">
             {filteredMedia.length === 0 ? (
               <div className="col-span-2 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#D4AF6A]/20 p-4 text-center text-[11px] text-[#AAB5C3]">
                 <ImageIcon className="mb-1 h-5 w-5 text-[#D4AF6A]/60" />
@@ -157,7 +157,7 @@ export function EditorLeftAssetsPanel({
                     key={m.id}
                     type="button"
                     onClick={() => onSelectBackgroundMedia(selected ? null : m.id)}
-                    className={`relative flex aspect-video flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition ${
+                    className={`relative flex h-[86px] w-full flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition ${
                       selected
                         ? 'border-[#D4AF6A] ring-1 ring-[#D4AF6A]'
                         : 'border-[#D4AF6A]/20 bg-[#07111F] hover:border-[#D4AF6A]/50'
@@ -188,7 +188,7 @@ export function EditorLeftAssetsPanel({
       )}
 
       {activeTab === 'templates' && (
-        <div className="grid flex-1 grid-cols-2 gap-2 overflow-y-auto pr-1">
+        <div className="grid flex-1 auto-rows-max grid-cols-2 gap-2 overflow-y-auto pr-1">
           {templates.map((tpl) => {
             const active = tpl.id === selectedTemplateId;
             return (
@@ -196,7 +196,7 @@ export function EditorLeftAssetsPanel({
                 key={tpl.id}
                 type="button"
                 onClick={() => onSelectTemplate(tpl)}
-                className={`relative flex aspect-[9/12] flex-col justify-end overflow-hidden rounded-xl border p-2 text-left ${
+                className={`relative flex h-[142px] w-full flex-col justify-end overflow-hidden rounded-xl border p-2 text-left ${
                   active ? 'border-[#D4AF6A] ring-1 ring-[#D4AF6A]' : 'border-[#D4AF6A]/20'
                 }`}
               >

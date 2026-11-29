@@ -313,7 +313,7 @@ export function StudioDesignPage({
       : '0 Ayahs';
 
   return (
-    <div className="flex min-h-screen bg-[#07111F] text-[#F5F1E8]">
+    <div className="flex h-screen overflow-hidden bg-[#07111F] text-[#F5F1E8]">
       <StudioSidebar
         activeSection="templates"
         mobileOpen={mobileSidebarOpen}
@@ -322,7 +322,7 @@ export function StudioDesignPage({
         onCreateNewVideo={() => navigate('/app/studio/new')}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
         <StudioHeader
           pageTitle={projectTitle}
           user={user}
@@ -337,7 +337,7 @@ export function StudioDesignPage({
           onLogout={onLogout}
         />
 
-        <main className="w-full flex-1 space-y-3.5 px-3.5 py-3.5 pb-28 sm:px-5 md:pb-6">
+        <main className="w-full flex-1 space-y-3.5 overflow-y-auto px-3.5 py-3.5 pb-28 sm:px-5 md:pb-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex-1">
               <CreationProgressStepper

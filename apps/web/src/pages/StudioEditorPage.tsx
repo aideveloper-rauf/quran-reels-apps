@@ -422,7 +422,7 @@ export function StudioEditorPage({
   const firstSurah = ayahs[0];
 
   return (
-    <div className="flex min-h-screen bg-[#07111F] text-[#F5F1E8]">
+    <div className="flex h-screen overflow-hidden bg-[#07111F] text-[#F5F1E8]">
       <StudioSidebar
         activeSection="projects"
         mobileOpen={mobileSidebarOpen}
@@ -431,7 +431,7 @@ export function StudioEditorPage({
         onCreateNewVideo={() => navigate('/app/studio/new')}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
         <StudioHeader
           pageTitle={projectTitle}
           user={user}
@@ -446,7 +446,7 @@ export function StudioEditorPage({
           onLogout={onLogout}
         />
 
-        <main className="w-full flex-1 space-y-3 px-3.5 py-3 pb-28 sm:px-5 md:pb-5">
+        <main className="w-full flex-1 space-y-3 overflow-y-auto px-3.5 py-3 pb-28 sm:px-5 md:pb-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex-1">
               <CreationProgressStepper
@@ -529,59 +529,79 @@ export function StudioEditorPage({
 
               <div className="flex flex-1 items-center justify-center overflow-hidden">
                 <div
-                  className={`relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-[#D4AF6A]/60 bg-[#07111F] shadow-2xl ${
+                  className={`relative flex flex-col overflow-hidden bg-[#040a14] shadow-2xl ${
                     aspectRatio === '9:16'
-                      ? 'aspect-[9/16] h-full max-h-[330px]'
+                      ? 'w-[196px] aspect-[9/16] rounded-[28px] border-[3px] border-[#2f3b4d] p-1.5 ring-1 ring-[#D4AF6A]/60'
                       : aspectRatio === '1:1'
-                        ? 'aspect-square h-full max-h-[320px]'
-                        : 'aspect-video w-full max-h-[320px]'
+                        ? 'w-[300px] aspect-square rounded-[18px] border-[3px] border-[#2f3b4d] p-1.5 ring-1 ring-[#D4AF6A]/50'
+                        : 'w-full max-w-[460px] aspect-video rounded-[16px] border-[3px] border-[#2f3b4d] p-1.5 ring-1 ring-[#D4AF6A]/50'
                   }`}
                 >
-                  {bgImageVisible && (
-                    <img
-                      src={previewBg}
-                      alt="Composition background"
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-b from-[#07111F]/65 via-[#07111F]/35 to-[#07111F]/85" />
+                  <div
+                    className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-[#07111F] ${
+                      aspectRatio === '9:16' ? 'rounded-[22px]' : 'rounded-[12px]'
+                    }`}
+                  >
+                    {aspectRatio === '9:16' && (
+                      <div
+                        aria-hidden="true"
+                        className="absolute top-2 z-20 flex h-3 w-14 items-center justify-center rounded-full bg-[#050a12] ring-1 ring-white/10"
+                      >
+                        <span className="h-1 w-6 rounded-full bg-[#1a2433]" />
+                      </div>
+                    )}
+                    {bgImageVisible && (
+                      <img
+                        src={previewBg}
+                        alt="Composition background"
+                        onError={(e) => {
+                          e.currentTarget.src = getTemplatePreviewImage(
+                            activeTemplate?.id,
+                            activeTemplate?.category,
+                          );
+                        }}
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-b from-[#07111F]/65 via-[#07111F]/35 to-[#07111F]/85" />
 
-                  {arabicTrackVisible && activeAyah && (
-                    <div
-                      dir="rtl"
-                      className={`relative z-10 flex flex-wrap gap-x-2 gap-y-1 px-4 font-arabic leading-relaxed ${
-                        alignment === 'left'
-                          ? 'justify-start text-left'
-                          : alignment === 'right'
-                            ? 'justify-end text-right'
-                            : 'justify-center text-center'
-                      }`}
-                      style={{ fontSize: `${fontSize}px`, lineHeight: lineSpacing, color: textColor }}
-                    >
-                      {activeAyah.words.map((w) => {
-                        const isActive = activeTiming?.wordId === w.wordId;
-                        return (
-                          <span
-                            key={w.wordId}
-                            className="rounded px-1 transition-colors"
-                            style={
-                              isActive
-                                ? { color: highlightColor, textShadow: `0 0 14px ${highlightColor}` }
-                                : undefined
-                            }
-                          >
-                            {w.tokenCanonical}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
+                    {arabicTrackVisible && activeAyah && (
+                      <div
+                        dir="rtl"
+                        className={`relative z-10 flex flex-wrap gap-x-2 gap-y-1 px-4 font-arabic leading-relaxed ${
+                          alignment === 'left'
+                            ? 'justify-start text-left'
+                            : alignment === 'right'
+                              ? 'justify-end text-right'
+                              : 'justify-center text-center'
+                        }`}
+                        style={{ fontSize: `${fontSize}px`, lineHeight: lineSpacing, color: textColor }}
+                      >
+                        {activeAyah.words.map((w) => {
+                          const isActive = activeTiming?.wordId === w.wordId;
+                          return (
+                            <span
+                              key={w.wordId}
+                              className="rounded px-1 transition-colors"
+                              style={
+                                isActive
+                                  ? { color: highlightColor, textShadow: `0 0 14px ${highlightColor}` }
+                                  : undefined
+                              }
+                            >
+                              {w.tokenCanonical}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
 
-                  {transTrackVisible && activeAyah?.translationText && (
-                    <p className="relative z-10 mt-2 max-w-[90%] text-center text-xs text-[#F5F1E8]/90">
-                      {activeAyah.translationText}
-                    </p>
-                  )}
+                    {transTrackVisible && activeAyah?.translationText && (
+                      <p className="relative z-10 mt-2 max-w-[90%] text-center text-xs text-[#F5F1E8]/90">
+                        {activeAyah.translationText}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
 
