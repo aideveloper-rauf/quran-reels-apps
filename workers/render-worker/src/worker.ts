@@ -97,6 +97,9 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     await fs.writeFile(assPath, assContent, 'utf8');
 
     const durationSec = Math.min(180, Math.max(30, Number(job.target_duration_sec) || 30));
+    const fontsDir = path.resolve(process.cwd(), 'workers/render-worker/fonts');
+    const escapedAss = assPath.replace(/\\/g, '/').replace(/:/g, '\\:');
+    const escapedFontsDir = fontsDir.replace(/\\/g, '/').replace(/:/g, '\\:');
 
     // Deterministic 1080x1920 9:16 H.264/AAC composition
     await execFileAsync('ffmpeg', [
@@ -110,7 +113,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       '-i',
       `anullsrc=r=44100:cl=stereo:d=${durationSec}`,
       '-vf',
-      `ass=${assPath.replace(/\\/g, '/').replace(/:/g, '\\:')}`,
+      `ass='${escapedAss}':fontsdir='${escapedFontsDir}'`,
       '-c:v',
       'libx264',
       '-pix_fmt',
