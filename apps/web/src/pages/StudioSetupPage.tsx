@@ -254,7 +254,7 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
           onLogout={onLogout}
         />
 
-        <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 p-4 pb-28 sm:p-6 md:pb-8">
+        <main className="w-full flex-1 space-y-5 px-3.5 py-3.5 pb-28 sm:px-5 md:pb-6">
           <CreationProgressStepper currentStep={1} />
 
           {error && (

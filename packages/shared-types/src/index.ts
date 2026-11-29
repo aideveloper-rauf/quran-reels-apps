@@ -149,6 +149,8 @@ export interface Recitation {
   id: string;
   reciterId: string | null;
   reciterName: string | null;
+  reciterNameArabic: string | null;
+  style: string | null;
   surahNumber: number;
   ayahStart: number;
   ayahEnd: number;
@@ -157,6 +159,7 @@ export interface Recitation {
   licenseType: string;
   attributionText: string | null;
   isUserUpload: boolean;
+  hasAudioStream: boolean;
 }
 
 export const ProjectSetupSettingsSchema = z.object({

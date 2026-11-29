@@ -1,17 +1,59 @@
+import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import { promisify } from 'node:util';
 import { Router } from 'express';
+import jwt from 'jsonwebtoken';
 import type mysql from 'mysql2/promise';
 import { z } from 'zod';
 import type { Recitation, Reciter } from '@quran-reels/shared-types';
-import { isObjectStorageConfigured } from '../../config/env.js';
+import { env, isObjectStorageConfigured } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
 import { requireAuth } from '../../middleware/auth.js';
 import {
+  createPresignedDownloadUrl,
   createPresignedUploadUrl,
+  deleteStoredObject,
   generateSafeObjectKey,
+  isLocalStorageDriver,
+  resolveLocalObjectPath,
+  verifyUploadedObject,
 } from '../../providers/object-storage/r2.js';
 
+const execFileAsync = promisify(execFile);
+
 export const recitersRouter = Router();
+
+/**
+ * Validates actual audio file magic bytes (MP3, WAV, M4A/MP4) rather than trusting MIME/extension.
+ */
+export function hasValidAudioSignature(buf: Buffer): boolean {
+  if (buf.length < 12) return false;
+  // MP3 ID3v2
+  if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) return true;
+  // MP3 frame sync (0xFF 0xE0 mask)
+  if (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) return true;
+  // WAV (RIFF....WAVE)
+  if (
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WAVE'
+  ) {
+    return true;
+  }
+  // MP4 / M4A (....ftyp)
+  if (buf.subarray(4, 8).toString('ascii') === 'ftyp') return true;
+  return false;
+}
+
+function tryExtractOptionalUserId(authHeader: string | undefined): string | null {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  try {
+    const decoded = jwt.verify(authHeader.slice(7).trim(), env.JWT_SECRET) as { sub: string };
+    return decoded.sub;
+  } catch {
+    return null;
+  }
+}
 
 recitersRouter.get('/reciters', async (_req, res, next) => {
   try {
@@ -51,21 +93,53 @@ recitersRouter.get('/recitations', async (req, res, next) => {
       return;
     }
 
-    const surahFilter = req.query.surahNumber ? Number(req.query.surahNumber) : null;
-    const params: unknown[] = [];
-    let where = 'WHERE r.uploaded_by_user_id IS NULL';
-    if (surahFilter && Number.isInteger(surahFilter)) {
-      where += ' AND r.surah_number = ?';
-      params.push(surahFilter);
+    const mine = req.query.mine === 'true';
+    const userId = tryExtractOptionalUserId(req.headers.authorization);
+    if (mine && !userId) {
+      res.status(401).json({
+        error: { code: 'UNAUTHORIZED', message: 'Sign in required to view your uploads.' },
+      });
+      return;
     }
 
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+
+    if (mine) {
+      conditions.push('r.uploaded_by_user_id = ?');
+      params.push(userId);
+    } else {
+      conditions.push('r.uploaded_by_user_id IS NULL');
+    }
+
+    if (req.query.surahNumber && Number.isInteger(Number(req.query.surahNumber))) {
+      conditions.push('r.surah_number = ?');
+      params.push(Number(req.query.surahNumber));
+    }
+    if (typeof req.query.reading === 'string' && req.query.reading.trim()) {
+      conditions.push('r.reading = ?');
+      params.push(req.query.reading.trim());
+    }
+    if (typeof req.query.style === 'string' && req.query.style.trim()) {
+      conditions.push('rec.style = ?');
+      params.push(req.query.style.trim());
+    }
+    if (typeof req.query.q === 'string' && req.query.q.trim()) {
+      const q = `%${req.query.q.trim()}%`;
+      conditions.push('(rec.name LIKE ? OR rec.name_arabic LIKE ? OR r.reading LIKE ?)');
+      params.push(q, q, q);
+    }
+
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT r.id, r.reciter_id, rec.name AS reciter_name, r.surah_number, r.ayah_start, r.ayah_end,
-              r.reading, r.duration_ms, r.license_type, r.attribution_text, r.uploaded_by_user_id
+      `SELECT r.id, r.reciter_id, rec.name AS reciter_name, rec.name_arabic AS reciter_name_arabic,
+              rec.style, r.surah_number, r.ayah_start, r.ayah_end,
+              r.reading, r.duration_ms, r.license_type, r.attribution_text, r.uploaded_by_user_id,
+              r.object_key, r.external_stream_url
        FROM recitations r
        LEFT JOIN reciters rec ON rec.id = r.reciter_id
        ${where}
-       ORDER BY r.surah_number ASC, r.ayah_start ASC`,
+       ORDER BY r.created_at DESC, r.surah_number ASC, r.ayah_start ASC`,
       params,
     );
 
@@ -73,6 +147,8 @@ recitersRouter.get('/recitations', async (req, res, next) => {
       id: String(r.id),
       reciterId: r.reciter_id ? String(r.reciter_id) : null,
       reciterName: r.reciter_name ? String(r.reciter_name) : null,
+      reciterNameArabic: r.reciter_name_arabic ? String(r.reciter_name_arabic) : null,
+      style: r.style ? String(r.style) : null,
       surahNumber: Number(r.surah_number),
       ayahStart: Number(r.ayah_start),
       ayahEnd: Number(r.ayah_end),
@@ -81,6 +157,7 @@ recitersRouter.get('/recitations', async (req, res, next) => {
       licenseType: String(r.license_type),
       attributionText: r.attribution_text ? String(r.attribution_text) : null,
       isUserUpload: r.uploaded_by_user_id !== null,
+      hasAudioStream: Boolean(r.object_key || r.external_stream_url),
     }));
 
     res.json({ recitations });
@@ -91,13 +168,13 @@ recitersRouter.get('/recitations', async (req, res, next) => {
 
 const RecitationUploadIntentSchema = z.object({
   fileName: z.string().min(1).max(255),
-  mimeType: z.enum(['audio/mpeg', 'audio/wav', 'audio/mp4']),
+  mimeType: z.enum(['audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/x-m4a']),
   sizeBytes: z.number().int().positive().max(100 * 1024 * 1024),
   surahNumber: z.number().int().min(1).max(114),
   ayahStart: z.number().int().min(1).max(286),
   ayahEnd: z.number().int().min(1).max(286),
   reading: z.string().min(1).max(64).default('hafs_an_asim'),
-  durationMs: z.number().int().min(1000).max(600000),
+  durationMs: z.number().int().min(1000).max(600000).default(30000),
 });
 
 recitersRouter.post('/recitations/upload-intent', requireAuth, async (req, res, next) => {
@@ -106,7 +183,7 @@ recitersRouter.post('/recitations/upload-intent', requireAuth, async (req, res, 
       res.status(503).json({
         error: {
           code: 'STORAGE_UNCONFIGURED',
-          message: 'Private object storage (R2) is not configured for user audio uploads.',
+          message: 'Object storage is not configured for user audio uploads.',
         },
       });
       return;
@@ -143,7 +220,7 @@ recitersRouter.post('/recitations/upload-intent', requireAuth, async (req, res, 
     await pool.query(
       `INSERT INTO recitations
        (id, uploaded_by_user_id, surah_number, ayah_start, ayah_end, reading, object_key, duration_ms, license_type, attribution_text)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'User Upload', 'User-uploaded recitation audio (temporary)')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'User Upload', ?)`,
       [
         recitationId,
         req.authUser!.userId,
@@ -153,6 +230,7 @@ recitersRouter.post('/recitations/upload-intent', requireAuth, async (req, res, 
         parsed.data.reading,
         objectKey,
         parsed.data.durationMs,
+        `User upload (${parsed.data.fileName.slice(0, 80)})`,
       ],
     );
 
@@ -163,6 +241,169 @@ recitersRouter.post('/recitations/upload-intent', requireAuth, async (req, res, 
       expiresAt,
       retentionNotice: 'Uploaded audio is temporary and automatically expires after processing.',
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+recitersRouter.post('/recitations/:recitationId/complete', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      'SELECT id, object_key, duration_ms FROM recitations WHERE id = ? AND uploaded_by_user_id = ?',
+      [req.params.recitationId, req.authUser!.userId],
+    );
+    if (rows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Recitation upload not found.' } });
+      return;
+    }
+
+    const objectKey = String(rows[0].object_key);
+    const verified = await verifyUploadedObject(objectKey);
+    if (!verified.exists) {
+      res.status(404).json({
+        error: { code: 'UPLOAD_NOT_FOUND', message: 'Audio file not found in storage.' },
+      });
+      return;
+    }
+
+    let durationMs = Number(rows[0].duration_ms);
+    if (isLocalStorageDriver()) {
+      const localPath = resolveLocalObjectPath(objectKey);
+      const fd = await fs.open(localPath, 'r');
+      const header = Buffer.alloc(16);
+      await fd.read(header, 0, 16, 0);
+      await fd.close();
+
+      if (!hasValidAudioSignature(header)) {
+        await deleteStoredObject(objectKey);
+        await pool.query('DELETE FROM recitations WHERE id = ?', [req.params.recitationId]);
+        res.status(400).json({
+          error: {
+            code: 'INVALID_AUDIO_SIGNATURE',
+            message: 'Uploaded file failed audio signature validation (MP3, WAV, or M4A required).',
+          },
+        });
+        return;
+      }
+
+      // Isolated ffprobe inspection when available
+      try {
+        const { stdout } = await execFileAsync(
+          'ffprobe',
+          ['-v', 'quiet', '-print_format', 'json', '-show_format', localPath],
+          { timeout: 10000 },
+        );
+        const info = JSON.parse(stdout) as { format?: { duration?: string } };
+        if (info.format?.duration) {
+          const parsedMs = Math.round(Number(info.format.duration) * 1000);
+          if (parsedMs > 0) {
+            durationMs = parsedMs;
+            await pool.query('UPDATE recitations SET duration_ms = ? WHERE id = ?', [
+              durationMs,
+              req.params.recitationId,
+            ]);
+          }
+        }
+      } catch {
+        // ffprobe optional if not on PATH; magic signature already verified
+      }
+    }
+
+    res.json({
+      recitationId: req.params.recitationId,
+      status: 'ready',
+      durationMs,
+      sizeBytes: verified.contentLength,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+recitersRouter.get('/recitations/:recitationId/stream-url', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT id, uploaded_by_user_id, object_key, external_stream_url
+       FROM recitations WHERE id = ?`,
+      [req.params.recitationId],
+    );
+    if (rows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Recitation not found.' } });
+      return;
+    }
+
+    const r = rows[0];
+    if (r.uploaded_by_user_id && String(r.uploaded_by_user_id) !== req.authUser!.userId) {
+      res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Access denied.' } });
+      return;
+    }
+
+    if (r.object_key) {
+      const { url, expiresAt } = await createPresignedDownloadUrl({
+        objectKey: String(r.object_key),
+        expiresInSeconds: 300,
+      });
+      res.json({ streamUrl: url, expiresAt });
+      return;
+    }
+
+    if (r.external_stream_url) {
+      res.json({ streamUrl: String(r.external_stream_url), expiresAt: null });
+      return;
+    }
+
+    res.status(404).json({
+      error: {
+        code: 'NO_AUDIO_STREAM',
+        message: 'No audio file is attached to this metadata-only dev sample record.',
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+recitersRouter.delete('/recitations/:recitationId', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      'SELECT id, object_key FROM recitations WHERE id = ? AND uploaded_by_user_id = ?',
+      [req.params.recitationId, req.authUser!.userId],
+    );
+    if (rows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User recitation not found.' } });
+      return;
+    }
+
+    if (rows[0].object_key) {
+      await deleteStoredObject(String(rows[0].object_key));
+    }
+    await pool.query('DELETE FROM recitations WHERE id = ?', [req.params.recitationId]);
+
+    res.json({ deleted: true });
   } catch (err) {
     next(err);
   }

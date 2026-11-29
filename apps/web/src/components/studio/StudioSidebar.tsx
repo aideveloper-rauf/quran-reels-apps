@@ -155,7 +155,7 @@ export function StudioSidebar({
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 lg:block">{sidebarBody}</aside>
+      <aside className="hidden w-60 shrink-0 lg:block">{sidebarBody}</aside>
 
       {/* Mobile / Tablet Drawer */}
       {mobileOpen && (
@@ -165,7 +165,7 @@ export function StudioSidebar({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative z-10 h-full w-64 max-w-[80vw]">{sidebarBody}</aside>
+          <aside className="relative z-10 h-full w-60 max-w-[80vw]">{sidebarBody}</aside>
         </div>
       )}
     </>

@@ -309,7 +309,7 @@ export function StudioQuranSelectionPage({
       const res = await api.validateProjectVerses(accessToken, projectId);
       setValidationResult(res);
       if (res.valid) {
-        navigate(`/app/studio?section=recitations&projectId=${encodeURIComponent(projectId)}`);
+        navigate(`/app/studio/audio?projectId=${encodeURIComponent(projectId)}`);
       }
     } catch (err) {
       setPageError(err instanceof ApiError ? err.message : 'Quran integrity validation failed.');
@@ -341,7 +341,7 @@ export function StudioQuranSelectionPage({
           onLogout={onLogout}
         />
 
-        <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 p-4 pb-28 sm:p-6 md:pb-8">
+        <main className="w-full flex-1 space-y-4 px-3.5 py-3.5 pb-28 sm:px-5 md:pb-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex-1">
               <CreationProgressStepper

@@ -418,3 +418,152 @@ verificationRouter.post('/projects/:projectId/validate-verses', requireAuth, asy
     next(err);
   }
 });
+
+verificationRouter.post('/projects/:projectId/validate-recitation', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const projectId = String(req.params.projectId);
+    const userId = req.authUser!.userId;
+
+    const [projRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT p.id, p.edition_id, p.recitation_id, qe.reading AS edition_reading
+       FROM projects p
+       INNER JOIN quran_editions qe ON qe.id = p.edition_id
+       WHERE p.id = ? AND p.user_id = ?`,
+      [projectId, userId],
+    );
+    if (projRows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Project not found.' } });
+      return;
+    }
+
+    const proj = projRows[0];
+    const recitationId =
+      typeof req.body?.recitationId === 'string' && req.body.recitationId
+        ? req.body.recitationId
+        : proj.recitation_id
+          ? String(proj.recitation_id)
+          : '';
+
+    const checks: VerificationCheckResult[] = [];
+    const missingVerses: Array<{ surahNumber: number; ayahNumber: number }> = [];
+
+    if (!recitationId) {
+      res.json({
+        compatible: false,
+        missingVerses: [],
+        checks: [
+          {
+            code: 'RECITATION_SELECTED',
+            label: 'Recitation Selected',
+            passed: false,
+            detail: 'Please select a recitation or upload your own audio.',
+          },
+        ],
+        summaryMessage: 'No recitation selected.',
+      });
+      return;
+    }
+
+    const [recRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT id, uploaded_by_user_id, surah_number, ayah_start, ayah_end, reading, duration_ms, license_type
+       FROM recitations WHERE id = ?`,
+      [recitationId],
+    );
+    if (recRows.length === 0) {
+      res.status(404).json({ error: { code: 'RECITATION_NOT_FOUND', message: 'Recitation not found.' } });
+      return;
+    }
+
+    const rec = recRows[0];
+    if (rec.uploaded_by_user_id && String(rec.uploaded_by_user_id) !== userId) {
+      res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Access denied to this recitation.' } });
+      return;
+    }
+
+    // 1. Qira'at / Reading compatibility
+    const readingOk = String(rec.reading) === String(proj.edition_reading);
+    checks.push({
+      code: 'QIRAAT_COMPATIBLE',
+      label: 'Qira\'at & Edition Compatibility',
+      passed: readingOk,
+      detail: readingOk
+        ? `Recitation reading (${rec.reading}) matches canonical edition.`
+        : `Reading mismatch: recitation is ${rec.reading}, project edition is ${proj.edition_reading}.`,
+    });
+
+    // 2. Surah & Ayah coverage check
+    const [verseRows] = await pool.query<mysql.RowDataPacket[]>(
+      'SELECT surah_number, ayah_number FROM project_verses WHERE project_id = ? ORDER BY sequence_order ASC',
+      [projectId],
+    );
+    for (const v of verseRows) {
+      const s = Number(v.surah_number);
+      const a = Number(v.ayah_number);
+      const covered =
+        s === Number(rec.surah_number) &&
+        a >= Number(rec.ayah_start) &&
+        a <= Number(rec.ayah_end);
+      if (!covered) {
+        missingVerses.push({ surahNumber: s, ayahNumber: a });
+      }
+    }
+
+    const coverageOk = verseRows.length > 0 && missingVerses.length === 0;
+    checks.push({
+      code: 'SURAH_AYAH_COVERAGE',
+      label: 'Surah & Ayah Coverage',
+      passed: coverageOk,
+      detail:
+        verseRows.length === 0
+          ? 'Project has no selected verses.'
+          : coverageOk
+            ? `All ${verseRows.length} selected Ayah(s) are covered by this recording.`
+            : `Missing coverage for ${missingVerses.length} Ayah(s): ${missingVerses
+                .slice(0, 4)
+                .map((m) => `${m.surahNumber}:${m.ayahNumber}`)
+                .join(', ')}${missingVerses.length > 4 ? '...' : ''}.`,
+    });
+
+    // 3. Audio integrity & duration
+    const audioOk = Number(rec.duration_ms) > 0;
+    checks.push({
+      code: 'AUDIO_INTEGRITY',
+      label: 'Audio Metadata & Duration',
+      passed: audioOk,
+      detail: audioOk
+        ? `Valid audio duration (${(Number(rec.duration_ms) / 1000).toFixed(1)}s).`
+        : 'Audio duration metadata is missing or invalid.',
+    });
+
+    // 4. Licensing & permitted usage
+    const licenseOk = Boolean(rec.license_type && String(rec.license_type).trim().length > 0);
+    checks.push({
+      code: 'LICENSING_VERIFIED',
+      label: 'Licensing & Attribution',
+      passed: licenseOk,
+      detail: licenseOk
+        ? `License: ${rec.license_type}`
+        : 'Recitation license metadata is missing.',
+    });
+
+    const compatible = checks.every((c) => c.passed);
+    res.json({
+      compatible,
+      missingVerses,
+      checks,
+      summaryMessage: compatible
+        ? 'Compatible with selected verses. Ready for Audio Synchronization (STU-005).'
+        : 'Incompatible or incomplete coverage for your selected verses.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});

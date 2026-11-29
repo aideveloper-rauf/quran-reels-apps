@@ -110,10 +110,89 @@ export const api = {
     }>(`/quran/search?q=${encodeURIComponent(q)}`),
 
   getReciters: () => request<{ reciters: Reciter[] }>('/reciters'),
-  getRecitations: (surahNumber?: number) =>
-    request<{ recitations: Recitation[] }>(
-      `/recitations${surahNumber ? `?surahNumber=${surahNumber}` : ''}`,
+  getRecitations: (
+    params?: {
+      surahNumber?: number;
+      reading?: string;
+      style?: string;
+      q?: string;
+      mine?: boolean;
+    },
+    accessToken?: string | null,
+  ) => {
+    const sp = new URLSearchParams();
+    if (params?.surahNumber) sp.set('surahNumber', String(params.surahNumber));
+    if (params?.reading) sp.set('reading', params.reading);
+    if (params?.style) sp.set('style', params.style);
+    if (params?.q) sp.set('q', params.q);
+    if (params?.mine) sp.set('mine', 'true');
+    const qs = sp.toString();
+    return request<{ recitations: Recitation[] }>(`/recitations${qs ? `?${qs}` : ''}`, {
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    });
+  },
+
+  requestRecitationUploadIntent: (
+    accessToken: string,
+    payload: {
+      fileName: string;
+      mimeType: string;
+      sizeBytes: number;
+      surahNumber: number;
+      ayahStart: number;
+      ayahEnd: number;
+      reading?: string;
+      durationMs?: number;
+    },
+  ) =>
+    request<{
+      recitationId: string;
+      objectKey: string;
+      presignedPutUrl: string;
+      expiresAt: string;
+      retentionNotice: string;
+    }>('/recitations/upload-intent', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload),
+    }),
+
+  completeRecitationUpload: (accessToken: string, recitationId: string) =>
+    request<{ recitationId: string; status: string; durationMs: number; sizeBytes: number | null }>(
+      `/recitations/${recitationId}/complete`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
     ),
+
+  getRecitationStreamUrl: (accessToken: string, recitationId: string) =>
+    request<{ streamUrl: string; expiresAt: string | null }>(
+      `/recitations/${recitationId}/stream-url`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    ),
+
+  deleteRecitation: (accessToken: string, recitationId: string) =>
+    request<{ deleted: boolean }>(`/recitations/${recitationId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  validateProjectRecitation: (
+    accessToken: string,
+    projectId: string,
+    recitationId?: string | null,
+  ) =>
+    request<{
+      compatible: boolean;
+      missingVerses: Array<{ surahNumber: number; ayahNumber: number }>;
+      checks: Array<{ code: string; label: string; passed: boolean; detail: string }>;
+      summaryMessage: string;
+    }>(`/projects/${projectId}/validate-recitation`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ recitationId }),
+    }),
 
   getStudioSummary: (accessToken: string) =>
     request<{ summary: StudioSummaryStats }>('/studio/summary', {
@@ -174,6 +253,7 @@ export const api = {
       title?: string;
       editionId?: string;
       translationId?: string | null;
+      recitationId?: string | null;
       templateId?: string | null;
       targetDurationSec?: number;
       settings?: Partial<ProjectSetupSettings>;

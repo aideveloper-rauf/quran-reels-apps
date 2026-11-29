@@ -7,6 +7,31 @@
     color: #f5f1e8;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(212, 175, 106, 0.45) #07111f;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(212, 175, 106, 0.45) #07111f;
+  }
+
+  *::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: #07111f;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: rgba(212, 175, 106, 0.4);
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: #d4af6a;
   }
 }
 

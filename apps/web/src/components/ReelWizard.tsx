@@ -61,7 +61,7 @@ export function ReelWizard({ accessToken, onNavigateTab }: ReelWizardProps) {
   useEffect(() => {
     if (!editions[0]) return;
     void api.getSurahAyahs(surahNumber, editions[0].id).then((r) => setAyahs(r.ayahs)).catch(() => undefined);
-    void api.getRecitations(surahNumber).then((r) => {
+    void api.getRecitations({ surahNumber }).then((r) => {
       setRecitations(r.recitations);
       if (r.recitations[0]) setSelectedRecitationId(r.recitations[0].id);
     }).catch(() => undefined);
