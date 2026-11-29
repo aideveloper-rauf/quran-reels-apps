@@ -34,7 +34,7 @@ const QUICK_STEPS = [
   { icon: Share2, label: 'Export & Share (Reels, TikTok, etc.)', to: '/studio?tab=render' },
 ];
 
-const WAVEFORM_BARS = [35, 65, 45, 85, 55, 95, 70, 40, 80, 60, 90, 50, 75, 40, 60, 35];
+const WAVEFORM_BARS = [30, 60, 40, 85, 50, 95, 70, 40, 80, 60, 90, 45, 75, 35, 60, 30];
 
 export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSectionProps) {
   const [playing, setPlaying] = useState(true);
@@ -53,60 +53,38 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
   return (
     <section
       id="top"
-      className="relative overflow-hidden bg-[#07111F] pb-16 pt-10 md:pb-24 md:pt-14"
+      className="relative overflow-hidden bg-[#07111F] pb-14 pt-8 md:pb-20 md:pt-12"
     >
-      {/* Background Mosque Sunset Image + Balanced Navy/Gold Scrim */}
+      {/* Ornate Archways + Glowing Mosque Sunset Background */}
       <img
-        src="/images/hero-mosque.jpg"
-        alt="Mosque silhouette at golden sunset"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-80"
+        src="/images/hero-arch-mosque.jpg"
+        alt="Islamic archways framing a golden sunset mosque"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-90"
+      />
+      {/* Gentle left-side readability scrim; keep mosque & archways clearly visible */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#07111F]/85 via-[#07111F]/35 to-[#07111F]/50"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#07111F]/90 via-[#07111F]/40 to-[#07111F]/55"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07111F]/45 via-transparent to-[#07111F]"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07111F]/40 via-transparent to-[#07111F]/90"
       />
 
-      {/* Ornate Islamic Arch Pillar Framing Left/Right */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 80 500"
-        className="pointer-events-none absolute inset-y-4 left-2 hidden h-[92%] w-16 text-[#D4AF6A]/45 xl:block"
-        fill="none"
-      >
-        <path d="M60 490 V110 Q60 30 15 10" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M48 490 V120 Q48 48 15 28" stroke="currentColor" strokeWidth="1" opacity="0.6" />
-        <circle cx="48" cy="140" r="6" stroke="currentColor" strokeWidth="1" />
-        <rect x="38" y="450" width="24" height="32" rx="2" stroke="currentColor" strokeWidth="1" />
-      </svg>
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 80 500"
-        className="pointer-events-none absolute inset-y-4 right-2 hidden h-[92%] w-16 text-[#D4AF6A]/45 xl:block"
-        fill="none"
-      >
-        <path d="M20 490 V110 Q20 30 65 10" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M32 490 V120 Q32 48 65 28" stroke="currentColor" strokeWidth="1" opacity="0.6" />
-        <circle cx="32" cy="140" r="6" stroke="currentColor" strokeWidth="1" />
-        <rect x="18" y="450" width="24" height="32" rx="2" stroke="currentColor" strokeWidth="1" />
-      </svg>
-
-      <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+      <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
         {/* Left Column: Copy + CTAs */}
-        <div className="space-y-6 lg:col-span-5">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#0D806A]/80 bg-[#0D806A]/30 px-3.5 py-1 text-xs font-semibold text-[#6ee7b7] backdrop-blur-sm">
+        <div className="space-y-5 lg:col-span-6">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#0D806A]/85 bg-[#0D806A]/35 px-3.5 py-1 text-xs font-semibold text-[#6ee7b7] backdrop-blur-sm">
             100% Free Quran Video Creator
           </span>
 
-          <h1 className="font-display text-4xl font-bold leading-[1.12] tracking-tight text-[#F5F1E8] sm:text-5xl">
-            Create Beautiful{' '}
+          <h1 className="font-display text-4xl font-bold leading-[1.12] tracking-tight text-[#F5F1E8] sm:text-5xl lg:text-[3.25rem]">
+            Create Beautiful
+            <br />
             <span className="text-[#D4AF6A]">Quran Videos</span> in Minutes
           </h1>
 
-          <p className="text-base leading-relaxed text-[#AAB5C3]">
+          <p className="max-w-xl text-base leading-relaxed text-[#CBD5E1]">
             AI-assisted, Quran-accurate video creation for Instagram Reels, TikTok, Facebook Reels,
             YouTube Shorts and more.
           </p>
@@ -123,7 +101,7 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Link
               to="/studio"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#D4AF6A] px-5 py-3 text-sm font-bold text-[#07111F] shadow-lg transition hover:bg-[#e2c285]"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#E5C17B] to-[#C99B49] px-5 py-3 text-sm font-bold text-[#07111F] shadow-lg transition hover:brightness-105"
             >
               <Play className="h-4 w-4 fill-current" aria-hidden="true" />
               Create Quran Video Free
@@ -133,7 +111,7 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
             <button
               type="button"
               onClick={onWatchDemo}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/50 bg-[#101C2C]/90 px-5 py-3 text-sm font-semibold text-[#F5F1E8] backdrop-blur-sm transition hover:border-[#D4AF6A] hover:text-[#D4AF6A]"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/55 bg-[#0B1726]/85 px-5 py-3 text-sm font-semibold text-[#F5F1E8] backdrop-blur-sm transition hover:border-[#D4AF6A] hover:text-[#D4AF6A]"
             >
               <Play className="h-4 w-4 text-[#D4AF6A]" aria-hidden="true" />
               Watch Demo
@@ -141,11 +119,10 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
           </div>
         </div>
 
-        {/* Center Column: 9:16 Phone Mockup with Sunrise Scene & Live Canonical Ayah */}
-        <div className="flex justify-center lg:col-span-4">
-          <div className="relative w-full max-w-[290px] rounded-[2.4rem] border-2 border-[#D4AF6A]/70 bg-[#07111F] p-2.5 shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
-            <div className="relative flex aspect-[9/16] flex-col justify-between overflow-hidden rounded-[1.85rem] border border-[#D4AF6A]/30 bg-[#07111F] p-4">
-              {/* Scenic Mountain Sunrise Background */}
+        {/* Center Column: 9:16 Phone Mockup */}
+        <div className="flex justify-center lg:col-span-3">
+          <div className="relative w-full max-w-[275px] rounded-[2.3rem] border-2 border-[#D4AF6A]/75 bg-[#07111F] p-2 shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
+            <div className="relative flex aspect-[9/16] flex-col justify-between overflow-hidden rounded-[1.8rem] border border-[#D4AF6A]/30 bg-[#07111F] p-4">
               <img
                 src="/images/phone-sunrise.jpg"
                 alt="Golden hour mountain valley background"
@@ -153,15 +130,12 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-black/45 to-black/80"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-black/35 to-black/80"
               />
 
-              {/* Top Dynamic Island & Edition Pill */}
-              <div className="relative z-10 flex items-center justify-between">
-                <span className="rounded-full border border-[#0D806A]/70 bg-[#07111F]/80 px-2 py-0.5 text-[9px] font-medium text-[#6ee7b7]">
-                  {editionLabel}
-                </span>
-                <div className="h-3.5 w-16 rounded-full bg-black/80" aria-hidden="true" />
+              {/* Clean Dynamic Island */}
+              <div className="relative z-10 flex justify-center pt-0.5">
+                <div className="h-4 w-20 rounded-full bg-black/85" aria-hidden="true" />
               </div>
 
               {/* Canonical Arabic Verse + Gold Active Word Box */}
@@ -171,28 +145,31 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
                     <p
                       dir="rtl"
                       lang="ar"
-                      className="font-quran text-2xl leading-[2.1] text-[#F5F1E8] drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
+                      className="font-quran text-[1.6rem] leading-[2.05] text-[#F5F1E8] drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]"
                     >
                       {words.map((w, idx) => (
                         <span
                           key={w.id}
                           className={`inline-block px-1.5 py-0.5 transition-all duration-200 ${
                             idx === activeWordIdx
-                              ? 'rounded-lg border border-[#D4AF6A]/80 bg-[#D4AF6A]/20 text-[#D4AF6A] shadow-[0_0_14px_rgba(212,175,106,0.45)]'
+                              ? 'rounded-lg border border-[#D4AF6A]/85 bg-[#D4AF6A]/20 text-[#D4AF6A] shadow-[0_0_16px_rgba(212,175,106,0.5)]'
                               : ''
                           }`}
                         >
                           {w.tokenCanonical}{' '}
                         </span>
                       ))}
-                      <span className="mr-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#D4AF6A]/70 text-xs text-[#D4AF6A]">
+                      <span className="mr-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#D4AF6A]/80 text-xs text-[#D4AF6A]">
                         ٦
                       </span>
                     </p>
                     <p className="text-xs font-medium leading-relaxed text-[#F5F1E8] drop-shadow">
                       {heroAyah.translationText ?? 'Indeed, with hardship [will be] ease.'}
                     </p>
-                    <div className="inline-block rounded-full border border-[#D4AF6A]/50 bg-[#07111F]/85 px-3 py-1 text-[10px] font-semibold text-[#D4AF6A]">
+                    <div
+                      title={`Verified canonical edition: ${editionLabel}`}
+                      className="inline-block rounded-full border border-[#D4AF6A]/55 bg-[#07111F]/85 px-3 py-1 text-[10px] font-semibold text-[#D4AF6A]"
+                    >
                       Surah Ash-Sharh ({heroAyah.surahNumber}:{heroAyah.ayahNumber})
                     </div>
                   </>
@@ -204,12 +181,12 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
               </div>
 
               {/* Mini Player Controls + Gold Waveform */}
-              <div className="relative z-10 flex items-center gap-2.5 rounded-xl border border-[#D4AF6A]/35 bg-[#07111F]/85 px-3 py-2 backdrop-blur-sm">
+              <div className="relative z-10 flex items-center gap-2 rounded-xl border border-[#D4AF6A]/35 bg-[#07111F]/85 px-2.5 py-2 backdrop-blur-sm">
                 <button
                   type="button"
                   aria-label={playing ? 'Pause word highlight preview' : 'Play word highlight preview'}
                   onClick={() => setPlaying((p) => !p)}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#D4AF6A] text-[#07111F]"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#D4AF6A]/70 bg-[#07111F] text-[#D4AF6A]"
                 >
                   {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                 </button>
@@ -240,9 +217,9 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
               <Link
                 key={step.label}
                 to={step.to}
-                className="flex items-center gap-3.5 rounded-xl border border-[#D4AF6A]/30 bg-[#101C2C]/85 p-3.5 backdrop-blur-sm transition hover:border-[#D4AF6A] hover:bg-[#142337]"
+                className="flex items-center gap-3.5 rounded-xl border border-[#D4AF6A]/35 bg-[#0B1726]/85 p-3.5 backdrop-blur-sm transition hover:border-[#D4AF6A] hover:bg-[#102033]"
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#D4AF6A]/40 bg-[#07111F] text-[#D4AF6A]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#D4AF6A]/45 bg-[#07111F] text-[#D4AF6A]">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <span className="text-sm font-medium text-[#F5F1E8]">{step.label}</span>
@@ -252,16 +229,20 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
         </div>
       </div>
 
-      {/* Curved Gold Arch Divider at bottom of Hero */}
+      {/* Curved Gold Arch Divider with Corner Lattice Accent */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-1 left-0 right-0 h-10 overflow-hidden"
+        className="pointer-events-none absolute -bottom-0.5 left-0 right-0 z-20 h-14 overflow-hidden"
       >
-        <svg viewBox="0 0 1440 60" preserveAspectRatio="none" className="h-full w-full">
+        <svg viewBox="0 0 1440 70" preserveAspectRatio="none" className="h-full w-full">
           <path
-            d="M0,60 Q720,0 1440,60 L1440,60 L0,60 Z"
+            d="M0,70 Q720,-10 1440,70 L1440,70 L0,70 Z"
             fill="#07111F"
-            stroke="rgba(212,175,106,0.45)"
+          />
+          <path
+            d="M0,70 Q720,-10 1440,70"
+            fill="none"
+            stroke="rgba(212,175,106,0.65)"
             strokeWidth="2"
           />
         </svg>

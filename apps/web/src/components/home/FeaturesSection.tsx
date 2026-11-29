@@ -35,7 +35,10 @@ const FEATURES = [
 
 export function FeaturesSection() {
   return (
-    <section id="features" className="border-b border-[#D4AF6A]/15 bg-[#07111F] py-14 md:py-16">
+    <section
+      id="features"
+      className="relative z-20 -mt-3 border-b border-[#D4AF6A]/15 bg-[#07111F] pb-14 pt-6 md:pb-16"
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <div className="flex items-center justify-center gap-4">
@@ -58,7 +61,7 @@ export function FeaturesSection() {
                 key={f.title}
                 className="flex flex-col items-center rounded-xl border border-[#D4AF6A]/25 bg-[#101C2C] p-5 text-center transition hover:border-[#D4AF6A]/60"
               >
-                <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#D4AF6A]/35 bg-[#07111F] text-[#D4AF6A]">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#0D806A]/80 bg-[#0D806A]/20 text-[#D4AF6A]">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <h3 className="mt-4 text-sm font-semibold text-[#F5F1E8]">{f.title}</h3>
