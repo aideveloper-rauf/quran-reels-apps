@@ -510,8 +510,8 @@ recitersRouter.post('/recitations/extract-from-video', requireAuth, async (req, 
 
     await pool.query(
       `INSERT INTO recitations
-       (id, reciter_id, surah_number, ayah_start, ayah_end, reading, duration_ms, source_type, uploaded_by_user_id, object_key, license_type, attribution_text)
-       VALUES (?, NULL, ?, ?, ?, ?, ?, 'user_upload', ?, ?, 'User Extracted Audio', 'Extracted from user-uploaded video')`,
+       (id, reciter_id, surah_number, ayah_start, ayah_end, reading, duration_ms, uploaded_by_user_id, object_key, license_type, attribution_text)
+       VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, 'User Extracted Audio', 'Extracted from user-uploaded video')`,
       [recitationId, surahNumber, ayahStart, ayahEnd, reading, durationMs, req.authUser!.userId, outKey],
     );
 
