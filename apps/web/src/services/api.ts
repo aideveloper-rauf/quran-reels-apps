@@ -184,6 +184,26 @@ export const api = {
       headers: { Authorization: `Bearer ${accessToken}` },
     }),
 
+  extractAudioFromVideo: (
+    accessToken: string,
+    payload: {
+      mediaId: string;
+      format: 'mp3' | 'wav';
+      surahNumber: number;
+      ayahStart: number;
+      ayahEnd: number;
+      reading?: string;
+    },
+  ) =>
+    request<{ recitationId: string; status: string; format: string; durationMs: number }>(
+      '/recitations/extract-from-video',
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(payload),
+      },
+    ),
+
   validateProjectRecitation: (
     accessToken: string,
     projectId: string,
@@ -452,6 +472,73 @@ export const api = {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify(payload ?? {}),
+    }),
+
+  getAdminSettings: (accessToken: string) =>
+    request<{
+      settings: Record<string, Record<string, unknown>>;
+      lastUpdatedAt: string | null;
+      trainingJobs: Array<{
+        id: string;
+        datasetName: string;
+        modelName: string;
+        versionLabel: string;
+        status: string;
+        accuracyPct: number | null;
+        progressPct: number;
+        createdAt: string;
+      }>;
+      smtpLogs: Array<{
+        id: string;
+        recipientEmail: string;
+        subject: string;
+        status: string;
+        errorMessage: string | null;
+        createdAt: string;
+      }>;
+    }>('/admin/settings', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  saveAdminSettingsModule: (
+    accessToken: string,
+    moduleKey: string,
+    value: Record<string, unknown>,
+    secrets?: Record<string, string>,
+  ) =>
+    request<{ saved: boolean; module: string }>(`/admin/settings/${moduleKey}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ value, secrets }),
+    }),
+
+  startAdminTrainingJob: (accessToken: string, modelName: string, datasetName: string) =>
+    request<{ jobId: string; status: string; progressPct: number }>(
+      '/admin/settings/training/start',
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ modelName, datasetName }),
+      },
+    ),
+
+  testAdminSmtp: (
+    accessToken: string,
+    payload: { host: string; port: number; recipientEmail?: string },
+  ) =>
+    request<{ connected: boolean; status: string; errorMessage: string | null }>(
+      '/admin/settings/smtp/test',
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  resetAdminSettings: (accessToken: string) =>
+    request<{ reset: boolean }>('/admin/settings/reset', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
     }),
 
   getExportDownload: (accessToken: string, exportId: string) =>

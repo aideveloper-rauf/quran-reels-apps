@@ -408,3 +408,85 @@ recitersRouter.delete('/recitations/:recitationId', requireAuth, async (req, res
     next(err);
   }
 });
+
+recitersRouter.post('/recitations/extract-from-video', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const mediaId = typeof req.body?.mediaId === 'string' ? req.body.mediaId : '';
+    const format = req.body?.format === 'wav' ? 'wav' : 'mp3';
+    const surahNumber = Number(req.body?.surahNumber ?? 1);
+    const ayahStart = Number(req.body?.ayahStart ?? 1);
+    const ayahEnd = Number(req.body?.ayahEnd ?? 1);
+    const reading = typeof req.body?.reading === 'string' ? req.body.reading : 'hafs_an_asim';
+
+    if (!mediaId) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'mediaId is required.' } });
+      return;
+    }
+
+    const [mediaRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT id, object_key, asset_type FROM media_assets WHERE id = ? AND user_id = ? AND status != 'deleted'`,
+      [mediaId, req.authUser!.userId],
+    );
+    if (mediaRows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Uploaded video not found.' } });
+      return;
+    }
+
+    if (!isLocalStorageDriver()) {
+      res.status(501).json({
+        error: { code: 'EXTRACTION_LOCAL_ONLY', message: 'Video extraction is currently supported in local storage mode.' },
+      });
+      return;
+    }
+
+    const inputPath = resolveLocalObjectPath(String(mediaRows[0].object_key));
+    const recitationId = crypto.randomUUID();
+    const outKey = generateSafeObjectKey('audio', `extracted.${format}`);
+    const outPath = resolveLocalObjectPath(outKey);
+    await fs.mkdir(outPath.slice(0, outPath.lastIndexOf(process.platform === 'win32' ? '\\' : '/')), { recursive: true });
+
+    const ffmpegBin = process.env.FFMPEG_PATH || 'ffmpeg';
+    const ffprobeBin = process.env.FFPROBE_PATH || 'ffprobe';
+
+    const args =
+      format === 'wav'
+        ? ['-y', '-i', inputPath, '-vn', '-acodec', 'pcm_s16le', '-ar', '44100', '-ac', '2', outPath]
+        : ['-y', '-i', inputPath, '-vn', '-acodec', 'libmp3lame', '-b:a', '192k', outPath];
+
+    await execFileAsync(ffmpegBin, args, { timeout: 60000 });
+
+    let durationMs = 30000;
+    try {
+      const { stdout } = await execFileAsync(
+        ffprobeBin,
+        ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', outPath],
+        { timeout: 10000 },
+      );
+      const sec = Number.parseFloat(stdout.trim());
+      if (Number.isFinite(sec) && sec > 0) {
+        durationMs = Math.round(sec * 1000);
+      }
+    } catch {
+      // Fallback duration if ffprobe unavailable
+    }
+
+    await pool.query(
+      `INSERT INTO recitations
+       (id, reciter_id, surah_number, ayah_start, ayah_end, reading, duration_ms, source_type, uploaded_by_user_id, object_key, license_type, attribution_text)
+       VALUES (?, NULL, ?, ?, ?, ?, ?, 'user_upload', ?, ?, 'User Extracted Audio', 'Extracted from user-uploaded video')`,
+      [recitationId, surahNumber, ayahStart, ayahEnd, reading, durationMs, req.authUser!.userId, outKey],
+    );
+
+    res.status(201).json({ recitationId, status: 'ready', format, durationMs });
+  } catch (err) {
+    next(err);
+  }
+});

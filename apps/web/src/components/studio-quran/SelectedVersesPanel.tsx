@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BookOpen, Info, Layers, ShieldCheck, Trash2, X } from 'lucide-react';
 import type { QuranEdition, TranslationItem } from '@quran-reels/shared-types';
+import { StudioSelect } from '../studio/StudioSelect.tsx';
 import type { SelectedVerseRef } from './AyahBrowserPanel.tsx';
 
 interface SelectedVersesPanelProps {
@@ -146,19 +147,20 @@ export function SelectedVersesPanel({
               </span>
             )}
           </label>
-          <select
+          <StudioSelect
             id="sel-translation"
+            ariaLabel="Select Translation"
             value={selectedTranslationId ?? ''}
-            onChange={(e) => onChangeTranslation(e.target.value || null)}
-            className="w-full rounded-xl border border-[#D4AF6A]/25 bg-[#07111F] px-3 py-2 text-xs text-[#F5F1E8] focus:border-[#D4AF6A] focus:outline-none"
-          >
-            <option value="">Arabic Only (No Translation)</option>
-            {translations.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.languageCode.toUpperCase()} — {t.name} ({t.translatorName})
-              </option>
-            ))}
-          </select>
+            onChange={(val) => onChangeTranslation(val || null)}
+            options={[
+              { value: '', label: 'Arabic Only (No Translation)' },
+              ...translations.map((t) => ({
+                value: t.id,
+                label: `${t.languageCode.toUpperCase()} — ${t.name}`,
+                sublabel: t.translatorName,
+              })),
+            ]}
+          />
         </div>
 
         {/* Quran Edition Selector */}
@@ -174,18 +176,17 @@ export function SelectedVersesPanel({
               </span>
             )}
           </label>
-          <select
+          <StudioSelect
             id="sel-edition"
+            ariaLabel="Select Quran Edition"
             value={selectedEditionId}
-            onChange={(e) => onChangeEdition(e.target.value)}
-            className="w-full rounded-xl border border-[#D4AF6A]/25 bg-[#07111F] px-3 py-2 text-xs text-[#F5F1E8] focus:border-[#D4AF6A] focus:outline-none"
-          >
-            {editions.map((ed) => (
-              <option key={ed.id} value={ed.id}>
-                {ed.name} ({ed.reading})
-              </option>
-            ))}
-          </select>
+            onChange={(val) => onChangeEdition(val)}
+            options={editions.map((ed) => ({
+              value: ed.id,
+              label: `${ed.name} (${ed.reading})`,
+              sublabel: `${ed.sourceName} • v${ed.version}`,
+            }))}
+          />
         </div>
 
         {validationResult && (

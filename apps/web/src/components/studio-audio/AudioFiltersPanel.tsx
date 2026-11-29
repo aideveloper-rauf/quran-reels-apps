@@ -1,4 +1,5 @@
 import { Filter } from 'lucide-react';
+import { StudioSelect } from '../studio/StudioSelect.tsx';
 
 interface AudioFiltersPanelProps {
   reading: string;
@@ -44,16 +45,17 @@ export function AudioFiltersPanel({
           <label htmlFor="filter-reading" className="mb-1.5 block text-xs font-medium text-[#AAB5C3]">
             Qira&apos;at (Reading)
           </label>
-          <select
+          <StudioSelect
             id="filter-reading"
+            ariaLabel="Filter by Qira'at"
             value={reading}
-            onChange={(e) => onChangeReading(e.target.value)}
-            className="w-full rounded-xl border border-[#D4AF6A]/25 bg-[#07111F] px-3 py-2 text-xs text-[#F5F1E8] focus:border-[#D4AF6A] focus:outline-none"
-          >
-            <option value="">All Qira&apos;at</option>
-            <option value="hafs_an_asim">Hafs &apos;an Asim</option>
-            <option value="warsh_an_nafi">Warsh &apos;an Nafi</option>
-          </select>
+            onChange={onChangeReading}
+            options={[
+              { value: '', label: "All Qira'at" },
+              { value: 'hafs_an_asim', label: "Hafs 'an Asim" },
+              { value: 'warsh_an_nafi', label: "Warsh 'an Nafi" },
+            ]}
+          />
         </div>
 
         {/* Recitation Style */}

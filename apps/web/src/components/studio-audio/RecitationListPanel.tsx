@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
+  Film,
   FolderUp,
   Headphones,
   Loader2,
@@ -15,8 +16,9 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { Recitation } from '@quran-reels/shared-types';
+import { StudioSelect } from '../studio/StudioSelect.tsx';
 
-export type AudioLibraryTab = 'library' | 'uploads' | 'favorites' | 'recent';
+export type AudioLibraryTab = 'library' | 'uploads' | 'extract_video' | 'favorites' | 'recent';
 
 interface RecitationListPanelProps {
   activeTab: AudioLibraryTab;
@@ -30,9 +32,11 @@ interface RecitationListPanelProps {
   selectedRecitationId: string | null;
   favoriteIds: Set<string>;
   onSelectRecitation: (rec: Recitation) => void;
+  onPlayRecitation: (rec: Recitation) => void;
   onToggleFavorite: (recId: string) => void;
   onDeleteUpload: (recId: string) => void;
   onUploadFile: (file: File) => void;
+  onExtractFromVideo: (file: File, format: 'mp3' | 'wav') => void;
   uploadState: {
     uploading: boolean;
     progress: number;
@@ -68,18 +72,23 @@ export function RecitationListPanel({
   selectedRecitationId,
   favoriteIds,
   onSelectRecitation,
+  onPlayRecitation,
   onToggleFavorite,
   onDeleteUpload,
   onUploadFile,
+  onExtractFromVideo,
   uploadState,
   onRetryUpload,
 }: RecitationListPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const [extractFormat, setExtractFormat] = useState<'mp3' | 'wav'>('mp3');
   const [dragOver, setDragOver] = useState(false);
 
   const tabs: Array<{ id: AudioLibraryTab; label: string }> = [
     { id: 'library', label: 'Recitation Library' },
     { id: 'uploads', label: 'My Uploads' },
+    { id: 'extract_video', label: 'Extract from Video' },
     { id: 'favorites', label: 'Favorites' },
     { id: 'recent', label: 'Recent' },
   ];
@@ -131,16 +140,82 @@ export function RecitationListPanel({
             className="w-full rounded-xl border border-[#D4AF6A]/25 bg-[#07111F] py-1.5 pl-8 pr-3 text-xs text-[#F5F1E8] placeholder-[#AAB5C3]/50 focus:border-[#D4AF6A] focus:outline-none"
           />
         </div>
-        <select
-          aria-label="Sort recitations"
+        <StudioSelect
+          ariaLabel="Sort recitations"
+          compact
+          className="w-40 shrink-0"
           value={sortBy}
-          onChange={(e) => onSortChange(e.target.value as 'name' | 'duration')}
-          className="rounded-xl border border-[#D4AF6A]/25 bg-[#07111F] px-2.5 py-1.5 text-xs text-[#F5F1E8] focus:border-[#D4AF6A] focus:outline-none"
-        >
-          <option value="name">Sort: Name (A–Z)</option>
-          <option value="duration">Sort: Duration</option>
-        </select>
+          onChange={(val) => onSortChange(val as 'name' | 'duration')}
+          options={[
+            { value: 'name', label: 'Sort: Name (A–Z)' },
+            { value: 'duration', label: 'Sort: Duration' },
+          ]}
+        />
       </div>
+
+      {/* Extract Audio from Video Zone */}
+      {activeTab === 'extract_video' && (
+        <div className="mb-3 rounded-xl border border-dashed border-[#D4AF6A]/40 bg-[#07111F]/75 p-3">
+          <input
+            ref={videoInputRef}
+            type="file"
+            accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) onExtractFromVideo(f, extractFormat);
+              e.target.value = '';
+            }}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#D4AF6A]/35 bg-[#101C2C] text-[#D4AF6A]">
+                <Film className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-[#F5F1E8]">
+                  Extract MP3 / WAV Audio from Video
+                </p>
+                <p className="text-[11px] text-[#AAB5C3]">
+                  Upload MP4, MOV, or WEBM; FFmpeg extracts clean audio directly for your Reels.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="flex rounded-lg border border-[#D4AF6A]/30 bg-[#101C2C] p-0.5 text-[10px]">
+                {(['mp3', 'wav'] as const).map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => setExtractFormat(fmt)}
+                    className={`rounded px-2 py-1 font-bold uppercase ${
+                      extractFormat === fmt
+                        ? 'bg-[#0D806A] text-[#F5F1E8]'
+                        : 'text-[#AAB5C3]'
+                    }`}
+                  >
+                    {fmt}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={uploadState.uploading}
+                onClick={() => videoInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4AF6A]/45 bg-[#D4AF6A]/15 px-3 py-1.5 text-xs font-semibold text-[#D4AF6A] hover:bg-[#D4AF6A]/25 disabled:opacity-50"
+              >
+                {uploadState.uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FolderUp className="h-3.5 w-3.5" />}
+                {uploadState.uploading ? `Extracting (${uploadState.progress}%)` : 'Select Video'}
+              </button>
+            </div>
+          </div>
+          {uploadState.error && (
+            <p className="mt-2 rounded-lg border border-red-400/30 bg-red-950/30 px-2.5 py-1.5 text-[11px] text-red-200">
+              {uploadState.error}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* My Uploads Drag-and-Drop Zone */}
       {activeTab === 'uploads' && (
@@ -379,15 +454,21 @@ export function RecitationListPanel({
                     </button>
                   )}
 
-                  <span
+                  <button
+                    type="button"
+                    aria-label={`Play ${displayName}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPlayRecitation(rec);
+                    }}
                     className={`inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
                       isSelected
                         ? 'border-[#0D806A] bg-[#0D806A] text-[#F5F1E8]'
-                        : 'border-[#D4AF6A]/35 bg-[#101C2C] text-[#D4AF6A] group-hover:border-[#D4AF6A]'
+                        : 'border-[#D4AF6A]/35 bg-[#101C2C] text-[#D4AF6A] hover:border-[#D4AF6A]'
                     }`}
                   >
                     <Play className="h-3 w-3 fill-current" aria-hidden="true" />
-                  </span>
+                  </button>
                 </div>
               </div>
             );

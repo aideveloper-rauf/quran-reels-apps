@@ -23,6 +23,7 @@ interface SelectedRecitationPanelProps {
   streamError: string | null;
   compatibility: RecitationCompatibilityResult | null;
   validating: boolean;
+  autoPlaySeq?: number;
 }
 
 function formatReading(reading: string): string {
@@ -38,6 +39,7 @@ export function SelectedRecitationPanel({
   streamError,
   compatibility,
   validating,
+  autoPlaySeq = 0,
 }: SelectedRecitationPanelProps) {
   return (
     <aside
@@ -103,6 +105,7 @@ export function SelectedRecitationPanel({
               loading={streamLoading}
               error={streamError}
               fallbackDurationMs={recitation.durationMs}
+              autoPlaySeq={autoPlaySeq}
             />
 
             {/* Compatibility Engine Result */}

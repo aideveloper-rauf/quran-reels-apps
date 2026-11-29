@@ -1,5 +1,48 @@
+import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Play, SlidersHorizontal } from 'lucide-react';
 import type { SyncCanonicalAyah, WordTimingEntry } from '@quran-reels/shared-types';
+
+function MsInput({
+  value,
+  ariaLabel,
+  onCommit,
+}: {
+  value: number;
+  ariaLabel: string;
+  onCommit: (next: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  function commit() {
+    const parsed = Number.parseInt(draft, 10);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      onCommit(parsed);
+    } else {
+      setDraft(String(value));
+    }
+  }
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      aria-label={ariaLabel}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ''))}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          commit();
+          e.currentTarget.blur();
+        }
+      }}
+      className="w-20 rounded border border-[#D4AF6A]/35 bg-[#07111F] px-1.5 py-0.5 font-mono text-[11px] text-[#F5F1E8] focus:border-[#D4AF6A] focus:outline-none"
+    />
+  );
+}
 
 interface SyncWordTimingsTableProps {
   ayah: SyncCanonicalAyah | null;
@@ -88,42 +131,22 @@ export function SyncWordTimingsTable({
                     </td>
                     <td className="py-1.5 px-2 font-mono text-[11px]">
                       {t ? (
-                        manualEditMode ? (
-                          <input
-                            type="number"
-                            min={0}
-                            step={50}
-                            aria-label={`Start ms for word ${idx + 1}`}
-                            value={t.startMs}
-                            onChange={(e) =>
-                              onUpdateTiming(w.wordId, Number(e.target.value), t.endMs)
-                            }
-                            className="w-20 rounded border border-[#D4AF6A]/35 bg-[#07111F] px-1.5 py-0.5 text-[11px] text-[#F5F1E8] focus:border-[#D4AF6A] focus:outline-none"
-                          />
-                        ) : (
-                          <span>{t.startMs}</span>
-                        )
+                        <MsInput
+                          value={t.startMs}
+                          ariaLabel={`Start ms for word ${idx + 1}`}
+                          onCommit={(nextStart) => onUpdateTiming(w.wordId, nextStart, t.endMs)}
+                        />
                       ) : (
                         <span className="text-[#AAB5C3]">--</span>
                       )}
                     </td>
                     <td className="py-1.5 px-2 font-mono text-[11px]">
                       {t ? (
-                        manualEditMode ? (
-                          <input
-                            type="number"
-                            min={1}
-                            step={50}
-                            aria-label={`End ms for word ${idx + 1}`}
-                            value={t.endMs}
-                            onChange={(e) =>
-                              onUpdateTiming(w.wordId, t.startMs, Number(e.target.value))
-                            }
-                            className="w-20 rounded border border-[#D4AF6A]/35 bg-[#07111F] px-1.5 py-0.5 text-[11px] text-[#F5F1E8] focus:border-[#D4AF6A] focus:outline-none"
-                          />
-                        ) : (
-                          <span>{t.endMs}</span>
-                        )
+                        <MsInput
+                          value={t.endMs}
+                          ariaLabel={`End ms for word ${idx + 1}`}
+                          onCommit={(nextEnd) => onUpdateTiming(w.wordId, t.startMs, nextEnd)}
+                        />
                       ) : (
                         <span className="text-[#AAB5C3]">--</span>
                       )}

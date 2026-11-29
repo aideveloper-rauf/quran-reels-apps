@@ -143,7 +143,15 @@ export function StudioQuranSelectionPage({
         setTemplates(tplRes.templates);
 
         const activeEdId = projRes.project.editionId || edRes.editions[0]?.id || '';
-        const activeTransId = projRes.project.translationId ?? transRes.translations[0]?.id ?? null;
+        const projectLang = String((projRes.project.settings as Record<string, unknown>)?.projectLanguage ?? 'en');
+        const langMatchedTranslation = transRes.translations.find(
+          (t) => t.languageCode.toLowerCase() === projectLang.toLowerCase(),
+        );
+        const activeTransId =
+          projRes.project.translationId ??
+          langMatchedTranslation?.id ??
+          transRes.translations[0]?.id ??
+          null;
         setSelectedEditionId(activeEdId);
         setSelectedTranslationId(activeTransId);
 
@@ -243,9 +251,13 @@ export function StudioQuranSelectionPage({
       return;
     }
 
-    // Range mode
+    // Range mode: first click selects & anchors start Ayah; second click completes the range
     if (rangeAnchorAyah === null) {
       setRangeAnchorAyah(ayah.ayahNumber);
+      setSelectedVerses((prev) => {
+        if (prev.some((v) => `${v.surahNumber}:${v.ayahNumber}` === key)) return prev;
+        return sortCanonical([...prev, toVerseRef(ayah)]);
+      });
       return;
     }
 

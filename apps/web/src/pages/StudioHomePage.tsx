@@ -21,6 +21,7 @@ import { RecommendedTemplatesSection } from '../components/studio/RecommendedTem
 import { StartCreatingSection } from '../components/studio/StartCreatingSection.tsx';
 import { StudioHeader } from '../components/studio/StudioHeader.tsx';
 import { StudioSidebar, type StudioSectionKey } from '../components/studio/StudioSidebar.tsx';
+import { SystemSettingsPanel } from '../components/studio/SystemSettingsPanel.tsx';
 import { StudioWelcomeBanner } from '../components/studio/StudioWelcomeBanner.tsx';
 import { api, ApiError } from '../services/api.ts';
 
@@ -267,11 +268,14 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
           {section === 'media' && <MyWorkspace accessToken={accessToken} />}
           {section === 'exports' && <RenderStudio accessToken={accessToken} />}
           {section === 'settings' && (
-            <AuthPanel
-              user={user}
-              onAuthenticated={() => undefined}
-              onLogout={onLogout}
-            />
+            <div className="space-y-6">
+              <SystemSettingsPanel user={user} accessToken={accessToken} />
+              <AuthPanel
+                user={user}
+                onAuthenticated={() => undefined}
+                onLogout={onLogout}
+              />
+            </div>
           )}
         </main>
       </div>

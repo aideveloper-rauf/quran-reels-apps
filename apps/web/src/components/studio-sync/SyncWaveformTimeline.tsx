@@ -8,6 +8,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { SyncCanonicalAyah, WordTimingEntry } from '@quran-reels/shared-types';
+import { StudioSelect } from '../studio/StudioSelect.tsx';
 
 export type SyncDisplayMode = 'both' | 'arabic' | 'words';
 
@@ -22,7 +23,7 @@ interface SyncWaveformTimelineProps {
   onNextAyah: () => void;
   hasPrevAyah: boolean;
   hasNextAyah: boolean;
-  seekRequestMs: { ms: number; seq: number } | null;
+  seekRequestMs: { ms: number; seq: number; play?: boolean } | null;
 }
 
 function formatClock(ms: number): string {
@@ -47,6 +48,7 @@ export function SyncWaveformTimeline({
 }: SyncWaveformTimelineProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [displayMode, setDisplayMode] = useState<SyncDisplayMode>('both');
+  const [arabicFont, setArabicFont] = useState<string>('Amiri');
   const [fontScale, setFontScale] = useState<'sm' | 'md' | 'lg'>('md');
   const [playing, setPlaying] = useState(false);
   const [durationMs, setDurationMs] = useState(0);
@@ -107,9 +109,12 @@ export function SyncWaveformTimeline({
 
   useEffect(() => {
     if (!seekRequestMs || !audioRef.current) return;
-    audioRef.current.currentTime = seekRequestMs.ms / 1000;
-    onTimeUpdateMs(seekRequestMs.ms);
-  }, [seekRequestMs, onTimeUpdateMs]);
+    audioRef.current.currentTime = Math.max(0, seekRequestMs.ms) / 1000;
+    onTimeUpdateMs(Math.max(0, seekRequestMs.ms));
+    if (seekRequestMs.play && streamUrl) {
+      void audioRef.current.play().then(() => setPlaying(true)).catch(() => undefined);
+    }
+  }, [seekRequestMs, onTimeUpdateMs, streamUrl]);
 
   function togglePlay() {
     const el = audioRef.current;
@@ -170,9 +175,19 @@ export function SyncWaveformTimeline({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <span className="rounded-lg border border-[#D4AF6A]/20 bg-[#07111F] px-2 py-1 text-[11px] text-[#AAB5C3]">
-            Font: <strong className="text-[#F5F1E8]">Uthmani</strong>
-          </span>
+          <StudioSelect
+            ariaLabel="Select Arabic Quran Font"
+            compact
+            className="w-40"
+            value={arabicFont}
+            onChange={setArabicFont}
+            options={[
+              { value: 'Amiri', label: 'Font: Uthmani (Amiri)' },
+              { value: 'Scheherazade New', label: 'Font: Scheherazade New' },
+              { value: 'Noto Naskh Arabic', label: 'Font: Noto Naskh Arabic' },
+              { value: 'Lateef', label: 'Font: Lateef' },
+            ]}
+          />
           <div className="flex items-center rounded-lg border border-[#D4AF6A]/20 bg-[#07111F]">
             {(['sm', 'md', 'lg'] as const).map((sz, idx) => (
               <button
@@ -193,12 +208,9 @@ export function SyncWaveformTimeline({
       {/* Canonical Arabic Display Card */}
       <div className="relative overflow-hidden rounded-2xl border border-[#D4AF6A]/35 bg-gradient-to-b from-[#0a1728] via-[#0e2136] to-[#07111F] px-4 py-6 text-center">
         {ayah ? (
-          <>
-            <div
-              dir="rtl"
-              className={`flex flex-wrap items-center justify-center gap-x-2.5 gap-y-2 font-arabic leading-relaxed text-[#F5F1E8] ${fontSizeClass}`}
-            >
-              {ayah.words.map((w) => {
+          displayMode === 'words' ? (
+            <div dir="rtl" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {ayah.words.map((w, idx) => {
                 const isHighlighted = activeWord?.wordId === w.wordId;
                 const timing = timings.find((t) => t.wordId === w.wordId);
                 return (
@@ -206,26 +218,62 @@ export function SyncWaveformTimeline({
                     key={w.wordId}
                     type="button"
                     onClick={() => timing && seekTo(timing.startMs)}
-                    title={timing ? `${timing.startMs}ms – ${timing.endMs}ms` : 'Not aligned yet'}
-                    className={`rounded-lg px-2 py-0.5 transition-all ${
+                    className={`flex flex-col items-center rounded-xl border p-2 transition ${
                       isHighlighted
-                        ? 'bg-[#D4AF6A]/25 text-[#FFD98E] shadow-[0_0_16px_rgba(212,175,106,0.35)] ring-1 ring-[#D4AF6A]/60'
-                        : 'hover:bg-[#101C2C]/80'
+                        ? 'border-[#D4AF6A] bg-[#D4AF6A]/20 text-[#FFD98E]'
+                        : 'border-[#D4AF6A]/20 bg-[#07111F]/70 text-[#F5F1E8] hover:border-[#D4AF6A]/50'
                     }`}
                   >
-                    {w.tokenCanonical}
+                    <span className="text-[10px] text-[#AAB5C3]">#{idx + 1}</span>
+                    <span
+                      style={{ fontFamily: `'${arabicFont}', serif` }}
+                      className="my-1 text-xl sm:text-2xl"
+                    >
+                      {w.tokenCanonical}
+                    </span>
+                    <span dir="ltr" className="font-mono text-[10px] text-[#AAB5C3]">
+                      {timing ? `${timing.startMs}–${timing.endMs}ms` : 'Unaligned'}
+                    </span>
                   </button>
                 );
               })}
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#D4AF6A]/50 text-xs text-[#D4AF6A]">
-                {ayah.ayahNumber}
-              </span>
             </div>
+          ) : (
+            <>
+              <div
+                dir="rtl"
+                style={{ fontFamily: `'${arabicFont}', serif` }}
+                className={`flex flex-wrap items-center justify-center gap-x-2.5 gap-y-2 leading-relaxed text-[#F5F1E8] ${fontSizeClass}`}
+              >
+                {ayah.words.map((w) => {
+                  const isHighlighted = activeWord?.wordId === w.wordId;
+                  const timing = timings.find((t) => t.wordId === w.wordId);
+                  return (
+                    <button
+                      key={w.wordId}
+                      type="button"
+                      onClick={() => timing && seekTo(timing.startMs)}
+                      title={timing ? `${timing.startMs}ms – ${timing.endMs}ms` : 'Not aligned yet'}
+                      className={`rounded-lg px-2 py-0.5 transition-all ${
+                        isHighlighted
+                          ? 'bg-[#D4AF6A]/25 text-[#FFD98E] shadow-[0_0_16px_rgba(212,175,106,0.35)] ring-1 ring-[#D4AF6A]/60'
+                          : 'hover:bg-[#101C2C]/80'
+                      }`}
+                    >
+                      {w.tokenCanonical}
+                    </button>
+                  );
+                })}
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#D4AF6A]/50 text-xs text-[#D4AF6A]">
+                  {ayah.ayahNumber}
+                </span>
+              </div>
 
-            {displayMode === 'both' && ayah.translationText && (
-              <p className="mt-3 text-xs text-[#AAB5C3] sm:text-sm">{ayah.translationText}</p>
-            )}
-          </>
+              {displayMode === 'both' && ayah.translationText && (
+                <p className="mt-3 text-xs text-[#AAB5C3] sm:text-sm">{ayah.translationText}</p>
+              )}
+            </>
+          )
         ) : (
           <p className="text-xs text-[#AAB5C3]">Select an Ayah to inspect canonical Arabic text.</p>
         )}

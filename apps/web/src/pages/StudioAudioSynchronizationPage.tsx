@@ -60,7 +60,7 @@ export function StudioAudioSynchronizationPage({
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [currentTimeMs, setCurrentTimeMs] = useState(0);
-  const [seekRequestMs, setSeekRequestMs] = useState<{ ms: number; seq: number } | null>(null);
+  const [seekRequestMs, setSeekRequestMs] = useState<{ ms: number; seq: number; play?: boolean } | null>(null);
   const seekSeqRef = useRef(0);
 
   // Alignment, Timings, Undo/Redo, Revisions & Verification
@@ -254,10 +254,28 @@ export function StudioAudioSynchronizationPage({
     verificationChecks,
   ]);
 
-  function requestSeek(ms: number) {
+  function requestSeek(ms: number, play = false) {
     seekSeqRef.current += 1;
-    setSeekRequestMs({ ms, seq: seekSeqRef.current });
+    setSeekRequestMs({ ms, seq: seekSeqRef.current, play });
   }
+
+  const handleAudioTimeUpdateMs = useCallback(
+    (ms: number) => {
+      setCurrentTimeMs(ms);
+      const matched = timings.find((t) => ms >= t.startMs && ms <= t.endMs);
+      if (matched) {
+        const idx = ayahs.findIndex(
+          (a) =>
+            a.surahNumber === matched.surahNumber &&
+            a.ayahNumber === matched.ayahNumber,
+        );
+        if (idx >= 0 && idx !== activeAyahIndex) {
+          setActiveAyahIndex(idx);
+        }
+      }
+    },
+    [activeAyahIndex, ayahs, timings],
+  );
 
   function handleSelectAyah(ayah: SyncCanonicalAyah) {
     const idx = ayahs.findIndex(
@@ -522,7 +540,7 @@ export function StudioAudioSynchronizationPage({
                 streamUrl={streamUrl}
                 streamError={streamError}
                 currentTimeMs={currentTimeMs}
-                onTimeUpdateMs={setCurrentTimeMs}
+                onTimeUpdateMs={handleAudioTimeUpdateMs}
                 onPrevAyah={() => activeAyahIndex > 0 && handleSelectAyah(ayahs[activeAyahIndex - 1])}
                 onNextAyah={() =>
                   activeAyahIndex < ayahs.length - 1 && handleSelectAyah(ayahs[activeAyahIndex + 1])
@@ -539,7 +557,7 @@ export function StudioAudioSynchronizationPage({
                 manualEditMode={manualEditMode}
                 activeTimeMs={currentTimeMs}
                 onUpdateTiming={handleUpdateWordTiming}
-                onPlayWord={requestSeek}
+                onPlayWord={(ms) => requestSeek(ms, true)}
               />
             </div>
 

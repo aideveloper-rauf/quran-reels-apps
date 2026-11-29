@@ -27,6 +27,7 @@ import type {
   UserProfile,
 } from '@quran-reels/shared-types';
 import { StudioHeader } from '../components/studio/StudioHeader.tsx';
+import { StudioSelect } from '../components/studio/StudioSelect.tsx';
 import { StudioSidebar } from '../components/studio/StudioSidebar.tsx';
 import { CreationProgressStepper } from '../components/studio-setup/CreationProgressStepper.tsx';
 import {
@@ -314,32 +315,28 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
                     </div>
 
                     <div>
-                      <label htmlFor="project-lang" className="mb-1.5 block text-xs font-medium text-[#F5F1E8]">
+                      <label htmlFor="project-lang" className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[#F5F1E8]">
+                        <Globe className="h-3.5 w-3.5 text-[#D4AF6A]" aria-hidden="true" />
                         Project Language
                       </label>
-                      <div className="relative">
-                        <Globe
-                          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#AAB5C3]"
-                          aria-hidden="true"
-                        />
-                        <select
-                          id="project-lang"
-                          value={settings.projectLanguage}
-                          onChange={(e) =>
-                            setSettings((s) => ({ ...s, projectLanguage: e.target.value }))
-                          }
-                          className="w-full rounded-xl border border-[#D4AF6A]/30 bg-[#07111F] py-2.5 pl-9 pr-3 text-sm text-[#F5F1E8] focus:border-[#D4AF6A] focus:outline-none"
-                        >
-                          <option value="en">English</option>
-                          <option value="ar">العربية (Arabic)</option>
-                          <option value="ta">தமிழ் (Tamil)</option>
-                          <option value="hi">हिन्दी (Hindi)</option>
-                          <option value="ur">اردو (Urdu)</option>
-                          <option value="tr">Türkçe (Turkish)</option>
-                          <option value="id">Bahasa Indonesia</option>
-                          <option value="fr">Français (French)</option>
-                        </select>
-                      </div>
+                      <StudioSelect
+                        id="project-lang"
+                        ariaLabel="Project Language"
+                        value={settings.projectLanguage}
+                        onChange={(val) => setSettings((s) => ({ ...s, projectLanguage: val }))}
+                        options={[
+                          { value: 'en', label: 'English' },
+                          { value: 'ar', label: 'العربية (Arabic)' },
+                          { value: 'ta', label: 'தமிழ் (Tamil)' },
+                          { value: 'hi', label: 'हिन्दी (Hindi)' },
+                          { value: 'ur', label: 'اردو (Urdu)' },
+                          { value: 'tr', label: 'Türkçe (Turkish)' },
+                          { value: 'id', label: 'Bahasa Indonesia' },
+                          { value: 'fr', label: 'Français (French)' },
+                          { value: 'ms', label: 'Bahasa Melayu' },
+                          { value: 'bn', label: 'বাংলা (Bengali)' },
+                        ]}
+                      />
                     </div>
                   </div>
 

@@ -6,6 +6,7 @@ interface RealAudioPlayerProps {
   loading: boolean;
   error: string | null;
   fallbackDurationMs: number;
+  autoPlaySeq?: number;
 }
 
 function formatMs(ms: number): string {
@@ -20,6 +21,7 @@ export function RealAudioPlayer({
   loading,
   error,
   fallbackDurationMs,
+  autoPlaySeq = 0,
 }: RealAudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -77,6 +79,15 @@ export function RealAudioPlayer({
       cancelled = true;
     };
   }, [fallbackDurationMs, streamUrl]);
+
+  useEffect(() => {
+    if (autoPlaySeq > 0 && streamUrl && audioRef.current) {
+      void audioRef.current
+        .play()
+        .then(() => setPlaying(true))
+        .catch(() => undefined);
+    }
+  }, [autoPlaySeq, streamUrl]);
 
   function togglePlay() {
     if (!audioRef.current || !streamUrl) return;

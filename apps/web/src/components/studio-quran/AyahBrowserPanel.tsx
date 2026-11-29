@@ -128,58 +128,75 @@ export function AyahBrowserPanel({
             const key = `${ayah.surahNumber}:${ayah.ayahNumber}`;
             const isSelected = selectedKeys.has(key);
             const isAnchor = selectionMode === 'range' && rangeAnchorAyah === ayah.ayahNumber;
+            const BASMALAH_PREFIX = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ';
+            const hasSeparateBasmalah =
+              ayah.ayahNumber === 1 &&
+              ayah.surahNumber !== 1 &&
+              ayah.surahNumber !== 9 &&
+              ayah.textCanonical.startsWith(BASMALAH_PREFIX);
+            const displayAyahText = hasSeparateBasmalah
+              ? ayah.textCanonical.slice(BASMALAH_PREFIX.length)
+              : ayah.textCanonical;
 
             return (
-              <button
-                key={ayah.id}
-                type="button"
-                onClick={() => onToggleAyah(ayah)}
-                aria-pressed={isSelected}
-                className={`flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A] ${
-                  isSelected
-                    ? 'border-[#0D806A] bg-[#0B2421] shadow-[0_0_16px_rgba(13,128,106,0.2)]'
-                    : isAnchor
-                      ? 'border-[#D4AF6A] bg-[#162235]'
-                      : 'border-[#D4AF6A]/20 bg-[#07111F]/75 hover:border-[#D4AF6A]/55'
-                }`}
-              >
-                {/* Checkbox */}
-                <span
-                  aria-hidden="true"
-                  className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
+              <div key={ayah.id} className="space-y-2.5">
+                {hasSeparateBasmalah && (
+                  <div className="rounded-xl border border-[#D4AF6A]/30 bg-[#07111F]/90 px-4 py-3 text-center">
+                    <p dir="rtl" lang="ar" className="font-quran text-xl text-[#D4AF6A] sm:text-2xl">
+                      {BASMALAH_PREFIX.trim()}
+                    </p>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onToggleAyah(ayah)}
+                  aria-pressed={isSelected}
+                  className={`flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A] ${
                     isSelected
-                      ? 'border-[#0D806A] bg-[#0D806A] text-[#F5F1E8]'
-                      : 'border-[#D4AF6A]/45 bg-[#101C2C]'
+                      ? 'border-[#0D806A] bg-[#0B2421] shadow-[0_0_16px_rgba(13,128,106,0.2)]'
+                      : isAnchor
+                        ? 'border-[#D4AF6A] bg-[#162235]'
+                        : 'border-[#D4AF6A]/20 bg-[#07111F]/75 hover:border-[#D4AF6A]/55'
                   }`}
                 >
-                  {isSelected && <Check className="h-3.5 w-3.5" />}
-                </span>
-
-                {/* Ornate Ayah Number */}
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#D4AF6A]/65 bg-[#101C2C] text-xs font-bold text-[#D4AF6A]">
-                  {ayah.ayahNumber}
-                </span>
-
-                {/* Canonical Arabic + Translation */}
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <p
-                    dir="rtl"
-                    lang="ar"
-                    className="font-quran text-xl leading-[1.95] text-[#F5F1E8] sm:text-2xl"
+                  {/* Checkbox */}
+                  <span
+                    aria-hidden="true"
+                    className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
+                      isSelected
+                        ? 'border-[#0D806A] bg-[#0D806A] text-[#F5F1E8]'
+                        : 'border-[#D4AF6A]/45 bg-[#101C2C]'
+                    }`}
                   >
-                    {ayah.textCanonical}
-                  </p>
-                  {ayah.translationText && (
-                    <p className="text-xs leading-relaxed text-[#AAB5C3]">
-                      {ayah.translationText}
-                    </p>
-                  )}
-                </div>
+                    {isSelected && <Check className="h-3.5 w-3.5" />}
+                  </span>
 
-                <span className="shrink-0 rounded-full border border-[#D4AF6A]/25 bg-[#101C2C] px-2 py-0.5 text-[10px] text-[#AAB5C3]">
-                  {ayah.words.length} words
-                </span>
-              </button>
+                  {/* Ornate Ayah Number */}
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#D4AF6A]/65 bg-[#101C2C] text-xs font-bold text-[#D4AF6A]">
+                    {ayah.ayahNumber}
+                  </span>
+
+                  {/* Canonical Arabic + Translation */}
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <p
+                      dir="rtl"
+                      lang="ar"
+                      className="font-quran text-xl leading-[1.95] text-[#F5F1E8] sm:text-2xl"
+                    >
+                      {displayAyahText}
+                    </p>
+                    {ayah.translationText && (
+                      <p className="text-xs leading-relaxed text-[#AAB5C3]">
+                        {ayah.translationText}
+                      </p>
+                    )}
+                  </div>
+
+                  <span className="shrink-0 rounded-full border border-[#D4AF6A]/25 bg-[#101C2C] px-2 py-0.5 text-[10px] text-[#AAB5C3]">
+                    {ayah.words.length} words
+                  </span>
+                </button>
+              </div>
             );
           })
         )}

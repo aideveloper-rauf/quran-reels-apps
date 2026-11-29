@@ -82,6 +82,7 @@ export function StudioAudioSelectionPage({
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [streamLoading, setStreamLoading] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
+  const [autoPlaySeq, setAutoPlaySeq] = useState(0);
   const [compatibility, setCompatibility] = useState<RecitationCompatibilityResult | null>(null);
   const [validating, setValidating] = useState(false);
 
@@ -160,11 +161,11 @@ export function StudioAudioSelectionPage({
   }, [accessToken, navigate, projectId]);
 
   const fetchRecitations = useCallback(async () => {
-    setLoadingList(true);
+    setLoadingList((prev) => (recitations.length === 0 ? true : prev));
     try {
       const res = await api.getRecitations(
         {
-          mine: activeTab === 'uploads' ? true : undefined,
+          mine: activeTab === 'uploads' || activeTab === 'extract_video' ? true : undefined,
           surahNumber: onlyMatchingSurah && primarySurah ? primarySurah : undefined,
           reading: readingFilter || undefined,
           style: styleFilter || undefined,
@@ -178,7 +179,7 @@ export function StudioAudioSelectionPage({
     } finally {
       setLoadingList(false);
     }
-  }, [accessToken, activeTab, onlyMatchingSurah, primarySurah, readingFilter, searchQuery, styleFilter]);
+  }, [accessToken, activeTab, onlyMatchingSurah, primarySurah, readingFilter, recitations.length, searchQuery, styleFilter]);
 
   useEffect(() => {
     void fetchRecitations();
@@ -363,6 +364,50 @@ export function StudioAudioSelectionPage({
     }
   }
 
+  async function handleExtractFromVideo(file: File, format: 'mp3' | 'wav') {
+    const surahNumber = projectVerses[0]?.surahNumber ?? 1;
+    const ayahNums = projectVerses
+      .filter((v) => v.surahNumber === surahNumber)
+      .map((v) => v.ayahNumber);
+    const ayahStart = ayahNums.length > 0 ? Math.min(...ayahNums) : 1;
+    const ayahEnd = ayahNums.length > 0 ? Math.max(...ayahNums) : 1;
+
+    setUploadState({ uploading: true, progress: 15, fileName: file.name, error: null });
+    try {
+      const intent = await api.requestMediaUploadIntent(accessToken, {
+        fileName: file.name,
+        mimeType: file.type || 'video/mp4',
+        sizeBytes: file.size,
+        assetType: 'video',
+      });
+      await api.uploadFileDirectToR2(intent.presignedPutUrl, file, (pct) => {
+        setUploadState((prev) => ({ ...prev, progress: Math.max(15, Math.min(75, pct)) }));
+      });
+      await api.completeMediaUpload(accessToken, intent.mediaId);
+      setUploadState((prev) => ({ ...prev, progress: 85 }));
+      const extracted = await api.extractAudioFromVideo(accessToken, {
+        mediaId: intent.mediaId,
+        format,
+        surahNumber,
+        ayahStart,
+        ayahEnd,
+        reading: projectReading,
+      });
+      setUploadState({ uploading: false, progress: 100, fileName: null, error: null });
+      setActiveTab('uploads');
+      await fetchRecitations();
+      setSelectedRecitationId(extracted.recitationId);
+      setAutoPlaySeq((s) => s + 1);
+    } catch (err) {
+      setUploadState({
+        uploading: false,
+        progress: 0,
+        fileName: file.name,
+        error: err instanceof ApiError ? err.message : 'Video audio extraction failed.',
+      });
+    }
+  }
+
   async function handleDeleteUpload(recId: string) {
     try {
       await api.deleteRecitation(accessToken, recId);
@@ -516,9 +561,14 @@ export function StudioAudioSelectionPage({
                 selectedRecitationId={selectedRecitationId}
                 favoriteIds={favoriteIds}
                 onSelectRecitation={handleSelectRecitation}
+                onPlayRecitation={(rec) => {
+                  handleSelectRecitation(rec);
+                  setAutoPlaySeq((s) => s + 1);
+                }}
                 onToggleFavorite={handleToggleFavorite}
                 onDeleteUpload={(id) => void handleDeleteUpload(id)}
                 onUploadFile={(f) => void handleUploadFile(f)}
+                onExtractFromVideo={(f, fmt) => void handleExtractFromVideo(f, fmt)}
                 uploadState={uploadState}
                 onRetryUpload={() => {
                   if (lastUploadFileRef.current) {
@@ -536,6 +586,7 @@ export function StudioAudioSelectionPage({
                 streamError={streamError}
                 compatibility={compatibility}
                 validating={validating}
+                autoPlaySeq={autoPlaySeq}
               />
             </div>
           </div>
