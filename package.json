@@ -1,0 +1,20 @@
+{
+  "name": "quran-reels-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Quran Reels Creator — Phase 0 Feasibility & Core Foundation",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=@quran-reels/api run dev",
+    "dev:web": "npm --workspace=@quran-reels/web run dev",
+    "build": "npm --workspace=@quran-reels/shared-types run build && npm --workspace=@quran-reels/api run build && npm --workspace=@quran-reels/web run build",
+    "typecheck": "npm --workspace=@quran-reels/shared-types run typecheck && npm --workspace=@quran-reels/api run typecheck && npm --workspace=@quran-reels/web run typecheck",
+    "test": "npm --workspace=@quran-reels/api run test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
