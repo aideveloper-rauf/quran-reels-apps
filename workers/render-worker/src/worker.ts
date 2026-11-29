@@ -9,7 +9,7 @@ import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 import { generateQuranAssScript } from './ass-generator.js';
 
-dotenv.config({ path: path.resolve(process.cwd(), 'apps/api/.env') });
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 const execFileAsync = promisify(execFile);
 

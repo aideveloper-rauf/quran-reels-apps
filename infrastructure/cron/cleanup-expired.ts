@@ -8,7 +8,7 @@ import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 
-dotenv.config({ path: path.resolve(process.cwd(), 'apps/api/.env') });
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 async function runCleanup() {
   const pool = mysql.createPool({
