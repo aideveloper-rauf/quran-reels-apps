@@ -8,9 +8,8 @@ import { requireAuth } from '../../middleware/auth.js';
 import { createPresignedDownloadUrl } from '../../providers/object-storage/r2.js';
 
 export const renderingRouter = Router();
-renderingRouter.use(requireAuth);
 
-renderingRouter.post('/projects/:projectId/render', async (req, res, next) => {
+renderingRouter.post('/projects/:projectId/render', requireAuth, async (req, res, next) => {
   try {
     const pool = getMysqlPool();
     if (!pool) {
@@ -132,7 +131,7 @@ renderingRouter.post('/projects/:projectId/render', async (req, res, next) => {
   }
 });
 
-renderingRouter.get('/render-jobs/:jobId', async (req, res, next) => {
+renderingRouter.get('/render-jobs/:jobId', requireAuth, async (req, res, next) => {
   try {
     const pool = getMysqlPool();
     if (!pool) {
@@ -174,7 +173,7 @@ renderingRouter.get('/render-jobs/:jobId', async (req, res, next) => {
   }
 });
 
-renderingRouter.get('/exports/:exportId/download', async (req, res, next) => {
+renderingRouter.get('/exports/:exportId/download', requireAuth, async (req, res, next) => {
   try {
     const pool = getMysqlPool();
     if (!pool) {
@@ -238,7 +237,7 @@ renderingRouter.get('/exports/:exportId/download', async (req, res, next) => {
   }
 });
 
-renderingRouter.get('/exports', async (req, res, next) => {
+renderingRouter.get('/exports', requireAuth, async (req, res, next) => {
   try {
     const pool = getMysqlPool();
     if (!pool) {

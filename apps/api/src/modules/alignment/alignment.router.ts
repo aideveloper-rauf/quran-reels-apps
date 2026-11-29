@@ -11,7 +11,6 @@ import { getMysqlPool } from '../../database/mysql.js';
 import { requireAuth } from '../../middleware/auth.js';
 
 export const alignmentRouter = Router();
-alignmentRouter.use(requireAuth);
 
 export function validateTimingSequence(
   timings: Array<{ wordId: number; startMs: number; endMs: number }>,
@@ -58,7 +57,7 @@ export function validateTimingSequence(
   return { valid: true };
 }
 
-alignmentRouter.post('/projects/:projectId/alignment', async (req, res, next) => {
+alignmentRouter.post('/projects/:projectId/alignment', requireAuth, async (req, res, next) => {
   try {
     const pool = getMysqlPool();
     if (!pool) {
@@ -248,7 +247,7 @@ alignmentRouter.post('/projects/:projectId/alignment', async (req, res, next) =>
   }
 });
 
-alignmentRouter.get('/alignment/:jobId', async (req, res, next) => {
+alignmentRouter.get('/alignment/:jobId', requireAuth, async (req, res, next) => {
   try {
     const pool = getMysqlPool();
     if (!pool) {
@@ -314,7 +313,7 @@ alignmentRouter.get('/alignment/:jobId', async (req, res, next) => {
   }
 });
 
-alignmentRouter.post('/alignment/:jobId/corrections', async (req, res, next) => {
+alignmentRouter.post('/alignment/:jobId/corrections', requireAuth, async (req, res, next) => {
   try {
     const pool = getMysqlPool();
     if (!pool) {

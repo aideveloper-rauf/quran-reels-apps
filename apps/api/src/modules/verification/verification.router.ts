@@ -7,9 +7,8 @@ import { requireAuth } from '../../middleware/auth.js';
 import { validateTimingSequence } from '../alignment/alignment.router.js';
 
 export const verificationRouter = Router();
-verificationRouter.use(requireAuth);
 
-verificationRouter.post('/projects/:projectId/verify', async (req, res, next) => {
+verificationRouter.post('/projects/:projectId/verify', requireAuth, async (req, res, next) => {
   try {
     const pool = getMysqlPool();
     if (!pool) {
@@ -19,7 +18,7 @@ verificationRouter.post('/projects/:projectId/verify', async (req, res, next) =>
       return;
     }
 
-    const projectId = req.params.projectId;
+    const projectId = String(req.params.projectId);
     const userId = req.authUser!.userId;
 
     const [projRows] = await pool.query<mysql.RowDataPacket[]>(
@@ -221,7 +220,7 @@ verificationRouter.post('/projects/:projectId/verify', async (req, res, next) =>
   }
 });
 
-verificationRouter.get('/projects/:projectId/verification', async (req, res, next) => {
+verificationRouter.get('/projects/:projectId/verification', requireAuth, async (req, res, next) => {
   try {
     const pool = getMysqlPool();
     if (!pool) {
