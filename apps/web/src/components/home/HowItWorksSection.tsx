@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { BookOpen, ChevronsRight, Layers, Mic, Play, Sparkles } from 'lucide-react';
 
 const STEPS = [
@@ -35,34 +36,38 @@ const STEPS = [
 
 export function HowItWorksSection() {
   return (
-    <section id="how-it-works" className="border-b border-[#D4AF6A]/15 bg-[#0A1626] py-14 md:py-16">
+    <section id="how-it-works" className="border-b border-[#D4AF6A]/15 bg-[#081322] py-14 md:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <div className="flex items-center justify-center gap-4">
-            <span className="gold-divider hidden w-20 sm:block" aria-hidden="true" />
+            <span className="hidden items-center sm:flex" aria-hidden="true">
+              <span className="h-px w-20 bg-gradient-to-r from-transparent to-[#D4AF6A]/70" />
+              <span className="h-1.5 w-1.5 rotate-45 bg-[#D4AF6A]" />
+            </span>
             <h2 className="font-display text-2xl font-bold text-[#F5F1E8] sm:text-3xl">
               How It Works
             </h2>
-            <span className="gold-divider hidden w-20 sm:block" aria-hidden="true" />
+            <span className="hidden items-center sm:flex" aria-hidden="true">
+              <span className="h-1.5 w-1.5 rotate-45 bg-[#D4AF6A]" />
+              <span className="h-px w-20 bg-gradient-to-l from-transparent to-[#D4AF6A]/70" />
+            </span>
           </div>
-          <p className="mt-2.5 text-sm text-[#AAB5C3]">
+          <p className="mt-2 text-sm text-[#AAB5C3]">
             Create a professional Quran video in just a few simple steps.
           </p>
         </div>
 
-        <div className="mt-12 grid gap-5 md:grid-cols-5">
+        <div className="mt-12 flex flex-col items-stretch gap-5 md:flex-row md:items-center md:gap-2">
           {STEPS.map((step, idx) => {
             const Icon = step.icon;
             return (
-              <div key={step.num} className="relative flex items-stretch">
-                <div className="flex w-full flex-col items-center rounded-xl border border-[#D4AF6A]/25 bg-[#101C2C] p-5 pt-7 text-center">
-                  <span className="absolute -top-3.5 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full border border-[#D4AF6A] bg-[#0D806A] text-xs font-bold text-[#F5F1E8]">
+              <Fragment key={step.num}>
+                <div className="relative flex flex-1 flex-col items-center rounded-2xl border border-[#D4AF6A]/30 bg-gradient-to-b from-[#101E30] to-[#0B1523] px-4 pb-5 pt-7 text-center shadow-lg transition hover:border-[#D4AF6A]/65">
+                  <span className="absolute -top-3.5 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-[#0D806A] text-xs font-bold text-[#F5F1E8] ring-2 ring-[#081322]">
                     {step.num}
                   </span>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#D4AF6A]/30 bg-[#07111F] text-[#D4AF6A]">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <h3 className="mt-3.5 text-sm font-semibold text-[#F5F1E8]">{step.title}</h3>
+                  <Icon className="h-7 w-7 text-[#D4AF6A]" aria-hidden="true" />
+                  <h3 className="mt-3 text-sm font-semibold text-[#F5F1E8]">{step.title}</h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-[#AAB5C3]">
                     {step.description}
                   </p>
@@ -70,10 +75,10 @@ export function HowItWorksSection() {
                 {idx < STEPS.length - 1 && (
                   <ChevronsRight
                     aria-hidden="true"
-                    className="mx-1 hidden h-5 w-5 shrink-0 self-center text-[#D4AF6A]/60 md:block"
+                    className="hidden h-5 w-5 shrink-0 text-[#D4AF6A]/65 md:block"
                   />
                 )}
-              </div>
+              </Fragment>
             );
           })}
         </div>

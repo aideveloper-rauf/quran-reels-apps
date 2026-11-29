@@ -229,20 +229,31 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
         </div>
       </div>
 
-      {/* Curved Gold Arch Divider with Corner Lattice Accent */}
+      {/* Curved Gold Arch Divider with Corner Geometric Lattice Spandrels */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-0.5 left-0 right-0 z-20 h-14 overflow-hidden"
+        className="pointer-events-none absolute -bottom-0.5 left-0 right-0 z-20 h-16 overflow-hidden"
       >
-        <svg viewBox="0 0 1440 70" preserveAspectRatio="none" className="h-full w-full">
+        <svg viewBox="0 0 1440 80" preserveAspectRatio="none" className="h-full w-full">
+          <defs>
+            <pattern id="gold-lattice" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path
+                d="M12 0 L24 12 L12 24 L0 12 Z M12 4 L20 12 L12 20 L4 12 Z"
+                fill="none"
+                stroke="rgba(212,175,106,0.38)"
+                strokeWidth="0.9"
+              />
+            </pattern>
+          </defs>
+          {/* Left & Right Lattice Spandrels */}
+          <path d="M0,0 L260,0 Q120,25 0,80 Z" fill="url(#gold-lattice)" />
+          <path d="M1440,0 L1180,0 Q1320,25 1440,80 Z" fill="url(#gold-lattice)" />
+          {/* Curved Section Fill & Gold Arch Stroke */}
+          <path d="M0,80 Q720,-12 1440,80 L1440,80 L0,80 Z" fill="#07111F" />
           <path
-            d="M0,70 Q720,-10 1440,70 L1440,70 L0,70 Z"
-            fill="#07111F"
-          />
-          <path
-            d="M0,70 Q720,-10 1440,70"
+            d="M0,80 Q720,-12 1440,80"
             fill="none"
-            stroke="rgba(212,175,106,0.65)"
+            stroke="rgba(212,175,106,0.75)"
             strokeWidth="2"
           />
         </svg>
