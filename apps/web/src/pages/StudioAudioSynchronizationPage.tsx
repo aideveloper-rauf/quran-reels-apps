@@ -402,7 +402,7 @@ export function StudioAudioSynchronizationPage({
         setPageError('Mandatory synchronization verification checks failed. Review items on the right.');
         return;
       }
-      navigate(`/app/studio?section=templates&projectId=${encodeURIComponent(projectId)}`);
+      navigate(`/app/studio/design?projectId=${encodeURIComponent(projectId)}`);
     } catch (err) {
       setPageError(err instanceof ApiError ? err.message : 'Verification gate failed.');
     }

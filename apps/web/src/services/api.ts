@@ -257,6 +257,7 @@ export const api = {
       translationId?: string | null;
       recitationId?: string | null;
       templateId?: string | null;
+      backgroundMediaId?: string | null;
       targetDurationSec?: number;
       settings?: Partial<ProjectSetupSettings>;
       verses?: Array<{ surahNumber: number; ayahNumber: number }>;
@@ -356,6 +357,26 @@ export const api = {
   verifyProject: (accessToken: string, projectId: string) =>
     request<{ report: VerificationReport }>(`/projects/${projectId}/verify`, {
       method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  validateProjectDesign: (
+    accessToken: string,
+    projectId: string,
+    payload: { templateId?: string; backgroundMediaId?: string | null; aspectRatio?: string },
+  ) =>
+    request<{
+      valid: boolean;
+      checks: Array<{ code: string; label: string; passed: boolean; detail: string }>;
+      summaryMessage: string;
+    }>(`/projects/${projectId}/validate-design`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload),
+    }),
+
+  getMediaStreamUrl: (accessToken: string, mediaId: string) =>
+    request<{ streamUrl: string; expiresAt: string }>(`/media/${mediaId}/stream-url`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     }),
 

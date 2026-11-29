@@ -8,6 +8,7 @@ import { isObjectStorageConfigured } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
 import { requireAuth } from '../../middleware/auth.js';
 import {
+  createPresignedDownloadUrl,
   createPresignedUploadUrl,
   deleteStoredObject,
   generateSafeObjectKey,
@@ -262,6 +263,42 @@ mediaRouter.delete('/:mediaId', async (req, res, next) => {
     await pool.query(`UPDATE media_assets SET status = 'deleted' WHERE id = ?`, [req.params.mediaId]);
 
     res.json({ deleted: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+mediaRouter.get('/:mediaId/stream-url', async (req, res, next) => {
+  try {
+    if (!isObjectStorageConfigured()) {
+      res.status(503).json({
+        error: { code: 'STORAGE_UNCONFIGURED', message: 'Object storage is not configured.' },
+      });
+      return;
+    }
+
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT id, object_key, status FROM media_assets WHERE id = ? AND user_id = ? AND status != 'deleted'`,
+      [req.params.mediaId, req.authUser!.userId],
+    );
+    if (rows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Media asset not found.' } });
+      return;
+    }
+
+    const signed = await createPresignedDownloadUrl({
+      objectKey: String(rows[0].object_key),
+      expiresInSeconds: 900,
+    });
+    res.json({ streamUrl: signed.url, expiresAt: signed.expiresAt });
   } catch (err) {
     next(err);
   }

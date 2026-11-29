@@ -162,6 +162,31 @@ export interface Recitation {
   hasAudioStream: boolean;
 }
 
+export const DesignLayerSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  visible: z.boolean(),
+});
+
+export const ProjectDesignConfigSchema = z.object({
+  themeColor: z.enum(['gold', 'emerald', 'teal', 'sapphire', 'ruby', 'amethyst']).default('gold'),
+  quranTextStyle: z
+    .enum(['uthmani-standard', 'uthmani-bold', 'classic-naskh'])
+    .default('uthmani-standard'),
+  translationStyle: z
+    .enum(['clean-modern', 'italic-serif', 'minimal-subtle'])
+    .default('clean-modern'),
+  highlightEffect: z.enum(['glow', 'fill', 'underline', 'box', 'fade']).default('glow'),
+  animation: z.enum(['smooth-fade', 'gentle-slide', 'subtle-scale', 'none']).default('smooth-fade'),
+  backgroundAudioEnabled: z.boolean().default(false),
+  autoWordHighlight: z.boolean().default(true),
+  showAyahNumber: z.boolean().default(true),
+  useArabicCalligraphy: z.boolean().default(false),
+  cinematicEffects: z.boolean().default(true),
+  layers: z.array(DesignLayerSchema).optional(),
+});
+export type ProjectDesignConfig = z.infer<typeof ProjectDesignConfigSchema>;
+
 export const ProjectSetupSettingsSchema = z.object({
   description: z.string().max(300).default(''),
   creationMethod: z.enum(['scratch', 'template', 'recitation', 'quran']).default('scratch'),
@@ -177,6 +202,7 @@ export const ProjectSetupSettingsSchema = z.object({
   showTranslation: z.boolean().default(true),
   highlightStyle: z.enum(['gold-glow', 'emerald-fill', 'subtle-underline']).default('gold-glow'),
   autosaveEnabled: z.boolean().default(true),
+  design: ProjectDesignConfigSchema.optional(),
 });
 export type ProjectSetupSettings = z.infer<typeof ProjectSetupSettingsSchema>;
 

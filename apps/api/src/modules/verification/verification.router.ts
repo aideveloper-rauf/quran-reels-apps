@@ -567,3 +567,136 @@ verificationRouter.post('/projects/:projectId/validate-recitation', requireAuth,
     next(err);
   }
 });
+
+verificationRouter.post('/projects/:projectId/validate-design', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const projectId = String(req.params.projectId);
+    const userId = req.authUser!.userId;
+
+    const [projRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT p.id, p.template_id, p.background_media_id, p.settings_json
+       FROM projects p
+       WHERE p.id = ? AND p.user_id = ?`,
+      [projectId, userId],
+    );
+    if (projRows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Project not found.' } });
+      return;
+    }
+
+    const proj = projRows[0];
+    const settings = proj.settings_json
+      ? typeof proj.settings_json === 'string'
+        ? JSON.parse(proj.settings_json)
+        : proj.settings_json
+      : {};
+    const templateId =
+      typeof req.body?.templateId === 'string'
+        ? req.body.templateId
+        : proj.template_id
+          ? String(proj.template_id)
+          : '';
+    const backgroundMediaId =
+      typeof req.body?.backgroundMediaId === 'string'
+        ? req.body.backgroundMediaId
+        : proj.background_media_id
+          ? String(proj.background_media_id)
+          : null;
+    const aspectRatio =
+      typeof req.body?.aspectRatio === 'string'
+        ? req.body.aspectRatio
+        : String(settings.aspectRatio ?? '9:16');
+
+    const checks: VerificationCheckResult[] = [];
+
+    // 1. Active Template Check
+    let templateOk = false;
+    let templateDetail = 'No template selected.';
+    if (templateId) {
+      const [tplRows] = await pool.query<mysql.RowDataPacket[]>(
+        'SELECT id, name FROM templates WHERE id = ? AND is_active = TRUE',
+        [templateId],
+      );
+      if (tplRows.length > 0) {
+        templateOk = true;
+        templateDetail = `Template "${tplRows[0].name}" is active and compatible.`;
+      } else {
+        templateDetail = `Template "${templateId}" was not found or is inactive.`;
+      }
+    }
+    checks.push({
+      code: 'TEMPLATE_ACTIVE',
+      label: 'Active Video Template',
+      passed: templateOk,
+      detail: templateDetail,
+    });
+
+    // 2. Renderer Aspect Ratio Check
+    const supportedRatios = ['9:16', '1:1', '16:9'];
+    const ratioOk = supportedRatios.includes(aspectRatio);
+    checks.push({
+      code: 'ASPECT_RATIO_SUPPORTED',
+      label: 'Renderer Aspect Ratio',
+      passed: ratioOk,
+      detail: ratioOk
+        ? `Format ${aspectRatio} supported by FFmpeg renderer.`
+        : `Unsupported aspect ratio: ${aspectRatio}.`,
+    });
+
+    // 3. Background Asset Ownership (if custom background selected)
+    let bgOk = true;
+    let bgDetail = 'Using template background.';
+    if (backgroundMediaId) {
+      const [mediaRows] = await pool.query<mysql.RowDataPacket[]>(
+        `SELECT id, status FROM media_assets WHERE id = ? AND user_id = ? AND status != 'deleted'`,
+        [backgroundMediaId, userId],
+      );
+      if (mediaRows.length === 0 || mediaRows[0].status !== 'ready') {
+        bgOk = false;
+        bgDetail = 'Custom background asset is missing or not ready.';
+      } else {
+        bgDetail = 'Custom background asset verified.';
+      }
+    }
+    checks.push({
+      code: 'BACKGROUND_ASSET_READY',
+      label: 'Background Asset Integrity',
+      passed: bgOk,
+      detail: bgDetail,
+    });
+
+    // 4. Approved STU-005 Synchronization Check
+    const [alignRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT status FROM alignment_jobs WHERE project_id = ? ORDER BY created_at DESC LIMIT 1`,
+      [projectId],
+    );
+    const syncOk = alignRows.length > 0 && alignRows[0].status === 'approved';
+    checks.push({
+      code: 'SYNC_APPROVED',
+      label: 'Verified Synchronization (STU-005)',
+      passed: syncOk,
+      detail: syncOk
+        ? 'Approved word timings ready for design preview and editor.'
+        : 'Synchronization must be approved in STU-005 before continuing.',
+    });
+
+    const valid = checks.every((c) => c.passed);
+    res.json({
+      valid,
+      checks,
+      summaryMessage: valid
+        ? 'Design configuration verified. Ready for Video Editor (STU-007).'
+        : 'Resolve design or synchronization checks before continuing.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
