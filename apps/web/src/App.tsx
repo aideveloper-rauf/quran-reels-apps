@@ -8,9 +8,10 @@ import type {
 import { AlignmentStudio } from './components/AlignmentStudio.tsx';
 import { AuthPanel } from './components/AuthPanel.tsx';
 import { QuranLibrary } from './components/QuranLibrary.tsx';
+import { RenderStudio } from './components/RenderStudio.tsx';
 import { api } from './services/api.ts';
 
-type NavTab = 'status' | 'quran' | 'alignment' | 'account';
+type NavTab = 'status' | 'quran' | 'alignment' | 'render' | 'account';
 
 const STATUS_BADGE: Record<ServiceCheckStatus, string> = {
   ok: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
@@ -116,6 +117,7 @@ export default function App() {
               ['status', 'System Status'],
               ['quran', 'Quran Library'],
               ['alignment', 'Alignment Studio'],
+              ['render', 'Verify & Render'],
               ['account', user ? 'Account' : 'Sign In / Register'],
             ] as const
           ).map(([key, label]) => (
@@ -221,6 +223,8 @@ export default function App() {
         {tab === 'quran' && <QuranLibrary />}
 
         {tab === 'alignment' && <AlignmentStudio accessToken={accessToken} />}
+
+        {tab === 'render' && <RenderStudio accessToken={accessToken} />}
 
         {tab === 'account' && (
           <AuthPanel

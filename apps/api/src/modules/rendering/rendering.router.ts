@@ -1,0 +1,221 @@
+import crypto from 'node:crypto';
+import { Router } from 'express';
+import type mysql from 'mysql2/promise';
+import type { RenderJobStatusResponse } from '@quran-reels/shared-types';
+import { isObjectStorageConfigured } from '../../config/env.js';
+import { getMysqlPool } from '../../database/mysql.js';
+import { requireAuth } from '../../middleware/auth.js';
+import { createPresignedDownloadUrl } from '../../providers/object-storage/r2.js';
+
+export const renderingRouter = Router();
+renderingRouter.use(requireAuth);
+
+renderingRouter.post('/projects/:projectId/render', async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const userId = req.authUser!.userId;
+    const projectId = req.params.projectId;
+    const idempotencyKey =
+      typeof req.headers['idempotency-key'] === 'string'
+        ? req.headers['idempotency-key'].trim()
+        : null;
+
+    if (idempotencyKey) {
+      const [existing] = await pool.query<mysql.RowDataPacket[]>(
+        `SELECT rj.id, rj.project_id, rj.status, rj.progress_pct
+         FROM render_jobs rj
+         INNER JOIN projects p ON p.id = rj.project_id AND p.user_id = ?
+         WHERE rj.idempotency_key = ?`,
+        [userId, idempotencyKey],
+      );
+      if (existing.length > 0) {
+        res.status(200).json({
+          jobId: String(existing[0].id),
+          projectId: String(existing[0].project_id),
+          status: String(existing[0].status),
+          progressPct: Number(existing[0].progress_pct),
+          idempotentReplay: true,
+        });
+        return;
+      }
+    }
+
+    const [projRows] = await pool.query<mysql.RowDataPacket[]>(
+      'SELECT id, template_id FROM projects WHERE id = ? AND user_id = ?',
+      [projectId, userId],
+    );
+    if (projRows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Project not found.' } });
+      return;
+    }
+
+    // Export Gate: Require a passing verification report
+    const [verifyRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT id, passed, summary_message FROM verification_reports
+       WHERE project_id = ? ORDER BY created_at DESC LIMIT 1`,
+      [projectId],
+    );
+    if (verifyRows.length === 0 || !verifyRows[0].passed) {
+      res.status(409).json({
+        error: {
+          code: 'VERIFICATION_GATE_BLOCKED',
+          message:
+            verifyRows[0]?.summary_message ??
+            'Project must pass deterministic verification before rendering.',
+        },
+      });
+      return;
+    }
+
+    const templateId =
+      typeof req.body?.templateId === 'string'
+        ? req.body.templateId
+        : projRows[0].template_id
+          ? String(projRows[0].template_id)
+          : 'dark-luxury-v1';
+
+    const jobId = crypto.randomUUID();
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.query(
+        'UPDATE projects SET template_id = ?, status = ? WHERE id = ?',
+        [templateId, 'rendering', projectId],
+      );
+      await conn.query(
+        `INSERT INTO render_jobs (id, project_id, idempotency_key, status, progress_pct)
+         VALUES (?, ?, ?, 'queued', 0)`,
+        [jobId, projectId, idempotencyKey],
+      );
+      await conn.commit();
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+
+    res.status(202).json({
+      jobId,
+      projectId,
+      templateId,
+      status: 'queued',
+      progressPct: 0,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+renderingRouter.get('/render-jobs/:jobId', async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT rj.id, rj.project_id, rj.status, rj.progress_pct, rj.error_message, rj.updated_at,
+              e.id AS export_id, e.expires_at AS export_expires_at
+       FROM render_jobs rj
+       INNER JOIN projects p ON p.id = rj.project_id AND p.user_id = ?
+       LEFT JOIN exports e ON e.render_job_id = rj.id
+       WHERE rj.id = ?`,
+      [req.authUser!.userId, req.params.jobId],
+    );
+    if (rows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Render job not found.' } });
+      return;
+    }
+
+    const r = rows[0];
+    const payload: RenderJobStatusResponse = {
+      id: String(r.id),
+      projectId: String(r.project_id),
+      status: r.status as RenderJobStatusResponse['status'],
+      progressPct: Number(r.progress_pct),
+      errorMessage: r.error_message ? String(r.error_message) : null,
+      exportId: r.export_id ? String(r.export_id) : null,
+      exportExpiresAt: r.export_expires_at ? new Date(r.export_expires_at).toISOString() : null,
+      updatedAt: new Date(r.updated_at).toISOString(),
+    };
+
+    res.json({ renderJob: payload });
+  } catch (err) {
+    next(err);
+  }
+});
+
+renderingRouter.get('/exports/:exportId/download', async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    if (!isObjectStorageConfigured()) {
+      res.status(503).json({
+        error: { code: 'STORAGE_UNCONFIGURED', message: 'Object storage is not configured.' },
+      });
+      return;
+    }
+
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT e.id, e.object_key, e.expires_at, vr.passed AS verification_passed
+       FROM exports e
+       INNER JOIN projects p ON p.id = e.project_id AND p.user_id = ?
+       INNER JOIN verification_reports vr ON vr.id = e.verification_report_id
+       WHERE e.id = ?`,
+      [req.authUser!.userId, req.params.exportId],
+    );
+    if (rows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Export not found.' } });
+      return;
+    }
+
+    const exp = rows[0];
+    if (!exp.verification_passed) {
+      res.status(403).json({
+        error: {
+          code: 'VERIFICATION_GATE_BLOCKED',
+          message: 'Export is blocked because verification did not pass.',
+        },
+      });
+      return;
+    }
+
+    if (new Date(exp.expires_at) <= new Date()) {
+      res.status(410).json({
+        error: { code: 'EXPORT_EXPIRED', message: 'This temporary export has expired.' },
+      });
+      return;
+    }
+
+    const { url, expiresAt } = await createPresignedDownloadUrl({
+      objectKey: String(exp.object_key),
+      expiresInSeconds: 300,
+    });
+
+    res.json({
+      exportId: String(exp.id),
+      downloadUrl: url,
+      urlExpiresAt: expiresAt,
+      fileExpiresAt: new Date(exp.expires_at).toISOString(),
+    });
+  } catch (err) {
+    next(err);
+  }
+});

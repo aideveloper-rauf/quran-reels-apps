@@ -1,0 +1,266 @@
+import crypto from 'node:crypto';
+import { Router } from 'express';
+import type mysql from 'mysql2/promise';
+import type { VerificationCheckResult, VerificationReport } from '@quran-reels/shared-types';
+import { getMysqlPool } from '../../database/mysql.js';
+import { requireAuth } from '../../middleware/auth.js';
+import { validateTimingSequence } from '../alignment/alignment.router.js';
+
+export const verificationRouter = Router();
+verificationRouter.use(requireAuth);
+
+verificationRouter.post('/projects/:projectId/verify', async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const projectId = req.params.projectId;
+    const userId = req.authUser!.userId;
+
+    const [projRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT p.id, p.edition_id, p.translation_id, p.recitation_id, p.target_duration_sec,
+              qe.is_approved AS edition_approved, qe.is_active AS edition_active, qe.reading AS edition_reading
+       FROM projects p
+       INNER JOIN quran_editions qe ON qe.id = p.edition_id
+       WHERE p.id = ? AND p.user_id = ?`,
+      [projectId, userId],
+    );
+    if (projRows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Project not found.' } });
+      return;
+    }
+
+    const proj = projRows[0];
+    const checks: VerificationCheckResult[] = [];
+
+    // 1. Quran edition approved and active
+    const editionOk = Boolean(proj.edition_approved) && Boolean(proj.edition_active);
+    checks.push({
+      code: 'EDITION_APPROVED',
+      label: 'Approved & Active Quran Edition',
+      passed: editionOk,
+      detail: editionOk
+        ? `Edition ${proj.edition_id} is approved and active.`
+        : `Edition ${proj.edition_id} is not approved or active.`,
+    });
+
+    // 2. Selected Surah/Ayahs exist in canonical quran_ayahs & sequence is valid
+    const [verseRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT pv.sequence_order, pv.surah_number, pv.ayah_number, qa.id AS canonical_ayah_id
+       FROM project_verses pv
+       LEFT JOIN quran_ayahs qa
+         ON qa.edition_id = ? AND qa.surah_number = pv.surah_number AND qa.ayah_number = pv.ayah_number
+       WHERE pv.project_id = ?
+       ORDER BY pv.sequence_order ASC`,
+      [proj.edition_id, projectId],
+    );
+
+    const missingVerses = verseRows.filter((v) => v.canonical_ayah_id === null);
+    const versesExist = verseRows.length > 0 && missingVerses.length === 0;
+    checks.push({
+      code: 'CANONICAL_VERSES_EXIST',
+      label: 'Canonical Surah/Ayah Integrity',
+      passed: versesExist,
+      detail: versesExist
+        ? `All ${verseRows.length} selected Ayahs verified against canonical records.`
+        : `Missing or empty canonical Ayahs (${missingVerses.length} missing).`,
+    });
+
+    // 3. Canonical word tokens check
+    const [wordRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT qw.id AS word_id
+       FROM project_verses pv
+       INNER JOIN quran_ayahs qa
+         ON qa.edition_id = ? AND qa.surah_number = pv.surah_number AND qa.ayah_number = pv.ayah_number
+       INNER JOIN quran_words qw ON qw.ayah_id = qa.id
+       WHERE pv.project_id = ?
+       ORDER BY pv.sequence_order ASC, qw.word_position ASC`,
+      [proj.edition_id, projectId],
+    );
+    const canonicalWordIds = wordRows.map((w) => Number(w.word_id));
+    checks.push({
+      code: 'CANONICAL_TOKENS_PRESENT',
+      label: 'Canonical Word Tokens Present',
+      passed: canonicalWordIds.length > 0,
+      detail:
+        canonicalWordIds.length > 0
+          ? `${canonicalWordIds.length} canonical Arabic word tokens loaded.`
+          : 'No canonical word tokens found.',
+    });
+
+    // 4. Recitation & Reading compatibility
+    let recitationReadingOk = false;
+    let recitationDurationMs = 0;
+    if (proj.recitation_id) {
+      const [recRows] = await pool.query<mysql.RowDataPacket[]>(
+        'SELECT reading, duration_ms FROM recitations WHERE id = ?',
+        [proj.recitation_id],
+      );
+      if (recRows.length > 0) {
+        recitationDurationMs = Number(recRows[0].duration_ms);
+        recitationReadingOk = String(recRows[0].reading) === String(proj.edition_reading);
+      }
+    }
+    checks.push({
+      code: 'RECITATION_COMPATIBLE',
+      label: 'Recitation & Qira\'at Compatibility',
+      passed: recitationReadingOk,
+      detail: recitationReadingOk
+        ? `Recitation reading (${proj.edition_reading}) matches canonical edition.`
+        : 'Missing recitation or reading mismatch with canonical edition.',
+    });
+
+    // 5. Approved alignment & monotonic word timings
+    const [alignRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT id, status FROM alignment_jobs
+       WHERE project_id = ? ORDER BY created_at DESC LIMIT 1`,
+      [projectId],
+    );
+    let alignmentOk = false;
+    let alignmentDetail = 'No alignment job found.';
+    if (alignRows.length > 0) {
+      const latest = alignRows[0];
+      if (latest.status !== 'approved') {
+        alignmentDetail = `Latest alignment job status is "${latest.status}"; must be "approved".`;
+      } else {
+        const [timingRows] = await pool.query<mysql.RowDataPacket[]>(
+          'SELECT word_id, start_ms, end_ms FROM word_timings WHERE alignment_job_id = ? ORDER BY id ASC',
+          [latest.id],
+        );
+        const validation = validateTimingSequence(
+          timingRows.map((t) => ({
+            wordId: Number(t.word_id),
+            startMs: Number(t.start_ms),
+            endMs: Number(t.end_ms),
+          })),
+          canonicalWordIds,
+          recitationDurationMs,
+        );
+        alignmentOk = validation.valid;
+        alignmentDetail = validation.valid
+          ? 'Approved word timings match canonical tokens in exact order.'
+          : validation.reason ?? 'Timing validation failed.';
+      }
+    }
+    checks.push({
+      code: 'ALIGNMENT_APPROVED_AND_VALID',
+      label: 'Word-Level Alignment Approved',
+      passed: alignmentOk,
+      detail: alignmentDetail,
+    });
+
+    // 6. Translation attribution check (if selected)
+    let translationOk = true;
+    let translationDetail = 'No translation selected (Arabic-only mode).';
+    if (proj.translation_id) {
+      const [transRows] = await pool.query<mysql.RowDataPacket[]>(
+        'SELECT name, translator_name, is_approved FROM translations WHERE id = ?',
+        [proj.translation_id],
+      );
+      if (transRows.length === 0 || !transRows[0].is_approved || !transRows[0].translator_name) {
+        translationOk = false;
+        translationDetail = 'Selected translation lacks approval or translator attribution.';
+      } else {
+        translationDetail = `Attributed translation: ${transRows[0].name} (${transRows[0].translator_name}).`;
+      }
+    }
+    checks.push({
+      code: 'TRANSLATION_ATTRIBUTED',
+      label: 'Translation Attribution Check',
+      passed: translationOk,
+      detail: translationDetail,
+    });
+
+    // 7. Duration bounds (30-180s)
+    const dur = Number(proj.target_duration_sec);
+    const durOk = dur >= 30 && dur <= 180;
+    checks.push({
+      code: 'DURATION_BOUNDS',
+      label: 'Target Duration (30–180s)',
+      passed: durOk,
+      detail: durOk
+        ? `Target duration ${dur}s is within 30–180s policy.`
+        : `Target duration ${dur}s is outside 30–180s limits.`,
+    });
+
+    const passed = checks.every((c) => c.passed);
+    const failedLabels = checks.filter((c) => !c.passed).map((c) => c.label);
+    const summaryMessage = passed
+      ? 'All deterministic Quran integrity and timing checks passed. Ready to render.'
+      : `Verification failed: ${failedLabels.join(', ')}.`;
+
+    const reportId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO verification_reports (id, project_id, passed, checks_json, summary_message)
+       VALUES (?, ?, ?, ?, ?)`,
+      [reportId, projectId, passed, JSON.stringify(checks), summaryMessage],
+    );
+
+    await pool.query(
+      `UPDATE projects SET status = ? WHERE id = ?`,
+      [passed ? 'ready_to_render' : 'verification_pending', projectId],
+    );
+
+    const report: VerificationReport = {
+      id: reportId,
+      projectId,
+      passed,
+      summaryMessage,
+      checks,
+      createdAt: new Date().toISOString(),
+    };
+
+    res.status(201).json({ report });
+  } catch (err) {
+    next(err);
+  }
+});
+
+verificationRouter.get('/projects/:projectId/verification', async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT vr.id, vr.project_id, vr.passed, vr.checks_json, vr.summary_message, vr.created_at
+       FROM verification_reports vr
+       INNER JOIN projects p ON p.id = vr.project_id AND p.user_id = ?
+       WHERE vr.project_id = ?
+       ORDER BY vr.created_at DESC LIMIT 1`,
+      [req.authUser!.userId, req.params.projectId],
+    );
+    if (rows.length === 0) {
+      res.status(404).json({
+        error: { code: 'NOT_FOUND', message: 'No verification report found for this project.' },
+      });
+      return;
+    }
+
+    const r = rows[0];
+    res.json({
+      report: {
+        id: String(r.id),
+        projectId: String(r.project_id),
+        passed: Boolean(r.passed),
+        summaryMessage: String(r.summary_message),
+        checks:
+          typeof r.checks_json === 'string'
+            ? (JSON.parse(r.checks_json) as VerificationCheckResult[])
+            : (r.checks_json as VerificationCheckResult[]),
+        createdAt: new Date(r.created_at).toISOString(),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});

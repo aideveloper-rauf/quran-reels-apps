@@ -1,5 +1,11 @@
 import crypto from 'node:crypto';
-import { HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { env, isObjectStorageConfigured } from '../../config/env.js';
 
@@ -47,6 +53,32 @@ export async function createPresignedUploadUrl(params: {
   const url = await getSignedUrl(client, command, { expiresIn });
   const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
   return { url, expiresAt };
+}
+
+export async function createPresignedDownloadUrl(params: {
+  objectKey: string;
+  expiresInSeconds?: number;
+}): Promise<{ url: string; expiresAt: string }> {
+  const client = getS3Client();
+  const expiresIn = params.expiresInSeconds ?? 300;
+  const command = new GetObjectCommand({
+    Bucket: env.R2_BUCKET_NAME,
+    Key: params.objectKey,
+  });
+
+  const url = await getSignedUrl(client, command, { expiresIn });
+  const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
+  return { url, expiresAt };
+}
+
+export async function deleteStoredObject(objectKey: string): Promise<void> {
+  const client = getS3Client();
+  await client.send(
+    new DeleteObjectCommand({
+      Bucket: env.R2_BUCKET_NAME,
+      Key: objectKey,
+    }),
+  );
 }
 
 export async function verifyUploadedObject(objectKey: string): Promise<{

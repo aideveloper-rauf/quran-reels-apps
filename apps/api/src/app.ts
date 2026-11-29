@@ -11,7 +11,10 @@ import { mediaRouter } from './modules/media/media.router.js';
 import { projectsRouter } from './modules/projects/projects.router.js';
 import { quranRouter } from './modules/quran/quran.router.js';
 import { recitersRouter } from './modules/reciters/reciters.router.js';
+import { renderingRouter } from './modules/rendering/rendering.router.js';
+import { templatesRouter } from './modules/templates/templates.router.js';
 import { usersRouter } from './modules/users/users.router.js';
+import { verificationRouter } from './modules/verification/verification.router.js';
 
 export function createApp() {
   const app = express();
@@ -37,8 +40,11 @@ export function createApp() {
   app.use('/api/v1', usersRouter);
   app.use('/api/v1/quran', quranRouter);
   app.use('/api/v1', recitersRouter);
+  app.use('/api/v1/templates', templatesRouter);
   app.use('/api/v1/projects', projectsRouter);
   app.use('/api/v1', alignmentRouter);
+  app.use('/api/v1', verificationRouter);
+  app.use('/api/v1', renderingRouter);
   app.use('/api/v1/media', mediaRouter);
   app.use('/api/v1/admin', adminRouter);
 
@@ -74,6 +80,12 @@ export function createApp() {
         '/api/v1/projects/{projectId}/alignment': { post: { summary: 'Submit word-level audio alignment job' } },
         '/api/v1/alignment/{jobId}': { get: { summary: 'Get word timings and confidence scores' } },
         '/api/v1/alignment/{jobId}/corrections': { post: { summary: 'Save manual word timing corrections and approve' } },
+        '/api/v1/templates': { get: { summary: 'List active 9:16 templates' } },
+        '/api/v1/projects/{projectId}/verify': { post: { summary: 'Run deterministic Quran & timing verification gate' } },
+        '/api/v1/projects/{projectId}/verification': { get: { summary: 'Get latest verification report' } },
+        '/api/v1/projects/{projectId}/render': { post: { summary: 'Queue FFmpeg render job (requires passing verification)' } },
+        '/api/v1/render-jobs/{jobId}': { get: { summary: 'Get render job status and export link info' } },
+        '/api/v1/exports/{exportId}/download': { get: { summary: 'Get short-lived signed download URL for completed export' } },
         '/api/v1/media/upload-intent': {
           post: { summary: 'Request a short-lived presigned URL for direct-to-storage upload' },
         },

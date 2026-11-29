@@ -8,7 +8,10 @@ import type {
   QuranSurah,
   Recitation,
   Reciter,
+  RenderJobStatusResponse,
+  TemplateItem,
   UserProfile,
+  VerificationReport,
 } from '@quran-reels/shared-types';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
@@ -148,4 +151,36 @@ export const api = {
       headers: { Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify(payload),
     }),
+
+  getTemplates: () => request<{ templates: TemplateItem[] }>('/templates'),
+
+  verifyProject: (accessToken: string, projectId: string) =>
+    request<{ report: VerificationReport }>(`/projects/${projectId}/verify`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  submitRender: (accessToken: string, projectId: string, templateId: string) =>
+    request<{ jobId: string; status: string; progressPct: number }>(
+      `/projects/${projectId}/render`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Idempotency-Key': `render-${projectId}-${templateId}-${Date.now()}`,
+        },
+        body: JSON.stringify({ templateId }),
+      },
+    ),
+
+  getRenderJob: (accessToken: string, jobId: string) =>
+    request<{ renderJob: RenderJobStatusResponse }>(`/render-jobs/${jobId}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  getExportDownload: (accessToken: string, exportId: string) =>
+    request<{ exportId: string; downloadUrl: string; fileExpiresAt: string }>(
+      `/exports/${exportId}/download`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    ),
 };

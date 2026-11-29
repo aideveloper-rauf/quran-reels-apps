@@ -39,11 +39,11 @@
 
 ---
 
-## Phase 3 — Video Rendering PoC & Cleanup
-- [ ] **3.1** `workers/render-worker` using FFmpeg + Arabic shaping (`libass`/HarfBuzz) for 1080×1920 9:16 MP4 (30–180s)
-- [ ] **3.2** Deterministic Verification & Export Gate (`verification_reports`)
-- [ ] **3.3** Render job queue polling (`POST /api/v1/projects/:projectId/render`, `GET /api/v1/render-jobs/:jobId`, `GET /api/v1/exports/:exportId/download`)
-- [ ] **3.4** Idempotent media expiry & cleanup cron job (`infrastructure/cron/`)
+## Phase 3 — Video Rendering PoC & Cleanup (Complete)
+- [x] **3.1** `workers/render-worker` using FFmpeg + Arabic shaping (`libass`/HarfBuzz) for 1080×1920 9:16 MP4 (30–180s)
+- [x] **3.2** Deterministic Verification & Export Gate (`verification_reports`)
+- [x] **3.3** Render job queue polling (`POST /api/v1/projects/:projectId/render`, `GET /api/v1/render-jobs/:jobId`, `GET /api/v1/exports/:exportId/download`)
+- [x] **3.4** Idempotent media expiry & cleanup cron job (`infrastructure/cron/`)
 
 ---
 

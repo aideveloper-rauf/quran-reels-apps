@@ -220,8 +220,59 @@ export async function runSeed(): Promise<void> {
       );
     }
 
+    // 7. Seed Initial 9:16 Templates
+    const templates = [
+      {
+        id: 'dark-luxury-v1',
+        version: '1.0.0',
+        category: 'dark_luxury',
+        name: 'Dark Luxury Gold Highlight',
+        spec: {
+          width: 1080,
+          height: 1920,
+          fps: 30,
+          safeMarginPx: 96,
+          backgroundColor: '#090D16',
+          arabicFont: 'Amiri',
+          arabicFontSize: 68,
+          arabicColor: '#F8FAFC',
+          highlightColor: '#FBBF24',
+          translationFontSize: 34,
+          translationColor: '#CBD5E1',
+        },
+      },
+      {
+        id: 'cinematic-nature-v1',
+        version: '1.0.0',
+        category: 'cinematic_nature',
+        name: 'Cinematic Emerald Minimal',
+        spec: {
+          width: 1080,
+          height: 1920,
+          fps: 30,
+          safeMarginPx: 96,
+          backgroundColor: '#051B14',
+          arabicFont: 'Amiri',
+          arabicFontSize: 66,
+          arabicColor: '#FFFFFF',
+          highlightColor: '#34D399',
+          translationFontSize: 32,
+          translationColor: '#D1FAE5',
+        },
+      },
+    ];
+
+    for (const tpl of templates) {
+      await conn.query(
+        `INSERT INTO templates (id, version, category, name, aspect_ratio, spec_json, is_active)
+         VALUES (?, ?, ?, ?, '9:16', ?, TRUE)
+         ON DUPLICATE KEY UPDATE name = VALUES(name), spec_json = VALUES(spec_json)`,
+        [tpl.id, tpl.version, tpl.category, tpl.name, JSON.stringify(tpl.spec)],
+      );
+    }
+
     await conn.commit();
-    console.log('Seed complete (roles, 114 surahs, dev sample edition, ayahs, and reciters).');
+    console.log('Seed complete (roles, 114 surahs, dev sample edition, ayahs, reciters, templates).');
   } catch (err) {
     await conn.rollback();
     throw err;

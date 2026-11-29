@@ -251,3 +251,48 @@ export const AlignmentCorrectionsSchema = z.object({
     .min(1),
 });
 export type AlignmentCorrectionsRequest = z.infer<typeof AlignmentCorrectionsSchema>;
+
+// --- Phase 3: Templates, Verification Gate, Rendering & Exports ---
+export interface TemplateItem {
+  id: string;
+  version: string;
+  category: string;
+  name: string;
+  aspectRatio: string;
+  spec: Record<string, unknown>;
+}
+
+export interface VerificationCheckResult {
+  code: string;
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface VerificationReport {
+  id: string;
+  projectId: string;
+  passed: boolean;
+  summaryMessage: string;
+  checks: VerificationCheckResult[];
+  createdAt: string;
+}
+
+export type RenderJobStatus =
+  | 'queued'
+  | 'processing'
+  | 'verifying'
+  | 'completed'
+  | 'failed'
+  | 'expired';
+
+export interface RenderJobStatusResponse {
+  id: string;
+  projectId: string;
+  status: RenderJobStatus;
+  progressPct: number;
+  errorMessage: string | null;
+  exportId: string | null;
+  exportExpiresAt: string | null;
+  updatedAt: string;
+}
