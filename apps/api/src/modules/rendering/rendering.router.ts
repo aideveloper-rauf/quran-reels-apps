@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import type mysql from 'mysql2/promise';
-import type { RenderJobStatusResponse } from '@quran-reels/shared-types';
+import type { ExportItem, RenderJobStatusResponse } from '@quran-reels/shared-types';
 import { isObjectStorageConfigured } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
 import { requireAuth } from '../../middleware/auth.js';
@@ -215,6 +215,43 @@ renderingRouter.get('/exports/:exportId/download', async (req, res, next) => {
       urlExpiresAt: expiresAt,
       fileExpiresAt: new Date(exp.expires_at).toISOString(),
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+renderingRouter.get('/exports', async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT e.id, e.project_id, p.title AS project_title, e.size_bytes, e.duration_ms,
+              vr.passed AS verification_passed, e.expires_at, e.created_at
+       FROM exports e
+       INNER JOIN projects p ON p.id = e.project_id AND p.user_id = ?
+       INNER JOIN verification_reports vr ON vr.id = e.verification_report_id
+       ORDER BY e.created_at DESC`,
+      [req.authUser!.userId],
+    );
+
+    const exportsList: ExportItem[] = rows.map((r) => ({
+      id: String(r.id),
+      projectId: String(r.project_id),
+      projectTitle: String(r.project_title),
+      sizeBytes: Number(r.size_bytes),
+      durationMs: Number(r.duration_ms),
+      verificationPassed: Boolean(r.verification_passed),
+      expiresAt: new Date(r.expires_at).toISOString(),
+      createdAt: new Date(r.created_at).toISOString(),
+    }));
+
+    res.json({ exports: exportsList });
   } catch (err) {
     next(err);
   }

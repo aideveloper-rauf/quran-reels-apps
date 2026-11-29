@@ -7,11 +7,13 @@ import type {
 } from '@quran-reels/shared-types';
 import { AlignmentStudio } from './components/AlignmentStudio.tsx';
 import { AuthPanel } from './components/AuthPanel.tsx';
+import { MyWorkspace } from './components/MyWorkspace.tsx';
 import { QuranLibrary } from './components/QuranLibrary.tsx';
+import { ReelWizard } from './components/ReelWizard.tsx';
 import { RenderStudio } from './components/RenderStudio.tsx';
 import { api } from './services/api.ts';
 
-type NavTab = 'status' | 'quran' | 'alignment' | 'render' | 'account';
+type NavTab = 'status' | 'wizard' | 'quran' | 'alignment' | 'render' | 'workspace' | 'account';
 
 const STATUS_BADGE: Record<ServiceCheckStatus, string> = {
   ok: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
@@ -114,10 +116,12 @@ export default function App() {
         <nav className="flex flex-wrap gap-2">
           {(
             [
-              ['status', 'System Status'],
+              ['status', 'Dashboard'],
+              ['wizard', 'Create Quran Reel'],
               ['quran', 'Quran Library'],
               ['alignment', 'Alignment Studio'],
               ['render', 'Verify & Render'],
+              ['workspace', 'My Projects & Media'],
               ['account', user ? 'Account' : 'Sign In / Register'],
             ] as const
           ).map(([key, label]) => (
@@ -220,11 +224,20 @@ export default function App() {
           </div>
         )}
 
+        {tab === 'wizard' && (
+          <ReelWizard
+            accessToken={accessToken}
+            onNavigateTab={(nextTab) => setTab(nextTab)}
+          />
+        )}
+
         {tab === 'quran' && <QuranLibrary />}
 
         {tab === 'alignment' && <AlignmentStudio accessToken={accessToken} />}
 
         {tab === 'render' && <RenderStudio accessToken={accessToken} />}
+
+        {tab === 'workspace' && <MyWorkspace accessToken={accessToken} />}
 
         {tab === 'account' && (
           <AuthPanel

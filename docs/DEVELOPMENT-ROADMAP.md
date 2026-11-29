@@ -47,10 +47,10 @@
 
 ---
 
-## Phase 4 — MVP Studio
-- [ ] **4.1** Template library (`GET /api/v1/templates`, `GET /api/v1/templates/:templateId`) with safe margins & highlight presets
-- [ ] **4.2** Translation catalog & attribution checks
-- [ ] **4.3** Guided 9-step Reel Creation Wizard + Project autosave + My Projects / My Media / Exports pages
+## Phase 4 — MVP Studio (Complete)
+- [x] **4.1** Template library (`GET /api/v1/templates`, `GET /api/v1/templates/:templateId`) with safe margins & highlight presets
+- [x] **4.2** Translation catalog & attribution checks (`GET /api/v1/translations`)
+- [x] **4.3** Guided 9-step Reel Creation Wizard + Project / Temporary Media / Exports management (`GET /api/v1/media`, `DELETE /api/v1/media/:mediaId`, `GET /api/v1/exports`)
 
 ---
 

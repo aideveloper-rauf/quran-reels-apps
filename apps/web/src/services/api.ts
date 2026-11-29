@@ -1,7 +1,9 @@
 import type {
   AlignmentJobDetail,
   AuthResponse,
+  ExportItem,
   HealthCheckResponse,
+  MediaAssetItem,
   ProjectSummary,
   QuranAyah,
   QuranEdition,
@@ -10,6 +12,7 @@ import type {
   Reciter,
   RenderJobStatusResponse,
   TemplateItem,
+  TranslationItem,
   UserProfile,
   VerificationReport,
 } from '@quran-reels/shared-types';
@@ -183,4 +186,28 @@ export const api = {
       `/exports/${exportId}/download`,
       { headers: { Authorization: `Bearer ${accessToken}` } },
     ),
+
+  getTranslations: () => request<{ translations: TranslationItem[] }>('/translations'),
+
+  listMedia: (accessToken: string) =>
+    request<{ media: MediaAssetItem[] }>('/media', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  deleteMedia: (accessToken: string, mediaId: string) =>
+    request<{ deleted: boolean }>(`/media/${mediaId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  listExports: (accessToken: string) =>
+    request<{ exports: ExportItem[] }>('/exports', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  deleteProject: (accessToken: string, projectId: string) =>
+    request<{ deleted: boolean }>(`/projects/${projectId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
 };

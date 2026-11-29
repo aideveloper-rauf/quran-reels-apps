@@ -13,6 +13,7 @@ import { quranRouter } from './modules/quran/quran.router.js';
 import { recitersRouter } from './modules/reciters/reciters.router.js';
 import { renderingRouter } from './modules/rendering/rendering.router.js';
 import { templatesRouter } from './modules/templates/templates.router.js';
+import { translationsRouter } from './modules/translations/translations.router.js';
 import { usersRouter } from './modules/users/users.router.js';
 import { verificationRouter } from './modules/verification/verification.router.js';
 
@@ -39,6 +40,7 @@ export function createApp() {
   app.use('/api/v1/auth', authLimiter, authRouter);
   app.use('/api/v1', usersRouter);
   app.use('/api/v1/quran', quranRouter);
+  app.use('/api/v1/translations', translationsRouter);
   app.use('/api/v1', recitersRouter);
   app.use('/api/v1/templates', templatesRouter);
   app.use('/api/v1/projects', projectsRouter);
@@ -70,6 +72,9 @@ export function createApp() {
           get: { summary: 'Get canonical Ayahs, word tokens, and translations for a Surah' },
         },
         '/api/v1/quran/search': { get: { summary: 'Search canonical Ayahs using normalized Arabic index' } },
+        '/api/v1/translations': { get: { summary: 'List approved attributed translations' } },
+        '/api/v1/media': { get: { summary: 'List user temporary media assets' } },
+        '/api/v1/exports': { get: { summary: 'List user rendered exports' } },
         '/api/v1/reciters': { get: { summary: 'List active reciter profiles' } },
         '/api/v1/recitations': { get: { summary: 'List licensed recitation metadata' } },
         '/api/v1/recitations/upload-intent': { post: { summary: 'Request presigned URL for user audio upload' } },

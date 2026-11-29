@@ -296,3 +296,35 @@ export interface RenderJobStatusResponse {
   exportExpiresAt: string | null;
   updatedAt: string;
 }
+
+// --- Phase 4: Translations, Media Library & Exports ---
+export interface TranslationItem {
+  id: string;
+  languageCode: string;
+  name: string;
+  translatorName: string;
+  sourceName: string;
+  licenseName: string;
+  version: string;
+}
+
+export interface MediaAssetItem {
+  id: string;
+  assetType: 'video' | 'image' | 'audio';
+  mimeType: string;
+  sizeBytes: number;
+  status: string;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface ExportItem {
+  id: string;
+  projectId: string;
+  projectTitle: string;
+  sizeBytes: number;
+  durationMs: number;
+  verificationPassed: boolean;
+  expiresAt: string;
+  createdAt: string;
+}
