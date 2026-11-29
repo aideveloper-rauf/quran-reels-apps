@@ -267,6 +267,34 @@ projectsRouter.patch('/:projectId', async (req, res, next) => {
       return;
     }
 
+    // Track whether upstream Quran or recitation selection changed so dependent approvals can be invalidated
+    let shouldInvalidateAlignment = false;
+    if (
+      parsed.data.editionId !== undefined ||
+      parsed.data.recitationId !== undefined ||
+      parsed.data.verses !== undefined
+    ) {
+      const [currentProjRows] = await pool.query<mysql.RowDataPacket[]>(
+        'SELECT edition_id, recitation_id FROM projects WHERE id = ? AND user_id = ?',
+        [req.params.projectId, req.authUser!.userId],
+      );
+      if (currentProjRows.length > 0) {
+        const cur = currentProjRows[0];
+        if (parsed.data.editionId !== undefined && parsed.data.editionId !== String(cur.edition_id)) {
+          shouldInvalidateAlignment = true;
+        }
+        if (
+          parsed.data.recitationId !== undefined &&
+          parsed.data.recitationId !== (cur.recitation_id ? String(cur.recitation_id) : null)
+        ) {
+          shouldInvalidateAlignment = true;
+        }
+        if (parsed.data.verses !== undefined) {
+          shouldInvalidateAlignment = true;
+        }
+      }
+    }
+
     const updates: string[] = [];
     const values: unknown[] = [];
     if (parsed.data.title !== undefined) {
@@ -395,6 +423,18 @@ projectsRouter.patch('/:projectId', async (req, res, next) => {
       } finally {
         conn.release();
       }
+    }
+
+    if (shouldInvalidateAlignment) {
+      await pool.query(
+        `UPDATE alignment_jobs
+         SET status = 'needs_review',
+             approved_by_user_id = NULL,
+             approved_at = NULL,
+             error_message = 'Invalidated due to upstream Quran or recitation change'
+         WHERE project_id = ? AND status = 'approved'`,
+        [req.params.projectId],
+      );
     }
 
     res.json({ updated: true });

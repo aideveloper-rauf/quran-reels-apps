@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -13,7 +14,8 @@ import { env, isObjectStorageConfigured } from '../../config/env.js';
 
 let s3Client: S3Client | null = null;
 
-export const LOCAL_STORAGE_ROOT = path.resolve(process.cwd(), 'tmp/local-storage');
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+export const LOCAL_STORAGE_ROOT = path.resolve(__dirname, '../../../../../tmp/local-storage');
 
 export function isLocalStorageDriver(): boolean {
   return env.STORAGE_DRIVER === 'local' && env.NODE_ENV !== 'production';

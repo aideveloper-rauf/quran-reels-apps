@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import dotenv from 'dotenv';
@@ -13,13 +14,31 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 const execFileAsync = promisify(execFile);
 
-async function checkFfmpegAvailable(): Promise<boolean> {
-  try {
-    await execFileAsync('ffmpeg', ['-version']);
-    return true;
-  } catch {
-    return false;
+async function resolveFfmpegBin(): Promise<string | null> {
+  const candidates = [
+    process.env.FFMPEG_PATH,
+    'ffmpeg',
+    path.join(
+      process.env.LOCALAPPDATA || '',
+      'Microsoft',
+      'WinGet',
+      'Packages',
+      'Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe',
+      'ffmpeg-9.1-full_build',
+      'bin',
+      'ffmpeg.exe',
+    ),
+  ].filter((x): x is string => Boolean(x));
+
+  for (const bin of candidates) {
+    try {
+      await execFileAsync(bin, ['-version']);
+      return bin;
+    } catch {
+      // Try next candidate
+    }
   }
+  return null;
 }
 
 async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
@@ -44,8 +63,8 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
 
   const workDir = await fs.mkdtemp(path.join(os.tmpdir(), `quran-reel-${jobId}-`));
   try {
-    const hasFfmpeg = await checkFfmpegAvailable();
-    if (!hasFfmpeg) {
+    const ffmpegBin = await resolveFfmpegBin();
+    if (!ffmpegBin) {
       throw new Error('FFmpeg binary is not installed or not on PATH on this worker host.');
     }
 
@@ -102,7 +121,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     const escapedFontsDir = fontsDir.replace(/\\/g, '/').replace(/:/g, '\\:');
 
     // Deterministic 1080x1920 9:16 H.264/AAC composition
-    await execFileAsync('ffmpeg', [
+    await execFileAsync(ffmpegBin, [
       '-y',
       '-f',
       'lavfi',
@@ -129,7 +148,8 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     const storageDriver = process.env.STORAGE_DRIVER || 'r2';
 
     if (storageDriver === 'local' && process.env.NODE_ENV !== 'production') {
-      const localDest = path.resolve(process.cwd(), 'tmp/local-storage', objectKey);
+      const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+      const localDest = path.resolve(repoRoot, 'tmp/local-storage', objectKey);
       await fs.mkdir(path.dirname(localDest), { recursive: true });
       await fs.copyFile(outputPath, localDest);
     } else {
