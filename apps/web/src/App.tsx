@@ -11,6 +11,7 @@ import { MyWorkspace } from './components/MyWorkspace.tsx';
 import { QuranLibrary } from './components/QuranLibrary.tsx';
 import { ReelWizard } from './components/ReelWizard.tsx';
 import { RenderStudio } from './components/RenderStudio.tsx';
+import { UI_TEXT, type UiLocale } from './i18n/translations.ts';
 import { api } from './services/api.ts';
 
 type NavTab = 'status' | 'wizard' | 'quran' | 'alignment' | 'render' | 'workspace' | 'account';
@@ -30,6 +31,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [rtl, setRtl] = useState(false);
+  const locale: UiLocale = rtl ? 'ar' : 'en';
+  const t = UI_TEXT[locale];
   const [user, setUser] = useState<UserProfile | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
@@ -91,11 +94,9 @@ export default function App() {
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-emerald-400">
-              Phase 1 · Core Foundation
+              {t.phaseBadge}
             </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight md:text-3xl">
-              {rtl ? 'منشئ ريلز القرآن بالذكاء الاصطناعي' : 'AI Quran Reels Creator'}
-            </h1>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight md:text-3xl">{t.appTitle}</h1>
           </div>
           <div className="flex items-center gap-3">
             <button
@@ -116,13 +117,13 @@ export default function App() {
         <nav className="flex flex-wrap gap-2">
           {(
             [
-              ['status', 'Dashboard'],
-              ['wizard', 'Create Quran Reel'],
-              ['quran', 'Quran Library'],
-              ['alignment', 'Alignment Studio'],
-              ['render', 'Verify & Render'],
-              ['workspace', 'My Projects & Media'],
-              ['account', user ? 'Account' : 'Sign In / Register'],
+              ['status', t.nav.status],
+              ['wizard', t.nav.wizard],
+              ['quran', t.nav.quran],
+              ['alignment', t.nav.alignment],
+              ['render', t.nav.render],
+              ['workspace', t.nav.workspace],
+              ['account', user ? t.nav.accountSignedIn : t.nav.account],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -144,12 +145,9 @@ export default function App() {
           <div className="space-y-6">
             <section className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-5">
               <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300">
-                Non-Negotiable Quran Integrity Principle
+                {t.principleTitle}
               </h2>
-              <p className="mt-2 text-sm text-slate-300 leading-relaxed">
-                AI may assist with search, recognition, alignment, recommendations, and editing. AI must
-                never generate, rewrite, autocorrect, or silently alter canonical Quranic Arabic text.
-              </p>
+              <p className="mt-2 text-sm text-slate-300 leading-relaxed">{t.principleBody}</p>
             </section>
 
             <section className="space-y-4">

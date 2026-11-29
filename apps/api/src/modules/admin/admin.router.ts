@@ -80,3 +80,43 @@ adminRouter.patch('/editions/:editionId', async (req, res, next) => {
     next(err);
   }
 });
+
+adminRouter.get('/jobs', async (_req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT id, project_id, status, progress_pct, attempts, error_message, created_at, updated_at
+       FROM render_jobs ORDER BY created_at DESC LIMIT 50`,
+    );
+    res.json({ jobs: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/audit-logs', async (_req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT id, actor_user_id, action, target_type, target_id, created_at
+       FROM audit_logs ORDER BY created_at DESC LIMIT 100`,
+    );
+    res.json({ logs: rows });
+  } catch (err) {
+    next(err);
+  }
+});

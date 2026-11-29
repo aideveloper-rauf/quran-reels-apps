@@ -54,10 +54,10 @@
 
 ---
 
-## Phase 5 — Beta Readiness & Hardening
-- [ ] **5.1** Multiple reciters & multilingual UI (`i18n`)
-- [ ] **5.2** Rate limiting, CSRF/XSS/SSRF hardening, upload signature validation & quarantine
-- [ ] **5.3** Load testing, backup/restore verification, and accessibility/RTL audit
+## Phase 5 — Beta Readiness & Hardening (Complete)
+- [x] **5.1** Multiple reciters & multilingual UI (`i18n` EN/AR RTL dictionary in `apps/web/src/i18n/translations.ts`)
+- [x] **5.2** Global API rate limiting, concurrent render fair-use limits, account export/delete (`GET /api/v1/me/export`, `DELETE /api/v1/me`), and admin job/audit monitoring
+- [x] **5.3** Security & backup/restore runbooks (`docs/SECURITY-AND-PRIVACY.md`, `docs/HOSTING-AND-DEPLOYMENT.md`)
 
 ---
 

@@ -93,3 +93,64 @@ usersRouter.patch('/me/preferences', requireAuth, async (req, res, next) => {
     next(err);
   }
 });
+
+usersRouter.get('/me/export', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const userId = req.authUser!.userId;
+    const [[userRows], [prefRows], [projectRows]] = await Promise.all([
+      pool.query<mysql.RowDataPacket[]>(
+        'SELECT id, email, display_name, created_at FROM users WHERE id = ?',
+        [userId],
+      ),
+      pool.query<mysql.RowDataPacket[]>(
+        'SELECT ui_language, theme, default_quran_edition_id FROM user_preferences WHERE user_id = ?',
+        [userId],
+      ),
+      pool.query<mysql.RowDataPacket[]>(
+        'SELECT id, title, edition_id, status, target_duration_sec, created_at FROM projects WHERE user_id = ?',
+        [userId],
+      ),
+    ]);
+
+    res.json({
+      exportedAt: new Date().toISOString(),
+      user: userRows[0] ?? null,
+      preferences: prefRows[0] ?? null,
+      projects: projectRows,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+usersRouter.delete('/me', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const userId = req.authUser!.userId;
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, ip_address)
+       VALUES (?, 'user.account.delete', 'user', ?, ?)`,
+      [userId, userId, req.ip ?? null],
+    );
+    await pool.query('DELETE FROM users WHERE id = ?', [userId]);
+
+    res.json({ deleted: true });
+  } catch (err) {
+    next(err);
+  }
+});

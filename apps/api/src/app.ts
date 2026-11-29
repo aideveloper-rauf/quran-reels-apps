@@ -36,7 +36,14 @@ export function createApp() {
     legacyHeaders: false,
   });
 
-  app.use('/api/v1', healthRouter);
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
+  app.use('/api/v1', apiLimiter, healthRouter);
   app.use('/api/v1/auth', authLimiter, authRouter);
   app.use('/api/v1', usersRouter);
   app.use('/api/v1/quran', quranRouter);
@@ -64,7 +71,11 @@ export function createApp() {
         '/api/v1/auth/login': { post: { summary: 'Authenticate and receive access + refresh tokens' } },
         '/api/v1/auth/refresh': { post: { summary: 'Rotate refresh token and issue new access token' } },
         '/api/v1/auth/logout': { post: { summary: 'Revoke refresh token' } },
-        '/api/v1/me': { get: { summary: 'Get authenticated user profile and preferences' } },
+        '/api/v1/me': {
+          get: { summary: 'Get authenticated user profile and preferences' },
+          delete: { summary: 'Delete authenticated user account' },
+        },
+        '/api/v1/me/export': { get: { summary: 'Export user account and project metadata' } },
         '/api/v1/me/preferences': { patch: { summary: 'Update user language, theme, or default edition' } },
         '/api/v1/quran/editions': { get: { summary: 'List approved active Quran editions' } },
         '/api/v1/quran/surahs': { get: { summary: 'List all 114 Surahs metadata' } },

@@ -56,6 +56,24 @@ renderingRouter.post('/projects/:projectId/render', async (req, res, next) => {
       return;
     }
 
+    // Fair-use control: limit concurrent active render jobs per user
+    const [activeJobs] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT COUNT(*) AS active_count
+       FROM render_jobs rj
+       INNER JOIN projects p ON p.id = rj.project_id
+       WHERE p.user_id = ? AND rj.status IN ('queued', 'processing', 'verifying')`,
+      [userId],
+    );
+    if (Number(activeJobs[0]?.active_count ?? 0) >= 2) {
+      res.status(429).json({
+        error: {
+          code: 'CONCURRENT_RENDER_LIMIT',
+          message: 'Maximum of 2 concurrent render jobs allowed per user on the free tier.',
+        },
+      });
+      return;
+    }
+
     // Export Gate: Require a passing verification report
     const [verifyRows] = await pool.query<mysql.RowDataPacket[]>(
       `SELECT id, passed, summary_message FROM verification_reports
