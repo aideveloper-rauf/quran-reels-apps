@@ -64,7 +64,7 @@ export function Navbar({ isAuthenticated }: NavbarProps) {
         <div className="hidden items-center gap-3 lg:flex">
           {isAuthenticated ? (
             <Link
-              to="/studio"
+              to="/app/studio"
               className="rounded-lg bg-[#D4AF6A] px-4 py-2 text-sm font-semibold text-[#07111F] transition hover:bg-[#e2c285]"
             >
               Open Studio

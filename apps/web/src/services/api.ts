@@ -11,6 +11,7 @@ import type {
   Recitation,
   Reciter,
   RenderJobStatusResponse,
+  StudioSummaryStats,
   TemplateItem,
   TranslationItem,
   UploadIntentResponse,
@@ -107,8 +108,16 @@ export const api = {
       `/recitations${surahNumber ? `?surahNumber=${surahNumber}` : ''}`,
     ),
 
-  listProjects: (accessToken: string) =>
-    request<{ projects: ProjectSummary[] }>('/projects', {
+  getStudioSummary: (accessToken: string) =>
+    request<{ summary: StudioSummaryStats }>('/studio/summary', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  listProjects: (accessToken: string, page = 1, limit = 12) =>
+    request<{
+      projects: ProjectSummary[];
+      pagination?: { page: number; limit: number; total: number };
+    }>(`/projects?page=${page}&limit=${limit}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     }),
 

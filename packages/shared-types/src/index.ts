@@ -173,8 +173,8 @@ export const CreateProjectRequestSchema = z.object({
         ayahNumber: z.number().int().min(1).max(286),
       }),
     )
-    .min(1)
-    .max(50),
+    .max(50)
+    .default([]),
 });
 export type CreateProjectRequest = z.infer<typeof CreateProjectRequestSchema>;
 
@@ -202,9 +202,18 @@ export interface ProjectSummary {
   id: string;
   title: string;
   editionId: string;
+  templateId: string | null;
+  quranReference: string | null;
   status: ProjectStatus;
   targetDurationSec: number;
   updatedAt: string;
+}
+
+export interface StudioSummaryStats {
+  totalProjects: number;
+  completedVideos: number;
+  processingJobs: number;
+  storageUsedBytes: number;
 }
 
 export type AlignmentStatus =

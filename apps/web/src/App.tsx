@@ -14,6 +14,7 @@ import { ReelWizard } from './components/ReelWizard.tsx';
 import { RenderStudio } from './components/RenderStudio.tsx';
 import { UI_TEXT, type UiLocale } from './i18n/translations.ts';
 import { HomePage } from './pages/HomePage.tsx';
+import { StudioHomePage } from './pages/StudioHomePage.tsx';
 import { api } from './services/api.ts';
 
 type NavTab = 'status' | 'wizard' | 'quran' | 'alignment' | 'render' | 'workspace' | 'account';
@@ -247,7 +248,7 @@ function AuthRoutePage({
             &larr; Back to Home
           </Link>
           {user && (
-            <Link to="/studio" className="text-sm font-semibold text-[#6ee7b7] hover:underline">
+            <Link to="/app/studio" className="text-sm font-semibold text-[#6ee7b7] hover:underline">
               Open Studio &rarr;
             </Link>
           )}
@@ -332,14 +333,32 @@ export default function App() {
           }
         />
         <Route
+          path="/app/studio"
+          element={
+            user && accessToken ? (
+              <StudioHomePage
+                user={user}
+                accessToken={accessToken}
+                onLogout={() => void handleLogout()}
+              />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
+        <Route
           path="/studio"
           element={
-            <StudioShell
-              user={user}
-              accessToken={accessToken}
-              onAuthenticated={handleAuthenticated}
-              onLogout={handleLogout}
-            />
+            user && accessToken ? (
+              <Navigate to="/app/studio" replace />
+            ) : (
+              <StudioShell
+                user={user}
+                accessToken={accessToken}
+                onAuthenticated={handleAuthenticated}
+                onLogout={handleLogout}
+              />
+            )
           }
         />
         <Route path="*" element={<Navigate to="/" replace />} />

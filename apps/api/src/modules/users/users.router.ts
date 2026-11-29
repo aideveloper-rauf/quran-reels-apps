@@ -193,3 +193,57 @@ usersRouter.post('/reports/abuse', requireAuth, async (req, res, next) => {
     next(err);
   }
 });
+
+usersRouter.get('/studio/summary', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const userId = req.authUser!.userId;
+    const [[projStats], [jobStats], [mediaStats], [exportStats]] = await Promise.all([
+      pool.query<mysql.RowDataPacket[]>(
+        `SELECT COUNT(*) AS total_projects,
+                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed_videos
+         FROM projects WHERE user_id = ?`,
+        [userId],
+      ),
+      pool.query<mysql.RowDataPacket[]>(
+        `SELECT COUNT(*) AS processing_jobs
+         FROM render_jobs rj
+         INNER JOIN projects p ON p.id = rj.project_id
+         WHERE p.user_id = ? AND rj.status IN ('queued', 'processing', 'verifying')`,
+        [userId],
+      ),
+      pool.query<mysql.RowDataPacket[]>(
+        `SELECT COALESCE(SUM(size_bytes), 0) AS media_bytes
+         FROM media_assets
+         WHERE user_id = ? AND status NOT IN ('deleted', 'expired')`,
+        [userId],
+      ),
+      pool.query<mysql.RowDataPacket[]>(
+        `SELECT COALESCE(SUM(e.size_bytes), 0) AS export_bytes
+         FROM exports e
+         INNER JOIN projects p ON p.id = e.project_id
+         WHERE p.user_id = ? AND e.expires_at > CURRENT_TIMESTAMP(3)`,
+        [userId],
+      ),
+    ]);
+
+    res.json({
+      summary: {
+        totalProjects: Number(projStats[0]?.total_projects ?? 0),
+        completedVideos: Number(projStats[0]?.completed_videos ?? 0),
+        processingJobs: Number(jobStats[0]?.processing_jobs ?? 0),
+        storageUsedBytes:
+          Number(mediaStats[0]?.media_bytes ?? 0) + Number(exportStats[0]?.export_bytes ?? 0),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});

@@ -125,22 +125,63 @@ projectsRouter.get('/', async (req, res, next) => {
       return;
     }
 
-    const [rows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT id, title, edition_id, status, target_duration_sec, updated_at
-       FROM projects WHERE user_id = ? ORDER BY updated_at DESC`,
-      [req.authUser!.userId],
-    );
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(24, Math.max(1, Number(req.query.limit) || 12));
+    const offset = (page - 1) * limit;
 
-    const projects: ProjectSummary[] = rows.map((r) => ({
-      id: String(r.id),
-      title: String(r.title),
-      editionId: String(r.edition_id),
-      status: r.status as ProjectSummary['status'],
-      targetDurationSec: Number(r.target_duration_sec),
-      updatedAt: new Date(r.updated_at).toISOString(),
-    }));
+    const [[countRows], [rows]] = await Promise.all([
+      pool.query<mysql.RowDataPacket[]>(
+        'SELECT COUNT(*) AS total FROM projects WHERE user_id = ?',
+        [req.authUser!.userId],
+      ),
+      pool.query<mysql.RowDataPacket[]>(
+        `SELECT p.id, p.title, p.edition_id, p.template_id, p.status, p.target_duration_sec, p.updated_at,
+                MIN(qs.name_transliteration) AS surah_name,
+                MIN(pv.ayah_number) AS ayah_start,
+                MAX(pv.ayah_number) AS ayah_end,
+                COUNT(DISTINCT pv.surah_number) AS surah_count
+         FROM projects p
+         LEFT JOIN project_verses pv ON pv.project_id = p.id
+         LEFT JOIN quran_surahs qs ON qs.surah_number = pv.surah_number
+         WHERE p.user_id = ?
+         GROUP BY p.id
+         ORDER BY p.updated_at DESC
+         LIMIT ? OFFSET ?`,
+        [req.authUser!.userId, limit, offset],
+      ),
+    ]);
 
-    res.json({ projects });
+    const projects: ProjectSummary[] = rows.map((r) => {
+      let quranReference: string | null = null;
+      if (Number(r.surah_count) > 1) {
+        quranReference = 'Multiple Ayahs';
+      } else if (r.surah_name && r.ayah_start !== null) {
+        quranReference =
+          Number(r.ayah_start) === Number(r.ayah_end)
+            ? `${r.surah_name} (${r.ayah_start})`
+            : `${r.surah_name} (${r.ayah_start} - ${r.ayah_end})`;
+      }
+
+      return {
+        id: String(r.id),
+        title: String(r.title),
+        editionId: String(r.edition_id),
+        templateId: r.template_id ? String(r.template_id) : null,
+        quranReference,
+        status: r.status as ProjectSummary['status'],
+        targetDurationSec: Number(r.target_duration_sec),
+        updatedAt: new Date(r.updated_at).toISOString(),
+      };
+    });
+
+    res.json({
+      projects,
+      pagination: {
+        page,
+        limit,
+        total: Number(countRows[0]?.total ?? 0),
+      },
+    });
   } catch (err) {
     next(err);
   }
