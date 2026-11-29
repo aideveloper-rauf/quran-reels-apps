@@ -159,13 +159,45 @@ export interface Recitation {
   isUserUpload: boolean;
 }
 
+export const ProjectSetupSettingsSchema = z.object({
+  description: z.string().max(300).default(''),
+  creationMethod: z.enum(['scratch', 'template', 'recitation', 'quran']).default('scratch'),
+  projectLanguage: z.string().min(2).max(16).default('en'),
+  aspectRatio: z.enum(['9:16', '1:1', '16:9']).default('9:16'),
+  resolution: z.enum(['720p', '1080p']).default('1080p'),
+  fps: z.union([z.literal(24), z.literal(30), z.literal(60)]).default(30),
+  outputFormat: z.literal('mp4').default('mp4'),
+  videoCodec: z.literal('h264').default('h264'),
+  audioCodec: z.literal('aac').default('aac'),
+  audioMode: z.enum(['recitation_only', 'preserve_background_muted']).default('recitation_only'),
+  arabicFont: z.enum(['Amiri']).default('Amiri'),
+  showTranslation: z.boolean().default(true),
+  highlightStyle: z.enum(['gold-glow', 'emerald-fill', 'subtle-underline']).default('gold-glow'),
+  autosaveEnabled: z.boolean().default(true),
+});
+export type ProjectSetupSettings = z.infer<typeof ProjectSetupSettingsSchema>;
+
+export interface RendererCapabilities {
+  aspectRatios: Array<'9:16' | '1:1' | '16:9'>;
+  resolutions: Array<'720p' | '1080p'>;
+  frameRates: Array<24 | 30 | 60>;
+  minDurationSec: number;
+  maxDurationSec: number;
+  outputFormats: Array<'mp4'>;
+  videoCodecs: Array<'h264'>;
+  audioCodecs: Array<'aac'>;
+  arabicFonts: Array<'Amiri'>;
+}
+
 export const CreateProjectRequestSchema = z.object({
   title: z.string().min(1).max(255),
   editionId: z.string().min(1).max(64),
   translationId: z.string().max(64).nullable().optional(),
   recitationId: z.string().max(36).nullable().optional(),
+  templateId: z.string().max(64).nullable().optional(),
   backgroundMediaId: z.string().max(36).nullable().optional(),
   targetDurationSec: z.number().int().min(30).max(180).default(60),
+  settings: ProjectSetupSettingsSchema.optional(),
   verses: z
     .array(
       z.object({
@@ -182,8 +214,10 @@ export const UpdateProjectRequestSchema = z.object({
   title: z.string().min(1).max(255).optional(),
   translationId: z.string().max(64).nullable().optional(),
   recitationId: z.string().max(36).nullable().optional(),
+  templateId: z.string().max(64).nullable().optional(),
   backgroundMediaId: z.string().max(36).nullable().optional(),
   targetDurationSec: z.number().int().min(30).max(180).optional(),
+  settings: ProjectSetupSettingsSchema.partial().optional(),
 });
 export type UpdateProjectRequest = z.infer<typeof UpdateProjectRequestSchema>;
 

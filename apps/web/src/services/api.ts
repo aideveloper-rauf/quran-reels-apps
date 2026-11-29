@@ -4,6 +4,7 @@ import type {
   ExportItem,
   HealthCheckResponse,
   MediaAssetItem,
+  ProjectSetupSettings,
   ProjectSummary,
   QuranAyah,
   QuranEdition,
@@ -11,6 +12,7 @@ import type {
   Recitation,
   Reciter,
   RenderJobStatusResponse,
+  RendererCapabilities,
   StudioSummaryStats,
   TemplateItem,
   TranslationItem,
@@ -128,8 +130,10 @@ export const api = {
       editionId: string;
       translationId?: string | null;
       recitationId?: string | null;
+      templateId?: string | null;
       backgroundMediaId?: string | null;
       targetDurationSec?: number;
+      settings?: Partial<ProjectSetupSettings>;
       verses: Array<{ surahNumber: number; ayahNumber: number }>;
     },
   ) =>
@@ -138,6 +142,43 @@ export const api = {
       headers: { Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify(payload),
     }),
+
+  getProject: (accessToken: string, projectId: string) =>
+    request<{
+      project: {
+        id: string;
+        title: string;
+        editionId: string;
+        translationId: string | null;
+        recitationId: string | null;
+        templateId: string | null;
+        backgroundMediaId: string | null;
+        targetDurationSec: number;
+        status: string;
+        settings: ProjectSetupSettings;
+      };
+    }>(`/projects/${projectId}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  updateProject: (
+    accessToken: string,
+    projectId: string,
+    payload: {
+      title?: string;
+      templateId?: string | null;
+      targetDurationSec?: number;
+      settings?: Partial<ProjectSetupSettings>;
+    },
+  ) =>
+    request<{ updated: boolean }>(`/projects/${projectId}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload),
+    }),
+
+  getRendererCapabilities: () =>
+    request<{ capabilities: RendererCapabilities }>('/rendering/capabilities'),
 
   runAlignment: (accessToken: string, projectId: string, recitationId?: string) =>
     request<{ jobId: string; status: string; wordCount: number }>(

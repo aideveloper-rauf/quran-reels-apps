@@ -1,13 +1,33 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import type mysql from 'mysql2/promise';
-import type { ExportItem, RenderJobStatusResponse } from '@quran-reels/shared-types';
+import type {
+  ExportItem,
+  RenderJobStatusResponse,
+  RendererCapabilities,
+} from '@quran-reels/shared-types';
 import { isObjectStorageConfigured } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { createPresignedDownloadUrl } from '../../providers/object-storage/r2.js';
 
+export const RENDERER_CAPABILITIES: RendererCapabilities = {
+  aspectRatios: ['9:16', '1:1', '16:9'],
+  resolutions: ['720p', '1080p'],
+  frameRates: [24, 30, 60],
+  minDurationSec: 30,
+  maxDurationSec: 180,
+  outputFormats: ['mp4'],
+  videoCodecs: ['h264'],
+  audioCodecs: ['aac'],
+  arabicFonts: ['Amiri'],
+};
+
 export const renderingRouter = Router();
+
+renderingRouter.get('/rendering/capabilities', (_req, res) => {
+  res.json({ capabilities: RENDERER_CAPABILITIES });
+});
 
 renderingRouter.post('/projects/:projectId/render', requireAuth, async (req, res, next) => {
   try {

@@ -15,6 +15,7 @@ import { RenderStudio } from './components/RenderStudio.tsx';
 import { UI_TEXT, type UiLocale } from './i18n/translations.ts';
 import { HomePage } from './pages/HomePage.tsx';
 import { StudioHomePage } from './pages/StudioHomePage.tsx';
+import { StudioSetupPage } from './pages/StudioSetupPage.tsx';
 import { api } from './services/api.ts';
 
 type NavTab = 'status' | 'wizard' | 'quran' | 'alignment' | 'render' | 'workspace' | 'account';
@@ -240,6 +241,10 @@ function AuthRoutePage({
   onAuthenticated: (auth: AuthResponse) => void;
   onLogout: () => Promise<void>;
 }) {
+  if (user) {
+    return <Navigate to="/app/studio" replace />;
+  }
+
   return (
     <div className="min-h-screen bg-[#07111F] text-[#F5F1E8] px-4 py-12">
       <div className="mx-auto max-w-md space-y-6">
@@ -247,11 +252,6 @@ function AuthRoutePage({
           <Link to="/" className="text-sm font-medium text-[#D4AF6A] hover:underline">
             &larr; Back to Home
           </Link>
-          {user && (
-            <Link to="/app/studio" className="text-sm font-semibold text-[#6ee7b7] hover:underline">
-              Open Studio &rarr;
-            </Link>
-          )}
         </div>
         <AuthPanel
           user={user}
@@ -330,6 +330,20 @@ export default function App() {
               onAuthenticated={handleAuthenticated}
               onLogout={handleLogout}
             />
+          }
+        />
+        <Route
+          path="/app/studio/new"
+          element={
+            user && accessToken ? (
+              <StudioSetupPage
+                user={user}
+                accessToken={accessToken}
+                onLogout={() => void handleLogout()}
+              />
+            ) : (
+              <Navigate to="/login" replace />
+            )
           }
         />
         <Route

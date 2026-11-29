@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type {
   ProjectSummary,
   QuranAyah,
@@ -42,9 +42,15 @@ const SECTION_TITLES: Record<StudioSectionKey, string> = {
 };
 
 export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePageProps) {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialSection = (searchParams.get('section') as StudioSectionKey) || 'home';
   const [section, setSection] = useState<StudioSectionKey>(initialSection);
+
+  useEffect(() => {
+    const sec = (searchParams.get('section') as StudioSectionKey) || 'home';
+    setSection(sec);
+  }, [searchParams]);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [stats, setStats] = useState<StudioSummaryStats | null>(null);
@@ -166,7 +172,7 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
       <StudioSidebar
         activeSection={section}
         onSelectSection={navigateSection}
-        onCreateNewVideo={() => navigateSection('templates')}
+        onCreateNewVideo={() => navigate('/app/studio/new')}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
@@ -208,16 +214,16 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
               <StudioWelcomeBanner
                 stats={stats}
                 loading={loadingDashboard}
-                onCreateNewVideo={() => navigateSection('templates')}
+                onCreateNewVideo={() => navigate('/app/studio/new')}
                 onWatchDemo={() => handleOpenPreview()}
               />
 
               <StartCreatingSection
                 creatingScratch={creatingScratch}
-                onCreateFromScratch={() => void handleCreateFromScratch()}
-                onStartWithTemplate={() => navigateSection('templates')}
-                onUseMyRecitation={() => navigateSection('recitations')}
-                onStartWithQuran={() => navigateSection('quran')}
+                onCreateFromScratch={() => navigate('/app/studio/new?method=scratch')}
+                onStartWithTemplate={() => navigate('/app/studio/new?method=template')}
+                onUseMyRecitation={() => navigate('/app/studio/new?method=recitation')}
+                onStartWithQuran={() => navigate('/app/studio/new?method=quran')}
               />
 
               <RecentProjectsSection
@@ -228,7 +234,7 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
                 limit={4}
                 onPageChange={(p) => setProjectsPage(p)}
                 onViewAll={() => navigateSection('projects')}
-                onContinueEditing={() => navigateSection('templates')}
+                onContinueEditing={(id) => navigate(`/app/studio/new?projectId=${id}`)}
                 onVerifyProject={() => navigateSection('exports')}
                 onDeleteProject={(id) => void handleDeleteProject(id)}
               />
@@ -238,7 +244,9 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
                 loading={loadingDashboard}
                 onBrowseAll={() => navigateSection('templates')}
                 onPreviewTemplate={(tpl) => handleOpenPreview(tpl)}
-                onUseTemplate={() => navigateSection('templates')}
+                onUseTemplate={(tpl) =>
+                  navigate(`/app/studio/new?method=template&template=${encodeURIComponent(tpl.id)}`)
+                }
               />
             </>
           )}

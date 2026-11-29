@@ -3,6 +3,7 @@ import { Router } from 'express';
 import type mysql from 'mysql2/promise';
 import {
   CreateProjectRequestSchema,
+  ProjectSetupSettingsSchema,
   UpdateProjectRequestSchema,
   type ProjectSummary,
 } from '@quran-reels/shared-types';
@@ -67,12 +68,13 @@ projectsRouter.post('/', async (req, res, next) => {
     }
 
     const projectId = crypto.randomUUID();
+    const normalizedSettings = ProjectSetupSettingsSchema.parse(parsed.data.settings ?? {});
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
       await conn.query(
-        `INSERT INTO projects (id, user_id, title, edition_id, translation_id, recitation_id, background_media_id, target_duration_sec, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft')`,
+        `INSERT INTO projects (id, user_id, title, edition_id, translation_id, recitation_id, template_id, background_media_id, target_duration_sec, status, settings_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
         [
           projectId,
           req.authUser!.userId,
@@ -80,8 +82,10 @@ projectsRouter.post('/', async (req, res, next) => {
           parsed.data.editionId,
           parsed.data.translationId ?? null,
           parsed.data.recitationId ?? null,
+          parsed.data.templateId ?? null,
           parsed.data.backgroundMediaId ?? null,
           parsed.data.targetDurationSec,
+          JSON.stringify(normalizedSettings),
         ],
       );
 
@@ -199,7 +203,7 @@ projectsRouter.get('/:projectId', async (req, res, next) => {
 
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
       `SELECT id, user_id, title, edition_id, translation_id, recitation_id, template_id,
-              target_duration_sec, status, created_at, updated_at
+              background_media_id, target_duration_sec, status, settings_json, created_at, updated_at
        FROM projects WHERE id = ? AND user_id = ?`,
       [req.params.projectId, req.authUser!.userId],
     );
@@ -214,6 +218,13 @@ projectsRouter.get('/:projectId', async (req, res, next) => {
       [req.params.projectId],
     );
 
+    const rawSettings = rows[0].settings_json
+      ? typeof rows[0].settings_json === 'string'
+        ? JSON.parse(rows[0].settings_json)
+        : rows[0].settings_json
+      : {};
+    const parsedSettings = ProjectSetupSettingsSchema.parse(rawSettings);
+
     res.json({
       project: {
         id: String(rows[0].id),
@@ -222,8 +233,10 @@ projectsRouter.get('/:projectId', async (req, res, next) => {
         translationId: rows[0].translation_id ? String(rows[0].translation_id) : null,
         recitationId: rows[0].recitation_id ? String(rows[0].recitation_id) : null,
         templateId: rows[0].template_id ? String(rows[0].template_id) : null,
+        backgroundMediaId: rows[0].background_media_id ? String(rows[0].background_media_id) : null,
         targetDurationSec: Number(rows[0].target_duration_sec),
         status: String(rows[0].status),
+        settings: parsedSettings,
         verses: verses.map((v) => ({
           sequenceOrder: Number(v.sequence_order),
           surahNumber: Number(v.surah_number),
@@ -268,6 +281,10 @@ projectsRouter.patch('/:projectId', async (req, res, next) => {
       updates.push('recitation_id = ?');
       values.push(parsed.data.recitationId);
     }
+    if (parsed.data.templateId !== undefined) {
+      updates.push('template_id = ?');
+      values.push(parsed.data.templateId);
+    }
     if (parsed.data.backgroundMediaId !== undefined) {
       updates.push('background_media_id = ?');
       values.push(parsed.data.backgroundMediaId);
@@ -275,6 +292,24 @@ projectsRouter.patch('/:projectId', async (req, res, next) => {
     if (parsed.data.targetDurationSec !== undefined) {
       updates.push('target_duration_sec = ?');
       values.push(parsed.data.targetDurationSec);
+    }
+    if (parsed.data.settings !== undefined) {
+      const [existingRows] = await pool.query<mysql.RowDataPacket[]>(
+        'SELECT settings_json FROM projects WHERE id = ? AND user_id = ?',
+        [req.params.projectId, req.authUser!.userId],
+      );
+      if (existingRows.length === 0) {
+        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Project not found.' } });
+        return;
+      }
+      const prev = existingRows[0].settings_json
+        ? typeof existingRows[0].settings_json === 'string'
+          ? JSON.parse(existingRows[0].settings_json)
+          : existingRows[0].settings_json
+        : {};
+      const merged = ProjectSetupSettingsSchema.parse({ ...prev, ...parsed.data.settings });
+      updates.push('settings_json = ?');
+      values.push(JSON.stringify(merged));
     }
 
     if (updates.length > 0) {
