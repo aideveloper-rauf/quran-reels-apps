@@ -76,6 +76,7 @@ export function createApp() {
           delete: { summary: 'Delete authenticated user account' },
         },
         '/api/v1/me/export': { get: { summary: 'Export user account and project metadata' } },
+        '/api/v1/reports/abuse': { post: { summary: 'Submit content/integrity abuse report' } },
         '/api/v1/me/preferences': { patch: { summary: 'Update user language, theme, or default edition' } },
         '/api/v1/quran/editions': { get: { summary: 'List approved active Quran editions' } },
         '/api/v1/quran/surahs': { get: { summary: 'List all 114 Surahs metadata' } },

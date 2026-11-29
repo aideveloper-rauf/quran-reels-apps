@@ -154,3 +154,42 @@ usersRouter.delete('/me', requireAuth, async (req, res, next) => {
     next(err);
   }
 });
+
+usersRouter.post('/reports/abuse', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const category = typeof req.body?.category === 'string' ? req.body.category.slice(0, 64) : 'general';
+    const targetId = typeof req.body?.targetId === 'string' ? req.body.targetId.slice(0, 128) : null;
+    const details = typeof req.body?.details === 'string' ? req.body.details.slice(0, 1000) : '';
+
+    if (details.trim().length < 5) {
+      res.status(400).json({
+        error: { code: 'VALIDATION_ERROR', message: 'Report details (min 5 chars) are required.' },
+      });
+      return;
+    }
+
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, metadata_json, ip_address)
+       VALUES (?, 'user.abuse.report', ?, ?, ?, ?)`,
+      [
+        req.authUser!.userId,
+        category,
+        targetId,
+        JSON.stringify({ details: details.trim() }),
+        req.ip ?? null,
+      ],
+    );
+
+    res.status(201).json({ reported: true });
+  } catch (err) {
+    next(err);
+  }
+});

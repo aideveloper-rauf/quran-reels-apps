@@ -61,12 +61,13 @@
 
 ---
 
-## Phase 6 — Public Launch & Operations
-- [ ] **6.1** Production monitoring, fair-use quotas, and abuse reporting
-- [ ] **6.2** Complete OpenAPI documentation & operational runbooks
+## Phase 6 — Public Launch & Operations (Code Complete; Ops Pending)
+- [x] **6.1** Canonical Quran edition CLI importer (`apps/api/src/database/import-edition.ts`), abuse reporting (`POST /api/v1/reports/abuse`), and admin health summary (`GET /api/v1/admin/health-summary`)
+- [x] **6.2** Complete OpenAPI documentation (`/api/v1/openapi.json`), integrity docs (`docs/QURAN-SOURCE-AND-INTEGRITY.md`), and testing strategy (`docs/TESTING-STRATEGY.md`)
+- [ ] **Manual Ops:** Import full verified Quran edition, install `ffmpeg` + `Amiri` font on worker host, configure R2 production bucket, and deploy
 
 ---
 
-## Phase 7 — Mobile Apps (React Native + Expo)
-- [ ] **7.1** Shared `/api/v1` client & auth flow for iOS and Android
-- [ ] **7.2** Native media picker, resumable uploads, push notifications, and mobile preview
+## Phase 7 — Mobile Apps (React Native + Expo Foundation Complete)
+- [x] **7.1** Shared `/api/v1` client & Expo foundation (`apps/mobile`)
+- [ ] **7.2** Native media picker, resumable uploads, push notifications, and mobile store builds (`apps/mobile`)

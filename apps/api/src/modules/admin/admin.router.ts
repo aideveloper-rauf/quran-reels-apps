@@ -120,3 +120,37 @@ adminRouter.get('/audit-logs', async (_req, res, next) => {
     next(err);
   }
 });
+
+adminRouter.get('/health-summary', async (_req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const [[usersCount], [projectsCount], [queuedRenders], [activeMedia]] = await Promise.all([
+      pool.query<mysql.RowDataPacket[]>('SELECT COUNT(*) AS count FROM users'),
+      pool.query<mysql.RowDataPacket[]>('SELECT COUNT(*) AS count FROM projects'),
+      pool.query<mysql.RowDataPacket[]>(
+        "SELECT COUNT(*) AS count FROM render_jobs WHERE status IN ('queued', 'processing')",
+      ),
+      pool.query<mysql.RowDataPacket[]>(
+        "SELECT COUNT(*) AS count FROM media_assets WHERE status NOT IN ('deleted', 'expired')",
+      ),
+    ]);
+
+    res.json({
+      summary: {
+        users: Number(usersCount[0]?.count ?? 0),
+        projects: Number(projectsCount[0]?.count ?? 0),
+        activeRenderJobs: Number(queuedRenders[0]?.count ?? 0),
+        activeMediaAssets: Number(activeMedia[0]?.count ?? 0),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
