@@ -48,7 +48,7 @@ export type UploadIntentRequest = z.infer<typeof UploadIntentRequestSchema>;
 export const UploadIntentResponseSchema = z.object({
   mediaId: z.string(),
   objectKey: z.string(),
-  presignedPutUrl: z.string().url(),
+  presignedPutUrl: z.string().min(1),
   expiresAt: z.string(),
   retentionNotice: z.string(),
 });

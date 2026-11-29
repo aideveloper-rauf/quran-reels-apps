@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -10,6 +12,31 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { env, isObjectStorageConfigured } from '../../config/env.js';
 
 let s3Client: S3Client | null = null;
+
+export const LOCAL_STORAGE_ROOT = path.resolve(process.cwd(), 'tmp/local-storage');
+
+export function isLocalStorageDriver(): boolean {
+  return env.STORAGE_DRIVER === 'local' && env.NODE_ENV !== 'production';
+}
+
+export function resolveLocalObjectPath(objectKey: string): string {
+  const safeRel = objectKey.replace(/^\/+/, '').replace(/\.\./g, '');
+  return path.join(LOCAL_STORAGE_ROOT, safeRel);
+}
+
+export function signLocalObjectToken(objectKey: string, expiresAtMs: number): string {
+  return crypto
+    .createHmac('sha256', env.JWT_SECRET)
+    .update(`${objectKey}:${expiresAtMs}`)
+    .digest('hex');
+}
+
+export function verifyLocalObjectToken(objectKey: string, expiresAtMs: number, token: string): boolean {
+  if (Date.now() > expiresAtMs) return false;
+  const expected = signLocalObjectToken(objectKey, expiresAtMs);
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(token.padEnd(expected.length).slice(0, expected.length))) &&
+    token.length === expected.length;
+}
 
 function getS3Client(): S3Client {
   if (!isObjectStorageConfigured()) {
@@ -43,8 +70,17 @@ export async function createPresignedUploadUrl(params: {
   mimeType: string;
   expiresInSeconds?: number;
 }): Promise<{ url: string; expiresAt: string }> {
-  const client = getS3Client();
   const expiresIn = params.expiresInSeconds ?? 600;
+  const expiresAtMs = Date.now() + expiresIn * 1000;
+  const expiresAt = new Date(expiresAtMs).toISOString();
+
+  if (isLocalStorageDriver()) {
+    const token = signLocalObjectToken(params.objectKey, expiresAtMs);
+    const url = `/api/v1/media/local-upload?key=${encodeURIComponent(params.objectKey)}&exp=${expiresAtMs}&sig=${token}`;
+    return { url, expiresAt };
+  }
+
+  const client = getS3Client();
   const command = new PutObjectCommand({
     Bucket: env.R2_BUCKET_NAME,
     Key: params.objectKey,
@@ -52,7 +88,6 @@ export async function createPresignedUploadUrl(params: {
   });
 
   const url = await getSignedUrl(client, command, { expiresIn });
-  const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
   return { url, expiresAt };
 }
 
@@ -60,19 +95,32 @@ export async function createPresignedDownloadUrl(params: {
   objectKey: string;
   expiresInSeconds?: number;
 }): Promise<{ url: string; expiresAt: string }> {
-  const client = getS3Client();
   const expiresIn = params.expiresInSeconds ?? 300;
+  const expiresAtMs = Date.now() + expiresIn * 1000;
+  const expiresAt = new Date(expiresAtMs).toISOString();
+
+  if (isLocalStorageDriver()) {
+    const token = signLocalObjectToken(params.objectKey, expiresAtMs);
+    const url = `/api/v1/media/local-download?key=${encodeURIComponent(params.objectKey)}&exp=${expiresAtMs}&sig=${token}`;
+    return { url, expiresAt };
+  }
+
+  const client = getS3Client();
   const command = new GetObjectCommand({
     Bucket: env.R2_BUCKET_NAME,
     Key: params.objectKey,
   });
 
   const url = await getSignedUrl(client, command, { expiresIn });
-  const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
   return { url, expiresAt };
 }
 
 export async function deleteStoredObject(objectKey: string): Promise<void> {
+  if (isLocalStorageDriver()) {
+    await fs.rm(resolveLocalObjectPath(objectKey), { force: true }).catch(() => undefined);
+    return;
+  }
+
   const client = getS3Client();
   await client.send(
     new DeleteObjectCommand({
@@ -87,6 +135,19 @@ export async function verifyUploadedObject(objectKey: string): Promise<{
   contentLength: number | null;
   contentType: string | null;
 }> {
+  if (isLocalStorageDriver()) {
+    try {
+      const stat = await fs.stat(resolveLocalObjectPath(objectKey));
+      return {
+        exists: stat.isFile(),
+        contentLength: stat.size,
+        contentType: null,
+      };
+    } catch {
+      return { exists: false, contentLength: null, contentType: null };
+    }
+  }
+
   const client = getS3Client();
   try {
     const res = await client.send(

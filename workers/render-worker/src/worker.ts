@@ -125,32 +125,40 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     ]);
 
     const stat = await fs.stat(outputPath);
-    const r2Endpoint = process.env.R2_ENDPOINT;
-    const r2Bucket = process.env.R2_BUCKET_NAME;
-    const r2KeyId = process.env.R2_ACCESS_KEY_ID;
-    const r2Secret = process.env.R2_SECRET_ACCESS_KEY;
-
-    if (!r2Endpoint || !r2Bucket || !r2KeyId || !r2Secret) {
-      throw new Error('R2 object storage credentials are required to store rendered output.');
-    }
-
-    const s3 = new S3Client({
-      region: process.env.R2_REGION || 'auto',
-      endpoint: r2Endpoint,
-      forcePathStyle: true,
-      credentials: { accessKeyId: r2KeyId, secretAccessKey: r2Secret },
-    });
-
     const objectKey = `renders/${crypto.randomUUID()}.mp4`;
-    const fileBuffer = await fs.readFile(outputPath);
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: r2Bucket,
-        Key: objectKey,
-        Body: fileBuffer,
-        ContentType: 'video/mp4',
-      }),
-    );
+    const storageDriver = process.env.STORAGE_DRIVER || 'r2';
+
+    if (storageDriver === 'local' && process.env.NODE_ENV !== 'production') {
+      const localDest = path.resolve(process.cwd(), 'tmp/local-storage', objectKey);
+      await fs.mkdir(path.dirname(localDest), { recursive: true });
+      await fs.copyFile(outputPath, localDest);
+    } else {
+      const r2Endpoint = process.env.R2_ENDPOINT;
+      const r2Bucket = process.env.R2_BUCKET_NAME;
+      const r2KeyId = process.env.R2_ACCESS_KEY_ID;
+      const r2Secret = process.env.R2_SECRET_ACCESS_KEY;
+
+      if (!r2Endpoint || !r2Bucket || !r2KeyId || !r2Secret) {
+        throw new Error('R2 object storage credentials are required to store rendered output.');
+      }
+
+      const s3 = new S3Client({
+        region: process.env.R2_REGION || 'auto',
+        endpoint: r2Endpoint,
+        forcePathStyle: true,
+        credentials: { accessKeyId: r2KeyId, secretAccessKey: r2Secret },
+      });
+
+      const fileBuffer = await fs.readFile(outputPath);
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: r2Bucket,
+          Key: objectKey,
+          Body: fileBuffer,
+          ContentType: 'video/mp4',
+        }),
+      );
+    }
 
     const exportId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);

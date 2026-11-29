@@ -22,6 +22,7 @@ const EnvSchema = z.object({
   MYSQL_PASSWORD: z.string().optional().default(''),
   MYSQL_DATABASE: z.string().optional().default(''),
 
+  STORAGE_DRIVER: z.enum(['r2', 'local']).default('r2'),
   R2_ENDPOINT: z.string().optional().default(''),
   R2_REGION: z.string().optional().default('auto'),
   R2_BUCKET_NAME: z.string().optional().default(''),
@@ -42,6 +43,9 @@ export function isMysqlConfigured(): boolean {
 }
 
 export function isObjectStorageConfigured(): boolean {
+  if (env.STORAGE_DRIVER === 'local') {
+    return env.NODE_ENV !== 'production';
+  }
   return Boolean(
     env.R2_ENDPOINT &&
       env.R2_BUCKET_NAME &&

@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
-import { Router } from 'express';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import express, { Router } from 'express';
 import type mysql from 'mysql2/promise';
 import { UploadIntentRequestSchema, type MediaAssetItem } from '@quran-reels/shared-types';
 import { isObjectStorageConfigured } from '../../config/env.js';
@@ -9,10 +11,73 @@ import {
   createPresignedUploadUrl,
   deleteStoredObject,
   generateSafeObjectKey,
+  isLocalStorageDriver,
+  resolveLocalObjectPath,
+  verifyLocalObjectToken,
   verifyUploadedObject,
 } from '../../providers/object-storage/r2.js';
 
 export const mediaRouter = Router();
+
+// Dev-only signed local upload/download endpoints (never active in production)
+mediaRouter.put(
+  '/local-upload',
+  express.raw({ type: '*/*', limit: '250mb' }),
+  async (req, res, next) => {
+    try {
+      if (!isLocalStorageDriver()) {
+        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Endpoint not available.' } });
+        return;
+      }
+
+      const key = typeof req.query.key === 'string' ? req.query.key : '';
+      const exp = Number(req.query.exp);
+      const sig = typeof req.query.sig === 'string' ? req.query.sig : '';
+
+      if (!key || !Number.isFinite(exp) || !sig || !verifyLocalObjectToken(key, exp, sig)) {
+        res.status(403).json({
+          error: { code: 'INVALID_SIGNATURE', message: 'Invalid or expired local upload signature.' },
+        });
+        return;
+      }
+
+      const destPath = resolveLocalObjectPath(key);
+      await fs.mkdir(path.dirname(destPath), { recursive: true });
+      const bodyBuffer = Buffer.isBuffer(req.body) ? req.body : Buffer.from([]);
+      await fs.writeFile(destPath, bodyBuffer);
+
+      res.status(200).end();
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+mediaRouter.get('/local-download', async (req, res, next) => {
+  try {
+    if (!isLocalStorageDriver()) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Endpoint not available.' } });
+      return;
+    }
+
+    const key = typeof req.query.key === 'string' ? req.query.key : '';
+    const exp = Number(req.query.exp);
+    const sig = typeof req.query.sig === 'string' ? req.query.sig : '';
+
+    if (!key || !Number.isFinite(exp) || !sig || !verifyLocalObjectToken(key, exp, sig)) {
+      res.status(403).json({
+        error: { code: 'INVALID_SIGNATURE', message: 'Invalid or expired local download signature.' },
+      });
+      return;
+    }
+
+    const filePath = resolveLocalObjectPath(key);
+    res.sendFile(filePath);
+  } catch (err) {
+    next(err);
+  }
+});
+
 mediaRouter.use(requireAuth);
 
 mediaRouter.get('/', async (req, res, next) => {

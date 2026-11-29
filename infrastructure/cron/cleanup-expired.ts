@@ -3,6 +3,7 @@
  * Designed for cPanel Cron or scheduled worker execution:
  *   npx tsx infrastructure/cron/cleanup-expired.ts
  */
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import dotenv from 'dotenv';
@@ -53,7 +54,10 @@ async function runCleanup() {
     );
 
     for (const row of expiredMedia) {
-      if (s3) {
+      if (process.env.STORAGE_DRIVER === 'local' && process.env.NODE_ENV !== 'production') {
+        const p = path.resolve(process.cwd(), 'tmp/local-storage', String(row.object_key));
+        await fs.rm(p, { force: true }).catch(() => undefined);
+      } else if (s3) {
         await s3
           .send(new DeleteObjectCommand({ Bucket: process.env.R2_BUCKET_NAME!, Key: String(row.object_key) }))
           .catch(() => undefined);
@@ -71,7 +75,10 @@ async function runCleanup() {
     );
 
     for (const exp of expiredExports) {
-      if (s3) {
+      if (process.env.STORAGE_DRIVER === 'local' && process.env.NODE_ENV !== 'production') {
+        const p = path.resolve(process.cwd(), 'tmp/local-storage', String(exp.object_key));
+        await fs.rm(p, { force: true }).catch(() => undefined);
+      } else if (s3) {
         await s3
           .send(new DeleteObjectCommand({ Bucket: process.env.R2_BUCKET_NAME!, Key: String(exp.object_key) }))
           .catch(() => undefined);
