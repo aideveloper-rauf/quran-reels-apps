@@ -406,7 +406,7 @@ export function StudioAudioSelectionPage({
     }
     const saved = await handleSaveDraft();
     if (!saved) return;
-    navigate(`/app/studio?section=recitations&projectId=${encodeURIComponent(projectId)}`);
+    navigate(`/app/studio/sync?projectId=${encodeURIComponent(projectId)}`);
   }
 
   const aspectRatio = String(projectSettings.aspectRatio ?? '9:16');

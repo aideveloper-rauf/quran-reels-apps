@@ -4,8 +4,9 @@ const STEPS = [
   { num: 1, label: 'Setup' },
   { num: 2, label: 'Quran' },
   { num: 3, label: 'Audio' },
-  { num: 4, label: 'Design' },
-  { num: 5, label: 'Editor' },
+  { num: 4, label: 'Synchronization' },
+  { num: 5, label: 'Design' },
+  { num: 6, label: 'Editor' },
 ];
 
 interface CreationProgressStepperProps {

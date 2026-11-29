@@ -15,6 +15,7 @@ import { RenderStudio } from './components/RenderStudio.tsx';
 import { UI_TEXT, type UiLocale } from './i18n/translations.ts';
 import { HomePage } from './pages/HomePage.tsx';
 import { StudioAudioSelectionPage } from './pages/StudioAudioSelectionPage.tsx';
+import { StudioAudioSynchronizationPage } from './pages/StudioAudioSynchronizationPage.tsx';
 import { StudioHomePage } from './pages/StudioHomePage.tsx';
 import { StudioQuranSelectionPage } from './pages/StudioQuranSelectionPage.tsx';
 import { StudioSetupPage } from './pages/StudioSetupPage.tsx';
@@ -353,6 +354,20 @@ export default function App() {
           element={
             user && accessToken ? (
               <StudioAudioSelectionPage
+                user={user}
+                accessToken={accessToken}
+                onLogout={() => void handleLogout()}
+              />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
+        <Route
+          path="/app/studio/sync"
+          element={
+            user && accessToken ? (
+              <StudioAudioSynchronizationPage
                 user={user}
                 accessToken={accessToken}
                 onLogout={() => void handleLogout()}

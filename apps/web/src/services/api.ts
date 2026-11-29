@@ -1,5 +1,6 @@
 import type {
   AlignmentJobDetail,
+  AlignmentRevisionItem,
   AuthResponse,
   ExportItem,
   HealthCheckResponse,
@@ -14,6 +15,7 @@ import type {
   RenderJobStatusResponse,
   RendererCapabilities,
   StudioSummaryStats,
+  SyncCanonicalAyah,
   TemplateItem,
   TranslationItem,
   UploadIntentResponse,
@@ -288,6 +290,47 @@ export const api = {
         body: JSON.stringify({ recitationId }),
       },
     ),
+
+  getLatestProjectAlignment: (accessToken: string, projectId: string) =>
+    request<{
+      project: {
+        id: string;
+        title: string;
+        editionId: string;
+        editionName: string;
+        reading: string;
+        recitationId: string | null;
+        reciterName: string | null;
+        recitationDurationMs: number;
+      };
+      ayahs: SyncCanonicalAyah[];
+      alignment: AlignmentJobDetail | null;
+      revisions: AlignmentRevisionItem[];
+    }>(`/projects/${projectId}/alignment/latest`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  startAlignmentJob: (accessToken: string, projectId: string, recitationId?: string) =>
+    request<{ jobId: string; status: string }>(
+      `/projects/${projectId}/alignment/start`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ recitationId }),
+      },
+    ),
+
+  retryAyahAlignment: (
+    accessToken: string,
+    jobId: string,
+    surahNumber: number,
+    ayahNumber: number,
+  ) =>
+    request<{ updatedWords: number }>(`/alignment/${jobId}/retry-ayah`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ surahNumber, ayahNumber }),
+    }),
 
   getAlignmentJob: (accessToken: string, jobId: string) =>
     request<{ alignment: AlignmentJobDetail }>(`/alignment/${jobId}`, {

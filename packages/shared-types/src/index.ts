@@ -296,6 +296,32 @@ export interface AlignmentJobDetail {
   words: WordTimingEntry[];
 }
 
+export interface AlignmentRevisionItem {
+  id: string;
+  projectId: string;
+  alignmentJobId: string;
+  versionLabel: string;
+  actionType: string;
+  summary: string;
+  ayahCount: number;
+  wordCount: number;
+  createdAt: string;
+}
+
+export interface SyncCanonicalAyah {
+  surahNumber: number;
+  surahNameArabic: string;
+  surahNameTransliteration: string;
+  ayahNumber: number;
+  textCanonical: string;
+  translationText: string | null;
+  words: Array<{
+    wordId: number;
+    wordPosition: number;
+    tokenCanonical: string;
+  }>;
+}
+
 export const AlignmentCorrectionsSchema = z.object({
   approve: z.boolean().default(true),
   timings: z
