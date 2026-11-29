@@ -195,18 +195,28 @@ export function DesignCustomizationPanel({
       </div>
 
       {/* Background Audio Optional */}
-      <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/70 px-3 py-2 text-xs">
+      <div className="flex items-center justify-between rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/70 px-3 py-2 text-xs">
         <span className="flex items-center gap-2 text-[#F5F1E8]">
           <Music className="h-3.5 w-3.5 text-[#D4AF6A]" />
           Background Audio (Optional)
         </span>
-        <input
-          type="checkbox"
-          checked={design.backgroundAudioEnabled}
-          onChange={(e) => onChangeDesign({ backgroundAudioEnabled: e.target.checked })}
-          className="h-4 w-4 accent-[#0D806A]"
-        />
-      </label>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={design.backgroundAudioEnabled}
+          aria-label="Toggle Background Audio"
+          onClick={() => onChangeDesign({ backgroundAudioEnabled: !design.backgroundAudioEnabled })}
+          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+            design.backgroundAudioEnabled ? 'bg-[#0D806A]' : 'bg-[#1e2d40]'
+          }`}
+        >
+          <span
+            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#F5F1E8] transition-transform ${
+              design.backgroundAudioEnabled ? 'translate-x-4.5' : 'translate-x-1'
+            }`}
+          />
+        </button>
+      </div>
     </section>
   );
 }

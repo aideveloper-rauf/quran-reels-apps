@@ -9,6 +9,7 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import type { MediaAssetItem, TemplateItem } from '@quran-reels/shared-types';
+import { formatTemplateCategory, getTemplatePreviewImage } from './templateVisuals.ts';
 
 interface TemplateLibraryPanelProps {
   mode: 'templates' | 'background';
@@ -215,7 +216,7 @@ export function TemplateLibraryPanel({
                   : 'border-[#D4AF6A]/20 bg-[#07111F] text-[#AAB5C3] hover:border-[#D4AF6A]/45'
               }`}
             >
-              {cat === 'All' ? `All (${templates.length})` : cat}
+              {cat === 'All' ? `All (${templates.length})` : formatTemplateCategory(cat)}
             </button>
           );
         })}
@@ -230,12 +231,7 @@ export function TemplateLibraryPanel({
         ) : (
           filteredTemplates.map((tpl) => {
             const active = tpl.id === selectedTemplateId;
-            const bgColor =
-              typeof tpl.spec?.backgroundColor === 'string'
-                ? tpl.spec.backgroundColor
-                : undefined;
-            const grad =
-              TEMPLATE_GRADIENTS[tpl.category.toLowerCase()] ?? TEMPLATE_GRADIENTS.classic;
+            const previewImg = getTemplatePreviewImage(tpl.id, tpl.category);
 
             return (
               <button
@@ -244,36 +240,45 @@ export function TemplateLibraryPanel({
                 onClick={() => onSelectTemplate(tpl)}
                 className={`group relative flex aspect-[9/14] flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition ${
                   active
-                    ? 'border-[#D4AF6A] ring-2 ring-[#D4AF6A]/40'
-                    : 'border-[#D4AF6A]/20 hover:border-[#D4AF6A]/60'
-                } bg-gradient-to-b ${grad}`}
-                style={bgColor ? { backgroundColor: bgColor } : undefined}
+                    ? 'border-[#D4AF6A] ring-2 ring-[#D4AF6A]/50'
+                    : 'border-[#D4AF6A]/25 hover:border-[#D4AF6A]/65'
+                }`}
               >
-                <div className="flex items-start justify-between">
-                  <span className="rounded bg-[#07111F]/70 px-1.5 py-0.5 text-[9px] font-medium capitalize text-[#D4AF6A]">
-                    {tpl.category}
+                <img
+                  src={previewImg}
+                  alt={tpl.name}
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-b from-[#07111F]/65 via-[#07111F]/25 to-[#07111F]/85"
+                />
+
+                <div className="relative z-10 flex items-start justify-between">
+                  <span className="rounded bg-[#07111F]/75 px-1.5 py-0.5 text-[9px] font-medium text-[#D4AF6A]">
+                    {formatTemplateCategory(tpl.category)}
                   </span>
                   {active && (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0D806A] text-[#F5F1E8]">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0D806A] text-[#F5F1E8] shadow">
                       <CheckCircle2 className="h-3.5 w-3.5" />
                     </span>
                   )}
                 </div>
 
-                <div className="my-auto text-center">
-                  <p dir="rtl" className="font-arabic text-sm text-[#F5F1E8]/90">
+                <div className="relative z-10 my-auto text-center">
+                  <p dir="rtl" className="font-arabic text-sm text-[#F5F1E8] drop-shadow">
                     بِسْمِ اللَّهِ
                   </p>
                 </div>
 
-                <div className="flex items-end justify-between gap-1">
+                <div className="relative z-10 flex items-end justify-between gap-1">
                   <div className="min-w-0">
-                    <p className="truncate text-[11px] font-semibold text-[#F5F1E8]">
+                    <p className="truncate text-[11px] font-semibold text-[#F5F1E8] drop-shadow">
                       {tpl.name}
                     </p>
                     <p className="text-[9px] text-[#AAB5C3]">{tpl.aspectRatio}</p>
                   </div>
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#07111F]/80 text-[#F5F1E8]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#F5F1E8]/30 bg-[#07111F]/80 text-[#F5F1E8]">
                     <Play className="h-2.5 w-2.5 fill-current" />
                   </span>
                 </div>

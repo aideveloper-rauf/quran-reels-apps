@@ -2,7 +2,11 @@ import type {
   AlignmentJobDetail,
   AlignmentRevisionItem,
   AuthResponse,
+  EditorClip,
+  EditorRevisionItem,
+  EditorTrack,
   ExportItem,
+  ExportValidationResult,
   HealthCheckResponse,
   MediaAssetItem,
   ProjectSetupSettings,
@@ -396,6 +400,58 @@ export const api = {
   getRenderJob: (accessToken: string, jobId: string) =>
     request<{ renderJob: RenderJobStatusResponse }>(`/render-jobs/${jobId}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  cancelRenderJob: (accessToken: string, jobId: string) =>
+    request<{ jobId: string; status: string }>(`/render-jobs/${jobId}/cancel`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  retryRenderJob: (accessToken: string, jobId: string) =>
+    request<{ jobId: string; status: string; progressPct: number }>(`/render-jobs/${jobId}/retry`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  getEditorState: (accessToken: string, projectId: string) =>
+    request<{
+      tracks: EditorTrack[];
+      clips: EditorClip[];
+      revisions: EditorRevisionItem[];
+      totalDurationMs: number;
+    }>(`/projects/${projectId}/editor`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  saveEditorState: (
+    accessToken: string,
+    projectId: string,
+    payload: {
+      tracks: EditorTrack[];
+      clips: EditorClip[];
+      summary?: string;
+      settings?: Partial<ProjectSetupSettings>;
+    },
+  ) =>
+    request<{ saved: boolean; revisionNumber: number; savedAt: string }>(
+      `/projects/${projectId}/editor/save`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  validateExport: (
+    accessToken: string,
+    projectId: string,
+    payload?: { aspectRatio?: string; resolution?: string; fps?: number },
+  ) =>
+    request<ExportValidationResult>(`/projects/${projectId}/export/validate`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload ?? {}),
     }),
 
   getExportDownload: (accessToken: string, exportId: string) =>

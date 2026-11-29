@@ -293,3 +293,63 @@ renderingRouter.get('/exports', requireAuth, async (req, res, next) => {
     next(err);
   }
 });
+
+renderingRouter.post('/render-jobs/:jobId/cancel', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({ error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' } });
+      return;
+    }
+
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT rj.id, rj.status
+       FROM render_jobs rj
+       INNER JOIN projects p ON p.id = rj.project_id AND p.user_id = ?
+       WHERE rj.id = ?`,
+      [req.authUser!.userId, req.params.jobId],
+    );
+    if (rows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Render job not found.' } });
+      return;
+    }
+
+    await pool.query(
+      `UPDATE render_jobs SET status = 'failed', error_message = 'Cancelled by user' WHERE id = ? AND status IN ('queued', 'processing')`,
+      [req.params.jobId],
+    );
+    res.json({ jobId: req.params.jobId, status: 'cancelled' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+renderingRouter.post('/render-jobs/:jobId/retry', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({ error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' } });
+      return;
+    }
+
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT rj.id, rj.project_id, rj.status
+       FROM render_jobs rj
+       INNER JOIN projects p ON p.id = rj.project_id AND p.user_id = ?
+       WHERE rj.id = ?`,
+      [req.authUser!.userId, req.params.jobId],
+    );
+    if (rows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Render job not found.' } });
+      return;
+    }
+
+    await pool.query(
+      `UPDATE render_jobs SET status = 'queued', progress_pct = 0, error_message = NULL WHERE id = ?`,
+      [req.params.jobId],
+    );
+    res.json({ jobId: req.params.jobId, status: 'queued', progressPct: 0 });
+  } catch (err) {
+    next(err);
+  }
+});

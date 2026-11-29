@@ -290,7 +290,7 @@ export function StudioDesignPage({
         setPageError(failed.join(' • ') || validation.summaryMessage);
         return;
       }
-      navigate(`/app/studio?section=projects&projectId=${encodeURIComponent(projectId)}`);
+      navigate(`/app/studio/editor?projectId=${encodeURIComponent(projectId)}`);
     } catch (err) {
       setPageError(err instanceof ApiError ? err.message : 'Failed to validate design.');
     }

@@ -1,0 +1,245 @@
+import { useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  Film,
+  Image as ImageIcon,
+  Layers,
+  LayoutGrid,
+  Loader2,
+  Music,
+  Search,
+  Sparkles,
+  Type,
+  Upload,
+} from 'lucide-react';
+import type { MediaAssetItem, TemplateItem } from '@quran-reels/shared-types';
+import { getTemplatePreviewImage } from '../studio-design/templateVisuals.ts';
+
+export type EditorLeftTab = 'media' | 'templates' | 'elements';
+
+interface EditorLeftAssetsPanelProps {
+  activeTab: EditorLeftTab;
+  onChangeTab: (tab: EditorLeftTab) => void;
+  mediaAssets: MediaAssetItem[];
+  templates: TemplateItem[];
+  selectedTemplateId: string | null;
+  selectedBackgroundMediaId: string | null;
+  onSelectTemplate: (tpl: TemplateItem) => void;
+  onSelectBackgroundMedia: (mediaId: string | null) => void;
+  onUploadMedia: (file: File) => void;
+  uploadingMedia: boolean;
+  onSelectElementTrack: (trackType: string) => void;
+}
+
+export function EditorLeftAssetsPanel({
+  activeTab,
+  onChangeTab,
+  mediaAssets,
+  templates,
+  selectedTemplateId,
+  selectedBackgroundMediaId,
+  onSelectTemplate,
+  onSelectBackgroundMedia,
+  onUploadMedia,
+  uploadingMedia,
+  onSelectElementTrack,
+}: EditorLeftAssetsPanelProps) {
+  const [search, setSearch] = useState('');
+  const [mediaFilter, setMediaFilter] = useState<'all' | 'video' | 'image' | 'audio'>('all');
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const filteredMedia = useMemo(() => {
+    return mediaAssets.filter((m) => {
+      if (mediaFilter !== 'all' && m.assetType !== mediaFilter) return false;
+      if (search.trim()) {
+        return m.mimeType.toLowerCase().includes(search.toLowerCase());
+      }
+      return true;
+    });
+  }, [mediaAssets, mediaFilter, search]);
+
+  return (
+    <aside
+      aria-label="Editor Assets"
+      className="flex flex-col rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3 lg:h-[420px]"
+    >
+      {/* Top 3 Tabs */}
+      <div className="mb-2.5 grid grid-cols-3 gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1">
+        {(
+          [
+            ['media', 'Media', Film],
+            ['templates', 'Templates', LayoutGrid],
+            ['elements', 'Elements', Layers],
+          ] as const
+        ).map(([id, label, Icon]) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onChangeTab(id)}
+              className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold transition ${
+                active
+                  ? 'bg-[#0D806A] text-[#F5F1E8]'
+                  : 'text-[#AAB5C3] hover:text-[#F5F1E8]'
+              }`}
+            >
+              <Icon className="h-3 w-3" />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === 'media' && (
+        <>
+          <div className="mb-2 flex items-center gap-1.5">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-[#AAB5C3]" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search media..."
+                className="w-full rounded-lg border border-[#D4AF6A]/20 bg-[#07111F] py-1.5 pl-7 pr-2 text-[11px] text-[#F5F1E8] placeholder-[#AAB5C3]/50 focus:border-[#D4AF6A] focus:outline-none"
+              />
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*,video/mp4,audio/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) onUploadMedia(f);
+                e.target.value = '';
+              }}
+            />
+            <button
+              type="button"
+              disabled={uploadingMedia}
+              onClick={() => fileRef.current?.click()}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#0D806A] bg-[#0D806A]/25 px-2.5 py-1.5 text-[11px] font-semibold text-[#F5F1E8] hover:bg-[#0D806A]/40 disabled:opacity-50"
+            >
+              {uploadingMedia ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
+              Upload
+            </button>
+          </div>
+
+          <div className="mb-2.5 flex flex-wrap gap-1">
+            {(['all', 'video', 'image', 'audio'] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setMediaFilter(f)}
+                className={`rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize ${
+                  mediaFilter === f
+                    ? 'border-[#D4AF6A] bg-[#D4AF6A]/20 text-[#D4AF6A]'
+                    : 'border-[#D4AF6A]/20 bg-[#07111F] text-[#AAB5C3]'
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid flex-1 grid-cols-2 gap-2 overflow-y-auto pr-1">
+            {filteredMedia.length === 0 ? (
+              <div className="col-span-2 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#D4AF6A]/20 p-4 text-center text-[11px] text-[#AAB5C3]">
+                <ImageIcon className="mb-1 h-5 w-5 text-[#D4AF6A]/60" />
+                No uploaded media yet. Click Upload to add background images, videos, or audio.
+              </div>
+            ) : (
+              filteredMedia.map((m) => {
+                const selected = selectedBackgroundMediaId === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => onSelectBackgroundMedia(selected ? null : m.id)}
+                    className={`relative flex aspect-video flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition ${
+                      selected
+                        ? 'border-[#D4AF6A] ring-1 ring-[#D4AF6A]'
+                        : 'border-[#D4AF6A]/20 bg-[#07111F] hover:border-[#D4AF6A]/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      {m.assetType === 'video' ? (
+                        <Film className="h-3.5 w-3.5 text-[#D4AF6A]" />
+                      ) : m.assetType === 'audio' ? (
+                        <Music className="h-3.5 w-3.5 text-[#D4AF6A]" />
+                      ) : (
+                        <ImageIcon className="h-3.5 w-3.5 text-[#D4AF6A]" />
+                      )}
+                      {selected && <CheckCircle2 className="h-3.5 w-3.5 text-[#0D806A]" />}
+                    </div>
+                    <div>
+                      <p className="truncate text-[10px] font-semibold text-[#F5F1E8]">{m.assetType}</p>
+                      <p className="truncate text-[9px] text-[#AAB5C3]">
+                        {(m.sizeBytes / 1024).toFixed(0)} KB
+                      </p>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </>
+      )}
+
+      {activeTab === 'templates' && (
+        <div className="grid flex-1 grid-cols-2 gap-2 overflow-y-auto pr-1">
+          {templates.map((tpl) => {
+            const active = tpl.id === selectedTemplateId;
+            return (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => onSelectTemplate(tpl)}
+                className={`relative flex aspect-[9/12] flex-col justify-end overflow-hidden rounded-xl border p-2 text-left ${
+                  active ? 'border-[#D4AF6A] ring-1 ring-[#D4AF6A]' : 'border-[#D4AF6A]/20'
+                }`}
+              >
+                <img
+                  src={getTemplatePreviewImage(tpl.id, tpl.category)}
+                  alt={tpl.name}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#07111F] via-transparent to-transparent" />
+                <div className="relative z-10 flex items-center justify-between gap-1">
+                  <span className="truncate text-[10px] font-semibold text-[#F5F1E8]">{tpl.name}</span>
+                  {active && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#0D806A]" />}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {activeTab === 'elements' && (
+        <div className="flex-1 space-y-1.5 overflow-y-auto pr-1">
+          {(
+            [
+              ['arabic_text', 'Arabic Quran Text (Canonical)', Type],
+              ['translation_text', 'Translation Text', Type],
+              ['ayah_numbers', 'Ayah Number Badge', Sparkles],
+              ['decorative_elements', 'Decorative Islamic Divider', Sparkles],
+              ['background_image', 'Background Layer', ImageIcon],
+              ['word_highlight_sync', 'Word Highlight Sync (STU-005)', Sparkles],
+            ] as const
+          ).map(([trackType, label, Icon]) => (
+            <button
+              key={trackType}
+              type="button"
+              onClick={() => onSelectElementTrack(trackType)}
+              className="flex w-full items-center gap-2.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/80 px-3 py-2 text-left text-xs text-[#F5F1E8] hover:border-[#D4AF6A]/50"
+            >
+              <Icon className="h-3.5 w-3.5 text-[#D4AF6A]" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </aside>
+  );
+}

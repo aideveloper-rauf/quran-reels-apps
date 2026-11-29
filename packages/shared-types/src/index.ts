@@ -348,6 +348,57 @@ export interface SyncCanonicalAyah {
   }>;
 }
 
+// --- STU-007: Video Editor & Final Export ---
+export type EditorTrackType =
+  | 'arabic_text'
+  | 'translation_text'
+  | 'ayah_numbers'
+  | 'decorative_elements'
+  | 'background_video'
+  | 'background_image'
+  | 'recitation_audio'
+  | 'word_highlight_sync';
+
+export interface EditorTrack {
+  id: string;
+  projectId: string;
+  trackType: EditorTrackType;
+  label: string;
+  trackOrder: number;
+  isVisible: boolean;
+  isLocked: boolean;
+  isMuted: boolean;
+}
+
+export interface EditorClip {
+  id: string;
+  trackId: string;
+  projectId: string;
+  assetId: string | null;
+  label: string;
+  startMs: number;
+  endMs: number;
+  sourceStartMs: number;
+  sourceEndMs: number;
+  properties: Record<string, unknown>;
+}
+
+export interface EditorRevisionItem {
+  id: string;
+  projectId: string;
+  revisionNumber: number;
+  summary: string;
+  createdAt: string;
+}
+
+export type ExportValidationState = 'READY' | 'REVIEW_REQUIRED' | 'BLOCKED';
+
+export interface ExportValidationResult {
+  state: ExportValidationState;
+  checks: VerificationCheckResult[];
+  summaryMessage: string;
+}
+
 export const AlignmentCorrectionsSchema = z.object({
   approve: z.boolean().default(true),
   timings: z

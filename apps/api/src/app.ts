@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import { adminRouter } from './modules/admin/admin.router.js';
 import { alignmentRouter } from './modules/alignment/alignment.router.js';
 import { authRouter } from './modules/auth/auth.router.js';
+import { editorRouter } from './modules/editor/editor.router.js';
 import { healthRouter } from './modules/health/health.router.js';
 import { mediaRouter } from './modules/media/media.router.js';
 import { projectsRouter } from './modules/projects/projects.router.js';
@@ -53,6 +54,7 @@ export function createApp() {
   app.use('/api/v1/projects', projectsRouter);
   app.use('/api/v1', alignmentRouter);
   app.use('/api/v1', verificationRouter);
+  app.use('/api/v1', editorRouter);
   app.use('/api/v1', renderingRouter);
   app.use('/api/v1/media', mediaRouter);
   app.use('/api/v1/admin', adminRouter);

@@ -17,6 +17,7 @@ import { HomePage } from './pages/HomePage.tsx';
 import { StudioAudioSelectionPage } from './pages/StudioAudioSelectionPage.tsx';
 import { StudioAudioSynchronizationPage } from './pages/StudioAudioSynchronizationPage.tsx';
 import { StudioDesignPage } from './pages/StudioDesignPage.tsx';
+import { StudioEditorPage } from './pages/StudioEditorPage.tsx';
 import { StudioHomePage } from './pages/StudioHomePage.tsx';
 import { StudioQuranSelectionPage } from './pages/StudioQuranSelectionPage.tsx';
 import { StudioSetupPage } from './pages/StudioSetupPage.tsx';
@@ -383,6 +384,20 @@ export default function App() {
           element={
             user && accessToken ? (
               <StudioDesignPage
+                user={user}
+                accessToken={accessToken}
+                onLogout={() => void handleLogout()}
+              />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
+        <Route
+          path="/app/studio/editor"
+          element={
+            user && accessToken ? (
+              <StudioEditorPage
                 user={user}
                 accessToken={accessToken}
                 onLogout={() => void handleLogout()}

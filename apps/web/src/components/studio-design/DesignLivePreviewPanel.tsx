@@ -6,6 +6,7 @@ import type {
   TemplateItem,
   WordTimingEntry,
 } from '@quran-reels/shared-types';
+import { getTemplatePreviewImage } from './templateVisuals.ts';
 
 interface DesignLivePreviewPanelProps {
   aspectRatio: '9:16' | '1:1' | '16:9';
@@ -99,12 +100,13 @@ export function DesignLivePreviewPanel({
     typeof template?.spec?.backgroundColor === 'string'
       ? template.spec.backgroundColor
       : '#07111F';
+  const defaultTemplateImage = getTemplatePreviewImage(template?.id, template?.category);
 
   const frameAspectClass =
     aspectRatio === '9:16'
-      ? 'aspect-[9/16] max-h-[490px]'
+      ? 'aspect-[9/16] max-h-[500px] w-auto'
       : aspectRatio === '1:1'
-        ? 'aspect-square max-h-[420px]'
+        ? 'aspect-square max-h-[420px] w-auto'
         : 'aspect-video w-full';
 
   function togglePlay() {
@@ -137,177 +139,202 @@ export function DesignLivePreviewPanel({
         />
       )}
 
-      {/* Preview Frame */}
+      {/* Realistic Mobile / Device Environment Bezel */}
       <div
-        className={`relative flex w-full flex-col items-center justify-between overflow-hidden rounded-[26px] border-2 shadow-2xl transition-all ${frameAspectClass}`}
-        style={{
-          borderColor: accentHex,
-          backgroundColor: specBg,
-        }}
+        className={`relative flex flex-col overflow-hidden bg-[#040a14] shadow-[0_20px_50px_rgba(0,0,0,0.75)] transition-all ${
+          aspectRatio === '9:16'
+            ? 'rounded-[38px] border-[4px] border-[#2f3b4d] p-2 ring-2 ring-[#D4AF6A]/65'
+            : 'rounded-[22px] border-[3px] border-[#2f3b4d] p-1.5 ring-1 ring-[#D4AF6A]/50'
+        } ${frameAspectClass}`}
       >
-        {/* Background Media Layer */}
-        {isLayerVisible('background') && backgroundMediaUrl && (
-          backgroundMimeType?.startsWith('video/') ? (
-            <video
-              src={backgroundMediaUrl}
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          ) : (
-            <img
-              src={backgroundMediaUrl}
-              alt="Custom background"
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          )
-        )}
-
-        {/* Default Islamic Night Gradient if no custom media */}
-        {isLayerVisible('background') && !backgroundMediaUrl && (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-b from-[#071426] via-[#0e2742] to-[#07111F]"
-          />
-        )}
-
-        {/* Overlay / Vignette */}
-        {isLayerVisible('vignette') && (
-          <div
-            aria-hidden="true"
-            className={`absolute inset-0 ${
-              design.cinematicEffects
-                ? 'bg-[radial-gradient(circle_at_center,transparent_30%,rgba(7,17,31,0.78)_100%)]'
-                : 'bg-[#07111F]/45'
-            }`}
-          />
-        )}
-
-        {/* Top Ornamental Arch / Ayah Number */}
-        <div className="relative z-10 flex w-full flex-col items-center pt-5">
-          {design.showAyahNumber && isLayerVisible('ayah_number') && activeAyah && (
-            <span
-              className="flex h-8 w-8 items-center justify-center rounded-full border text-xs font-bold"
-              style={{
-                borderColor: accentHex,
-                color: accentHex,
-                backgroundColor: 'rgba(7,17,31,0.75)',
-              }}
-            >
-              {activeAyah.ayahNumber}
-            </span>
-          )}
-        </div>
-
-        {/* Center Canonical Arabic + Translation */}
-        <div className="relative z-10 flex w-full flex-col items-center px-4 text-center">
-          {isLayerVisible('arabic') && activeAyah ? (
-            <div
-              dir="rtl"
-              className={`flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 font-arabic leading-relaxed text-[#F5F1E8] ${
-                design.quranTextStyle === 'uthmani-bold'
-                  ? 'text-xl font-bold sm:text-2xl'
-                  : 'text-xl sm:text-2xl'
-              }`}
-            >
-              {activeAyah.words.map((w) => {
-                const isWordActive =
-                  design.autoWordHighlight &&
-                  isLayerVisible('highlight') &&
-                  activeTiming?.wordId === w.wordId;
-
-                const highlightStyle: React.CSSProperties = isWordActive
-                  ? design.highlightEffect === 'fill'
-                    ? { backgroundColor: accentHex, color: '#07111F' }
-                    : design.highlightEffect === 'underline'
-                      ? { borderBottom: `2px solid ${accentHex}`, color: accentHex }
-                      : design.highlightEffect === 'box'
-                        ? { border: `1px solid ${accentHex}`, backgroundColor: 'rgba(7,17,31,0.65)', color: accentHex }
-                        : design.highlightEffect === 'fade'
-                          ? { opacity: 1, color: accentHex }
-                          : { color: accentHex, textShadow: `0 0 14px ${accentHex}` }
-                  : {};
-
-                return (
-                  <span
-                    key={w.wordId}
-                    className="rounded px-1 py-0.5 transition-all duration-150"
-                    style={highlightStyle}
-                  >
-                    {w.tokenCanonical}
-                  </span>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-xs text-[#AAB5C3]">No canonical verses loaded</p>
-          )}
-
-          {isLayerVisible('divider') && (
+        {/* Inner Screen */}
+        <div
+          className={`relative flex h-full w-full flex-col items-center justify-between overflow-hidden ${
+            aspectRatio === '9:16' ? 'rounded-[30px]' : 'rounded-[16px]'
+          }`}
+          style={{ backgroundColor: specBg }}
+        >
+          {/* Phone Dynamic Island / Speaker Notch (9:16 only) */}
+          {aspectRatio === '9:16' && (
             <div
               aria-hidden="true"
-              className="my-3 h-px w-24 opacity-60"
-              style={{ backgroundColor: accentHex }}
+              className="relative z-20 mt-2.5 flex h-4 w-20 items-center justify-center rounded-full bg-[#050a12] shadow-inner ring-1 ring-white/10"
+            >
+              <span className="h-1.5 w-8 rounded-full bg-[#1a2433]" />
+            </div>
+          )}
+
+          {/* Background Media Layer */}
+          {isLayerVisible('background') && backgroundMediaUrl && (
+            backgroundMimeType?.startsWith('video/') ? (
+              <video
+                src={backgroundMediaUrl}
+                autoPlay
+                loop
+                muted
+                playsInline
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            ) : (
+              <img
+                src={backgroundMediaUrl}
+                alt="Custom background"
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            )
+          )}
+
+          {/* Template Visual Image Backdrop when no custom media */}
+          {isLayerVisible('background') && !backgroundMediaUrl && (
+            <img
+              src={defaultTemplateImage}
+              alt={template?.name ?? 'Template background'}
+              className="absolute inset-0 h-full w-full object-cover"
             />
           )}
 
-          {showTranslation &&
-            isLayerVisible('translation') &&
-            activeAyah?.translationText && (
-              <p
-                className={`max-w-[90%] text-xs text-[#F5F1E8]/90 ${
-                  design.translationStyle === 'italic-serif'
-                    ? 'italic'
-                    : design.translationStyle === 'minimal-subtle'
-                      ? 'text-[11px] text-[#AAB5C3]'
-                      : ''
-                }`}
-              >
-                {activeAyah.translationText}
-              </p>
-            )}
-        </div>
+          {/* Overlay / Vignette */}
+          {isLayerVisible('vignette') && (
+            <div
+              aria-hidden="true"
+              className={`absolute inset-0 ${
+                design.cinematicEffects
+                  ? 'bg-gradient-to-b from-[#07111F]/65 via-[#07111F]/35 to-[#07111F]/85'
+                  : 'bg-[#07111F]/50'
+              }`}
+            />
+          )}
 
-        {/* Bottom Mini Player Bar */}
-        <div className="relative z-10 flex w-full items-center justify-between gap-2 bg-[#07111F]/80 px-3 py-2 backdrop-blur-sm">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-label={playing ? 'Pause preview' : 'Play preview'}
-              disabled={!streamUrl}
-              onClick={togglePlay}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F5F1E8] text-[#07111F] disabled:opacity-40"
-            >
-              {playing ? (
-                <Pause className="h-3.5 w-3.5" />
-              ) : (
-                <Play className="h-3.5 w-3.5 fill-current" />
-              )}
-            </button>
-            <span className="font-mono text-[10px] text-[#F5F1E8]">
-              {formatClock(currentTimeMs)} / {formatClock(audioDurationMs)}
-            </span>
+          {/* Subtle Islamic Arch Frame */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-3 top-3 bottom-12 rounded-t-full border border-[#D4AF6A]/25"
+          />
+
+          {/* Top Ayah Number Badge */}
+          <div className="relative z-10 flex w-full flex-col items-center pt-3">
+            {design.showAyahNumber && isLayerVisible('ayah_number') && activeAyah && (
+              <span
+                className="flex h-8 w-8 rotate-45 items-center justify-center rounded-md border text-xs font-bold shadow"
+                style={{
+                  borderColor: accentHex,
+                  color: accentHex,
+                  backgroundColor: 'rgba(7,17,31,0.8)',
+                }}
+              >
+                <span className="-rotate-45">{activeAyah.ayahNumber}</span>
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              aria-label={muted ? 'Unmute' : 'Mute'}
-              onClick={() => setMuted((m) => !m)}
-              className="rounded p-1 text-[#AAB5C3] hover:text-[#F5F1E8]"
-            >
-              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-            </button>
-            <button
-              type="button"
-              aria-label="Fullscreen preview"
-              onClick={onOpenFullscreen}
-              className="rounded p-1 text-[#AAB5C3] hover:text-[#F5F1E8]"
-            >
-              <Maximize2 className="h-3.5 w-3.5" />
-            </button>
+          {/* Center Canonical Arabic + Translation */}
+          <div className="relative z-10 flex w-full flex-col items-center px-4 text-center">
+            {isLayerVisible('arabic') && activeAyah ? (
+              <div
+                dir="rtl"
+                className={`flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 font-arabic leading-relaxed text-[#F5F1E8] drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] ${
+                  design.quranTextStyle === 'uthmani-bold'
+                    ? 'text-xl font-bold sm:text-2xl'
+                    : 'text-xl sm:text-2xl'
+                }`}
+              >
+                {activeAyah.words.map((w) => {
+                  const isWordActive =
+                    design.autoWordHighlight &&
+                    isLayerVisible('highlight') &&
+                    activeTiming?.wordId === w.wordId;
+
+                  const highlightStyle: React.CSSProperties = isWordActive
+                    ? design.highlightEffect === 'fill'
+                      ? { backgroundColor: accentHex, color: '#07111F' }
+                      : design.highlightEffect === 'underline'
+                        ? { borderBottom: `2px solid ${accentHex}`, color: accentHex }
+                        : design.highlightEffect === 'box'
+                          ? { border: `1px solid ${accentHex}`, backgroundColor: 'rgba(7,17,31,0.65)', color: accentHex }
+                          : design.highlightEffect === 'fade'
+                            ? { opacity: 1, color: accentHex }
+                            : { color: accentHex, textShadow: `0 0 14px ${accentHex}` }
+                    : {};
+
+                  return (
+                    <span
+                      key={w.wordId}
+                      className="rounded px-1 py-0.5 transition-all duration-150"
+                      style={highlightStyle}
+                    >
+                      {w.tokenCanonical}
+                    </span>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-xs text-[#AAB5C3]">No canonical verses loaded</p>
+            )}
+
+            {isLayerVisible('divider') && (
+              <div
+                aria-hidden="true"
+                className="my-3 h-px w-24 opacity-70"
+                style={{ backgroundColor: accentHex }}
+              />
+            )}
+
+            {showTranslation &&
+              isLayerVisible('translation') &&
+              activeAyah?.translationText && (
+                <p
+                  className={`max-w-[92%] text-xs text-[#F5F1E8]/95 drop-shadow ${
+                    design.translationStyle === 'italic-serif'
+                      ? 'italic'
+                      : design.translationStyle === 'minimal-subtle'
+                        ? 'text-[11px] text-[#AAB5C3]'
+                        : ''
+                  }`}
+                >
+                  {activeAyah.translationText}
+                </p>
+              )}
+          </div>
+
+          {/* Bottom Mini Player Bar */}
+          <div className="relative z-10 flex w-full items-center justify-between gap-2 bg-[#07111F]/85 px-3 py-2 backdrop-blur-sm">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label={playing ? 'Pause preview' : 'Play preview'}
+                disabled={!streamUrl}
+                onClick={togglePlay}
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F5F1E8] text-[#07111F] disabled:opacity-40"
+              >
+                {playing ? (
+                  <Pause className="h-3.5 w-3.5" />
+                ) : (
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                )}
+              </button>
+              <span className="font-mono text-[10px] text-[#F5F1E8]">
+                {formatClock(currentTimeMs)} / {formatClock(audioDurationMs)}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label={muted ? 'Unmute' : 'Mute'}
+                onClick={() => setMuted((m) => !m)}
+                className="rounded p-1 text-[#AAB5C3] hover:text-[#F5F1E8]"
+              >
+                {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                type="button"
+                aria-label="Fullscreen preview"
+                onClick={onOpenFullscreen}
+                className="rounded p-1 text-[#AAB5C3] hover:text-[#F5F1E8]"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Layers, Sliders } from 'lucide-react';
+import { Eye, EyeOff, GripVertical, Layers, Sliders } from 'lucide-react';
 import type { ProjectDesignConfig } from '@quran-reels/shared-types';
 
 export const DEFAULT_DESIGN_LAYERS: NonNullable<ProjectDesignConfig['layers']> = [
@@ -45,7 +45,12 @@ export function DesignLayersOptionsPanel({
               key={layer.id}
               className="flex items-center justify-between rounded-xl border border-[#D4AF6A]/15 bg-[#07111F]/75 px-2.5 py-2 text-xs"
             >
-              <span className={layer.visible ? 'text-[#F5F1E8]' : 'text-[#AAB5C3]/50 line-through'}>
+              <span
+                className={`flex items-center gap-2 ${
+                  layer.visible ? 'text-[#F5F1E8]' : 'text-[#AAB5C3]/50 line-through'
+                }`}
+              >
+                <GripVertical className="h-3.5 w-3.5 text-[#AAB5C3]/40" aria-hidden="true" />
                 {layer.label}
               </span>
               <button
@@ -71,52 +76,36 @@ export function DesignLayersOptionsPanel({
           <Sliders className="h-4 w-4 text-[#D4AF6A]" />
           Options
         </h2>
-        <div className="space-y-2 text-xs">
-          <label className="flex cursor-pointer items-center justify-between">
-            <span className="text-[#F5F1E8]">Auto Word Highlight (from Sync)</span>
-            <input
-              type="checkbox"
-              checked={design.autoWordHighlight}
-              onChange={(e) => onChangeDesign({ autoWordHighlight: e.target.checked })}
-              className="h-4 w-4 accent-[#0D806A]"
-            />
-          </label>
-          <label className="flex cursor-pointer items-center justify-between">
-            <span className="text-[#F5F1E8]">Show Translation</span>
-            <input
-              type="checkbox"
-              checked={showTranslation}
-              onChange={(e) => onToggleShowTranslation(e.target.checked)}
-              className="h-4 w-4 accent-[#0D806A]"
-            />
-          </label>
-          <label className="flex cursor-pointer items-center justify-between">
-            <span className="text-[#F5F1E8]">Show Ayah Number</span>
-            <input
-              type="checkbox"
-              checked={design.showAyahNumber}
-              onChange={(e) => onChangeDesign({ showAyahNumber: e.target.checked })}
-              className="h-4 w-4 accent-[#0D806A]"
-            />
-          </label>
-          <label className="flex cursor-pointer items-center justify-between">
-            <span className="text-[#F5F1E8]">Use Arabic Calligraphy</span>
-            <input
-              type="checkbox"
-              checked={design.useArabicCalligraphy}
-              onChange={(e) => onChangeDesign({ useArabicCalligraphy: e.target.checked })}
-              className="h-4 w-4 accent-[#0D806A]"
-            />
-          </label>
-          <label className="flex cursor-pointer items-center justify-between">
-            <span className="text-[#F5F1E8]">Cinematic Effects</span>
-            <input
-              type="checkbox"
-              checked={design.cinematicEffects}
-              onChange={(e) => onChangeDesign({ cinematicEffects: e.target.checked })}
-              className="h-4 w-4 accent-[#0D806A]"
-            />
-          </label>
+        <div className="space-y-2.5 text-xs">
+          {(
+            [
+              ['Auto Word Highlight (from Sync)', design.autoWordHighlight, () => onChangeDesign({ autoWordHighlight: !design.autoWordHighlight })],
+              ['Show Translation', showTranslation, () => onToggleShowTranslation(!showTranslation)],
+              ['Show Ayah Number', design.showAyahNumber, () => onChangeDesign({ showAyahNumber: !design.showAyahNumber })],
+              ['Use Arabic Calligraphy', design.useArabicCalligraphy, () => onChangeDesign({ useArabicCalligraphy: !design.useArabicCalligraphy })],
+              ['Cinematic Effects', design.cinematicEffects, () => onChangeDesign({ cinematicEffects: !design.cinematicEffects })],
+            ] as const
+          ).map(([label, checked, onToggle]) => (
+            <div key={label} className="flex items-center justify-between gap-2">
+              <span className="text-[#F5F1E8]">{label}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={checked}
+                aria-label={label}
+                onClick={onToggle}
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                  checked ? 'bg-[#0D806A]' : 'bg-[#1e2d40]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#F5F1E8] transition-transform ${
+                    checked ? 'translate-x-4.5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+          ))}
         </div>
       </section>
     </aside>
