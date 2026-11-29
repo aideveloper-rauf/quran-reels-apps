@@ -55,30 +55,44 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
       id="top"
       className="relative overflow-hidden bg-[#07111F] pb-16 pt-10 md:pb-24 md:pt-14"
     >
-      {/* Background Mosque Sunset Image + Deep Navy Scrim */}
+      {/* Background Mosque Sunset Image + Balanced Navy/Gold Scrim */}
       <img
         src="/images/hero-mosque.jpg"
         alt="Mosque silhouette at golden sunset"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-40"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-80"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#07111F] via-[#07111F]/80 to-[#07111F]/70"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#07111F]/90 via-[#07111F]/40 to-[#07111F]/55"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07111F]/60 via-transparent to-[#07111F]"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07111F]/45 via-transparent to-[#07111F]"
       />
 
-      {/* Subtle Ornate Arch Frame Left/Right */}
-      <div
+      {/* Ornate Islamic Arch Pillar Framing Left/Right */}
+      <svg
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-6 left-4 hidden w-12 rounded-t-full border-l border-t border-[#D4AF6A]/25 xl:block"
-      />
-      <div
+        viewBox="0 0 80 500"
+        className="pointer-events-none absolute inset-y-4 left-2 hidden h-[92%] w-16 text-[#D4AF6A]/45 xl:block"
+        fill="none"
+      >
+        <path d="M60 490 V110 Q60 30 15 10" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M48 490 V120 Q48 48 15 28" stroke="currentColor" strokeWidth="1" opacity="0.6" />
+        <circle cx="48" cy="140" r="6" stroke="currentColor" strokeWidth="1" />
+        <rect x="38" y="450" width="24" height="32" rx="2" stroke="currentColor" strokeWidth="1" />
+      </svg>
+      <svg
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-6 right-4 hidden w-12 rounded-t-full border-r border-t border-[#D4AF6A]/25 xl:block"
-      />
+        viewBox="0 0 80 500"
+        className="pointer-events-none absolute inset-y-4 right-2 hidden h-[92%] w-16 text-[#D4AF6A]/45 xl:block"
+        fill="none"
+      >
+        <path d="M20 490 V110 Q20 30 65 10" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M32 490 V120 Q32 48 65 28" stroke="currentColor" strokeWidth="1" opacity="0.6" />
+        <circle cx="32" cy="140" r="6" stroke="currentColor" strokeWidth="1" />
+        <rect x="18" y="450" width="24" height="32" rx="2" stroke="currentColor" strokeWidth="1" />
+      </svg>
 
       <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
         {/* Left Column: Copy + CTAs */}

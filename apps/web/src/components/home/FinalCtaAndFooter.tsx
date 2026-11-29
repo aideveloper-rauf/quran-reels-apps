@@ -15,16 +15,16 @@ export function FinalCtaAndFooter() {
   return (
     <>
       {/* Section 9: Final CTA with Panoramic Mosque Sunset */}
-      <section className="relative overflow-hidden border-b border-[#D4AF6A]/20 bg-[#07111F] py-14 text-center md:py-16">
+      <section className="relative overflow-hidden border-b border-[#D4AF6A]/25 bg-[#07111F] py-14 text-center md:py-16">
         <img
           src="/images/hero-mosque.jpg"
           alt="Mosque skyline at dusk"
           loading="lazy"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-35"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-65"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07111F]/80 via-[#07111F]/65 to-[#050C17]"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07111F]/65 via-[#07111F]/45 to-[#050C17]"
         />
         <div className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
           <h2 className="font-display text-3xl font-bold text-[#F5F1E8] sm:text-4xl">

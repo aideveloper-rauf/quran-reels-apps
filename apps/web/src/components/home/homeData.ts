@@ -35,7 +35,7 @@ export const TEMPLATE_CARDS: TemplateCardSpec[] = [
     referenceLabel: 'Surah Al-Hadid (57:4)',
     translationFallback: 'And He is with you wherever you are.',
     durationLabel: '0:45',
-    imageUrl: '/images/tpl-desert.jpg',
+    imageUrl: '/images/tpl-night-moon.jpg',
     gradientClass: 'from-[#0D2136] via-[#0B1726] to-[#07111F]',
     accentColor: '#93C5FD',
   },
