@@ -1,15 +1,25 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { AuthResponse, UserProfile } from '@quran-reels/shared-types';
 import { api, ApiError } from '../services/api.ts';
 
 interface AuthPanelProps {
   user: UserProfile | null;
+  initialMode?: 'login' | 'register';
   onAuthenticated: (auth: AuthResponse) => void;
   onLogout: () => void;
 }
 
-export function AuthPanel({ user, onAuthenticated, onLogout }: AuthPanelProps) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+export function AuthPanel({
+  user,
+  initialMode = 'login',
+  onAuthenticated,
+  onLogout,
+}: AuthPanelProps) {
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');

@@ -1,1 +1,30 @@
 @import "tailwindcss";
+
+@layer base {
+  html,
+  body {
+    background-color: #07111f;
+    color: #f5f1e8;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+.font-quran {
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-feature-settings: 'liga' 1, 'calt' 1, 'kern' 1;
+}
+
+.islamic-lattice-bg {
+  background-image: radial-gradient(circle at 1px 1px, rgba(212, 175, 106, 0.08) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+.gold-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(212, 175, 106, 0.55) 50%, transparent 100%);
+}

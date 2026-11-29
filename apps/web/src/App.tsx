@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { BrowserRouter, Link, Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import type {
   AuthResponse,
   HealthCheckResponse,
@@ -12,6 +13,7 @@ import { QuranLibrary } from './components/QuranLibrary.tsx';
 import { ReelWizard } from './components/ReelWizard.tsx';
 import { RenderStudio } from './components/RenderStudio.tsx';
 import { UI_TEXT, type UiLocale } from './i18n/translations.ts';
+import { HomePage } from './pages/HomePage.tsx';
 import { api } from './services/api.ts';
 
 type NavTab = 'status' | 'wizard' | 'quran' | 'alignment' | 'render' | 'workspace' | 'account';
@@ -25,17 +27,24 @@ const STATUS_BADGE: Record<ServiceCheckStatus, string> = {
 
 const STORAGE_KEY = 'quran_reels_auth';
 
-export default function App() {
-  const [tab, setTab] = useState<NavTab>('status');
+interface StudioShellProps {
+  user: UserProfile | null;
+  accessToken: string | null;
+  onAuthenticated: (auth: AuthResponse) => void;
+  onLogout: () => Promise<void>;
+}
+
+function StudioShell({ user, accessToken, onAuthenticated, onLogout }: StudioShellProps) {
+  const [searchParams] = useSearchParams();
+  const initialTab = (searchParams.get('tab') as NavTab) || 'wizard';
+  const [tab, setTab] = useState<NavTab>(initialTab);
   const [health, setHealth] = useState<HealthCheckResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [rtl, setRtl] = useState(false);
+
   const locale: UiLocale = rtl ? 'ar' : 'en';
   const t = UI_TEXT[locale];
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [refreshToken, setRefreshToken] = useState<string | null>(null);
 
   async function fetchHealth() {
     setLoading(true);
@@ -52,6 +61,214 @@ export default function App() {
 
   useEffect(() => {
     void fetchHealth();
+  }, []);
+
+  return (
+    <div dir={rtl ? 'rtl' : 'ltr'} className="min-h-screen bg-[#07111F] text-[#F5F1E8] p-6 md:p-10">
+      <div className="mx-auto max-w-5xl space-y-6">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#D4AF6A]/20 pb-5">
+          <div>
+            <div className="flex items-center gap-3">
+              <Link to="/" className="text-xs font-semibold text-[#D4AF6A] hover:underline">
+                &larr; Home
+              </Link>
+              <span className="text-xs font-semibold uppercase tracking-widest text-[#6ee7b7]">
+                {t.phaseBadge}
+              </span>
+            </div>
+            <h1 className="mt-1 font-display text-2xl font-bold tracking-tight md:text-3xl">
+              {t.appTitle}
+            </h1>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setRtl((prev) => !prev)}
+              className="rounded-lg border border-[#D4AF6A]/30 bg-[#101C2C] px-3 py-2 text-sm font-medium text-[#F5F1E8] hover:border-[#D4AF6A]"
+            >
+              {rtl ? 'LTR (EN)' : 'RTL (AR)'}
+            </button>
+            {user && (
+              <span className="rounded-lg border border-[#0D806A]/50 bg-[#0D806A]/20 px-3 py-2 text-xs font-medium text-[#6ee7b7]">
+                {user.displayName}
+              </span>
+            )}
+          </div>
+        </header>
+
+        <nav className="flex flex-wrap gap-2">
+          {(
+            [
+              ['status', t.nav.status],
+              ['wizard', t.nav.wizard],
+              ['quran', t.nav.quran],
+              ['alignment', t.nav.alignment],
+              ['render', t.nav.render],
+              ['workspace', t.nav.workspace],
+              ['account', user ? t.nav.accountSignedIn : t.nav.account],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                tab === key
+                  ? 'bg-[#D4AF6A] text-[#07111F] font-semibold'
+                  : 'border border-[#D4AF6A]/20 bg-[#101C2C] text-[#AAB5C3] hover:text-[#F5F1E8]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        {tab === 'status' && (
+          <div className="space-y-6">
+            <section className="rounded-xl border border-[#0D806A]/40 bg-[#0D806A]/15 p-5">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-[#6ee7b7]">
+                {t.principleTitle}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#AAB5C3]">{t.principleBody}</p>
+            </section>
+
+            <section className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-[#F5F1E8]">
+                  Backend &amp; Infrastructure Status
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => void fetchHealth()}
+                  disabled={loading}
+                  className="rounded-lg bg-[#101C2C] px-3 py-1.5 text-xs font-medium text-[#F5F1E8] hover:bg-slate-800"
+                >
+                  {loading ? 'Checking...' : 'Refresh'}
+                </button>
+              </div>
+
+              {error && (
+                <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 text-sm text-rose-200">
+                  Could not reach API: {error}. Start with <code>npm run dev:api</code>.
+                </div>
+              )}
+
+              {health && (
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="rounded-xl border border-[#D4AF6A]/20 bg-[#101C2C] p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-[#F5F1E8]">Node.js API</span>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[health.checks.api.status]}`}
+                      >
+                        {health.checks.api.status}
+                      </span>
+                    </div>
+                    <p className="mt-3 text-xs text-[#AAB5C3]">
+                      Version {health.version} · Uptime {health.checks.api.uptimeSeconds}s
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-[#D4AF6A]/20 bg-[#101C2C] p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-[#F5F1E8]">MySQL 8.x</span>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[health.checks.mysql.status]}`}
+                      >
+                        {health.checks.mysql.status}
+                      </span>
+                    </div>
+                    <p className="mt-3 text-xs text-[#AAB5C3]">
+                      {health.checks.mysql.version
+                        ? `v${health.checks.mysql.version} (${health.checks.mysql.latencyMs}ms)`
+                        : health.checks.mysql.message}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-[#D4AF6A]/20 bg-[#101C2C] p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-[#F5F1E8]">Object Storage</span>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[health.checks.objectStorage.status]}`}
+                      >
+                        {health.checks.objectStorage.status}
+                      </span>
+                    </div>
+                    <p className="mt-3 text-xs text-[#AAB5C3]">
+                      {health.checks.objectStorage.message}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {tab === 'wizard' && (
+          <ReelWizard accessToken={accessToken} onNavigateTab={(nextTab) => setTab(nextTab)} />
+        )}
+
+        {tab === 'quran' && <QuranLibrary />}
+
+        {tab === 'alignment' && <AlignmentStudio accessToken={accessToken} />}
+
+        {tab === 'render' && <RenderStudio accessToken={accessToken} />}
+
+        {tab === 'workspace' && <MyWorkspace accessToken={accessToken} />}
+
+        {tab === 'account' && (
+          <AuthPanel
+            user={user}
+            onAuthenticated={onAuthenticated}
+            onLogout={() => void onLogout()}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AuthRoutePage({
+  mode,
+  user,
+  onAuthenticated,
+  onLogout,
+}: {
+  mode: 'login' | 'register';
+  user: UserProfile | null;
+  onAuthenticated: (auth: AuthResponse) => void;
+  onLogout: () => Promise<void>;
+}) {
+  return (
+    <div className="min-h-screen bg-[#07111F] text-[#F5F1E8] px-4 py-12">
+      <div className="mx-auto max-w-md space-y-6">
+        <div className="flex items-center justify-between">
+          <Link to="/" className="text-sm font-medium text-[#D4AF6A] hover:underline">
+            &larr; Back to Home
+          </Link>
+          {user && (
+            <Link to="/studio" className="text-sm font-semibold text-[#6ee7b7] hover:underline">
+              Open Studio &rarr;
+            </Link>
+          )}
+        </div>
+        <AuthPanel
+          user={user}
+          initialMode={mode}
+          onAuthenticated={onAuthenticated}
+          onLogout={() => void onLogout()}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [refreshToken, setRefreshToken] = useState<string | null>(null);
+
+  useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       try {
@@ -89,162 +306,44 @@ export default function App() {
   }
 
   return (
-    <div dir={rtl ? 'rtl' : 'ltr'} className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-10">
-      <div className="mx-auto max-w-5xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-400">
-              {t.phaseBadge}
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight md:text-3xl">{t.appTitle}</h1>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setRtl((prev) => !prev)}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800"
-            >
-              {rtl ? 'LTR (EN)' : 'RTL (AR)'}
-            </button>
-            {user && (
-              <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300">
-                {user.displayName}
-              </span>
-            )}
-          </div>
-        </header>
-
-        <nav className="flex flex-wrap gap-2">
-          {(
-            [
-              ['status', t.nav.status],
-              ['wizard', t.nav.wizard],
-              ['quran', t.nav.quran],
-              ['alignment', t.nav.alignment],
-              ['render', t.nav.render],
-              ['workspace', t.nav.workspace],
-              ['account', user ? t.nav.accountSignedIn : t.nav.account],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                tab === key
-                  ? 'bg-emerald-600 text-white'
-                  : 'border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-
-        {tab === 'status' && (
-          <div className="space-y-6">
-            <section className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-5">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300">
-                {t.principleTitle}
-              </h2>
-              <p className="mt-2 text-sm text-slate-300 leading-relaxed">{t.principleBody}</p>
-            </section>
-
-            <section className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-slate-200">
-                  Backend &amp; Infrastructure Status
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => void fetchHealth()}
-                  disabled={loading}
-                  className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
-                >
-                  {loading ? 'Checking...' : 'Refresh'}
-                </button>
-              </div>
-
-              {error && (
-                <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 text-sm text-rose-200">
-                  Could not reach API: {error}. Start with <code>npm run dev:api</code>.
-                </div>
-              )}
-
-              {health && (
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-slate-300">Node.js API</span>
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[health.checks.api.status]}`}
-                      >
-                        {health.checks.api.status}
-                      </span>
-                    </div>
-                    <p className="mt-3 text-xs text-slate-400">
-                      Version {health.version} · Uptime {health.checks.api.uptimeSeconds}s
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-slate-300">MySQL 8.x</span>
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[health.checks.mysql.status]}`}
-                      >
-                        {health.checks.mysql.status}
-                      </span>
-                    </div>
-                    <p className="mt-3 text-xs text-slate-400">
-                      {health.checks.mysql.version
-                        ? `v${health.checks.mysql.version} (${health.checks.mysql.latencyMs}ms)`
-                        : health.checks.mysql.message}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-slate-300">Object Storage (R2)</span>
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[health.checks.objectStorage.status]}`}
-                      >
-                        {health.checks.objectStorage.status}
-                      </span>
-                    </div>
-                    <p className="mt-3 text-xs text-slate-400">
-                      {health.checks.objectStorage.message}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </section>
-          </div>
-        )}
-
-        {tab === 'wizard' && (
-          <ReelWizard
-            accessToken={accessToken}
-            onNavigateTab={(nextTab) => setTab(nextTab)}
-          />
-        )}
-
-        {tab === 'quran' && <QuranLibrary />}
-
-        {tab === 'alignment' && <AlignmentStudio accessToken={accessToken} />}
-
-        {tab === 'render' && <RenderStudio accessToken={accessToken} />}
-
-        {tab === 'workspace' && <MyWorkspace accessToken={accessToken} />}
-
-        {tab === 'account' && (
-          <AuthPanel
-            user={user}
-            onAuthenticated={handleAuthenticated}
-            onLogout={() => void handleLogout()}
-          />
-        )}
-      </div>
-    </div>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<HomePage isAuthenticated={Boolean(user)} />} />
+        <Route
+          path="/login"
+          element={
+            <AuthRoutePage
+              mode="login"
+              user={user}
+              onAuthenticated={handleAuthenticated}
+              onLogout={handleLogout}
+            />
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <AuthRoutePage
+              mode="register"
+              user={user}
+              onAuthenticated={handleAuthenticated}
+              onLogout={handleLogout}
+            />
+          }
+        />
+        <Route
+          path="/studio"
+          element={
+            <StudioShell
+              user={user}
+              accessToken={accessToken}
+              onAuthenticated={handleAuthenticated}
+              onLogout={handleLogout}
+            />
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
