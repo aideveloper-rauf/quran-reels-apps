@@ -20,6 +20,7 @@ function getS3Client(): S3Client {
     s3Client = new S3Client({
       region: env.R2_REGION,
       endpoint: env.R2_ENDPOINT,
+      forcePathStyle: true,
       credentials: {
         accessKeyId: env.R2_ACCESS_KEY_ID,
         secretAccessKey: env.R2_SECRET_ACCESS_KEY,

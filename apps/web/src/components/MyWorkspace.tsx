@@ -10,6 +10,7 @@ export function MyWorkspace({ accessToken }: MyWorkspaceProps) {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [media, setMedia] = useState<MediaAssetItem[]>([]);
   const [exportsList, setExportsList] = useState<ExportItem[]>([]);
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function refreshAll() {
@@ -92,9 +93,53 @@ export function MyWorkspace({ accessToken }: MyWorkspaceProps) {
       </section>
 
       <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">
-        <h3 className="text-base font-semibold text-white">
-          My Temporary Media ({media.length})
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-base font-semibold text-white">
+            My Temporary Media ({media.length})
+          </h3>
+          <label className="cursor-pointer rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500">
+            Upload to R2
+            <input
+              type="file"
+              className="hidden"
+              accept="video/mp4,video/quicktime,image/jpeg,image/png,audio/mpeg,audio/wav,audio/mp4"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file || !accessToken) return;
+                setError(null);
+                setUploadPct(0);
+                const assetType = file.type.startsWith('image/')
+                  ? 'image'
+                  : file.type.startsWith('audio/')
+                    ? 'audio'
+                    : 'video';
+                void api
+                  .requestMediaUploadIntent(accessToken, {
+                    fileName: file.name,
+                    mimeType: file.type,
+                    sizeBytes: file.size,
+                    assetType,
+                  })
+                  .then((intent) =>
+                    api
+                      .uploadFileDirectToR2(intent.presignedPutUrl, file, (p) => setUploadPct(p))
+                      .then(() => api.completeMediaUpload(accessToken, intent.mediaId)),
+                  )
+                  .then(() => {
+                    setUploadPct(null);
+                    return refreshAll();
+                  })
+                  .catch((err) => {
+                    setUploadPct(null);
+                    setError(err instanceof Error ? err.message : 'R2 upload failed.');
+                  });
+              }}
+            />
+          </label>
+        </div>
+        {uploadPct !== null && (
+          <p className="text-xs text-emerald-300">Uploading directly to Cloudflare R2: {uploadPct}%</p>
+        )}
         {media.length === 0 ? (
           <p className="text-xs text-slate-400">No uploaded media assets.</p>
         ) : (

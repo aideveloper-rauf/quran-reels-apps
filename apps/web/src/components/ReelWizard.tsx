@@ -39,6 +39,9 @@ export function ReelWizard({ accessToken, onNavigateTab }: ReelWizardProps) {
   const [selectedTranslationId, setSelectedTranslationId] = useState<string>('');
   const [selectedTemplateId, setSelectedTemplateId] = useState('dark-luxury-v1');
   const [targetDurationSec, setTargetDurationSec] = useState(30);
+  const [backgroundMediaId, setBackgroundMediaId] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [createdProjectId, setCreatedProjectId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +75,28 @@ export function ReelWizard({ accessToken, onNavigateTab }: ReelWizardProps) {
     translationColor?: string;
   };
 
+  async function handleBackgroundFileUpload(file: File | undefined) {
+    if (!file || !accessToken) return;
+    setError(null);
+    setUploadProgress(0);
+    try {
+      const assetType = file.type.startsWith('image/') ? 'image' : 'video';
+      const intent = await api.requestMediaUploadIntent(accessToken, {
+        fileName: file.name,
+        mimeType: file.type,
+        sizeBytes: file.size,
+        assetType,
+      });
+      await api.uploadFileDirectToR2(intent.presignedPutUrl, file, (pct) => setUploadProgress(pct));
+      await api.completeMediaUpload(accessToken, intent.mediaId);
+      setBackgroundMediaId(intent.mediaId);
+      setUploadedFileName(file.name);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Direct-to-R2 upload failed.');
+      setUploadProgress(null);
+    }
+  }
+
   async function handleCreateProjectFromWizard() {
     if (!accessToken || !editions[0] || ayahs.length === 0) return;
     setBusy(true);
@@ -80,7 +105,10 @@ export function ReelWizard({ accessToken, onNavigateTab }: ReelWizardProps) {
       const created = await api.createProject(accessToken, {
         title: title.trim() || `Surah ${surahNumber} Reel`,
         editionId: editions[0].id,
+        translationId: selectedTranslationId || null,
         recitationId: selectedRecitationId || null,
+        backgroundMediaId,
+        targetDurationSec,
         verses: ayahs.map((a) => ({ surahNumber: a.surahNumber, ayahNumber: a.ayahNumber })),
       });
       setCreatedProjectId(created.id);
@@ -166,11 +194,33 @@ export function ReelWizard({ accessToken, onNavigateTab }: ReelWizardProps) {
         )}
 
         {step === 2 && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <h3 className="text-base font-semibold text-white">Step 3: Background Media &amp; Duration</h3>
             <div className="rounded-lg border border-amber-500/30 bg-amber-950/20 p-3 text-xs text-amber-200">
               Temporary Storage Notice: Uploaded media and generated videos are temporary by default and
               automatically deleted after 24 hours.
+            </div>
+            <div className="space-y-2">
+              <label className="block text-xs font-medium text-slate-300">
+                Upload Background Video/Image Direct to Private R2 Storage (Optional)
+              </label>
+              <input
+                type="file"
+                accept="video/mp4,video/quicktime,image/jpeg,image/png"
+                disabled={!accessToken}
+                onChange={(e) => void handleBackgroundFileUpload(e.target.files?.[0])}
+                className="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-emerald-500"
+              />
+              {!accessToken && (
+                <p className="text-xs text-amber-300">Sign in first to upload media to R2.</p>
+              )}
+              {uploadProgress !== null && (
+                <p className="text-xs text-emerald-300">
+                  {backgroundMediaId
+                    ? `Uploaded "${uploadedFileName}" (${uploadProgress}%) — ready`
+                    : `Uploading directly to R2: ${uploadProgress}%`}
+                </p>
+              )}
             </div>
             <label className="block text-xs text-slate-400">
               Target Reel Duration (30–180 seconds): <strong>{targetDurationSec}s</strong>

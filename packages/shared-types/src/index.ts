@@ -164,6 +164,7 @@ export const CreateProjectRequestSchema = z.object({
   editionId: z.string().min(1).max(64),
   translationId: z.string().max(64).nullable().optional(),
   recitationId: z.string().max(36).nullable().optional(),
+  backgroundMediaId: z.string().max(36).nullable().optional(),
   targetDurationSec: z.number().int().min(30).max(180).default(60),
   verses: z
     .array(
@@ -181,6 +182,7 @@ export const UpdateProjectRequestSchema = z.object({
   title: z.string().min(1).max(255).optional(),
   translationId: z.string().max(64).nullable().optional(),
   recitationId: z.string().max(36).nullable().optional(),
+  backgroundMediaId: z.string().max(36).nullable().optional(),
   targetDurationSec: z.number().int().min(30).max(180).optional(),
 });
 export type UpdateProjectRequest = z.infer<typeof UpdateProjectRequestSchema>;

@@ -137,6 +137,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     const s3 = new S3Client({
       region: process.env.R2_REGION || 'auto',
       endpoint: r2Endpoint,
+      forcePathStyle: true,
       credentials: { accessKeyId: r2KeyId, secretAccessKey: r2Secret },
     });
 

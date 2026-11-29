@@ -71,8 +71,8 @@ projectsRouter.post('/', async (req, res, next) => {
     try {
       await conn.beginTransaction();
       await conn.query(
-        `INSERT INTO projects (id, user_id, title, edition_id, translation_id, recitation_id, target_duration_sec, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'draft')`,
+        `INSERT INTO projects (id, user_id, title, edition_id, translation_id, recitation_id, background_media_id, target_duration_sec, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft')`,
         [
           projectId,
           req.authUser!.userId,
@@ -80,6 +80,7 @@ projectsRouter.post('/', async (req, res, next) => {
           parsed.data.editionId,
           parsed.data.translationId ?? null,
           parsed.data.recitationId ?? null,
+          parsed.data.backgroundMediaId ?? null,
           parsed.data.targetDurationSec,
         ],
       );
@@ -225,6 +226,10 @@ projectsRouter.patch('/:projectId', async (req, res, next) => {
     if (parsed.data.recitationId !== undefined) {
       updates.push('recitation_id = ?');
       values.push(parsed.data.recitationId);
+    }
+    if (parsed.data.backgroundMediaId !== undefined) {
+      updates.push('background_media_id = ?');
+      values.push(parsed.data.backgroundMediaId);
     }
     if (parsed.data.targetDurationSec !== undefined) {
       updates.push('target_duration_sec = ?');

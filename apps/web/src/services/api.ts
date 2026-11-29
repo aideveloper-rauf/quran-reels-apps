@@ -13,6 +13,7 @@ import type {
   RenderJobStatusResponse,
   TemplateItem,
   TranslationItem,
+  UploadIntentResponse,
   UserProfile,
   VerificationReport,
 } from '@quran-reels/shared-types';
@@ -116,7 +117,10 @@ export const api = {
     payload: {
       title: string;
       editionId: string;
+      translationId?: string | null;
       recitationId?: string | null;
+      backgroundMediaId?: string | null;
+      targetDurationSec?: number;
       verses: Array<{ surahNumber: number; ayahNumber: number }>;
     },
   ) =>
@@ -209,5 +213,51 @@ export const api = {
     request<{ deleted: boolean }>(`/projects/${projectId}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  requestMediaUploadIntent: (
+    accessToken: string,
+    payload: {
+      fileName: string;
+      mimeType: string;
+      sizeBytes: number;
+      assetType: 'video' | 'image' | 'audio';
+    },
+  ) =>
+    request<UploadIntentResponse>('/media/upload-intent', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload),
+    }),
+
+  completeMediaUpload: (accessToken: string, mediaId: string) =>
+    request<{ mediaId: string; status: string }>(`/media/${mediaId}/complete`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  uploadFileDirectToR2: (
+    presignedPutUrl: string,
+    file: File,
+    onProgress?: (pct: number) => void,
+  ): Promise<void> =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', presignedPutUrl);
+      xhr.setRequestHeader('Content-Type', file.type);
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && onProgress) {
+          onProgress(Math.round((ev.loaded / ev.total) * 100));
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve();
+        } else {
+          reject(new Error(`Direct R2 upload failed with HTTP ${xhr.status}`));
+        }
+      };
+      xhr.onerror = () => reject(new Error('Network/CORS error during direct R2 upload.'));
+      xhr.send(file);
     }),
 };
