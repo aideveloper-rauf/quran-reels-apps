@@ -33,13 +33,13 @@ export function IntegritySection() {
               </div>
             </div>
 
-            {/* Right: 4 Verification Pillars */}
-            <div className="lg:col-span-6">
-              <ul className="grid gap-3 sm:grid-cols-2">
+            {/* Right: 4 Verification Pillars + Illuminated Rehal Stand */}
+            <div className="flex flex-col items-center gap-5 sm:flex-row lg:col-span-6">
+              <ul className="grid flex-1 gap-3">
                 {INTEGRITY_POINTS.map((point) => (
                   <li
                     key={point}
-                    className="flex items-start gap-2.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/60 p-3 text-sm text-[#F5F1E8]"
+                    className="flex items-start gap-2.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/65 p-3 text-sm text-[#F5F1E8]"
                   >
                     <CheckCircle2
                       className="mt-0.5 h-4 w-4 shrink-0 text-[#0D806A]"
@@ -49,6 +49,14 @@ export function IntegritySection() {
                   </li>
                 ))}
               </ul>
+              <div className="hidden w-36 shrink-0 overflow-hidden rounded-xl border border-[#D4AF6A]/35 bg-[#07111F] shadow-lg sm:block">
+                <img
+                  src="/images/quran-rehal.jpg"
+                  alt="Ornamental wooden Quran stand"
+                  loading="lazy"
+                  className="h-44 w-full object-cover"
+                />
+              </div>
             </div>
           </div>
         </div>

@@ -7,9 +7,9 @@ export interface TemplateCardSpec {
   referenceLabel: string;
   translationFallback: string;
   durationLabel: string;
+  imageUrl: string;
   gradientClass: string;
   accentColor: string;
-  motif: 'mosque' | 'moon' | 'waterfall' | 'kaaba' | 'blossom' | 'desert';
 }
 
 export const TEMPLATE_CARDS: TemplateCardSpec[] = [
@@ -20,11 +20,11 @@ export const TEMPLATE_CARDS: TemplateCardSpec[] = [
     surahNumber: 1,
     ayahNumber: 2,
     referenceLabel: 'Surah Al-Fatihah (1:2)',
-    translationFallback: '[All] praise is [due] to Allah, Lord of the worlds.',
+    translationFallback: 'All praise is for Allah, Lord of all worlds.',
     durationLabel: '0:30',
+    imageUrl: '/images/hero-mosque.jpg',
     gradientClass: 'from-[#2A1B12] via-[#131C2E] to-[#07111F]',
     accentColor: '#D4AF6A',
-    motif: 'mosque',
   },
   {
     id: 'tpl-2',
@@ -35,9 +35,9 @@ export const TEMPLATE_CARDS: TemplateCardSpec[] = [
     referenceLabel: 'Surah Al-Hadid (57:4)',
     translationFallback: 'And He is with you wherever you are.',
     durationLabel: '0:45',
+    imageUrl: '/images/tpl-desert.jpg',
     gradientClass: 'from-[#0D2136] via-[#0B1726] to-[#07111F]',
     accentColor: '#93C5FD',
-    motif: 'moon',
   },
   {
     id: 'tpl-3',
@@ -48,9 +48,9 @@ export const TEMPLATE_CARDS: TemplateCardSpec[] = [
     referenceLabel: 'Surah Al-Baqarah (2:153)',
     translationFallback: 'Indeed, Allah is with the patient.',
     durationLabel: '0:30',
+    imageUrl: '/images/tpl-waterfall.jpg',
     gradientClass: 'from-[#09382E] via-[#0A2224] to-[#07111F]',
     accentColor: '#34D399',
-    motif: 'waterfall',
   },
   {
     id: 'tpl-4',
@@ -59,11 +59,11 @@ export const TEMPLATE_CARDS: TemplateCardSpec[] = [
     surahNumber: 94,
     ayahNumber: 6,
     referenceLabel: 'Surah Ash-Sharh (94:6)',
-    translationFallback: 'Indeed, with hardship [will be] ease.',
+    translationFallback: 'So, indeed, with hardship comes ease.',
     durationLabel: '0:30',
+    imageUrl: '/images/tpl-kaaba.jpg',
     gradientClass: 'from-[#2B2416] via-[#161D29] to-[#07111F]',
     accentColor: '#FBBF24',
-    motif: 'kaaba',
   },
   {
     id: 'tpl-5',
@@ -74,9 +74,9 @@ export const TEMPLATE_CARDS: TemplateCardSpec[] = [
     referenceLabel: 'Surah Ta-Ha (20:114)',
     translationFallback: 'My Lord, increase me in knowledge.',
     durationLabel: '0:30',
+    imageUrl: '/images/tpl-blossom.jpg',
     gradientClass: 'from-[#2D1F33] via-[#181C2E] to-[#07111F]',
     accentColor: '#F9A8D4',
-    motif: 'blossom',
   },
   {
     id: 'tpl-6',
@@ -87,9 +87,9 @@ export const TEMPLATE_CARDS: TemplateCardSpec[] = [
     referenceLabel: 'Surah Al-Jumuah (62:11)',
     translationFallback: 'And Allah is the best of providers.',
     durationLabel: '0:30',
+    imageUrl: '/images/phone-sunrise.jpg',
     gradientClass: 'from-[#241B12] via-[#121B28] to-[#07111F]',
     accentColor: '#D4AF6A',
-    motif: 'desert',
   },
 ];
 

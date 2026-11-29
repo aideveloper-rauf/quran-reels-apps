@@ -56,14 +56,24 @@ export function TemplatesSection({ ayahsByRef, onPreviewTemplate }: TemplatesSec
                   key={card.id}
                   className="group snap-start flex flex-col overflow-hidden rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] transition hover:border-[#D4AF6A]"
                 >
-                  {/* 9:16 Vertical Visual Preview (CSS/SVG motif + canonical HTML Arabic) */}
+                  {/* 9:16 Vertical Visual Preview (Scenic photo + canonical HTML Arabic) */}
                   <div
-                    className={`relative flex aspect-[9/14] flex-col justify-between bg-gradient-to-b ${card.gradientClass} p-4 text-center`}
+                    className={`relative flex aspect-[9/14] flex-col justify-between overflow-hidden bg-gradient-to-b ${card.gradientClass} p-4 text-center`}
                   >
+                    <img
+                      src={card.imageUrl}
+                      alt={`${card.name} template background`}
+                      loading="lazy"
+                      className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-black/45 to-black/80"
+                    />
                     {/* Subtle Islamic Arch Motif */}
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-2 rounded-t-[4rem] rounded-b-xl border border-[#D4AF6A]/20"
+                      className="pointer-events-none absolute inset-2 rounded-t-[4rem] rounded-b-xl border border-[#D4AF6A]/30"
                     />
 
                     <div className="relative z-10 flex items-center justify-between text-[10px]">

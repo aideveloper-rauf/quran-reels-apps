@@ -1,12 +1,32 @@
-import { ArrowRight, BookOpen, Play, ShieldCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Camera,
+  Music2,
+  Play,
+  Send,
+  Share2,
+  ShieldCheck,
+  Video,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export function FinalCtaAndFooter() {
   return (
     <>
-      {/* Section 9: Final CTA */}
-      <section className="relative overflow-hidden border-b border-[#D4AF6A]/20 bg-gradient-to-b from-[#0C1C2E] to-[#07111F] py-14 text-center md:py-16 islamic-lattice-bg">
-        <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+      {/* Section 9: Final CTA with Panoramic Mosque Sunset */}
+      <section className="relative overflow-hidden border-b border-[#D4AF6A]/20 bg-[#07111F] py-14 text-center md:py-16">
+        <img
+          src="/images/hero-mosque.jpg"
+          alt="Mosque skyline at dusk"
+          loading="lazy"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-35"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07111F]/80 via-[#07111F]/65 to-[#050C17]"
+        />
+        <div className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
           <h2 className="font-display text-3xl font-bold text-[#F5F1E8] sm:text-4xl">
             Ready to Create Your Quran Video?
           </h2>
@@ -30,8 +50,8 @@ export function FinalCtaAndFooter() {
       {/* Section 10: Footer */}
       <footer className="bg-[#050C17] py-12 text-[#AAB5C3]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="lg:col-span-2 space-y-3">
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="space-y-3 lg:col-span-2">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#D4AF6A]/50 bg-[#101C2C] text-[#D4AF6A]">
                   <BookOpen className="h-5 w-5" aria-hidden="true" />
@@ -107,25 +127,68 @@ export function FinalCtaAndFooter() {
 
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8]">
-                Integrity &amp; Legal
+                Legal
               </h3>
               <ul className="mt-3 space-y-2 text-xs">
                 <li>
                   <a href="#about" className="hover:text-[#D4AF6A]">
-                    Quran Verification Policy
+                    Terms of Service
                   </a>
                 </li>
                 <li>
-                  <Link to="/register" className="hover:text-[#D4AF6A]">
-                    Create Free Account
-                  </Link>
+                  <a href="#about" className="hover:text-[#D4AF6A]">
+                    Privacy Policy
+                  </a>
                 </li>
                 <li>
-                  <Link to="/login" className="hover:text-[#D4AF6A]">
-                    Sign In
-                  </Link>
+                  <a href="#about" className="hover:text-[#D4AF6A]">
+                    Content Policy
+                  </a>
                 </li>
               </ul>
+            </div>
+
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8]">
+                Follow Us
+              </h3>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a
+                  href="#top"
+                  aria-label="YouTube"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FF0000] text-white transition hover:opacity-85"
+                >
+                  <Video className="h-4 w-4" aria-hidden="true" />
+                </a>
+                <a
+                  href="#top"
+                  aria-label="TikTok"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-pink-500/60 bg-black text-cyan-300 transition hover:opacity-85"
+                >
+                  <Music2 className="h-4 w-4" aria-hidden="true" />
+                </a>
+                <a
+                  href="#top"
+                  aria-label="Instagram"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white transition hover:opacity-85"
+                >
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                </a>
+                <a
+                  href="#top"
+                  aria-label="Facebook"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1877F2] text-white transition hover:opacity-85"
+                >
+                  <Share2 className="h-4 w-4" aria-hidden="true" />
+                </a>
+                <a
+                  href="#top"
+                  aria-label="Telegram"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#229ED9] text-white transition hover:opacity-85"
+                >
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </div>
             </div>
           </div>
 

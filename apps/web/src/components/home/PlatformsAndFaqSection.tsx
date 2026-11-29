@@ -11,12 +11,36 @@ import {
 import { FAQ_ITEMS } from './homeData.ts';
 
 const PLATFORMS = [
-  { name: 'Instagram Reels', icon: Camera, color: 'text-pink-400' },
-  { name: 'TikTok', icon: Music2, color: 'text-cyan-300' },
-  { name: 'Facebook Reels', icon: Share2, color: 'text-blue-400' },
-  { name: 'YouTube Shorts', icon: Video, color: 'text-red-400' },
-  { name: 'Snapchat Spotlight', icon: Film, color: 'text-yellow-300' },
-  { name: 'and More', icon: Play, color: 'text-[#D4AF6A]' },
+  {
+    name: 'Instagram Reels',
+    icon: Camera,
+    badgeClass: 'bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white',
+  },
+  {
+    name: 'TikTok',
+    icon: Music2,
+    badgeClass: 'bg-black text-cyan-300 border border-pink-500/60',
+  },
+  {
+    name: 'Facebook Reels',
+    icon: Share2,
+    badgeClass: 'bg-[#1877F2] text-white',
+  },
+  {
+    name: 'YouTube Shorts',
+    icon: Video,
+    badgeClass: 'bg-[#FF0000] text-white',
+  },
+  {
+    name: 'Snapchat Spotlight',
+    icon: Film,
+    badgeClass: 'bg-[#FFFC00] text-black',
+  },
+  {
+    name: 'and More',
+    icon: Play,
+    badgeClass: 'bg-[#07111F] text-[#D4AF6A] border border-[#D4AF6A]/50',
+  },
 ];
 
 export function PlatformsAndFaqSection() {
@@ -42,8 +66,8 @@ export function PlatformsAndFaqSection() {
                   key={p.name}
                   className="flex flex-col items-center justify-center rounded-xl border border-[#D4AF6A]/25 bg-[#101C2C] p-3 text-center transition hover:border-[#D4AF6A]/60"
                 >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#07111F]">
-                    <Icon className={`h-5 w-5 ${p.color}`} aria-hidden="true" />
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl shadow ${p.badgeClass}`}>
+                    <Icon className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <span className="mt-2 text-[11px] font-medium leading-tight text-[#F5F1E8]">
                     {p.name}

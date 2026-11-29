@@ -68,15 +68,24 @@ export function DemoAndPreviewModal({
         <div className="mt-5 grid gap-6 md:grid-cols-2 md:items-center">
           {/* Vertical 9:16 Demo Frame */}
           <div
-            className={`mx-auto flex aspect-[9/16] w-full max-w-[230px] flex-col justify-between rounded-2xl border border-[#D4AF6A]/40 bg-gradient-to-b ${
+            className={`relative mx-auto flex aspect-[9/16] w-full max-w-[230px] flex-col justify-between overflow-hidden rounded-2xl border border-[#D4AF6A]/40 bg-gradient-to-b ${
               templateCard?.gradientClass ?? 'from-[#17283D] via-[#0B1726] to-[#07111F]'
             } p-5 text-center`}
           >
-            <span className="rounded-full border border-[#0D806A]/60 bg-[#0D806A]/25 px-2.5 py-0.5 text-[10px] font-medium text-[#6ee7b7]">
+            <img
+              src={templateCard?.imageUrl ?? '/images/phone-sunrise.jpg'}
+              alt={templateCard?.name ?? 'Quran Reel Demo'}
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-black/45 to-black/80"
+            />
+            <span className="relative z-10 rounded-full border border-[#0D806A]/60 bg-[#07111F]/80 px-2.5 py-0.5 text-[10px] font-medium text-[#6ee7b7]">
               {editionLabel}
             </span>
 
-            <div className="my-auto space-y-3">
+            <div className="relative z-10 my-auto space-y-3">
               {ayah ? (
                 <>
                   <p dir="rtl" lang="ar" className="font-quran text-xl leading-[2] text-[#F5F1E8]">
@@ -108,7 +117,7 @@ export function DemoAndPreviewModal({
             <button
               type="button"
               onClick={() => setPlaying((p) => !p)}
-              className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#D4AF6A] px-3 py-1 text-xs font-semibold text-[#07111F]"
+              className="relative z-10 mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#D4AF6A] px-3 py-1 text-xs font-semibold text-[#07111F]"
             >
               {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
               {playing ? 'Pause Highlight' : 'Play Highlight'}
