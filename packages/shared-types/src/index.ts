@@ -212,12 +212,22 @@ export type CreateProjectRequest = z.infer<typeof CreateProjectRequestSchema>;
 
 export const UpdateProjectRequestSchema = z.object({
   title: z.string().min(1).max(255).optional(),
+  editionId: z.string().min(1).max(64).optional(),
   translationId: z.string().max(64).nullable().optional(),
   recitationId: z.string().max(36).nullable().optional(),
   templateId: z.string().max(64).nullable().optional(),
   backgroundMediaId: z.string().max(36).nullable().optional(),
   targetDurationSec: z.number().int().min(30).max(180).optional(),
   settings: ProjectSetupSettingsSchema.partial().optional(),
+  verses: z
+    .array(
+      z.object({
+        surahNumber: z.number().int().min(1).max(114),
+        ayahNumber: z.number().int().min(1).max(286),
+      }),
+    )
+    .max(100)
+    .optional(),
 });
 export type UpdateProjectRequest = z.infer<typeof UpdateProjectRequestSchema>;
 

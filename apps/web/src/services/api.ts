@@ -85,10 +85,15 @@ export const api = {
 
   getEditions: () => request<{ editions: QuranEdition[] }>('/quran/editions'),
   getSurahs: () => request<{ surahs: QuranSurah[] }>('/quran/surahs'),
-  getSurahAyahs: (surahNumber: number, editionId?: string) =>
-    request<{ editionId: string; surahNumber: number; ayahs: QuranAyah[] }>(
-      `/quran/surahs/${surahNumber}/ayahs${editionId ? `?editionId=${encodeURIComponent(editionId)}` : ''}`,
-    ),
+  getSurahAyahs: (surahNumber: number, editionId?: string, translationId?: string | null) => {
+    const params = new URLSearchParams();
+    if (editionId) params.set('editionId', editionId);
+    if (translationId) params.set('translationId', translationId);
+    const qs = params.toString();
+    return request<{ editionId: string; surahNumber: number; ayahs: QuranAyah[] }>(
+      `/quran/surahs/${surahNumber}/ayahs${qs ? `?${qs}` : ''}`,
+    );
+  },
 
   searchQuran: (q: string) =>
     request<{
@@ -156,6 +161,7 @@ export const api = {
         targetDurationSec: number;
         status: string;
         settings: ProjectSetupSettings;
+        verses: Array<{ sequenceOrder: number; surahNumber: number; ayahNumber: number }>;
       };
     }>(`/projects/${projectId}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -166,15 +172,28 @@ export const api = {
     projectId: string,
     payload: {
       title?: string;
+      editionId?: string;
+      translationId?: string | null;
       templateId?: string | null;
       targetDurationSec?: number;
       settings?: Partial<ProjectSetupSettings>;
+      verses?: Array<{ surahNumber: number; ayahNumber: number }>;
     },
   ) =>
     request<{ updated: boolean }>(`/projects/${projectId}`, {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify(payload),
+    }),
+
+  validateProjectVerses: (accessToken: string, projectId: string) =>
+    request<{
+      valid: boolean;
+      summaryMessage: string;
+      checks: Array<{ code: string; label: string; passed: boolean; detail: string }>;
+    }>(`/projects/${projectId}/validate-verses`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
     }),
 
   getRendererCapabilities: () =>

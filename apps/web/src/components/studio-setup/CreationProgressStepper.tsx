@@ -10,18 +10,20 @@ const STEPS = [
 
 interface CreationProgressStepperProps {
   currentStep?: number;
+  title?: string;
+  subtitle?: string;
 }
 
-export function CreationProgressStepper({ currentStep = 1 }: CreationProgressStepperProps) {
+export function CreationProgressStepper({
+  currentStep = 1,
+  title = 'New Video Setup',
+  subtitle = 'Configure your project settings and prepare your Quran video.',
+}: CreationProgressStepperProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h2 className="font-display text-2xl font-bold text-[#F5F1E8] sm:text-3xl">
-          New Video Setup
-        </h2>
-        <p className="mt-1 text-xs text-[#AAB5C3] sm:text-sm">
-          Configure your project settings and prepare your Quran video.
-        </p>
+        <h2 className="font-display text-2xl font-bold text-[#F5F1E8] sm:text-3xl">{title}</h2>
+        <p className="mt-1 text-xs text-[#AAB5C3] sm:text-sm">{subtitle}</p>
       </div>
 
       <span className="rounded-full border border-[#0D806A]/70 bg-[#0D806A]/25 px-3 py-1 text-xs font-semibold text-[#6ee7b7]">

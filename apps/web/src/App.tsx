@@ -15,6 +15,7 @@ import { RenderStudio } from './components/RenderStudio.tsx';
 import { UI_TEXT, type UiLocale } from './i18n/translations.ts';
 import { HomePage } from './pages/HomePage.tsx';
 import { StudioHomePage } from './pages/StudioHomePage.tsx';
+import { StudioQuranSelectionPage } from './pages/StudioQuranSelectionPage.tsx';
 import { StudioSetupPage } from './pages/StudioSetupPage.tsx';
 import { api } from './services/api.ts';
 
@@ -330,6 +331,20 @@ export default function App() {
               onAuthenticated={handleAuthenticated}
               onLogout={handleLogout}
             />
+          }
+        />
+        <Route
+          path="/app/studio/quran"
+          element={
+            user && accessToken ? (
+              <StudioQuranSelectionPage
+                user={user}
+                accessToken={accessToken}
+                onLogout={() => void handleLogout()}
+              />
+            ) : (
+              <Navigate to="/login" replace />
+            )
           }
         />
         <Route

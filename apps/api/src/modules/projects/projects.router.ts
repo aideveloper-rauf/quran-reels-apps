@@ -273,6 +273,20 @@ projectsRouter.patch('/:projectId', async (req, res, next) => {
       updates.push('title = ?');
       values.push(parsed.data.title.trim());
     }
+    if (parsed.data.editionId !== undefined) {
+      const [edCheck] = await pool.query<mysql.RowDataPacket[]>(
+        'SELECT id FROM quran_editions WHERE id = ? AND is_approved = TRUE AND is_active = TRUE',
+        [parsed.data.editionId],
+      );
+      if (edCheck.length === 0) {
+        res.status(400).json({
+          error: { code: 'EDITION_NOT_APPROVED', message: 'Selected Quran edition is not approved or active.' },
+        });
+        return;
+      }
+      updates.push('edition_id = ?');
+      values.push(parsed.data.editionId);
+    }
     if (parsed.data.translationId !== undefined) {
       updates.push('translation_id = ?');
       values.push(parsed.data.translationId);
@@ -321,6 +335,65 @@ projectsRouter.patch('/:projectId', async (req, res, next) => {
       if (result.affectedRows === 0) {
         res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Project not found.' } });
         return;
+      }
+    }
+
+    if (parsed.data.verses !== undefined) {
+      const [projCheck] = await pool.query<mysql.RowDataPacket[]>(
+        'SELECT edition_id FROM projects WHERE id = ? AND user_id = ?',
+        [req.params.projectId, req.authUser!.userId],
+      );
+      if (projCheck.length === 0) {
+        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Project not found.' } });
+        return;
+      }
+      const activeEditionId = String(projCheck[0].edition_id);
+
+      // Duplicate detection
+      const seen = new Set<string>();
+      for (const v of parsed.data.verses) {
+        const key = `${v.surahNumber}:${v.ayahNumber}`;
+        if (seen.has(key)) {
+          res.status(400).json({
+            error: { code: 'DUPLICATE_VERSE', message: `Duplicate Ayah selection: ${key}.` },
+          });
+          return;
+        }
+        seen.add(key);
+
+        const [ayahRows] = await pool.query<mysql.RowDataPacket[]>(
+          'SELECT id FROM quran_ayahs WHERE edition_id = ? AND surah_number = ? AND ayah_number = ?',
+          [activeEditionId, v.surahNumber, v.ayahNumber],
+        );
+        if (ayahRows.length === 0) {
+          res.status(400).json({
+            error: {
+              code: 'CANONICAL_AYAH_NOT_FOUND',
+              message: `Surah ${key} was not found in edition ${activeEditionId}.`,
+            },
+          });
+          return;
+        }
+      }
+
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        await conn.query('DELETE FROM project_verses WHERE project_id = ?', [req.params.projectId]);
+        for (let i = 0; i < parsed.data.verses.length; i++) {
+          const v = parsed.data.verses[i];
+          await conn.query(
+            `INSERT INTO project_verses (project_id, sequence_order, surah_number, ayah_number)
+             VALUES (?, ?, ?, ?)`,
+            [req.params.projectId, i + 1, v.surahNumber, v.ayahNumber],
+          );
+        }
+        await conn.commit();
+      } catch (err) {
+        await conn.rollback();
+        throw err;
+      } finally {
+        conn.release();
       }
     }
 

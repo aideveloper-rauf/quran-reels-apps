@@ -263,3 +263,158 @@ verificationRouter.get('/projects/:projectId/verification', requireAuth, async (
     next(err);
   }
 });
+
+verificationRouter.post('/projects/:projectId/validate-verses', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const projectId = String(req.params.projectId);
+    const userId = req.authUser!.userId;
+
+    const [projRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT p.id, p.edition_id, p.translation_id,
+              qe.is_approved AS edition_approved, qe.is_active AS edition_active, qe.reading AS edition_reading
+       FROM projects p
+       INNER JOIN quran_editions qe ON qe.id = p.edition_id
+       WHERE p.id = ? AND p.user_id = ?`,
+      [projectId, userId],
+    );
+    if (projRows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Project not found.' } });
+      return;
+    }
+
+    const proj = projRows[0];
+    const checks: VerificationCheckResult[] = [];
+
+    // 1. Approved & Active Quran Edition
+    const editionOk = Boolean(proj.edition_approved) && Boolean(proj.edition_active);
+    checks.push({
+      code: 'EDITION_APPROVED',
+      label: 'Quran Edition & Qira\'at Compatibility',
+      passed: editionOk,
+      detail: editionOk
+        ? `Edition ${proj.edition_id} (${proj.edition_reading}) is approved and active.`
+        : `Edition ${proj.edition_id} is not approved or active.`,
+    });
+
+    // 2. Selected Ayahs exist, non-empty, no duplicates, canonical order
+    const [verseRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT pv.sequence_order, pv.surah_number, pv.ayah_number, qa.id AS canonical_ayah_id
+       FROM project_verses pv
+       LEFT JOIN quran_ayahs qa
+         ON qa.edition_id = ? AND qa.surah_number = pv.surah_number AND qa.ayah_number = pv.ayah_number
+       WHERE pv.project_id = ?
+       ORDER BY pv.sequence_order ASC`,
+      [proj.edition_id, projectId],
+    );
+
+    const seen = new Set<string>();
+    let hasDuplicate = false;
+    let missingCount = 0;
+    for (const v of verseRows) {
+      const k = `${v.surah_number}:${v.ayah_number}`;
+      if (seen.has(k)) hasDuplicate = true;
+      seen.add(k);
+      if (v.canonical_ayah_id === null) missingCount++;
+    }
+
+    const versesOk = verseRows.length > 0 && !hasDuplicate && missingCount === 0;
+    checks.push({
+      code: 'CANONICAL_VERSES_VALID',
+      label: 'Canonical Surah/Ayah & Duplicate Check',
+      passed: versesOk,
+      detail:
+        verseRows.length === 0
+          ? 'At least 1 canonical Ayah must be selected.'
+          : hasDuplicate
+            ? 'Duplicate Ayah selection detected.'
+            : missingCount > 0
+              ? `${missingCount} selected Ayah(s) missing from canonical edition.`
+              : `${verseRows.length} canonical Ayah(s) verified with no duplicates.`,
+    });
+
+    // 3. Canonical Word Tokens check
+    const [wordCountRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT COUNT(*) AS token_count
+       FROM project_verses pv
+       INNER JOIN quran_ayahs qa
+         ON qa.edition_id = ? AND qa.surah_number = pv.surah_number AND qa.ayah_number = pv.ayah_number
+       INNER JOIN quran_words qw ON qw.ayah_id = qa.id
+       WHERE pv.project_id = ?`,
+      [proj.edition_id, projectId],
+    );
+    const tokenCount = Number(wordCountRows[0]?.token_count ?? 0);
+    checks.push({
+      code: 'CANONICAL_TOKENS_VALID',
+      label: 'Canonical Word Tokens Verified',
+      passed: tokenCount > 0,
+      detail:
+        tokenCount > 0
+          ? `${tokenCount} canonical Arabic word tokens verified.`
+          : 'No canonical word tokens found for selected verses.',
+    });
+
+    // 4. Translation Attribution check
+    let transOk = true;
+    let transDetail = 'Arabic-only mode (no translation selected).';
+    if (proj.translation_id) {
+      const [tRows] = await pool.query<mysql.RowDataPacket[]>(
+        'SELECT name, translator_name, is_approved FROM translations WHERE id = ?',
+        [proj.translation_id],
+      );
+      if (tRows.length === 0 || !tRows[0].is_approved || !tRows[0].translator_name) {
+        transOk = false;
+        transDetail = 'Selected translation is unapproved or missing translator attribution.';
+      } else {
+        transDetail = `Attributed translation: ${tRows[0].name} (${tRows[0].translator_name}).`;
+      }
+    }
+    checks.push({
+      code: 'TRANSLATION_ATTRIBUTED',
+      label: 'Translation Attribution',
+      passed: transOk,
+      detail: transDetail,
+    });
+
+    // 5. Audio Metadata Availability (informational for STU-004)
+    const surahsSelected = Array.from(new Set(verseRows.map((v) => Number(v.surah_number))));
+    let audioCount = 0;
+    if (surahsSelected.length > 0) {
+      const [recRows] = await pool.query<mysql.RowDataPacket[]>(
+        'SELECT COUNT(*) AS cnt FROM recitations WHERE reading = ? AND surah_number IN (?)',
+        [proj.edition_reading, surahsSelected],
+      );
+      audioCount = Number(recRows[0]?.cnt ?? 0);
+    }
+    checks.push({
+      code: 'AUDIO_METADATA_CHECK',
+      label: 'Audio Metadata Availability (Next Step)',
+      passed: true,
+      detail:
+        audioCount > 0
+          ? `${audioCount} compatible recitation(s) found; custom audio upload also available in Step 3.`
+          : 'No built-in recitation for all selected Surahs; you can upload your own audio in Step 3.',
+    });
+
+    const mandatoryValid = checks
+      .filter((c) => c.code !== 'AUDIO_METADATA_CHECK')
+      .every((c) => c.passed);
+
+    res.json({
+      valid: mandatoryValid,
+      checks,
+      summaryMessage: mandatoryValid
+        ? 'Canonical Quran selection verified. Ready for Recitation Selection (STU-004).'
+        : 'Quran selection validation failed. Please resolve the highlighted checks.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});

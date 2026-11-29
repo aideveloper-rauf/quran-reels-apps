@@ -222,7 +222,7 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
     }
     const savedId = await persistProject();
     if (savedId) {
-      navigate(`/app/studio?section=quran&projectId=${encodeURIComponent(savedId)}`);
+      navigate(`/app/studio/quran?projectId=${encodeURIComponent(savedId)}`);
     }
   }
 
@@ -332,6 +332,8 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
                         >
                           <option value="en">English</option>
                           <option value="ar">العربية (Arabic)</option>
+                          <option value="ta">தமிழ் (Tamil)</option>
+                          <option value="hi">हिन्दी (Hindi)</option>
                           <option value="ur">اردو (Urdu)</option>
                           <option value="tr">Türkçe (Turkish)</option>
                           <option value="id">Bahasa Indonesia</option>
