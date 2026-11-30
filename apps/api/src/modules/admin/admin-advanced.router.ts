@@ -195,7 +195,7 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
     let bodyPayload: Record<string, unknown> = {
       model,
       messages: [{ role: 'user', content: prompt }],
-      max_tokens: 48,
+      max_tokens: 256,
       temperature: 0,
     };
 
@@ -256,8 +256,11 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
           const meta = rawJson.usageMetadata as { totalTokenCount?: number } | undefined;
           totalTokens = meta?.totalTokenCount;
         } else {
-          const choices = rawJson.choices as Array<{ message?: { content?: string } }> | undefined;
-          responseText = choices?.[0]?.message?.content?.trim() ?? null;
+          const choices = rawJson.choices as Array<{ message?: { content?: string; reasoning?: string } }> | undefined;
+          responseText =
+            choices?.[0]?.message?.content?.trim() ||
+            choices?.[0]?.message?.reasoning?.trim() ||
+            null;
           const usage = rawJson.usage as { total_tokens?: number } | undefined;
           totalTokens = usage?.total_tokens;
         }

@@ -53,7 +53,7 @@ const PROVIDER_PRESETS: Array<{
     value: 'groq',
     label: 'Groq',
     defaultName: 'Groq',
-    defaultModel: 'llama-3.1-70b-versatile',
+    defaultModel: 'openai/gpt-oss-120b',
     defaultEndpoint: 'https://api.groq.com/openai/v1',
     defaultQuota: 200000,
   },

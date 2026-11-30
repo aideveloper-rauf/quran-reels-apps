@@ -84,7 +84,7 @@ const DEFAULT_SYSTEM_SETTINGS: Record<string, Record<string, unknown>> = {
         name: 'Groq',
         type: 'groq',
         active: false,
-        model: 'llama-3.1-70b-versatile',
+        model: 'openai/gpt-oss-120b',
         endpointUrl: 'https://api.groq.com/openai/v1',
         routingPriority: 3,
         tokenLimit: 200000,
@@ -387,7 +387,13 @@ adminRouter.get('/settings', async (_req, res, next) => {
         val.providers = (val.providers as Array<Record<string, unknown>>).map((p) => {
           const pid = String(p.id ?? '');
           const sec = secrets[pid];
-          return { ...p, hasApiKey: Boolean(sec), maskedKey: maskSecret(sec) };
+          const modelStr = String(p.model ?? '');
+          const upgradedModel =
+            (pid === 'groq' || p.type === 'groq') &&
+            (modelStr === 'llama-3.1-70b-versatile' || modelStr === 'llama-3.1-70b')
+              ? 'openai/gpt-oss-120b'
+              : modelStr;
+          return { ...p, model: upgradedModel, hasApiKey: Boolean(sec), maskedKey: maskSecret(sec) };
         });
       }
       if (key === 'smtp') {
