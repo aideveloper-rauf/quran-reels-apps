@@ -28,6 +28,7 @@ import type {
 } from '@quran-reels/shared-types';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+export const AUTH_STORAGE_KEY = 'quran_reels_auth';
 
 export class ApiError extends Error {
   constructor(
@@ -39,14 +40,92 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+interface AuthSessionHandlers {
+  onRefreshed?: (auth: AuthResponse) => void;
+  onExpired?: () => void;
+}
+
+let sessionHandlers: AuthSessionHandlers = {};
+let refreshInFlight: Promise<AuthResponse | null> | null = null;
+
+export function setAuthSessionHandlers(handlers: AuthSessionHandlers): void {
+  sessionHandlers = handlers;
+}
+
+async function performTokenRefresh(): Promise<AuthResponse | null> {
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      const saved = localStorage.getItem(AUTH_STORAGE_KEY);
+      if (!saved) return null;
+      const parsed = JSON.parse(saved) as { refreshToken?: string };
+      if (!parsed.refreshToken) return null;
+
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: parsed.refreshToken }),
+      });
+
+      if (!res.ok) {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+        sessionHandlers.onExpired?.();
+        return null;
+      }
+
+      const auth = (await res.json()) as AuthResponse;
+      localStorage.setItem(
+        AUTH_STORAGE_KEY,
+        JSON.stringify({ accessToken: auth.accessToken, refreshToken: auth.refreshToken }),
+      );
+      sessionHandlers.onRefreshed?.(auth);
+      return auth;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+async function request<T>(path: string, options?: RequestInit, allowRetry = true): Promise<T> {
+  const incomingHeaders = (options?.headers ?? {}) as Record<string, string>;
+  const hasAuthHeader = Boolean(incomingHeaders.Authorization || incomingHeaders.authorization);
+
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
-      ...(options?.headers ?? {}),
+      ...incomingHeaders,
     },
   });
+
+  if (
+    res.status === 401 &&
+    allowRetry &&
+    hasAuthHeader &&
+    path !== '/auth/refresh' &&
+    path !== '/auth/login' &&
+    path !== '/auth/register'
+  ) {
+    const refreshed = await performTokenRefresh();
+    if (refreshed?.accessToken) {
+      return request<T>(
+        path,
+        {
+          ...options,
+          headers: {
+            ...incomingHeaders,
+            Authorization: `Bearer ${refreshed.accessToken}`,
+          },
+        },
+        false,
+      );
+    }
+  }
 
   const data = (await res.json().catch(() => ({}))) as {
     error?: { code?: string; message?: string };

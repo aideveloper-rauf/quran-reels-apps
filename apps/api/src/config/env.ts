@@ -13,7 +13,7 @@ const EnvSchema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
 
   JWT_SECRET: z.string().default('dev-only-change-me-before-production-32chars'),
-  JWT_ACCESS_EXPIRES_SECONDS: z.coerce.number().int().positive().default(900),
+  JWT_ACCESS_EXPIRES_SECONDS: z.coerce.number().int().positive().default(3600),
   JWT_REFRESH_EXPIRES_DAYS: z.coerce.number().int().positive().default(14),
 
   MYSQL_HOST: z.string().optional().default(''),

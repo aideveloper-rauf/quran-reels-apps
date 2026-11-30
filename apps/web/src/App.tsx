@@ -21,7 +21,7 @@ import { StudioEditorPage } from './pages/StudioEditorPage.tsx';
 import { StudioHomePage } from './pages/StudioHomePage.tsx';
 import { StudioQuranSelectionPage } from './pages/StudioQuranSelectionPage.tsx';
 import { StudioSetupPage } from './pages/StudioSetupPage.tsx';
-import { api } from './services/api.ts';
+import { api, AUTH_STORAGE_KEY, setAuthSessionHandlers } from './services/api.ts';
 
 type NavTab = 'status' | 'wizard' | 'quran' | 'alignment' | 'render' | 'workspace' | 'account';
 
@@ -275,7 +275,20 @@ export default function App() {
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    setAuthSessionHandlers({
+      onRefreshed: (auth) => {
+        setUser(auth.user);
+        setAccessToken(auth.accessToken);
+        setRefreshToken(auth.refreshToken);
+      },
+      onExpired: () => {
+        setUser(null);
+        setAccessToken(null);
+        setRefreshToken(null);
+      },
+    });
+
+    const saved = localStorage.getItem(STORAGE_KEY || AUTH_STORAGE_KEY);
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as { accessToken: string; refreshToken: string };
@@ -284,11 +297,18 @@ export default function App() {
         void api
           .getMe(parsed.accessToken)
           .then((profile) => setUser(profile))
-          .catch(() => localStorage.removeItem(STORAGE_KEY));
+          .catch(() => {
+            localStorage.removeItem(STORAGE_KEY);
+            setUser(null);
+            setAccessToken(null);
+            setRefreshToken(null);
+          });
       } catch {
         localStorage.removeItem(STORAGE_KEY);
       }
     }
+
+    return () => setAuthSessionHandlers({});
   }, []);
 
   function handleAuthenticated(auth: AuthResponse) {
@@ -437,18 +457,7 @@ export default function App() {
         />
         <Route
           path="/studio"
-          element={
-            user && accessToken ? (
-              <Navigate to="/app/studio" replace />
-            ) : (
-              <StudioShell
-                user={user}
-                accessToken={accessToken}
-                onAuthenticated={handleAuthenticated}
-                onLogout={handleLogout}
-              />
-            )
-          }
+          element={<Navigate to={user && accessToken ? '/app/studio' : '/login'} replace />}
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
