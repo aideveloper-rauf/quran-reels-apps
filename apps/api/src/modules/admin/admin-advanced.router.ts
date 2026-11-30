@@ -177,8 +177,21 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
     }
 
     const started = Date.now();
-    let testUrl = `${endpointUrl}/chat/completions`;
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const cleanBase = endpointUrl
+      .replace(/\/chat\/completions$/i, '')
+      .replace(/\/messages$/i, '')
+      .replace(/\/+$/, '');
+    const normalizedBase =
+      ['mistral', 'openai', 'groq', 'deepseek'].includes(type) && !cleanBase.endsWith('/v1')
+        ? `${cleanBase}/v1`
+        : cleanBase;
+
+    let testUrl = `${normalizedBase}/chat/completions`;
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'User-Agent': 'QuranReelsStudio/1.0',
+    };
     let bodyPayload: Record<string, unknown> = {
       model,
       messages: [{ role: 'user', content: prompt }],
@@ -187,7 +200,7 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
     };
 
     if (type === 'anthropic') {
-      testUrl = `${endpointUrl}/messages`;
+      testUrl = `${normalizedBase}/messages`;
       headers['x-api-key'] = apiKey;
       headers['anthropic-version'] = '2023-06-01';
       bodyPayload = {
@@ -196,15 +209,15 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
         messages: [{ role: 'user', content: prompt }],
       };
     } else if (type === 'gemini') {
-      testUrl = `${endpointUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      testUrl = `${normalizedBase}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       bodyPayload = {
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: { maxOutputTokens: 48, temperature: 0 },
       };
     } else if (type === 'ollama') {
-      testUrl = endpointUrl.endsWith('/v1')
-        ? `${endpointUrl}/chat/completions`
-        : `${endpointUrl}/v1/chat/completions`;
+      testUrl = normalizedBase.endsWith('/v1')
+        ? `${normalizedBase}/chat/completions`
+        : `${normalizedBase}/v1/chat/completions`;
     } else {
       headers.Authorization = `Bearer ${apiKey}`;
     }
@@ -220,7 +233,13 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
       });
       clearTimeout(timer);
       const latencyMs = Date.now() - started;
-      const rawJson = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const rawText = await response.text().catch(() => '');
+      let rawJson: Record<string, unknown> = {};
+      try {
+        rawJson = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+      } catch {
+        rawJson = {};
+      }
 
       let responseText: string | null = null;
       let totalTokens: number | undefined;
@@ -246,7 +265,10 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
 
       const errObj = rawJson.error as { message?: string } | string | undefined;
       const providerErr =
-        typeof errObj === 'string' ? errObj : errObj?.message ?? null;
+        (typeof errObj === 'string' ? errObj : errObj?.message) ??
+        (typeof rawJson.message === 'string' ? rawJson.message : null) ??
+        (typeof rawJson.detail === 'string' ? rawJson.detail : null) ??
+        (rawText && !response.ok ? rawText.replace(/<[^>]+>/g, ' ').trim().slice(0, 220) : null);
 
       res.json({
         connected: response.ok && responseText !== null,
@@ -257,7 +279,7 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
         usage: totalTokens !== undefined ? { totalTokens } : undefined,
         message: response.ok
           ? `LLM "${model}" responded in ${latencyMs}ms.`
-          : `HTTP ${response.status}: ${providerErr ?? 'Verify API key, model ID, and endpoint URL.'}`,
+          : `HTTP ${response.status}: ${providerErr || 'Verify API key, model ID, and endpoint URL.'}`,
       });
     } catch (err) {
       const latencyMs = Date.now() - started;
