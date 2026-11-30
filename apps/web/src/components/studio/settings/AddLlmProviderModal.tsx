@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Bot, CheckCircle2, KeyRound, Loader2, Sparkles, X } from 'lucide-react';
+import { Bot, KeyRound, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
+import { api } from '../../../services/api.ts';
 import { StudioSelect } from '../StudioSelect.tsx';
 
 export interface LlmProviderEntry {
@@ -68,7 +69,7 @@ const PROVIDER_PRESETS: Array<{
     value: 'mistral',
     label: 'Mistral AI',
     defaultName: 'Mistral AI',
-    defaultModel: 'mistral-large-latest',
+    defaultModel: 'mistral-small-latest',
     defaultEndpoint: 'https://api.mistral.ai/v1',
     defaultQuota: 150000,
   },
@@ -92,12 +93,14 @@ const PROVIDER_PRESETS: Array<{
 
 interface AddLlmProviderModalProps {
   open: boolean;
+  accessToken: string;
   onClose: () => void;
   onAddAndConfigure: (provider: LlmProviderEntry, apiKey: string) => Promise<void>;
 }
 
 export function AddLlmProviderModal({
   open,
+  accessToken,
   onClose,
   onAddAndConfigure,
 }: AddLlmProviderModalProps) {
@@ -108,10 +111,32 @@ export function AddLlmProviderModal({
   const [apiKey, setApiKey] = useState('');
   const [tokenLimit, setTokenLimit] = useState(200000);
   const [routingPriority, setRoutingPriority] = useState(2);
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [fetchingModels, setFetchingModels] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   if (!open) return null;
+
+  const handleFetchModels = async () => {
+    setErr(null);
+    setFetchingModels(true);
+    try {
+      const res = await api.fetchAdminLlmModels(accessToken, {
+        type: presetType,
+        endpointUrl,
+        apiKey: apiKey.trim() || undefined,
+      });
+      setAvailableModels(res.models);
+      if (res.models.length > 0 && !res.models.includes(model)) {
+        setModel(res.models[0]);
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Unable to fetch models.');
+    } finally {
+      setFetchingModels(false);
+    }
+  };
 
   const handlePresetChange = (nextType: string) => {
     setPresetType(nextType);
@@ -209,14 +234,34 @@ export function AddLlmProviderModal({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#AAB5C3]">Model ID</label>
-              <input
-                type="text"
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                className="w-full rounded-lg border border-white/15 bg-[#07111F] px-3 py-2 text-xs text-[#F5F1E8] outline-none focus:border-[#D4AF6A]/60"
-                placeholder="e.g. deepseek-chat"
-              />
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-[11px] font-medium text-[#AAB5C3]">Model ID</label>
+                <button
+                  type="button"
+                  disabled={fetchingModels}
+                  onClick={() => void handleFetchModels()}
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#D4AF6A] hover:underline disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-2.5 w-2.5 ${fetchingModels ? 'animate-spin' : ''}`} />
+                  {fetchingModels ? 'Fetching...' : 'Fetch Models'}
+                </button>
+              </div>
+              {availableModels.length > 0 ? (
+                <StudioSelect
+                  value={model}
+                  onChange={setModel}
+                  options={availableModels.map((m) => ({ value: m, label: m }))}
+                  ariaLabel="Model ID"
+                />
+              ) : (
+                <input
+                  type="text"
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  className="w-full rounded-lg border border-white/15 bg-[#07111F] px-3 py-2 text-xs text-[#F5F1E8] outline-none focus:border-[#D4AF6A]/60"
+                  placeholder="e.g. mistral-small-latest"
+                />
+              )}
             </div>
           </div>
 

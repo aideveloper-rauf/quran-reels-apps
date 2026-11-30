@@ -270,6 +270,13 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
         (typeof rawJson.detail === 'string' ? rawJson.detail : null) ??
         (rawText && !response.ok ? rawText.replace(/<[^>]+>/g, ' ').trim().slice(0, 220) : null);
 
+      let diagnosticHint = '';
+      if (response.status === 402) {
+        diagnosticHint = ' Your API key is recognized, but your provider account needs an active Experiment (free) or paid subscription/credits.';
+      } else if (response.status === 403 && providerErr?.toLowerCase().includes('tier')) {
+        diagnosticHint = ' Try fetching available models for your key or switching to mistral-small-latest.';
+      }
+
       res.json({
         connected: response.ok && responseText !== null,
         statusCode: response.status,
@@ -279,7 +286,7 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
         usage: totalTokens !== undefined ? { totalTokens } : undefined,
         message: response.ok
           ? `LLM "${model}" responded in ${latencyMs}ms.`
-          : `HTTP ${response.status}: ${providerErr || 'Verify API key, model ID, and endpoint URL.'}`,
+          : `HTTP ${response.status}: ${(providerErr || 'Verify API key, model ID, and endpoint URL.')}${diagnosticHint}`,
       });
     } catch (err) {
       const latencyMs = Date.now() - started;
@@ -292,6 +299,85 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
         message: err instanceof Error ? err.message : 'Unable to reach LLM endpoint.',
       });
     }
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 1b. Fetch live available models from a provider's /models endpoint
+adminAdvancedRouter.post('/settings/llm/models', async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({ error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' } });
+      return;
+    }
+
+    const providerId = String(req.body?.providerId ?? '').trim();
+    const type = String(req.body?.type ?? 'openai').trim().toLowerCase();
+    const endpointUrl = String(req.body?.endpointUrl ?? '').trim().replace(/\/+$/, '');
+    let apiKey = typeof req.body?.apiKey === 'string' ? req.body.apiKey.trim() : '';
+
+    if (!apiKey || apiKey.startsWith('••••')) {
+      const [rows] = await pool.query<mysql.RowDataPacket[]>(
+        "SELECT encrypted_secrets_json FROM system_settings WHERE setting_key = 'ai_llm'",
+      );
+      if (rows.length > 0 && rows[0].encrypted_secrets_json) {
+        const secrets = decryptJsonSecrets(String(rows[0].encrypted_secrets_json));
+        apiKey = secrets[providerId] ?? '';
+      }
+    }
+
+    if (!endpointUrl) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Endpoint URL is required.' } });
+      return;
+    }
+    if (type !== 'ollama' && !apiKey) {
+      res.status(400).json({ error: { code: 'MISSING_API_KEY', message: 'API key is required.' } });
+      return;
+    }
+
+    const cleanBase = endpointUrl
+      .replace(/\/chat\/completions$/i, '')
+      .replace(/\/messages$/i, '')
+      .replace(/\/+$/, '');
+    const normalizedBase =
+      ['mistral', 'openai', 'groq', 'deepseek'].includes(type) && !cleanBase.endsWith('/v1')
+        ? `${cleanBase}/v1`
+        : cleanBase;
+
+    let modelsUrl = `${normalizedBase}/models`;
+    const headers: Record<string, string> = { Accept: 'application/json', 'User-Agent': 'QuranReelsStudio/1.0' };
+    if (type === 'anthropic') {
+      headers['x-api-key'] = apiKey;
+      headers['anthropic-version'] = '2023-06-01';
+    } else if (type === 'gemini') {
+      modelsUrl = `${normalizedBase}/models?key=${encodeURIComponent(apiKey)}`;
+    } else if (type === 'ollama') {
+      modelsUrl = cleanBase.endsWith('/v1') ? `${cleanBase.slice(0, -3)}/api/tags` : `${cleanBase}/api/tags`;
+    } else {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
+
+    const response = await fetch(modelsUrl, { method: 'GET', headers });
+    const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!response.ok) {
+      res.status(response.status).json({
+        error: { code: 'PROVIDER_ERROR', message: `HTTP ${response.status} fetching models.` },
+      });
+      return;
+    }
+
+    let models: string[] = [];
+    if (Array.isArray(data.data)) {
+      models = (data.data as Array<{ id?: string }>).map((m) => String(m.id ?? '')).filter(Boolean);
+    } else if (Array.isArray(data.models)) {
+      models = (data.models as Array<{ name?: string; model?: string }>)
+        .map((m) => String(m.name ?? m.model ?? '').replace(/^models\//, ''))
+        .filter(Boolean);
+    }
+
+    res.json({ models: Array.from(new Set(models)).slice(0, 60) });
   } catch (err) {
     next(err);
   }

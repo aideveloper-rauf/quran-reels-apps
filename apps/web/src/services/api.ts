@@ -651,6 +651,16 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  fetchAdminLlmModels: (
+    accessToken: string,
+    payload: { providerId?: string; type: string; endpointUrl: string; apiKey?: string },
+  ) =>
+    request<{ models: string[] }>('/admin/settings/llm/models', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload),
+    }),
+
   runAdminLiveSyncTest: (
     accessToken: string,
     payload: {

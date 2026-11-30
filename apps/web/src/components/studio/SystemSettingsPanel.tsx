@@ -1287,6 +1287,7 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
 
       <AddLlmProviderModal
         open={addProviderOpen}
+        accessToken={accessToken}
         onClose={() => setAddProviderOpen(false)}
         onAddAndConfigure={handleAddAndConfigureProvider}
       />
