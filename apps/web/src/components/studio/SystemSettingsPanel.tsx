@@ -364,7 +364,15 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
         message: probe.message,
       });
       if (probe.connected) {
-        setMessage(probe.message);
+        const nextProviders = (providers as unknown as LlmProviderEntry[]).map((item) =>
+          item.id === p.id ? { ...item, active: true } : item,
+        );
+        updateModuleField('ai_llm', 'providers', nextProviders);
+        const nextAiLlm = { ...(settings?.ai_llm ?? {}), providers: nextProviders };
+        const secrets: Record<string, string> = {};
+        if (secretInputs[p.id]?.trim()) secrets[p.id] = secretInputs[p.id].trim();
+        await api.saveAdminSettingsModule(accessToken, 'ai_llm', nextAiLlm, secrets);
+        setMessage(`${probe.message} Provider "${p.name}" activated and saved.`);
       } else {
         setError(probe.message);
       }
@@ -574,10 +582,31 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
                         <button
                           type="button"
                           onClick={() => {
+                            const hasKey = Boolean(p.hasApiKey) || Boolean((secretInputs[pid] ?? '').trim());
+                            const isOllama = String(p.type ?? pid).toLowerCase() === 'ollama';
+                            if (!isActive && !hasKey && !isOllama) {
+                              setError(`Add an API key for ${String(p.name)} first before activating.`);
+                              return;
+                            }
                             const next = providers.map((item, i) =>
                               i === idx ? { ...item, active: !item.active } : item,
                             );
                             updateModuleField('ai_llm', 'providers', next);
+                            void api
+                              .saveAdminSettingsModule(
+                                accessToken,
+                                'ai_llm',
+                                { ...(settings?.ai_llm ?? {}), providers: next },
+                                {},
+                              )
+                              .then(() =>
+                                setMessage(
+                                  `${String(p.name)} marked ${!isActive ? 'Active' : 'Inactive'}.`,
+                                ),
+                              )
+                              .catch((err) =>
+                                setError(err instanceof ApiError ? err.message : 'Failed to save provider status.'),
+                              );
                           }}
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                             isActive

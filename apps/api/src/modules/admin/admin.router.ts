@@ -44,12 +44,12 @@ const DEFAULT_SYSTEM_SETTINGS: Record<string, Record<string, unknown>> = {
         id: 'openai',
         name: 'OpenAI',
         type: 'openai',
-        active: true,
+        active: false,
         model: 'gpt-4o',
         endpointUrl: 'https://api.openai.com/v1',
         routingPriority: 1,
         tokenLimit: 100000,
-        usedTokens: 12450,
+        usedTokens: 0,
         hasApiKey: false,
         maskedKey: '',
       },
@@ -70,12 +70,12 @@ const DEFAULT_SYSTEM_SETTINGS: Record<string, Record<string, unknown>> = {
         id: 'gemini',
         name: 'Google (Gemini)',
         type: 'gemini',
-        active: true,
+        active: false,
         model: 'gemini-2.0-pro',
         endpointUrl: 'https://generativelanguage.googleapis.com/v1beta',
         routingPriority: 1,
         tokenLimit: 250000,
-        usedTokens: 48200,
+        usedTokens: 0,
         hasApiKey: false,
         maskedKey: '',
       },
@@ -386,14 +386,17 @@ adminRouter.get('/settings', async (_req, res, next) => {
       if (key === 'ai_llm' && Array.isArray(val.providers)) {
         val.providers = (val.providers as Array<Record<string, unknown>>).map((p) => {
           const pid = String(p.id ?? '');
+          const ptype = String(p.type ?? pid).toLowerCase();
           const sec = secrets[pid];
+          const hasApiKey = Boolean(sec);
           const modelStr = String(p.model ?? '');
           const upgradedModel =
-            (pid === 'groq' || p.type === 'groq') &&
+            (pid === 'groq' || ptype === 'groq') &&
             (modelStr === 'llama-3.1-70b-versatile' || modelStr === 'llama-3.1-70b')
               ? 'openai/gpt-oss-120b'
               : modelStr;
-          return { ...p, model: upgradedModel, hasApiKey: Boolean(sec), maskedKey: maskSecret(sec) };
+          const isActive = ptype === 'ollama' ? Boolean(p.active) : hasApiKey && Boolean(p.active);
+          return { ...p, active: isActive, model: upgradedModel, hasApiKey, maskedKey: maskSecret(sec) };
         });
       }
       if (key === 'smtp') {
