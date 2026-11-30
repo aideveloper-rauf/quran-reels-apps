@@ -32,6 +32,12 @@ import {
 import type { UserProfile } from '@quran-reels/shared-types';
 import { api, ApiError } from '../../services/api.ts';
 import { StudioSelect } from './StudioSelect.tsx';
+import { AddLlmProviderModal, type LlmProviderEntry } from './settings/AddLlmProviderModal.tsx';
+import { LlmManagementViews, type LlmSubSection } from './settings/LlmManagementViews.tsx';
+import { ModelTrainingSettingsTab } from './settings/ModelTrainingSettingsTab.tsx';
+import { QuranDataSettingsTab } from './settings/QuranDataSettingsTab.tsx';
+import { SyncLiveTestPanel } from './settings/SyncLiveTestPanel.tsx';
+import { UsersAccessSettingsTab } from './settings/UsersAccessSettingsTab.tsx';
 
 type SettingsTab =
   | 'ai_llm'
@@ -44,15 +50,6 @@ type SettingsTab =
   | 'security'
   | 'users_access'
   | 'general';
-
-type LlmSubSection =
-  | 'providers'
-  | 'model_settings'
-  | 'api_keys'
-  | 'usage_quotas'
-  | 'routing'
-  | 'prompts'
-  | 'features';
 
 interface SystemSettingsPanelProps {
   user: UserProfile;
@@ -143,6 +140,7 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
   const [secretInputs, setSecretInputs] = useState<Record<string, string>>({});
   const [smtpPasswordInput, setSmtpPasswordInput] = useState('');
   const [showSmtpPass, setShowSmtpPass] = useState(false);
+  const [addProviderOpen, setAddProviderOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testingSmtp, setTestingSmtp] = useState(false);
@@ -294,6 +292,49 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
     }
   }
 
+  async function handleAddAndConfigureProvider(provider: LlmProviderEntry, apiKey: string) {
+    const nextProviders = [...(providers as unknown as LlmProviderEntry[]), provider];
+    const nextAiLlm = { ...(settings?.ai_llm ?? {}), providers: nextProviders };
+    const secrets: Record<string, string> = {};
+    if (apiKey) secrets[provider.id] = apiKey;
+
+    await api.saveAdminSettingsModule(accessToken, 'ai_llm', nextAiLlm, secrets);
+    const probe = await api.testAdminLlmProvider(accessToken, {
+      providerId: provider.id,
+      type: provider.type ?? 'openai',
+      model: provider.model,
+      endpointUrl: provider.endpointUrl ?? '',
+      apiKey: apiKey || undefined,
+    });
+    await loadSettings();
+    setMessage(
+      probe.connected
+        ? `Provider "${provider.name}" added, encrypted, and verified (${probe.latencyMs}ms).`
+        : `Provider "${provider.name}" saved & encrypted. Endpoint check: ${probe.message}`,
+    );
+  }
+
+  async function handleTestProvider(p: LlmProviderEntry) {
+    setMessage(null);
+    setError(null);
+    try {
+      const probe = await api.testAdminLlmProvider(accessToken, {
+        providerId: p.id,
+        type: p.type ?? p.id,
+        model: p.model,
+        endpointUrl: p.endpointUrl ?? 'https://api.openai.com/v1',
+        apiKey: secretInputs[p.id] || undefined,
+      });
+      if (probe.connected) {
+        setMessage(probe.message);
+      } else {
+        setError(probe.message);
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Provider test failed.');
+    }
+  }
+
   const displayTrainingRows =
     trainingJobs.length > 0
       ? trainingJobs.slice(0, 4).map((j) => ({
@@ -416,6 +457,28 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
 
           {/* Main Settings Canvas */}
           <div className="space-y-3.5 lg:col-span-10">
+            {llmSub !== 'providers' ? (
+              <LlmManagementViews
+                subSection={llmSub}
+                aiLlm={settings.ai_llm ?? {}}
+                providers={providers as unknown as LlmProviderEntry[]}
+                secretInputs={secretInputs}
+                onSecretInputChange={(pid, val) =>
+                  setSecretInputs((prev) => ({ ...prev, [pid]: val }))
+                }
+                onUpdateAiLlm={(patch) =>
+                  setSettings((prev) =>
+                    prev
+                      ? { ...prev, ai_llm: { ...(prev.ai_llm ?? {}), ...patch } }
+                      : prev,
+                  )
+                }
+                onUpdateProviders={(next) => updateModuleField('ai_llm', 'providers', next)}
+                onTestProvider={handleTestProvider}
+                onOpenAddProvider={() => setAddProviderOpen(true)}
+              />
+            ) : (
+            <>
             {/* LLM Providers & Models */}
             <section className="rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3.5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -429,14 +492,24 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
                     alignment &amp; QC.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setLlmSub('api_keys')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#0D806A] bg-[#0D806A]/25 px-3 py-1.5 text-xs font-semibold text-[#F5F1E8] hover:bg-[#0D806A]/40"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Manage API Keys
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAddProviderOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#D4AF6A] px-3 py-1.5 text-xs font-bold text-[#07111F] hover:bg-[#e1be7c]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add LLM Provider
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLlmSub('api_keys')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#0D806A] bg-[#0D806A]/25 px-3 py-1.5 text-xs font-semibold text-[#F5F1E8] hover:bg-[#0D806A]/40"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Manage API Keys
+                  </button>
+                </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -476,30 +549,18 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
                         </button>
                       </div>
 
-                      {llmSub === 'api_keys' ? (
-                        <input
-                          type="password"
-                          placeholder={p.hasApiKey ? String(p.maskedKey) : 'Enter API key...'}
-                          value={secretInputs[pid] ?? ''}
-                          onChange={(e) =>
-                            setSecretInputs((prev) => ({ ...prev, [pid]: e.target.value }))
-                          }
-                          className="w-full rounded-lg border border-[#D4AF6A]/25 bg-[#101C2C] px-2 py-1 text-[11px] text-[#F5F1E8]"
-                        />
-                      ) : (
-                        <input
-                          type="text"
-                          aria-label={`${String(p.name)} model`}
-                          value={String(p.model ?? '')}
-                          onChange={(e) => {
-                            const next = providers.map((item, i) =>
-                              i === idx ? { ...item, model: e.target.value } : item,
-                            );
-                            updateModuleField('ai_llm', 'providers', next);
-                          }}
-                          className="w-full rounded-lg border border-[#D4AF6A]/20 bg-[#101C2C] px-2 py-1 text-[11px] text-[#AAB5C3] focus:border-[#D4AF6A] focus:text-[#F5F1E8] focus:outline-none"
-                        />
-                      )}
+                      <input
+                        type="text"
+                        aria-label={`${String(p.name)} model`}
+                        value={String(p.model ?? '')}
+                        onChange={(e) => {
+                          const next = providers.map((item, i) =>
+                            i === idx ? { ...item, model: e.target.value } : item,
+                          );
+                          updateModuleField('ai_llm', 'providers', next);
+                        }}
+                        className="w-full rounded-lg border border-[#D4AF6A]/20 bg-[#101C2C] px-2 py-1 text-[11px] text-[#AAB5C3] focus:border-[#D4AF6A] focus:text-[#F5F1E8] focus:outline-none"
+                      />
 
                       <div>
                         <div className="mb-1 flex justify-between text-[10px] text-[#AAB5C3]">
@@ -913,12 +974,139 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
                 )}
               </section>
             </div>
+            </>
+            )}
           </div>
         </div>
       )}
 
       {/* Dedicated Module Views for Other Tabs */}
-      {activeTab !== 'ai_llm' && (
+      {activeTab === 'model_training' && (
+        <ModelTrainingSettingsTab
+          accessToken={accessToken}
+          modelTraining={settings.model_training ?? {}}
+          trainingJobs={trainingJobs}
+          onUpdateModelTraining={(patch) =>
+            setSettings((prev) =>
+              prev ? { ...prev, model_training: { ...(prev.model_training ?? {}), ...patch } } : prev,
+            )
+          }
+          onRefreshSettings={loadSettings}
+          onNotify={(msg, err) => {
+            setMessage(msg);
+            setError(err ?? null);
+          }}
+        />
+      )}
+
+      {activeTab === 'synchronization' && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-5">
+            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-bold text-[#F5F1E8]">
+                  <Activity className="h-4 w-4 text-[#D4AF6A]" />
+                  Synchronization Engine & Thresholds
+                </h3>
+                <p className="text-[11px] text-[#AAB5C3]">
+                  Configure alignment engine, matching mode, VAD sensitivity, and user-level defaults.
+                </p>
+              </div>
+              <PillSwitch
+                checked={Boolean(syncCfg.enabled ?? true)}
+                label="Enable Synchronization"
+                onToggle={() => updateModuleField('synchronization', 'enabled', !Boolean(syncCfg.enabled ?? true))}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3 text-xs">
+              <div>
+                <label className="mb-1 block text-[11px] text-[#AAB5C3]">Synchronization Engine</label>
+                <StudioSelect
+                  value={String(syncCfg.engine ?? 'ai_forced_alignment')}
+                  onChange={(v) => updateModuleField('synchronization', 'engine', v)}
+                  options={[
+                    { value: 'ai_forced_alignment', label: 'AI Forced Alignment (Recommended)' },
+                    { value: 'hybrid_llm_phoneme', label: 'Hybrid LLM + Phoneme Alignment' },
+                    { value: 'energy_weighted', label: 'Energy-Weighted Aligner' },
+                  ]}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-[#AAB5C3]">Exact Matching Mode</label>
+                <StudioSelect
+                  value={String(syncCfg.matchingMode ?? 'word_level_exact')}
+                  onChange={(v) => updateModuleField('synchronization', 'matchingMode', v)}
+                  options={[
+                    { value: 'word_level_exact', label: 'Word-Level (Exact)' },
+                    { value: 'phoneme_level', label: 'Phoneme-Level (Tajweed)' },
+                    { value: 'ayah_level', label: 'Ayah-Level' },
+                  ]}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-[#AAB5C3]">VAD Sensitivity</label>
+                <StudioSelect
+                  value={String(syncCfg.vadSensitivity ?? 'balanced')}
+                  onChange={(v) => updateModuleField('synchronization', 'vadSensitivity', v)}
+                  options={[
+                    { value: 'low', label: 'Low (Strict Silence)' },
+                    { value: 'balanced', label: 'Balanced (Recommended)' },
+                    { value: 'high', label: 'High (Soft Recitation)' },
+                  ]}
+                />
+              </div>
+            </div>
+          </div>
+
+          <SyncLiveTestPanel
+            accessToken={accessToken}
+            engine={String(syncCfg.engine ?? 'ai_forced_alignment')}
+            matchingMode={String(syncCfg.matchingMode ?? 'word_level_exact')}
+            targetUserId={String(syncCfg.defaultTargetUserId ?? 'all')}
+            onTargetUserChange={(uid) => updateModuleField('synchronization', 'defaultTargetUserId', uid)}
+          />
+        </div>
+      )}
+
+      {activeTab === 'quran_data' && (
+        <QuranDataSettingsTab
+          accessToken={accessToken}
+          quranData={settings.quran_data ?? {}}
+          onUpdateQuranData={(patch) =>
+            setSettings((prev) =>
+              prev ? { ...prev, quran_data: { ...(prev.quran_data ?? {}), ...patch } } : prev,
+            )
+          }
+          onNotify={(msg, err) => {
+            setMessage(msg);
+            setError(err ?? null);
+          }}
+        />
+      )}
+
+      {activeTab === 'users_access' && (
+        <UsersAccessSettingsTab
+          accessToken={accessToken}
+          currentUserId={user.id}
+          usersAccess={settings.users_access ?? {}}
+          onUpdateUsersAccess={(patch) =>
+            setSettings((prev) =>
+              prev ? { ...prev, users_access: { ...(prev.users_access ?? {}), ...patch } } : prev,
+            )
+          }
+          onNotify={(msg, err) => {
+            setMessage(msg);
+            setError(err ?? null);
+          }}
+        />
+      )}
+
+      {activeTab !== 'ai_llm' &&
+        activeTab !== 'model_training' &&
+        activeTab !== 'synchronization' &&
+        activeTab !== 'quran_data' &&
+        activeTab !== 'users_access' && (
         <div className="space-y-3 rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-4">
           <h3 className="flex items-center gap-2 border-b border-[#D4AF6A]/20 pb-2 text-sm font-bold capitalize text-[#F5F1E8]">
             <Database className="h-4 w-4 text-[#D4AF6A]" />
@@ -927,7 +1115,40 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
           <div className="grid gap-3 sm:grid-cols-2 text-xs">
             {Object.entries(settings[activeTab] ?? {})
               .filter(([k]) => !k.startsWith('masked') && !k.startsWith('has'))
-              .map(([k, v]) => (
+              .map(([k, v]) => {
+                const dropdownOptions: Record<string, Array<{ value: string; label: string }>> = {
+                  driver: [
+                    { value: 'local', label: 'Local Object Storage' },
+                    { value: 'r2', label: 'Cloudflare R2 (S3)' },
+                    { value: 's3', label: 'AWS S3' },
+                  ],
+                  encryption: [
+                    { value: 'TLS', label: 'TLS (STARTTLS)' },
+                    { value: 'SSL', label: 'SSL (Port 465)' },
+                    { value: 'NONE', label: 'None' },
+                  ],
+                  defaultCodec: [
+                    { value: 'h264', label: 'H.264 (MP4 Universal)' },
+                    { value: 'h265', label: 'H.265 / HEVC' },
+                  ],
+                  defaultAudioCodec: [
+                    { value: 'aac', label: 'AAC (Recommended)' },
+                    { value: 'mp3', label: 'MP3' },
+                  ],
+                  maxResolution: [
+                    { value: '1080p', label: '1080p Full HD' },
+                    { value: '4k', label: '4K Ultra HD' },
+                    { value: '720p', label: '720p HD' },
+                  ],
+                  defaultLocale: [
+                    { value: 'en', label: 'English (en)' },
+                    { value: 'ar', label: 'Arabic (ar)' },
+                    { value: 'ur', label: 'Urdu (ur)' },
+                    { value: 'id', label: 'Indonesian (id)' },
+                    { value: 'tr', label: 'Turkish (tr)' },
+                  ],
+                };
+                return (
                 <div key={k} className="flex flex-col justify-center">
                   <label className="mb-1 block text-[#AAB5C3]">{k}</label>
                   {typeof v === 'boolean' ? (
@@ -939,6 +1160,13 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
                       />
                       <span className="text-[#F5F1E8]">{v ? 'Enabled' : 'Disabled'}</span>
                     </div>
+                  ) : dropdownOptions[k] ? (
+                    <StudioSelect
+                      value={String(v ?? dropdownOptions[k][0].value)}
+                      onChange={(val) => updateModuleField(activeTab, k, val)}
+                      options={dropdownOptions[k]}
+                      ariaLabel={k}
+                    />
                   ) : (
                     <input
                       type={typeof v === 'number' ? 'number' : 'text'}
@@ -954,10 +1182,17 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
                     />
                   )}
                 </div>
-              ))}
+                );
+              })}
           </div>
         </div>
       )}
+
+      <AddLlmProviderModal
+        open={addProviderOpen}
+        onClose={() => setAddProviderOpen(false)}
+        onAddAndConfigure={handleAddAndConfigureProvider}
+      />
 
       {/* Bottom Footer Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D4AF6A]/25 bg-[#101C2C] px-4 py-3 text-xs">

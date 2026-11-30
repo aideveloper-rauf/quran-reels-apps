@@ -171,3 +171,26 @@ export async function verifyUploadedObject(objectKey: string): Promise<{
     };
   }
 }
+
+export async function putStoredObjectBuffer(
+  objectKey: string,
+  body: Buffer,
+  contentType: string,
+): Promise<void> {
+  if (isLocalStorageDriver()) {
+    const filePath = resolveLocalObjectPath(objectKey);
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await fs.writeFile(filePath, body);
+    return;
+  }
+
+  const client = getS3Client();
+  await client.send(
+    new PutObjectCommand({
+      Bucket: env.R2_BUCKET_NAME,
+      Key: objectKey,
+      Body: body,
+      ContentType: contentType,
+    }),
+  );
+}

@@ -512,13 +512,19 @@ export const api = {
       body: JSON.stringify({ value, secrets }),
     }),
 
-  startAdminTrainingJob: (accessToken: string, modelName: string, datasetName: string) =>
-    request<{ jobId: string; status: string; progressPct: number }>(
+  startAdminTrainingJob: (
+    accessToken: string,
+    modelName: string,
+    datasetName: string,
+    config?: Record<string, unknown>,
+    rules?: Record<string, unknown>,
+  ) =>
+    request<{ jobId: string; versionLabel?: string; status: string; progressPct: number }>(
       '/admin/settings/training/start',
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ modelName, datasetName }),
+        body: JSON.stringify({ modelName, datasetName, config, rules }),
       },
     ),
 
@@ -537,6 +543,257 @@ export const api = {
 
   resetAdminSettings: (accessToken: string) =>
     request<{ reset: boolean }>('/admin/settings/reset', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  testAdminLlmProvider: (
+    accessToken: string,
+    payload: { providerId: string; type: string; model: string; endpointUrl: string; apiKey?: string },
+  ) =>
+    request<{ connected: boolean; statusCode: number; latencyMs: number; message: string }>(
+      '/admin/settings/llm/test',
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  runAdminLiveSyncTest: (
+    accessToken: string,
+    payload: {
+      surahNumber: number;
+      ayahNumber: number;
+      recitationId?: string;
+      userId?: string;
+      engine?: string;
+      matchingMode?: string;
+    },
+  ) =>
+    request<{
+      surahNumber: number;
+      ayahNumber: number;
+      arabicText: string;
+      engine: string;
+      matchingMode: string;
+      reciterName: string;
+      durationMs: number;
+      overallConfidencePct: number;
+      latencyMs: number;
+      audioUrl: string | null;
+      words: Array<{
+        wordId: number;
+        position: number;
+        token: string;
+        startMs: number;
+        endMs: number;
+        confidencePct: number;
+        status: string;
+      }>;
+    }>('/admin/sync/live-test', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload),
+    }),
+
+  getAdminEditions: (accessToken: string) =>
+    request<{
+      editions: Array<{
+        id: string;
+        code: string;
+        name: string;
+        reading: string;
+        script_type: string;
+        source_name: string;
+        license_name: string;
+        version: string;
+        is_approved: number | boolean;
+        is_active: number | boolean;
+        is_demo_sample: number | boolean;
+      }>;
+    }>('/admin/editions', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  updateAdminEdition: (
+    accessToken: string,
+    editionId: string,
+    payload: { isApproved?: boolean; isActive?: boolean },
+  ) =>
+    request<{ updated: boolean }>(`/admin/editions/${editionId}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload),
+    }),
+
+  importAdminEdition: (
+    accessToken: string,
+    payload: {
+      code: string;
+      name: string;
+      reading: string;
+      scriptType: string;
+      sourceName: string;
+      licenseName: string;
+      version: string;
+      format: 'json' | 'txt' | 'pdf';
+      contentBase64: string;
+    },
+  ) =>
+    request<{ editionId: string; code: string; importedAyahs: number; importedWords: number; checksum: string }>(
+      '/admin/editions/import',
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  getAdminRecitations: (accessToken: string) =>
+    request<{
+      recitations: Array<{
+        id: string;
+        reciterId: string | null;
+        reciterName: string;
+        reciterNameArabic: string | null;
+        reading: string;
+        style: string | null;
+        surahNumber: number;
+        ayahStart: number;
+        ayahEnd: number;
+        durationMs: number;
+        licenseType: string;
+        hasAudio: boolean;
+        createdAt: string;
+      }>;
+    }>('/admin/recitations', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  uploadAdminRecitation: (
+    accessToken: string,
+    payload: {
+      qariName: string;
+      qariNameArabic?: string;
+      reading: string;
+      style: string;
+      surahNumber: number;
+      ayahStart: number;
+      ayahEnd: number;
+      fileName: string;
+      mimeType: string;
+      fileBase64: string;
+      durationMs?: number;
+    },
+  ) =>
+    request<{ reciterId: string; recitationId: string; durationMs: number }>(
+      '/admin/recitations/upload',
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  deleteAdminRecitation: (accessToken: string, recitationId: string) =>
+    request<{ deleted: boolean }>(`/admin/recitations/${recitationId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  getAdminUsers: (accessToken: string) =>
+    request<{
+      users: Array<{
+        id: string;
+        email: string;
+        displayName: string;
+        isActive: boolean;
+        emailVerified: boolean;
+        createdAt: string;
+        roles: string[];
+      }>;
+    }>('/admin/users', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  updateAdminUserRoles: (accessToken: string, userId: string, roles: string[]) =>
+    request<{ updated: boolean; roles: string[] }>(`/admin/users/${userId}/roles`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ roles }),
+    }),
+
+  updateAdminUserStatus: (accessToken: string, userId: string, isActive: boolean) =>
+    request<{ updated: boolean; isActive: boolean }>(`/admin/users/${userId}/status`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ isActive }),
+    }),
+
+  getAdminRoles: (accessToken: string) =>
+    request<{
+      roles: Array<{
+        id: number;
+        name: string;
+        description: string;
+        permissions: string[];
+      }>;
+    }>('/admin/roles', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  createAdminRole: (
+    accessToken: string,
+    payload: { name: string; description: string; permissions: string[] },
+  ) =>
+    request<{ id: number; name: string; description: string; permissions: string[] }>('/admin/roles', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload),
+    }),
+
+  updateAdminRolePermissions: (accessToken: string, roleId: number, permissions: string[]) =>
+    request<{ updated: boolean; permissions: string[] }>(`/admin/roles/${roleId}/permissions`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ permissions }),
+    }),
+
+  getAdminTrainingDatasets: (accessToken: string) =>
+    request<{
+      datasets: Array<{
+        id: string;
+        name: string;
+        format: string;
+        sampleCount: number;
+        surahCoverage: string;
+        status: string;
+        createdAt: string;
+      }>;
+    }>('/admin/training/datasets', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  importAdminTrainingDataset: (
+    accessToken: string,
+    payload: { name: string; format: 'jsonl' | 'csv' | 'studio_revisions'; contentBase64?: string },
+  ) =>
+    request<{
+      id: string;
+      name: string;
+      format: string;
+      sampleCount: number;
+      surahCoverage: string;
+      status: string;
+    }>('/admin/training/datasets/import', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload),
+    }),
+
+  promoteAdminTrainingJob: (accessToken: string, jobId: string) =>
+    request<{ promoted: boolean; activeModelVersion: string }>(`/admin/training/jobs/${jobId}/promote`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },
     }),
