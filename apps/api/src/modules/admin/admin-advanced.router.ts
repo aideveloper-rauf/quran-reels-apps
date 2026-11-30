@@ -95,6 +95,19 @@ function parseJsonEdition(raw: string): ParsedEditionAyah[] {
   for (const item of list) {
     if (!item || typeof item !== 'object') continue;
     const obj = item as Record<string, unknown>;
+    // Support Surah-array format: [{ id: 1, verses: [{ id: 1, text: '...' }] }]
+    if (Array.isArray(obj.verses) && Number.isInteger(Number(obj.id))) {
+      const surahNum = Number(obj.id);
+      for (const v of obj.verses as Array<Record<string, unknown>>) {
+        const ayahNum = Number(v?.id ?? v?.ayah ?? v?.ayahNumber ?? 0);
+        const vText = String(v?.text ?? v?.textCanonical ?? '').trim();
+        if (surahNum >= 1 && surahNum <= 114 && ayahNum >= 1 && vText) {
+          out.push({ surah: surahNum, ayah: ayahNum, text: vText });
+        }
+      }
+      continue;
+    }
+
     const surah = Number(obj.surah ?? obj.surahNumber ?? obj.surah_number ?? 1);
     const ayah = Number(obj.ayah ?? obj.ayahNumber ?? obj.ayah_number ?? 0);
     const text = String(obj.text ?? obj.textCanonical ?? obj.text_canonical ?? '').trim();
@@ -1019,7 +1032,7 @@ adminAdvancedRouter.post('/training/datasets/import', async (req, res, next) => 
     }
 
     const name = String(req.body?.name ?? '').trim();
-    const format = String(req.body?.format ?? 'studio_revisions') as 'jsonl' | 'csv' | 'studio_revisions';
+    const format = String(req.body?.format ?? 'studio_revisions') as 'json' | 'jsonl' | 'csv' | 'studio_revisions';
     if (!name) {
       res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Dataset name is required.' } });
       return;
@@ -1034,6 +1047,40 @@ adminAdvancedRouter.post('/training/datasets/import', async (req, res, next) => 
       );
       sampleCount = Math.max(Number(wtRows[0]?.cnt ?? 0), 1);
       surahCoverage = 'Studio Verified Timings';
+    } else if (format === 'json') {
+      const contentBase64 = String(req.body?.contentBase64 ?? '');
+      const text = Buffer.from(contentBase64, 'base64').toString('utf8');
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(text);
+      } catch {
+        res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Uploaded file is not valid JSON.' } });
+        return;
+      }
+
+      if (Array.isArray(parsedJson)) {
+        // Check if Surah-array format ([{ id, verses: [...] }])
+        const surahWithVerses = parsedJson.filter(
+          (item) => item && typeof item === 'object' && Array.isArray((item as { verses?: unknown }).verses),
+        ) as Array<{ id?: unknown; verses: unknown[] }>;
+        if (surahWithVerses.length > 0) {
+          sampleCount = surahWithVerses.reduce((acc, s) => acc + s.verses.length, 0);
+          surahCoverage = `${surahWithVerses.length} Surahs (${sampleCount} verses)`;
+        } else {
+          sampleCount = parsedJson.length;
+          surahCoverage = `${sampleCount} JSON records`;
+        }
+      } else if (parsedJson && typeof parsedJson === 'object') {
+        const obj = parsedJson as Record<string, unknown>;
+        const arr = (obj.ayahs ?? obj.verses ?? obj.samples ?? obj.data) as unknown;
+        sampleCount = Array.isArray(arr) ? arr.length : Object.keys(obj).length;
+        surahCoverage = `${sampleCount} JSON entries`;
+      }
+
+      if (sampleCount === 0) {
+        res.status(400).json({ error: { code: 'EMPTY_DATASET', message: 'JSON dataset has no valid entries.' } });
+        return;
+      }
     } else {
       const contentBase64 = String(req.body?.contentBase64 ?? '');
       const text = Buffer.from(contentBase64, 'base64').toString('utf8');

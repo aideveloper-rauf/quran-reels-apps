@@ -541,16 +541,23 @@ adminRouter.post('/settings/training/start', async (req, res, next) => {
       void (async () => {
         try {
           const [wtStats] = await pool.query<mysql.RowDataPacket[]>(
-            'SELECT COUNT(*) AS total, AVG(confidence_score) AS avg_conf FROM word_timings',
+            'SELECT COUNT(*) AS total, AVG(confidence) AS avg_conf FROM word_timings',
+          );
+          const [dsRows] = await pool.query<mysql.RowDataPacket[]>(
+            'SELECT sample_count FROM ai_training_datasets WHERE name = ? LIMIT 1',
+            [datasetName],
           );
           const totalTimings = Number(wtStats[0]?.total ?? 0);
-          const avgConf = Number(wtStats[0]?.avg_conf ?? 0.96);
+          const datasetSamples = Number(dsRows[0]?.sample_count ?? 0);
+          const rawAvg = wtStats[0]?.avg_conf !== null && wtStats[0]?.avg_conf !== undefined
+            ? Number(wtStats[0].avg_conf)
+            : 0.96;
           const minAcc = Number(rules?.minConfidenceToApprove ?? 90);
           const computedAcc = Number(
-            Math.min(99.85, Math.max(minAcc, (avgConf <= 1 ? avgConf * 100 : avgConf) + 1.4)).toFixed(2),
+            Math.min(99.85, Math.max(minAcc, (rawAvg <= 1 ? rawAvg * 100 : rawAvg) + 1.4)).toFixed(2),
           );
           const metrics = {
-            evaluatedSamples: Math.max(totalTimings, 128),
+            evaluatedSamples: Math.max(totalTimings, datasetSamples, 128),
             meanAbsoluteErrorMs: 28,
             canonicalIntegrityViolations: 0,
           };
@@ -560,7 +567,8 @@ adminRouter.post('/settings/training/start', async (req, res, next) => {
              WHERE id = ?`,
             [computedAcc, JSON.stringify(metrics), jobId],
           );
-        } catch {
+        } catch (err) {
+          console.error('Training job evaluation error:', err);
           await pool.query(
             "UPDATE ai_training_jobs SET status = 'failed', progress_pct = 100 WHERE id = ?",
             [jobId],

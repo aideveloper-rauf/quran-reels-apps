@@ -58,7 +58,7 @@ export function ModelTrainingSettingsTab({
     Array<{ id: string; name: string; format: string; sampleCount: number; surahCoverage: string; status: string }>
   >([]);
   const [newDatasetName, setNewDatasetName] = useState('quran-studio-verified-v2');
-  const [datasetFormat, setDatasetFormat] = useState<'studio_revisions' | 'jsonl' | 'csv'>('studio_revisions');
+  const [datasetFormat, setDatasetFormat] = useState<'studio_revisions' | 'json' | 'jsonl' | 'csv'>('json');
   const [datasetFile, setDatasetFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -195,11 +195,12 @@ export function ModelTrainingSettingsTab({
                 <label className="mb-1 block text-[11px] text-[#AAB5C3]">Source Format</label>
                 <StudioSelect
                   value={datasetFormat}
-                  onChange={(v) => setDatasetFormat(v as 'studio_revisions' | 'jsonl' | 'csv')}
+                  onChange={(v) => setDatasetFormat(v as 'studio_revisions' | 'json' | 'jsonl' | 'csv')}
                   options={[
-                    { value: 'studio_revisions', label: 'Verified Studio Alignments (MySQL)' },
+                    { value: 'json', label: 'JSON Quran / Dataset (.json)' },
                     { value: 'jsonl', label: 'JSONL Alignment File (.jsonl)' },
                     { value: 'csv', label: 'CSV Timing File (.csv)' },
+                    { value: 'studio_revisions', label: 'Verified Studio Alignments (MySQL)' },
                   ]}
                   ariaLabel="Dataset Format"
                 />
@@ -214,9 +215,15 @@ export function ModelTrainingSettingsTab({
                 </span>
                 <input
                   type="file"
-                  accept={datasetFormat === 'jsonl' ? '.jsonl,.json' : '.csv'}
+                  accept=".json,.jsonl,.csv"
                   className="hidden"
-                  onChange={(e) => setDatasetFile(e.target.files?.[0] ?? null)}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null;
+                    setDatasetFile(f);
+                    if (f?.name.toLowerCase().endsWith('.jsonl')) setDatasetFormat('jsonl');
+                    else if (f?.name.toLowerCase().endsWith('.json')) setDatasetFormat('json');
+                    else if (f?.name.toLowerCase().endsWith('.csv')) setDatasetFormat('csv');
+                  }}
                 />
               </label>
             )}

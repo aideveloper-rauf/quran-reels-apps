@@ -878,7 +878,7 @@ export const api = {
 
   importAdminTrainingDataset: (
     accessToken: string,
-    payload: { name: string; format: 'jsonl' | 'csv' | 'studio_revisions'; contentBase64?: string },
+    payload: { name: string; format: 'json' | 'jsonl' | 'csv' | 'studio_revisions'; contentBase64?: string },
   ) =>
     request<{
       id: string;
