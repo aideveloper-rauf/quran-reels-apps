@@ -134,7 +134,7 @@ async function extractTextFromPdfBuffer(buf: Buffer): Promise<string> {
 
 export const adminAdvancedRouter = Router();
 
-// 1. Test & auto-configure LLM provider connection
+// 1. Test & auto-configure LLM provider connection with real inference check
 adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
   try {
     const pool = getMysqlPool();
@@ -145,7 +145,12 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
 
     const providerId = String(req.body?.providerId ?? '').trim();
     const type = String(req.body?.type ?? 'openai').trim().toLowerCase();
+    const model = String(req.body?.model ?? '').trim();
     const endpointUrl = String(req.body?.endpointUrl ?? '').trim().replace(/\/+$/, '');
+    const prompt =
+      typeof req.body?.prompt === 'string' && req.body.prompt.trim()
+        ? req.body.prompt.trim().slice(0, 400)
+        : 'Reply with exactly: OK - Quran Reels LLM Connected.';
     let apiKey = typeof req.body?.apiKey === 'string' ? req.body.apiKey.trim() : '';
 
     if (!apiKey || apiKey.startsWith('••••')) {
@@ -162,40 +167,97 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
       res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Endpoint URL is required.' } });
       return;
     }
+    if (!model) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Model ID is required.' } });
+      return;
+    }
     if (type !== 'ollama' && !apiKey) {
       res.status(400).json({ error: { code: 'MISSING_API_KEY', message: 'API key is required for this provider.' } });
       return;
     }
 
     const started = Date.now();
-    let probeUrl = `${endpointUrl}/models`;
-    const headers: Record<string, string> = {};
+    let testUrl = `${endpointUrl}/chat/completions`;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    let bodyPayload: Record<string, unknown> = {
+      model,
+      messages: [{ role: 'user', content: prompt }],
+      max_tokens: 48,
+      temperature: 0,
+    };
+
     if (type === 'anthropic') {
-      probeUrl = `${endpointUrl}/models`;
+      testUrl = `${endpointUrl}/messages`;
       headers['x-api-key'] = apiKey;
       headers['anthropic-version'] = '2023-06-01';
+      bodyPayload = {
+        model,
+        max_tokens: 48,
+        messages: [{ role: 'user', content: prompt }],
+      };
     } else if (type === 'gemini') {
-      probeUrl = `${endpointUrl}/models?key=${encodeURIComponent(apiKey)}`;
+      testUrl = `${endpointUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      bodyPayload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: 48, temperature: 0 },
+      };
     } else if (type === 'ollama') {
-      probeUrl = endpointUrl.endsWith('/v1') ? `${endpointUrl.slice(0, -3)}/api/tags` : `${endpointUrl}/api/tags`;
+      testUrl = endpointUrl.endsWith('/v1')
+        ? `${endpointUrl}/chat/completions`
+        : `${endpointUrl}/v1/chat/completions`;
     } else {
       headers.Authorization = `Bearer ${apiKey}`;
     }
 
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
-      const response = await fetch(probeUrl, { method: 'GET', headers, signal: controller.signal });
+      const timer = setTimeout(() => controller.abort(), 12000);
+      const response = await fetch(testUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(bodyPayload),
+        signal: controller.signal,
+      });
       clearTimeout(timer);
       const latencyMs = Date.now() - started;
+      const rawJson = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+
+      let responseText: string | null = null;
+      let totalTokens: number | undefined;
+
+      if (response.ok) {
+        if (type === 'anthropic') {
+          const content = rawJson.content as Array<{ text?: string }> | undefined;
+          responseText = content?.[0]?.text?.trim() ?? null;
+          const usage = rawJson.usage as { input_tokens?: number; output_tokens?: number } | undefined;
+          if (usage) totalTokens = (usage.input_tokens ?? 0) + (usage.output_tokens ?? 0);
+        } else if (type === 'gemini') {
+          const candidates = rawJson.candidates as Array<{ content?: { parts?: Array<{ text?: string }> } }> | undefined;
+          responseText = candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? null;
+          const meta = rawJson.usageMetadata as { totalTokenCount?: number } | undefined;
+          totalTokens = meta?.totalTokenCount;
+        } else {
+          const choices = rawJson.choices as Array<{ message?: { content?: string } }> | undefined;
+          responseText = choices?.[0]?.message?.content?.trim() ?? null;
+          const usage = rawJson.usage as { total_tokens?: number } | undefined;
+          totalTokens = usage?.total_tokens;
+        }
+      }
+
+      const errObj = rawJson.error as { message?: string } | string | undefined;
+      const providerErr =
+        typeof errObj === 'string' ? errObj : errObj?.message ?? null;
 
       res.json({
-        connected: response.ok,
+        connected: response.ok && responseText !== null,
         statusCode: response.status,
         latencyMs,
+        model,
+        responseText,
+        usage: totalTokens !== undefined ? { totalTokens } : undefined,
         message: response.ok
-          ? `Connected to ${providerId || type} (${response.status}) in ${latencyMs}ms.`
-          : `Endpoint responded with HTTP ${response.status}. Verify API key and endpoint URL.`,
+          ? `LLM "${model}" responded in ${latencyMs}ms.`
+          : `HTTP ${response.status}: ${providerErr ?? 'Verify API key, model ID, and endpoint URL.'}`,
       });
     } catch (err) {
       const latencyMs = Date.now() - started;
@@ -203,6 +265,8 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
         connected: false,
         statusCode: 0,
         latencyMs,
+        model,
+        responseText: null,
         message: err instanceof Error ? err.message : 'Unable to reach LLM endpoint.',
       });
     }

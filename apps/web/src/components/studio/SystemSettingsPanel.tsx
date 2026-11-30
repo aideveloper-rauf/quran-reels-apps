@@ -141,6 +141,17 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
   const [smtpPasswordInput, setSmtpPasswordInput] = useState('');
   const [showSmtpPass, setShowSmtpPass] = useState(false);
   const [addProviderOpen, setAddProviderOpen] = useState(false);
+  const [testingProviderId, setTestingProviderId] = useState<string | null>(null);
+  const [llmTestResult, setLlmTestResult] = useState<{
+    providerName: string;
+    model: string;
+    connected: boolean;
+    statusCode: number;
+    latencyMs: number;
+    responseText: string | null;
+    usage?: { totalTokens?: number };
+    message: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testingSmtp, setTestingSmtp] = useState(false);
@@ -306,24 +317,51 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
       endpointUrl: provider.endpointUrl ?? '',
       apiKey: apiKey || undefined,
     });
+    setLlmTestResult({
+      providerName: provider.name,
+      model: probe.model || provider.model,
+      connected: probe.connected,
+      statusCode: probe.statusCode,
+      latencyMs: probe.latencyMs,
+      responseText: probe.responseText,
+      usage: probe.usage,
+      message: probe.message,
+    });
     await loadSettings();
     setMessage(
       probe.connected
         ? `Provider "${provider.name}" added, encrypted, and verified (${probe.latencyMs}ms).`
-        : `Provider "${provider.name}" saved & encrypted. Endpoint check: ${probe.message}`,
+        : `Provider "${provider.name}" saved & encrypted. Test result: ${probe.message}`,
     );
   }
 
   async function handleTestProvider(p: LlmProviderEntry) {
     setMessage(null);
     setError(null);
+    setTestingProviderId(p.id);
+    const defaultEndpoints: Record<string, string> = {
+      openai: 'https://api.openai.com/v1',
+      anthropic: 'https://api.anthropic.com/v1',
+      gemini: 'https://generativelanguage.googleapis.com/v1beta',
+      groq: 'https://api.groq.com/openai/v1',
+    };
     try {
       const probe = await api.testAdminLlmProvider(accessToken, {
         providerId: p.id,
         type: p.type ?? p.id,
         model: p.model,
-        endpointUrl: p.endpointUrl ?? 'https://api.openai.com/v1',
+        endpointUrl: p.endpointUrl || defaultEndpoints[p.id] || 'https://api.openai.com/v1',
         apiKey: secretInputs[p.id] || undefined,
+      });
+      setLlmTestResult({
+        providerName: p.name,
+        model: probe.model || p.model,
+        connected: probe.connected,
+        statusCode: probe.statusCode,
+        latencyMs: probe.latencyMs,
+        responseText: probe.responseText,
+        usage: probe.usage,
+        message: probe.message,
       });
       if (probe.connected) {
         setMessage(probe.message);
@@ -332,6 +370,8 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Provider test failed.');
+    } finally {
+      setTestingProviderId(null);
     }
   }
 
@@ -576,10 +616,67 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
                           />
                         </div>
                       </div>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[10px] text-[#AAB5C3]">
+                          {p.hasApiKey ? 'Key saved' : 'No key yet'}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={testingProviderId === pid}
+                          onClick={() => void handleTestProvider(p as unknown as LlmProviderEntry)}
+                          className="rounded-lg border border-[#D4AF6A]/35 bg-[#101C2C] px-2.5 py-1 text-[10px] font-semibold text-[#D4AF6A] hover:border-[#D4AF6A] hover:bg-[#D4AF6A]/10 disabled:opacity-50"
+                        >
+                          {testingProviderId === pid ? 'Testing...' : 'Test LLM'}
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
               </div>
+
+              {llmTestResult && (
+                <div
+                  className={`mt-3 rounded-xl border p-3 text-xs ${
+                    llmTestResult.connected
+                      ? 'border-[#0D806A]/60 bg-[#0D806A]/10'
+                      : 'border-rose-400/40 bg-rose-500/10'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          llmTestResult.connected
+                            ? 'bg-[#0D806A] text-white'
+                            : 'bg-rose-500/80 text-white'
+                        }`}
+                      >
+                        {llmTestResult.connected ? 'LLM Working' : 'LLM Failed'}
+                      </span>
+                      <span className="font-semibold text-[#F5F1E8]">
+                        {llmTestResult.providerName}
+                      </span>
+                      <span className="font-mono text-[11px] text-[#D4AF6A]">
+                        {llmTestResult.model}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3 font-mono text-[11px] text-[#AAB5C3]">
+                      <span>HTTP {llmTestResult.statusCode || 'ERR'}</span>
+                      <span>{llmTestResult.latencyMs}ms</span>
+                      {llmTestResult.usage?.totalTokens !== undefined && (
+                        <span>{llmTestResult.usage.totalTokens} tokens</span>
+                      )}
+                    </div>
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-[#AAB5C3]">{llmTestResult.message}</p>
+                  {llmTestResult.responseText && (
+                    <div className="mt-2 rounded-lg border border-white/10 bg-[#07111F] px-3 py-2 font-mono text-[11px] text-emerald-300">
+                      Response: {llmTestResult.responseText}
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
 
             {/* Middle Row: AI Model Training + Exact Matching & Synchronization */}

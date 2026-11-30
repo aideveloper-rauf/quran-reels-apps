@@ -628,16 +628,28 @@ export const api = {
 
   testAdminLlmProvider: (
     accessToken: string,
-    payload: { providerId: string; type: string; model: string; endpointUrl: string; apiKey?: string },
+    payload: {
+      providerId: string;
+      type: string;
+      model: string;
+      endpointUrl: string;
+      apiKey?: string;
+      prompt?: string;
+    },
   ) =>
-    request<{ connected: boolean; statusCode: number; latencyMs: number; message: string }>(
-      '/admin/settings/llm/test',
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify(payload),
-      },
-    ),
+    request<{
+      connected: boolean;
+      statusCode: number;
+      latencyMs: number;
+      model: string;
+      responseText: string | null;
+      usage?: { totalTokens?: number };
+      message: string;
+    }>('/admin/settings/llm/test', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload),
+    }),
 
   runAdminLiveSyncTest: (
     accessToken: string,
