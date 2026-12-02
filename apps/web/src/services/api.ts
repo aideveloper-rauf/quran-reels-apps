@@ -562,10 +562,18 @@ export const api = {
         datasetName: string;
         modelName: string;
         versionLabel: string;
+        experimentName?: string | null;
+        trainingMode?: string;
         status: string;
         accuracyPct: number | null;
         progressPct: number;
+        metrics?: Record<string, number> | null;
+        epochMetrics?: Array<Record<string, number>>;
+        checkpointPath?: string | null;
+        isBestModel?: boolean;
+        logsText?: string | null;
         createdAt: string;
+        completedAt?: string | null;
       }>;
       smtpLogs: Array<{
         id: string;
@@ -597,13 +605,18 @@ export const api = {
     datasetName: string,
     config?: Record<string, unknown>,
     rules?: Record<string, unknown>,
+    extra?: {
+      datasetConfig?: Record<string, unknown>;
+      audioProcessing?: Record<string, unknown>;
+      outputManagement?: Record<string, unknown>;
+    },
   ) =>
-    request<{ jobId: string; versionLabel?: string; status: string; progressPct: number }>(
+    request<{ jobId: string; versionLabel?: string; experimentName?: string; status: string; progressPct: number }>(
       '/admin/settings/training/start',
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ modelName, datasetName, config, rules }),
+        body: JSON.stringify({ modelName, datasetName, config, rules, ...(extra ?? {}) }),
       },
     ),
 
@@ -867,9 +880,22 @@ export const api = {
         id: string;
         name: string;
         format: string;
+        versionLabel?: string;
+        datasetKind?: string;
         sampleCount: number;
         surahCoverage: string;
         status: string;
+        validationSummary?: {
+          totalSurahs: number;
+          totalAyahs: number;
+          totalArabicWords: number;
+          totalAudioFiles: number;
+          verifiedWordTimestamps: number;
+          missingAudioFiles: number;
+          invalidTimestamps: number;
+          unverifiedRecords: number;
+          isAudioTrainingReady: boolean;
+        } | null;
         createdAt: string;
       }>;
     }>('/admin/training/datasets', {
@@ -884,18 +910,64 @@ export const api = {
       id: string;
       name: string;
       format: string;
+      versionLabel?: string;
+      datasetKind?: string;
       sampleCount: number;
       surahCoverage: string;
       status: string;
+      validationSummary?: Record<string, unknown>;
     }>('/admin/training/datasets/import', {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify(payload),
     }),
 
+  runAdminTrainingPreflight: (
+    accessToken: string,
+    payload: {
+      datasetName: string;
+      trainSplitPct: number;
+      valSplitPct: number;
+      testSplitPct: number;
+      includeUnverified: boolean;
+    },
+  ) =>
+    request<{
+      passed: boolean;
+      checks: Array<{ name: string; status: 'pass' | 'warn' | 'fail'; detail: string }>;
+    }>('/admin/training/preflight', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload),
+    }),
+
+  getAdminSystemTelemetry: (accessToken: string) =>
+    request<{
+      cpuModel: string;
+      cpuCores: number;
+      loadAvg1m: number;
+      totalRamGb: number;
+      usedRamGb: number;
+      ramUsagePct: number;
+      gpuStatus: string;
+    }>('/admin/training/system-telemetry', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
   promoteAdminTrainingJob: (accessToken: string, jobId: string) =>
     request<{ promoted: boolean; activeModelVersion: string }>(`/admin/training/jobs/${jobId}/promote`, {
       method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  resumeAdminTrainingJob: (accessToken: string, jobId: string) =>
+    request<{ resumed: boolean; status: string }>(`/admin/training/jobs/${jobId}/resume`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  exportAdminTrainingJob: (accessToken: string, jobId: string) =>
+    request<{ manifest: Record<string, unknown> }>(`/admin/training/jobs/${jobId}/export`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     }),
 
