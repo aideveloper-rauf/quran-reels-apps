@@ -12,6 +12,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { EditorClip, EditorTrack, ProjectDesignConfig } from '@quran-reels/shared-types';
+import { StudioSelect } from '../studio/StudioSelect.tsx';
 
 type RightPanelTab = 'properties' | 'animation' | 'audio';
 
@@ -19,12 +20,14 @@ interface EditorPropertiesPanelProps {
   selectedTrack: EditorTrack | null;
   selectedClip: EditorClip | null;
   design: ProjectDesignConfig;
+  aspectRatio: '9:16' | '1:1' | '16:9';
   fontSize: number;
   textColor: string;
   highlightColor: string;
   alignment: 'left' | 'center' | 'right';
   lineSpacing: number;
   audioVolume: number;
+  onChangeAspectRatio: (ratio: '9:16' | '1:1' | '16:9') => void;
   onChangeDesign: (patch: Partial<ProjectDesignConfig>) => void;
   onChangeFontSize: (size: number) => void;
   onChangeTextColor: (color: string) => void;
@@ -39,12 +42,14 @@ export function EditorPropertiesPanel({
   selectedTrack,
   selectedClip,
   design,
+  aspectRatio,
   fontSize,
   textColor,
   highlightColor,
   alignment,
   lineSpacing,
   audioVolume,
+  onChangeAspectRatio,
   onChangeDesign,
   onChangeFontSize,
   onChangeTextColor,
@@ -55,6 +60,31 @@ export function EditorPropertiesPanel({
   onUpdateClipBounds,
 }: EditorPropertiesPanelProps) {
   const [tab, setTab] = useState<RightPanelTab>('properties');
+  const typography = design.typography ?? {
+    arabicFontFamily: 'Amiri' as const,
+    arabicFontSize: 24,
+    arabicLineHeight: 1.85,
+    arabicLetterSpacing: 0,
+    arabicColor: '#F5F1E8',
+    arabicStrokeWidth: 0,
+    arabicShadow: true,
+    translationFontSize: 13,
+    translationColor: '#D5DCE6',
+    highlightColor: '',
+  };
+  const layout = design.layout ?? {
+    arabicX: 50,
+    arabicY: 46,
+    translationX: 50,
+    translationY: 70,
+    ayahBadgeX: 50,
+    ayahBadgeY: 20,
+    safeZoneGuides: false,
+    vignetteIntensity: 45,
+    backgroundBlur: 0,
+    kenBurnsZoom: true,
+    frameBorder: 'gold-thin' as const,
+  };
 
   return (
     <aside
@@ -104,22 +134,73 @@ export function EditorPropertiesPanel({
         {tab === 'properties' && (
           <>
             <div>
+              <span className="mb-1 block text-[11px] text-[#AAB5C3]">Video Size / Aspect Ratio</span>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    ['9:16', '9:16 Reels'],
+                    ['1:1', '1:1 Square'],
+                    ['16:9', '16:9 Wide'],
+                  ] as const
+                ).map(([ratio, label]) => (
+                  <button
+                    key={ratio}
+                    type="button"
+                    onClick={() => onChangeAspectRatio(ratio)}
+                    className={`rounded-lg border py-1 text-[10px] font-semibold transition ${
+                      aspectRatio === ratio
+                        ? 'border-[#0D806A] bg-[#0D806A]/25 text-[#F5F1E8]'
+                        : 'border-[#D4AF6A]/20 bg-[#07111F] text-[#AAB5C3] hover:text-[#F5F1E8]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
               <label className="mb-1 block text-[11px] text-[#AAB5C3]">
                 Font (Quran — Approved Registry)
               </label>
-              <select
+              <StudioSelect
+                compact
                 value={design.quranTextStyle}
-                onChange={(e) =>
+                onChange={(val) =>
                   onChangeDesign({
-                    quranTextStyle: e.target.value as ProjectDesignConfig['quranTextStyle'],
+                    quranTextStyle: val as ProjectDesignConfig['quranTextStyle'],
                   })
                 }
-                className="w-full rounded-lg border border-[#D4AF6A]/25 bg-[#07111F] px-2.5 py-1.5 text-[11px] text-[#F5F1E8]"
-              >
-                <option value="uthmani-standard">Uthmani (Standard)</option>
-                <option value="uthmani-bold">Uthmani Bold</option>
-                <option value="classic-naskh">Classic Naskh</option>
-              </select>
+                options={[
+                  { value: 'uthmani-standard', label: 'Uthmani (Standard)' },
+                  { value: 'uthmani-bold', label: 'Uthmani Bold' },
+                  { value: 'classic-naskh', label: 'Classic Naskh' },
+                ]}
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] text-[#AAB5C3]">Arabic Font Family</label>
+              <StudioSelect
+                compact
+                value={typography.arabicFontFamily}
+                onChange={(val) =>
+                  onChangeDesign({
+                    typography: {
+                      ...typography,
+                      arabicFontFamily: val as NonNullable<ProjectDesignConfig['typography']>['arabicFontFamily'],
+                    },
+                  })
+                }
+                options={[
+                  { value: 'Amiri', label: 'Amiri (Uthmani)' },
+                  { value: 'Scheherazade New', label: 'Scheherazade New' },
+                  { value: 'Noto Naskh Arabic', label: 'Noto Naskh Arabic' },
+                  { value: 'Lateef', label: 'Lateef Calligraphy' },
+                  { value: 'Aref Ruqaa', label: 'Aref Ruqaa' },
+                  { value: 'Reem Kufi', label: 'Reem Kufi' },
+                ]}
+              />
             </div>
 
             <div>
@@ -166,21 +247,22 @@ export function EditorPropertiesPanel({
 
             <div>
               <label className="mb-1 block text-[11px] text-[#AAB5C3]">Highlight Style</label>
-              <select
+              <StudioSelect
+                compact
                 value={design.highlightEffect}
-                onChange={(e) =>
+                onChange={(val) =>
                   onChangeDesign({
-                    highlightEffect: e.target.value as ProjectDesignConfig['highlightEffect'],
+                    highlightEffect: val as ProjectDesignConfig['highlightEffect'],
                   })
                 }
-                className="w-full rounded-lg border border-[#D4AF6A]/25 bg-[#07111F] px-2.5 py-1.5 text-[11px] text-[#F5F1E8]"
-              >
-                <option value="glow">Glow</option>
-                <option value="fill">Fill</option>
-                <option value="underline">Underline</option>
-                <option value="box">Box</option>
-                <option value="fade">Fade</option>
-              </select>
+                options={[
+                  { value: 'glow', label: 'Glow' },
+                  { value: 'fill', label: 'Fill' },
+                  { value: 'underline', label: 'Underline' },
+                  { value: 'box', label: 'Box' },
+                  { value: 'fade', label: 'Fade' },
+                ]}
+              />
             </div>
 
             <div>
@@ -224,6 +306,47 @@ export function EditorPropertiesPanel({
                 className="h-1.5 w-full accent-[#0D806A]"
               />
             </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <div className="mb-1 flex justify-between text-[10px] text-[#AAB5C3]">
+                  <span>Vignette</span>
+                  <span className="font-mono text-[#F5F1E8]">{layout.vignetteIntensity}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={90}
+                  step={5}
+                  value={layout.vignetteIntensity}
+                  onChange={(e) =>
+                    onChangeDesign({
+                      layout: { ...layout, vignetteIntensity: Number(e.target.value) },
+                    })
+                  }
+                  className="h-1.5 w-full accent-[#D4AF6A]"
+                />
+              </div>
+              <div>
+                <div className="mb-1 flex justify-between text-[10px] text-[#AAB5C3]">
+                  <span>Bg Blur</span>
+                  <span className="font-mono text-[#F5F1E8]">{layout.backgroundBlur}px</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={16}
+                  step={1}
+                  value={layout.backgroundBlur}
+                  onChange={(e) =>
+                    onChangeDesign({
+                      layout: { ...layout, backgroundBlur: Number(e.target.value) },
+                    })
+                  }
+                  className="h-1.5 w-full accent-[#D4AF6A]"
+                />
+              </div>
+            </div>
           </>
         )}
 
@@ -231,20 +354,21 @@ export function EditorPropertiesPanel({
           <>
             <div>
               <label className="mb-1 block text-[11px] text-[#AAB5C3]">Entrance / Transition</label>
-              <select
+              <StudioSelect
+                compact
                 value={design.animation}
-                onChange={(e) =>
+                onChange={(val) =>
                   onChangeDesign({
-                    animation: e.target.value as ProjectDesignConfig['animation'],
+                    animation: val as ProjectDesignConfig['animation'],
                   })
                 }
-                className="w-full rounded-lg border border-[#D4AF6A]/25 bg-[#07111F] px-2.5 py-1.5 text-[11px] text-[#F5F1E8]"
-              >
-                <option value="smooth-fade">Smooth Fade (Recommended)</option>
-                <option value="gentle-slide">Gentle Slide</option>
-                <option value="subtle-scale">Subtle Scale</option>
-                <option value="none">None</option>
-              </select>
+                options={[
+                  { value: 'smooth-fade', label: 'Smooth Fade (Recommended)' },
+                  { value: 'gentle-slide', label: 'Gentle Slide' },
+                  { value: 'subtle-scale', label: 'Subtle Scale' },
+                  { value: 'none', label: 'None' },
+                ]}
+              />
             </div>
 
             {selectedClip && (

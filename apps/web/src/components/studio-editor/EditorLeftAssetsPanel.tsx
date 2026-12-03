@@ -12,7 +12,8 @@ import {
   Type,
   Upload,
 } from 'lucide-react';
-import type { MediaAssetItem, TemplateItem } from '@quran-reels/shared-types';
+import type { DesignElementItem, MediaAssetItem, TemplateItem } from '@quran-reels/shared-types';
+import { ELEMENT_PRESETS } from '../studio-design/DesignTabPanels.tsx';
 import { getTemplatePreviewImage } from '../studio-design/templateVisuals.ts';
 
 export type EditorLeftTab = 'media' | 'templates' | 'elements';
@@ -21,28 +22,34 @@ interface EditorLeftAssetsPanelProps {
   activeTab: EditorLeftTab;
   onChangeTab: (tab: EditorLeftTab) => void;
   mediaAssets: MediaAssetItem[];
+  mediaPreviewUrls?: Record<string, string>;
   templates: TemplateItem[];
   selectedTemplateId: string | null;
   selectedBackgroundMediaId: string | null;
+  elements?: DesignElementItem[];
   onSelectTemplate: (tpl: TemplateItem) => void;
-  onSelectBackgroundMedia: (mediaId: string | null) => void;
+  onSelectBackgroundMedia: (mediaId: string | null, asset?: MediaAssetItem) => void;
   onUploadMedia: (file: File) => void;
   uploadingMedia: boolean;
   onSelectElementTrack: (trackType: string) => void;
+  onToggleDesignElement?: (preset: (typeof ELEMENT_PRESETS)[number]) => void;
 }
 
 export function EditorLeftAssetsPanel({
   activeTab,
   onChangeTab,
   mediaAssets,
+  mediaPreviewUrls = {},
   templates,
   selectedTemplateId,
   selectedBackgroundMediaId,
+  elements = [],
   onSelectTemplate,
   onSelectBackgroundMedia,
   onUploadMedia,
   uploadingMedia,
   onSelectElementTrack,
+  onToggleDesignElement,
 }: EditorLeftAssetsPanelProps) {
   const [search, setSearch] = useState('');
   const [mediaFilter, setMediaFilter] = useState<'all' | 'video' | 'image' | 'audio'>('all');
@@ -152,18 +159,36 @@ export function EditorLeftAssetsPanel({
             ) : (
               filteredMedia.map((m) => {
                 const selected = selectedBackgroundMediaId === m.id;
+                const previewUrl = mediaPreviewUrls[m.id];
                 return (
                   <button
                     key={m.id}
                     type="button"
-                    onClick={() => onSelectBackgroundMedia(selected ? null : m.id)}
-                    className={`relative flex h-[86px] w-full flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition ${
+                    onClick={() => onSelectBackgroundMedia(selected ? null : m.id, m)}
+                    className={`relative flex h-[96px] w-full flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition ${
                       selected
                         ? 'border-[#D4AF6A] ring-1 ring-[#D4AF6A]'
                         : 'border-[#D4AF6A]/20 bg-[#07111F] hover:border-[#D4AF6A]/50'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    {previewUrl && m.assetType === 'video' && (
+                      <video
+                        src={previewUrl}
+                        preload="metadata"
+                        muted
+                        playsInline
+                        className="absolute inset-0 h-full w-full object-cover opacity-75"
+                      />
+                    )}
+                    {previewUrl && m.assetType === 'image' && (
+                      <img
+                        src={previewUrl}
+                        alt={m.mimeType}
+                        className="absolute inset-0 h-full w-full object-cover opacity-80"
+                      />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#07111F]/90 via-[#07111F]/25 to-transparent" />
+                    <div className="relative z-10 flex items-center justify-between">
                       {m.assetType === 'video' ? (
                         <Film className="h-3.5 w-3.5 text-[#D4AF6A]" />
                       ) : m.assetType === 'audio' ? (
@@ -173,10 +198,12 @@ export function EditorLeftAssetsPanel({
                       )}
                       {selected && <CheckCircle2 className="h-3.5 w-3.5 text-[#0D806A]" />}
                     </div>
-                    <div>
-                      <p className="truncate text-[10px] font-semibold text-[#F5F1E8]">{m.assetType}</p>
-                      <p className="truncate text-[9px] text-[#AAB5C3]">
-                        {(m.sizeBytes / 1024).toFixed(0)} KB
+                    <div className="relative z-10">
+                      <p className="truncate text-[10px] font-semibold text-[#F5F1E8]">
+                        {m.assetType.toUpperCase()} • {(m.sizeBytes / 1024).toFixed(0)} KB
+                      </p>
+                      <p className="truncate text-[9px] text-[#D4AF6A]">
+                        {selected ? 'Active in Composition' : 'Click to Apply'}
                       </p>
                     </div>
                   </button>
@@ -218,26 +245,54 @@ export function EditorLeftAssetsPanel({
 
       {activeTab === 'elements' && (
         <div className="flex-1 space-y-1.5 overflow-y-auto pr-1">
-          {(
-            [
-              ['arabic_text', 'Arabic Quran Text (Canonical)', Type],
-              ['translation_text', 'Translation Text', Type],
-              ['ayah_numbers', 'Ayah Number Badge', Sparkles],
-              ['decorative_elements', 'Decorative Islamic Divider', Sparkles],
-              ['background_image', 'Background Layer', ImageIcon],
-              ['word_highlight_sync', 'Word Highlight Sync (STU-005)', Sparkles],
-            ] as const
-          ).map(([trackType, label, Icon]) => (
-            <button
-              key={trackType}
-              type="button"
-              onClick={() => onSelectElementTrack(trackType)}
-              className="flex w-full items-center gap-2.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/80 px-3 py-2 text-left text-xs text-[#F5F1E8] hover:border-[#D4AF6A]/50"
-            >
-              <Icon className="h-3.5 w-3.5 text-[#D4AF6A]" />
-              <span>{label}</span>
-            </button>
-          ))}
+          {ELEMENT_PRESETS.map((preset) => {
+            const active = elements.some((e) => e.type === preset.type && e.enabled);
+            return (
+              <button
+                key={preset.type}
+                type="button"
+                onClick={() => {
+                  onToggleDesignElement?.(preset);
+                  onSelectElementTrack('decorative_elements');
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition ${
+                  active
+                    ? 'border-[#0D806A] bg-[#0D806A]/20 text-[#F5F1E8]'
+                    : 'border-[#D4AF6A]/20 bg-[#07111F]/80 text-[#F5F1E8] hover:border-[#D4AF6A]/50'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-3.5 w-3.5 text-[#D4AF6A]" />
+                  <div>
+                    <p className="font-medium">{preset.label}</p>
+                    <p className="text-[10px] text-[#AAB5C3]">{preset.desc}</p>
+                  </div>
+                </div>
+                {active && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#0D806A]" />}
+              </button>
+            );
+          })}
+          <div className="pt-2">
+            <p className="mb-1 text-[10px] font-semibold uppercase text-[#AAB5C3]">Quick Select Track</p>
+            {(
+              [
+                ['arabic_text', 'Arabic Quran Text', Type],
+                ['translation_text', 'Translation Text', Type],
+                ['ayah_numbers', 'Ayah Number Badge', Sparkles],
+                ['word_highlight_sync', 'Word Highlight Sync', Sparkles],
+              ] as const
+            ).map(([trackType, label, Icon]) => (
+              <button
+                key={trackType}
+                type="button"
+                onClick={() => onSelectElementTrack(trackType)}
+                className="mb-1 flex w-full items-center gap-2 rounded-lg border border-white/10 bg-[#07111F]/60 px-2.5 py-1.5 text-left text-[11px] text-[#AAB5C3] hover:text-[#F5F1E8]"
+              >
+                <Icon className="h-3 w-3 text-[#D4AF6A]" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </aside>

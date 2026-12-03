@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type {
+  DesignElementItem,
   EditorClip,
   EditorTrack,
   MediaAssetItem,
@@ -26,6 +27,7 @@ import type {
 } from '@quran-reels/shared-types';
 import { StudioHeader } from '../components/studio/StudioHeader.tsx';
 import { StudioSidebar } from '../components/studio/StudioSidebar.tsx';
+import { ELEMENT_PRESETS } from '../components/studio-design/DesignTabPanels.tsx';
 import { getTemplatePreviewImage } from '../components/studio-design/templateVisuals.ts';
 import { EditorExportModal } from '../components/studio-editor/EditorExportModal.tsx';
 import {
@@ -54,6 +56,15 @@ const DEFAULT_DESIGN: ProjectDesignConfig = {
   showAyahNumber: true,
   useArabicCalligraphy: false,
   cinematicEffects: true,
+};
+
+const THEME_ACCENTS: Record<ProjectDesignConfig['themeColor'], string> = {
+  gold: '#D4AF6A',
+  emerald: '#0D806A',
+  teal: '#14B8A6',
+  sapphire: '#3B82F6',
+  ruby: '#E11D48',
+  amethyst: '#8B5CF6',
 };
 
 function formatClock(ms: number): string {
@@ -90,10 +101,13 @@ export function StudioEditorPage({
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [selectedBackgroundMediaId, setSelectedBackgroundMediaId] = useState<string | null>(null);
   const [backgroundMediaUrl, setBackgroundMediaUrl] = useState<string | null>(null);
+  const [mediaPreviewUrls, setMediaPreviewUrls] = useState<Record<string, string>>({});
   const [aspectRatio, setAspectRatio] = useState<'9:16' | '1:1' | '16:9'>('9:16');
   const [resolution, setResolution] = useState<'720p' | '1080p'>('1080p');
   const [fps, setFps] = useState<24 | 30 | 60>(30);
   const [design, setDesign] = useState<ProjectDesignConfig>(DEFAULT_DESIGN);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const dragTargetRef = useRef<string | null>(null);
 
   // Layer Style Properties
   const [fontSize, setFontSize] = useState(28);
@@ -174,7 +188,16 @@ export function StudioEditorPage({
           setFps(s.fps);
         }
         if (s.design && typeof s.design === 'object') {
-          setDesign({ ...DEFAULT_DESIGN, ...(s.design as Partial<ProjectDesignConfig>) });
+          const merged = { ...DEFAULT_DESIGN, ...(s.design as Partial<ProjectDesignConfig>) };
+          setDesign(merged);
+          if (merged.typography) {
+            setFontSize(merged.typography.arabicFontSize);
+            setTextColor(merged.typography.arabicColor);
+            setLineSpacing(merged.typography.arabicLineHeight);
+            if (merged.typography.highlightColor) {
+              setHighlightColor(merged.typography.highlightColor);
+            }
+          }
         }
 
         if (syncRes.project.recitationId) {
@@ -198,6 +221,35 @@ export function StudioEditorPage({
       cancelled = true;
     };
   }, [accessToken, navigate, projectId]);
+
+  useEffect(() => {
+    if (mediaAssets.length === 0) return;
+    let cancelled = false;
+    const missing = mediaAssets.filter((m) => m.assetType !== 'audio' && !mediaPreviewUrls[m.id]).slice(0, 24);
+    if (missing.length === 0) return;
+    Promise.all(
+      missing.map(async (m) => {
+        try {
+          const r = await api.getMediaStreamUrl(accessToken, m.id);
+          return [m.id, r.streamUrl] as const;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      const next: Record<string, string> = {};
+      for (const item of entries) {
+        if (item) next[item[0]] = item[1];
+      }
+      if (Object.keys(next).length > 0) {
+        setMediaPreviewUrls((prev) => ({ ...prev, ...next }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken, mediaAssets, mediaPreviewUrls]);
 
   useEffect(() => {
     if (!selectedBackgroundMediaId) {
@@ -417,9 +469,139 @@ export function StudioEditorPage({
   const selectedClip = clips.find((c) => c.id === selectedClipId) ?? null;
   const arabicTrackVisible = tracks.find((t) => t.trackType === 'arabic_text')?.isVisible ?? true;
   const transTrackVisible = tracks.find((t) => t.trackType === 'translation_text')?.isVisible ?? true;
+  const ayahBadgeVisible = tracks.find((t) => t.trackType === 'ayah_numbers')?.isVisible ?? true;
+  const elementsVisible = tracks.find((t) => t.trackType === 'decorative_elements')?.isVisible ?? true;
+  const bgVideoVisible = tracks.find((t) => t.trackType === 'background_video')?.isVisible ?? true;
   const bgImageVisible = tracks.find((t) => t.trackType === 'background_image')?.isVisible ?? true;
-  const previewBg = backgroundMediaUrl || getTemplatePreviewImage(activeTemplate?.id, activeTemplate?.category);
+  const selectedMediaAsset = mediaAssets.find((m) => m.id === selectedBackgroundMediaId) ?? null;
+  const previewBg =
+    backgroundMediaUrl ||
+    design.presetBackgroundUrl ||
+    getTemplatePreviewImage(activeTemplate?.id, activeTemplate?.category);
   const firstSurah = ayahs[0];
+
+  const layout = design.layout ?? {
+    arabicX: 50,
+    arabicY: 46,
+    translationX: 50,
+    translationY: 70,
+    ayahBadgeX: 50,
+    ayahBadgeY: 20,
+    safeZoneGuides: false,
+    vignetteIntensity: 45,
+    backgroundBlur: 0,
+    kenBurnsZoom: true,
+    frameBorder: 'gold-thin' as const,
+  };
+  const typo = design.typography ?? {
+    arabicFontFamily: 'Amiri' as const,
+    arabicFontSize: fontSize,
+    arabicLineHeight: lineSpacing,
+    arabicLetterSpacing: 0,
+    arabicColor: textColor,
+    arabicStrokeWidth: 0,
+    arabicShadow: true,
+    translationFontSize: 13,
+    translationColor: '#D5DCE6',
+    highlightColor,
+  };
+  const accentHex = THEME_ACCENTS[design.themeColor] ?? '#D4AF6A';
+
+  function handleSelectBackgroundMedia(mediaId: string | null) {
+    setSelectedBackgroundMediaId(mediaId);
+    if (!mediaId) return;
+    const asset = mediaAssets.find((m) => m.id === mediaId);
+    if (!asset) return;
+    const targetTrackType =
+      asset.assetType === 'video'
+        ? 'background_video'
+        : asset.assetType === 'audio'
+          ? 'recitation_audio'
+          : 'background_image';
+    const targetTrack = tracks.find((t) => t.trackType === targetTrackType);
+    if (!targetTrack) return;
+    pushHistory();
+    const existing = clips.find((c) => c.trackId === targetTrack.id);
+    const assetLabel = `${asset.assetType.toUpperCase()} (${Math.round(asset.sizeBytes / 1024)} KB)`;
+    if (existing) {
+      setClips((prev) =>
+        prev.map((c) =>
+          c.id === existing.id
+            ? { ...c, assetId: asset.id, label: assetLabel }
+            : c,
+        ),
+      );
+      setSelectedTrackId(targetTrack.id);
+      setSelectedClipId(existing.id);
+    } else {
+      const newClip: EditorClip = {
+        id: `clip-${Date.now().toString(36)}`,
+        projectId: projectId ?? '',
+        trackId: targetTrack.id,
+        label: assetLabel,
+        startMs: 0,
+        endMs: totalDurationMs,
+        sourceStartMs: 0,
+        sourceEndMs: totalDurationMs,
+        assetId: asset.id,
+        properties: {},
+      };
+      setClips((prev) => [...prev, newClip]);
+      setSelectedTrackId(targetTrack.id);
+      setSelectedClipId(newClip.id);
+    }
+    if (asset.assetType === 'audio' && mediaPreviewUrls[asset.id]) {
+      setStreamUrl(mediaPreviewUrls[asset.id]);
+    }
+  }
+
+  function handleToggleDesignElement(preset: (typeof ELEMENT_PRESETS)[number]) {
+    const existing = (design.elements ?? []).find((el) => el.type === preset.type);
+    let nextElements: DesignElementItem[];
+    if (existing) {
+      nextElements = (design.elements ?? []).map((el) =>
+        el.id === existing.id ? { ...el, enabled: !el.enabled } : el,
+      );
+    } else {
+      const created: DesignElementItem = {
+        id: `el-${preset.type}-${Date.now().toString(36)}`,
+        type: preset.type,
+        label: preset.label,
+        enabled: true,
+        xPct: 50,
+        yPct: preset.defaultY,
+        scale: 1,
+        opacity: 1,
+        color: accentHex,
+      };
+      nextElements = [...(design.elements ?? []), created];
+    }
+    setDesign((prev) => ({ ...prev, elements: nextElements }));
+    const elTrack = tracks.find((t) => t.trackType === 'decorative_elements');
+    if (elTrack) setSelectedTrackId(elTrack.id);
+  }
+
+  function handleStagePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!dragTargetRef.current || !stageRef.current) return;
+    const rect = stageRef.current.getBoundingClientRect();
+    const xPct = Math.min(92, Math.max(8, ((e.clientX - rect.left) / rect.width) * 100));
+    const yPct = Math.min(92, Math.max(8, ((e.clientY - rect.top) / rect.height) * 100));
+    const target = dragTargetRef.current;
+
+    if (target === 'arabic') {
+      setDesign((prev) => ({ ...prev, layout: { ...layout, arabicX: xPct, arabicY: yPct } }));
+    } else if (target === 'translation') {
+      setDesign((prev) => ({ ...prev, layout: { ...layout, translationX: xPct, translationY: yPct } }));
+    } else if (target === 'ayahBadge') {
+      setDesign((prev) => ({ ...prev, layout: { ...layout, ayahBadgeX: xPct, ayahBadgeY: yPct } }));
+    } else if (target.startsWith('el:')) {
+      const elId = target.slice(3);
+      setDesign((prev) => ({
+        ...prev,
+        elements: (prev.elements ?? []).map((el) => (el.id === elId ? { ...el, xPct, yPct } : el)),
+      }));
+    }
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#07111F] text-[#F5F1E8]">
@@ -501,13 +683,19 @@ export function StudioEditorPage({
                 activeTab={leftTab}
                 onChangeTab={setLeftTab}
                 mediaAssets={mediaAssets}
+                mediaPreviewUrls={mediaPreviewUrls}
                 templates={templates}
                 selectedTemplateId={selectedTemplateId}
                 selectedBackgroundMediaId={selectedBackgroundMediaId}
-                onSelectTemplate={(tpl) => setSelectedTemplateId(tpl.id)}
-                onSelectBackgroundMedia={setSelectedBackgroundMediaId}
+                elements={design.elements ?? []}
+                onSelectTemplate={(tpl) => {
+                  setSelectedTemplateId(tpl.id);
+                  setDesign((prev) => ({ ...prev, presetBackgroundUrl: undefined }));
+                }}
+                onSelectBackgroundMedia={handleSelectBackgroundMedia}
                 onUploadMedia={(f) => void handleUploadMedia(f)}
                 uploadingMedia={uploadingMedia}
+                onToggleDesignElement={handleToggleDesignElement}
                 onSelectElementTrack={(trackType) => {
                   const found = tracks.find((t) => t.trackType === trackType);
                   if (found) setSelectedTrackId(found.id);
@@ -550,57 +738,257 @@ export function StudioEditorPage({
                         <span className="h-1 w-6 rounded-full bg-[#1a2433]" />
                       </div>
                     )}
-                    {bgImageVisible && (
-                      <img
-                        src={previewBg}
-                        alt="Composition background"
-                        onError={(e) => {
-                          e.currentTarget.src = getTemplatePreviewImage(
-                            activeTemplate?.id,
-                            activeTemplate?.category,
-                          );
-                        }}
-                        className="absolute inset-0 h-full w-full object-cover"
+
+                    {/* Background Video or Image / Gradient */}
+                    {backgroundMediaUrl && selectedMediaAsset?.assetType === 'video' ? (
+                      bgVideoVisible && (
+                        <video
+                          src={backgroundMediaUrl}
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                          className="absolute inset-0 h-full w-full object-cover"
+                          style={{
+                            filter: layout.backgroundBlur ? `blur(${layout.backgroundBlur}px)` : undefined,
+                          }}
+                        />
+                      )
+                    ) : (
+                      bgImageVisible &&
+                      (previewBg.includes('gradient(') ? (
+                        <div
+                          className="absolute inset-0"
+                          style={{
+                            background: previewBg,
+                            filter: layout.backgroundBlur ? `blur(${layout.backgroundBlur}px)` : undefined,
+                          }}
+                        />
+                      ) : (
+                        <img
+                          src={previewBg}
+                          alt="Composition background"
+                          onError={(e) => {
+                            e.currentTarget.src = getTemplatePreviewImage(
+                              activeTemplate?.id,
+                              activeTemplate?.category,
+                            );
+                          }}
+                          className="absolute inset-0 h-full w-full object-cover"
+                          style={{
+                            filter: layout.backgroundBlur ? `blur(${layout.backgroundBlur}px)` : undefined,
+                          }}
+                        />
+                      ))
+                    )}
+
+                    {/* Vignette */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0"
+                      style={{
+                        background: `radial-gradient(circle, rgba(7,17,31,${Math.max(0.15, layout.vignetteIntensity / 140)}) 20%, rgba(7,17,31,${Math.min(0.92, layout.vignetteIntensity / 100 + 0.25)}) 100%)`,
+                      }}
+                    />
+
+                    {/* Frame Border */}
+                    {layout.frameBorder !== 'none' && (
+                      <div
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute inset-x-2 top-2 bottom-2 ${
+                          layout.frameBorder === 'islamic-arch'
+                            ? 'rounded-t-full border border-[#D4AF6A]/45'
+                            : layout.frameBorder === 'double-line'
+                              ? 'rounded-2xl border-2 border-double border-[#D4AF6A]/50'
+                              : 'rounded-2xl border border-[#D4AF6A]/30'
+                        }`}
                       />
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-b from-[#07111F]/65 via-[#07111F]/35 to-[#07111F]/85" />
 
-                    {arabicTrackVisible && activeAyah && (
-                      <div
-                        dir="rtl"
-                        className={`relative z-10 flex flex-wrap gap-x-2 gap-y-1 px-4 font-arabic leading-relaxed ${
-                          alignment === 'left'
-                            ? 'justify-start text-left'
-                            : alignment === 'right'
-                              ? 'justify-end text-right'
-                              : 'justify-center text-center'
-                        }`}
-                        style={{ fontSize: `${fontSize}px`, lineHeight: lineSpacing, color: textColor }}
-                      >
-                        {activeAyah.words.map((w) => {
-                          const isActive = activeTiming?.wordId === w.wordId;
-                          return (
-                            <span
-                              key={w.wordId}
-                              className="rounded px-1 transition-colors"
-                              style={
-                                isActive
-                                  ? { color: highlightColor, textShadow: `0 0 14px ${highlightColor}` }
-                                  : undefined
-                              }
+                    {/* Draggable Stage */}
+                    <div
+                      ref={stageRef}
+                      onPointerMove={handleStagePointerMove}
+                      onPointerUp={() => {
+                        dragTargetRef.current = null;
+                      }}
+                      onPointerLeave={() => {
+                        dragTargetRef.current = null;
+                      }}
+                      className="relative z-10 h-full w-full select-none"
+                    >
+                      {/* Decorative Elements */}
+                      {elementsVisible &&
+                        (design.elements ?? [])
+                          .filter((el) => el.enabled)
+                          .map((el) => (
+                            <div
+                              key={el.id}
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                dragTargetRef.current = `el:${el.id}`;
+                              }}
+                              style={{
+                                left: `${el.xPct}%`,
+                                top: `${el.yPct}%`,
+                                transform: `translate(-50%, -50%) scale(${el.scale})`,
+                                opacity: el.opacity,
+                                color: el.color,
+                              }}
+                              className="absolute z-20 cursor-grab active:cursor-grabbing"
                             >
-                              {w.tokenCanonical}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    )}
+                              {el.type === 'bismillah_banner' && (
+                                <span dir="rtl" className="font-arabic text-xs drop-shadow">
+                                  بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+                                </span>
+                              )}
+                              {el.type === 'surah_header' && (
+                                <span className="rounded-full border border-current/40 bg-[#07111F]/70 px-2.5 py-0.5 text-[9px] font-semibold">
+                                  {activeAyah?.surahNameTransliteration ?? 'Surah'} • {activeAyah?.surahNumber ?? 1}
+                                </span>
+                              )}
+                              {el.type === 'gold_divider' && (
+                                <div className="h-px w-24 bg-gradient-to-r from-transparent via-current to-transparent" />
+                              )}
+                              {el.type === 'progress_bar' && (
+                                <div className="h-1 w-28 overflow-hidden rounded-full bg-white/20">
+                                  <div
+                                    className="h-full bg-current"
+                                    style={{
+                                      width: `${Math.min(100, Math.round((currentTimeMs / Math.max(1, totalDurationMs)) * 100))}%`,
+                                    }}
+                                  />
+                                </div>
+                              )}
+                              {el.type === 'reciter_badge' && (
+                                <span className="rounded-md bg-black/50 px-2 py-0.5 text-[8px] tracking-wide">
+                                  Verified Quran Recitation
+                                </span>
+                              )}
+                              {el.type === 'crescent_stars' && <span className="text-sm">☪ ✦</span>}
+                              {el.type === 'waveform_viz' && (
+                                <div className="flex items-end gap-0.5">
+                                  {[8, 14, 10, 16, 11, 14, 7].map((h, idx) => (
+                                    <span
+                                      key={idx}
+                                      className="w-0.5 rounded-full bg-current"
+                                      style={{ height: `${h}px` }}
+                                    />
+                                  ))}
+                                </div>
+                              )}
+                              {el.type === 'arch_frame' && (
+                                <div className="h-32 w-24 rounded-t-full border border-current/40" />
+                              )}
+                            </div>
+                          ))}
 
-                    {transTrackVisible && activeAyah?.translationText && (
-                      <p className="relative z-10 mt-2 max-w-[90%] text-center text-xs text-[#F5F1E8]/90">
-                        {activeAyah.translationText}
-                      </p>
-                    )}
+                      {/* Ayah Badge */}
+                      {design.showAyahNumber && ayahBadgeVisible && activeAyah && (
+                        <div
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            dragTargetRef.current = 'ayahBadge';
+                          }}
+                          style={{
+                            left: `${layout.ayahBadgeX}%`,
+                            top: `${layout.ayahBadgeY}%`,
+                            transform: 'translate(-50%, -50%)',
+                          }}
+                          className="absolute z-10 cursor-grab active:cursor-grabbing"
+                        >
+                          <span
+                            className="flex h-6 w-6 rotate-45 items-center justify-center rounded border text-[10px] font-bold shadow"
+                            style={{
+                              borderColor: typo.highlightColor || accentHex,
+                              color: typo.highlightColor || accentHex,
+                              backgroundColor: 'rgba(7,17,31,0.8)',
+                            }}
+                          >
+                            <span className="-rotate-45">{activeAyah.ayahNumber}</span>
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Canonical Arabic Text */}
+                      {arabicTrackVisible && activeAyah && (
+                        <div
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            dragTargetRef.current = 'arabic';
+                          }}
+                          style={{
+                            left: `${layout.arabicX}%`,
+                            top: `${layout.arabicY}%`,
+                            transform: 'translate(-50%, -50%)',
+                          }}
+                          className="absolute z-10 w-[90%] cursor-grab px-2 active:cursor-grabbing"
+                        >
+                          <div
+                            dir="rtl"
+                            className={`flex flex-wrap gap-x-1.5 gap-y-0.5 ${
+                              alignment === 'left'
+                                ? 'justify-start text-left'
+                                : alignment === 'right'
+                                  ? 'justify-end text-right'
+                                  : 'justify-center text-center'
+                            } ${design.quranTextStyle === 'uthmani-bold' ? 'font-bold' : ''}`}
+                            style={{
+                              fontFamily: `'${typo.arabicFontFamily}', serif`,
+                              fontSize: `${Math.round(fontSize * 0.72)}px`,
+                              lineHeight: lineSpacing,
+                              color: textColor,
+                              textShadow: typo.arabicShadow ? '0 2px 8px rgba(0,0,0,0.85)' : 'none',
+                            }}
+                          >
+                            {activeAyah.words.map((w) => {
+                              const hlHex = highlightColor || typo.highlightColor || accentHex;
+                              const isActive = design.autoWordHighlight && activeTiming?.wordId === w.wordId;
+                              const hlStyle: React.CSSProperties = isActive
+                                ? design.highlightEffect === 'fill'
+                                  ? { backgroundColor: hlHex, color: '#07111F' }
+                                  : design.highlightEffect === 'underline'
+                                    ? { borderBottom: `2px solid ${hlHex}`, color: hlHex }
+                                    : design.highlightEffect === 'box'
+                                      ? { border: `1px solid ${hlHex}`, backgroundColor: 'rgba(7,17,31,0.65)', color: hlHex }
+                                      : design.highlightEffect === 'fade'
+                                        ? { opacity: 1, color: hlHex }
+                                        : { color: hlHex, textShadow: `0 0 12px ${hlHex}` }
+                                : {};
+                              return (
+                                <span
+                                  key={w.wordId}
+                                  className="rounded px-0.5 transition-colors"
+                                  style={hlStyle}
+                                >
+                                  {w.tokenCanonical}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Translation Text */}
+                      {transTrackVisible && activeAyah?.translationText && (
+                        <p
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            dragTargetRef.current = 'translation';
+                          }}
+                          style={{
+                            left: `${layout.translationX}%`,
+                            top: `${layout.translationY}%`,
+                            transform: 'translate(-50%, -50%)',
+                            color: typo.translationColor,
+                            fontSize: `${Math.max(9, Math.round(typo.translationFontSize * 0.8))}px`,
+                          }}
+                          className="absolute z-10 w-[88%] cursor-grab text-center leading-snug drop-shadow active:cursor-grabbing"
+                        >
+                          {activeAyah.translationText}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -663,18 +1051,44 @@ export function StudioEditorPage({
                 selectedTrack={selectedTrack}
                 selectedClip={selectedClip}
                 design={design}
+                aspectRatio={aspectRatio}
                 fontSize={fontSize}
                 textColor={textColor}
                 highlightColor={highlightColor}
                 alignment={alignment}
                 lineSpacing={lineSpacing}
                 audioVolume={audioVolume}
+                onChangeAspectRatio={setAspectRatio}
                 onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
-                onChangeFontSize={setFontSize}
-                onChangeTextColor={setTextColor}
-                onChangeHighlightColor={setHighlightColor}
+                onChangeFontSize={(sz) => {
+                  setFontSize(sz);
+                  setDesign((prev) => ({
+                    ...prev,
+                    typography: { ...typo, arabicFontSize: sz },
+                  }));
+                }}
+                onChangeTextColor={(col) => {
+                  setTextColor(col);
+                  setDesign((prev) => ({
+                    ...prev,
+                    typography: { ...typo, arabicColor: col },
+                  }));
+                }}
+                onChangeHighlightColor={(col) => {
+                  setHighlightColor(col);
+                  setDesign((prev) => ({
+                    ...prev,
+                    typography: { ...typo, highlightColor: col },
+                  }));
+                }}
                 onChangeAlignment={setAlignment}
-                onChangeLineSpacing={setLineSpacing}
+                onChangeLineSpacing={(sp) => {
+                  setLineSpacing(sp);
+                  setDesign((prev) => ({
+                    ...prev,
+                    typography: { ...typo, arabicLineHeight: sp },
+                  }));
+                }}
                 onChangeAudioVolume={setAudioVolume}
                 onUpdateClipBounds={(clipId, startMs, endMs) => {
                   pushHistory();
@@ -714,6 +1128,15 @@ export function StudioEditorPage({
               setClips((prev) =>
                 prev.map((c) =>
                   c.id === clipId ? { ...c, startMs, endMs: Math.max(startMs + 150, endMs) } : c,
+                ),
+              );
+            }}
+            onUpdateWordTiming={(wordId: number, startMs: number, endMs: number) => {
+              setTimings((prev) =>
+                prev.map((w) =>
+                  w.wordId === wordId
+                    ? { ...w, startMs, endMs: Math.max(startMs + 100, endMs) }
+                    : w,
                 ),
               );
             }}

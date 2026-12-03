@@ -40,6 +40,7 @@ interface EditorTimelinePanelProps {
   onDeleteSelectedClip: () => void;
   onDuplicateSelectedClip: () => void;
   onUpdateClipBounds?: (clipId: string, startMs: number, endMs: number) => void;
+  onUpdateWordTiming?: (wordId: number, startMs: number, endMs: number) => void;
   onAddClipToTrack?: (trackId: string) => void;
 }
 
@@ -84,11 +85,18 @@ export function EditorTimelinePanel({
   onDeleteSelectedClip,
   onDuplicateSelectedClip,
   onUpdateClipBounds,
+  onUpdateWordTiming,
   onAddClipToTrack,
 }: EditorTimelinePanelProps) {
   const [snapEnabled, setSnapEnabled] = useState(true);
   const dragStateRef = useRef<{
     clip: EditorClip;
+    mode: 'move' | 'trim-left' | 'trim-right';
+    startX: number;
+    laneWidth: number;
+  } | null>(null);
+  const wordDragStateRef = useRef<{
+    word: WordTimingEntry;
     mode: 'move' | 'trim-left' | 'trim-right';
     startX: number;
     laneWidth: number;
@@ -118,6 +126,24 @@ export function EditorTimelinePanel({
       onUpdateClipBounds(d.clip.id, d.clip.startMs, nextEnd);
     }
   }
+
+  function handleWordPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const d = wordDragStateRef.current;
+    if (!d || !onUpdateWordTiming) return;
+    const deltaMs = ((e.clientX - d.startX) / Math.max(100, d.laneWidth)) * safeDuration;
+    const dur = Math.max(100, d.word.endMs - d.word.startMs);
+
+    if (d.mode === 'move') {
+      const nextStart = Math.max(0, Math.min(safeDuration - dur, snapMs(d.word.startMs + deltaMs)));
+      onUpdateWordTiming(d.word.wordId, nextStart, nextStart + dur);
+    } else if (d.mode === 'trim-left') {
+      const nextStart = Math.max(0, Math.min(d.word.endMs - 100, snapMs(d.word.startMs + deltaMs)));
+      onUpdateWordTiming(d.word.wordId, nextStart, d.word.endMs);
+    } else if (d.mode === 'trim-right') {
+      const nextEnd = Math.min(safeDuration, Math.max(d.word.startMs + 100, snapMs(d.word.endMs + deltaMs)));
+      onUpdateWordTiming(d.word.wordId, d.word.startMs, nextEnd);
+    }
+  }
   const playheadPct = Math.min(100, Math.max(0, (currentTimeMs / safeDuration) * 100));
   const selectedClip = clips.find((c) => c.id === selectedClipId) ?? null;
   const selectedClipTrack = selectedClip
@@ -127,8 +153,7 @@ export function EditorTimelinePanel({
     !selectedClip ||
     Boolean(selectedClipTrack?.isLocked) ||
     selectedClipTrack?.trackType === 'arabic_text' ||
-    selectedClipTrack?.trackType === 'word_highlight_sync' ||
-    selectedClipTrack?.trackType === 'recitation_audio';
+    selectedClipTrack?.trackType === 'word_highlight_sync';
 
   const rulerTicks = 8;
 
@@ -360,20 +385,73 @@ export function EditorTimelinePanel({
                         const left = (w.startMs / safeDuration) * 100;
                         const width = Math.max(0.8, ((w.endMs - w.startMs) / safeDuration) * 100);
                         const active = currentTimeMs >= w.startMs && currentTimeMs <= w.endMs;
+                        const canEditWord = Boolean(onUpdateWordTiming) && !track.isLocked;
                         return (
-                          <button
+                          <div
                             key={w.wordId}
-                            type="button"
+                            role="button"
+                            tabIndex={0}
                             onClick={() => onSeek(w.startMs)}
+                            onPointerDown={(e) => {
+                              onSelectTrack(track.id);
+                              if (!canEditWord) return;
+                              const lane = e.currentTarget.parentElement;
+                              if (!lane) return;
+                              e.currentTarget.setPointerCapture(e.pointerId);
+                              wordDragStateRef.current = {
+                                word: w,
+                                mode: 'move',
+                                startX: e.clientX,
+                                laneWidth: lane.getBoundingClientRect().width,
+                              };
+                            }}
+                            onPointerMove={handleWordPointerMove}
+                            onPointerUp={() => {
+                              wordDragStateRef.current = null;
+                            }}
                             style={{ left: `${left}%`, width: `${width}%` }}
-                            className={`absolute top-0.5 bottom-0.5 truncate rounded border px-1 font-arabic text-[10px] ${
+                            className={`group absolute top-0.5 bottom-0.5 flex items-center justify-between truncate rounded border px-1 font-arabic text-[10px] select-none ${
                               active
                                 ? 'border-[#D4AF6A] bg-[#D4AF6A] font-bold text-[#07111F]'
                                 : 'border-[#D4AF6A]/45 bg-[#D4AF6A]/20 text-[#F5F1E8]'
-                            }`}
+                            } ${canEditWord ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
                           >
-                            {w.tokenCanonical}
-                          </button>
+                            {canEditWord && (
+                              <span
+                                onPointerDown={(e) => {
+                                  e.stopPropagation();
+                                  const lane = e.currentTarget.parentElement?.parentElement;
+                                  if (!lane) return;
+                                  e.currentTarget.parentElement?.setPointerCapture(e.pointerId);
+                                  wordDragStateRef.current = {
+                                    word: w,
+                                    mode: 'trim-left',
+                                    startX: e.clientX,
+                                    laneWidth: lane.getBoundingClientRect().width,
+                                  };
+                                }}
+                                className="h-3.5 w-1 shrink-0 cursor-ew-resize rounded bg-white/40 opacity-0 group-hover:opacity-100"
+                              />
+                            )}
+                            <span className="truncate">{w.tokenCanonical}</span>
+                            {canEditWord && (
+                              <span
+                                onPointerDown={(e) => {
+                                  e.stopPropagation();
+                                  const lane = e.currentTarget.parentElement?.parentElement;
+                                  if (!lane) return;
+                                  e.currentTarget.parentElement?.setPointerCapture(e.pointerId);
+                                  wordDragStateRef.current = {
+                                    word: w,
+                                    mode: 'trim-right',
+                                    startX: e.clientX,
+                                    laneWidth: lane.getBoundingClientRect().width,
+                                  };
+                                }}
+                                className="h-3.5 w-1 shrink-0 cursor-ew-resize rounded bg-white/40 opacity-0 group-hover:opacity-100"
+                              />
+                            )}
+                          </div>
                         );
                       })}
 
@@ -386,8 +464,7 @@ export function EditorTimelinePanel({
                         const canDrag =
                           Boolean(onUpdateClipBounds) &&
                           !track.isLocked &&
-                          track.trackType !== 'arabic_text' &&
-                          track.trackType !== 'recitation_audio';
+                          track.trackType !== 'arabic_text';
                         return (
                           <div
                             key={clip.id}

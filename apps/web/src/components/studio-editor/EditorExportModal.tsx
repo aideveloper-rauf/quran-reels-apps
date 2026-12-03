@@ -125,9 +125,27 @@ export function EditorExportModal({
     if (!renderJob?.exportId) return;
     try {
       const dl = await api.getExportDownload(accessToken, renderJob.exportId);
-      window.open(dl.downloadUrl, '_blank', 'noopener,noreferrer');
+      const res = await fetch(dl.downloadUrl);
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `quran-reel-${projectId.slice(0, 8)}.mp4`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } else {
+        const a = document.createElement('a');
+        a.href = dl.downloadUrl;
+        a.download = `quran-reel-${projectId.slice(0, 8)}.mp4`;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.click();
+      }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to generate download URL.');
+      setError(err instanceof ApiError ? err.message : 'Failed to generate MP4 download.');
     }
   }
 

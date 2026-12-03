@@ -32,14 +32,14 @@ export function createApp() {
 
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 60,
+    max: env.NODE_ENV === 'production' ? 120 : 2000,
     standardHeaders: true,
     legacyHeaders: false,
   });
 
   const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 300,
+    max: env.NODE_ENV === 'production' ? 600 : 5000,
     standardHeaders: true,
     legacyHeaders: false,
   });
