@@ -28,6 +28,7 @@ export interface AssTemplateStyle {
   marginV?: number;
   arabicXPct?: number;
   arabicYPct?: number;
+  arabicBold?: boolean;
   overlays?: AssOverlayItem[];
 }
 
@@ -56,6 +57,7 @@ export function generateQuranAssScript(
   const arabicX = Math.round(((style.arabicXPct ?? 50) / 100) * playResX);
   const arabicY = Math.round(((style.arabicYPct ?? 46) / 100) * playResY);
   const transFontSize = Math.max(24, Math.round(style.arabicFontSize * 0.45));
+  const boldFlag = style.arabicBold ? -1 : 0;
   const header = [
     '[Script Info]',
     'ScriptType: v4.00+',
@@ -66,14 +68,14 @@ export function generateQuranAssScript(
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: QuranArabic,${style.arabicFont},${style.arabicFontSize},${style.highlightColorAss},${style.arabicColorAss},&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,3,2,5,${style.safeMarginPx},${style.safeMarginPx},${marginV},1`,
+    `Style: QuranArabic,${style.arabicFont},${style.arabicFontSize},${style.highlightColorAss},${style.arabicColorAss},&H00000000,&H80000000,${boldFlag},0,0,0,100,100,0,0,1,3,2,5,${style.safeMarginPx},${style.safeMarginPx},${marginV},1`,
     `Style: QuranOverlay,Arial,${transFontSize},&H00E6DCD5,&H00E6DCD5,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,5,${style.safeMarginPx},${style.safeMarginPx},80,1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
   ];
 
-  // Group words by Ayah so each Ayah displays as a clean, synchronized line
+  // Group words by Ayah so each Ayah displays as a clean, synchronized block
   const byAyah = new Map<number, AssWordInput[]>();
   for (const w of words) {
     const list = byAyah.get(w.ayahNumber) ?? [];
@@ -87,13 +89,22 @@ export function generateQuranAssScript(
     const lineStart = ayahWords[0].startMs;
     const lineEnd = ayahWords[ayahWords.length - 1].endMs;
 
-    const karaokeSegments = ayahWords.map((w) => {
+    // Insert balanced line breaks (\N) every 4 words when Ayah has > 4 words
+    const parts: string[] = [];
+    ayahWords.forEach((w, idx) => {
       const durCs = Math.max(1, Math.round((w.endMs - w.startMs) / 10));
-      return `{\\kf${durCs}}${w.tokenCanonical}`;
+      const seg = `{\\kf${durCs}}${w.tokenCanonical}`;
+      if (idx > 0 && idx % 4 === 0 && ayahWords.length > 4) {
+        parts.push(`\\N${seg}`);
+      } else if (idx > 0) {
+        parts.push(` ${seg}`);
+      } else {
+        parts.push(seg);
+      }
     });
 
     events.push(
-      `Dialogue: 1,${formatAssTime(lineStart)},${formatAssTime(lineEnd)},QuranArabic,,0,0,0,,{\\pos(${arabicX},${arabicY})}${karaokeSegments.join(' ')}`,
+      `Dialogue: 1,${formatAssTime(lineStart)},${formatAssTime(lineEnd)},QuranArabic,,0,0,0,,{\\an5\\pos(${arabicX},${arabicY})}${parts.join('')}`,
     );
   }
 

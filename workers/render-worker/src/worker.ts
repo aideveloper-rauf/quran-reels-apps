@@ -272,6 +272,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
 
     const design = (settings.design ?? {}) as {
       themeColor?: string;
+      quranTextStyle?: string;
       showAyahNumber?: boolean;
       typography?: {
         arabicFontFamily?: string;
@@ -312,8 +313,9 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     const typo = design.typography ?? {};
     const layoutCfg = design.layout ?? {};
     const scaleFactor = height / 1920;
+    const widthScale = width / 1080;
     const rawFontSize = typeof typo.arabicFontSize === 'number' ? typo.arabicFontSize : 28;
-    const assFontSize = Math.max(40, Math.round(rawFontSize * 2.4 * scaleFactor));
+    const assFontSize = Math.max(48, Math.round(rawFontSize * 3.75 * widthScale));
 
     const lastWordEndMs = wordRows.reduce((max, w) => Math.max(max, Number(w.end_ms) || 0), 0);
     const recDurationMs = Number(job.recitation_duration_ms ?? 0);
@@ -449,6 +451,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         marginV: Math.round(140 * scaleFactor),
         arabicXPct: layoutCfg.arabicX ?? 50,
         arabicYPct: layoutCfg.arabicY ?? 46,
+        arabicBold: design.quranTextStyle === 'uthmani-bold',
         overlays,
       },
     );

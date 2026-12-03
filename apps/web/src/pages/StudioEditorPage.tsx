@@ -724,7 +724,7 @@ export function StudioEditorPage({
             </div>
 
             {/* Central Video Composition Preview */}
-            <div className="flex flex-col justify-between rounded-2xl border border-[#D4AF6A]/30 bg-[#0b1626] p-3 lg:col-span-6 lg:h-[420px]">
+            <div className="flex flex-col justify-between rounded-2xl border border-[#D4AF6A]/30 bg-[#0b1626] p-3 lg:col-span-6 lg:h-[520px]">
               {streamUrl && (
                 <audio
                   ref={audioRef}
@@ -753,9 +753,9 @@ export function StudioEditorPage({
                 <div
                   className={`relative flex flex-col overflow-hidden bg-[#040a14] shadow-2xl ${
                     aspectRatio === '9:16'
-                      ? 'w-[196px] aspect-[9/16] rounded-[28px] border-[3px] border-[#2f3b4d] p-1.5 ring-1 ring-[#D4AF6A]/60'
+                      ? 'w-[248px] aspect-[9/16] rounded-[34px] border-[3px] border-[#2f3b4d] p-1.5 ring-1 ring-[#D4AF6A]/60'
                       : aspectRatio === '1:1'
-                        ? 'w-[300px] aspect-square rounded-[18px] border-[3px] border-[#2f3b4d] p-1.5 ring-1 ring-[#D4AF6A]/50'
+                        ? 'w-[340px] aspect-square rounded-[18px] border-[3px] border-[#2f3b4d] p-1.5 ring-1 ring-[#D4AF6A]/50'
                         : 'w-full max-w-[460px] aspect-video rounded-[16px] border-[3px] border-[#2f3b4d] p-1.5 ring-1 ring-[#D4AF6A]/50'
                   }`}
                 >
@@ -969,7 +969,7 @@ export function StudioEditorPage({
                             } ${design.quranTextStyle === 'uthmani-bold' ? 'font-bold' : ''}`}
                             style={{
                               fontFamily: `'${typo.arabicFontFamily}', serif`,
-                              fontSize: `${Math.round(fontSize * 0.72)}px`,
+                              fontSize: `${Math.round(fontSize * 0.88)}px`,
                               lineHeight: lineSpacing,
                               color: textColor,
                               textShadow: typo.arabicShadow ? '0 2px 8px rgba(0,0,0,0.85)' : 'none',

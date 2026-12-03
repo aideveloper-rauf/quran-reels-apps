@@ -53,6 +53,7 @@ export function EditorExportModal({
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
+    setRenderJob(null);
 
     async function load() {
       setValidating(true);
@@ -345,14 +346,25 @@ export function EditorExportModal({
             </button>
           )}
           {renderJob?.status === 'completed' && renderJob.exportId ? (
-            <button
-              type="button"
-              onClick={() => void handleDownload()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D806A] px-5 py-2 text-xs font-bold text-[#F5F1E8] hover:bg-[#0f967d]"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download MP4
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => void handleStartRender()}
+                disabled={submitting || validation?.state !== 'READY'}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4AF6A]/45 bg-[#101C2C] px-4 py-2 text-xs font-semibold text-[#D4AF6A] hover:border-[#D4AF6A] disabled:opacity-40"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {submitting ? 'Starting...' : 'Render New Version'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDownload()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D806A] px-5 py-2 text-xs font-bold text-[#F5F1E8] hover:bg-[#0f967d]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download MP4
+              </button>
+            </>
           ) : (
             <button
               type="button"
