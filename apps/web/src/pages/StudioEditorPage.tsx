@@ -278,6 +278,19 @@ export function StudioEditorPage({
     }
   }, [audioVolume, muted, speed]);
 
+  useEffect(() => {
+    if (!playing) return;
+    let rafId = 0;
+    const tick = () => {
+      if (audioRef.current) {
+        setCurrentTimeMs(Math.round(audioRef.current.currentTime * 1000));
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [playing]);
+
   const saveEditor = useCallback(
     async (summary = 'Autosaved editor draft') => {
       if (!projectId || !hydrated) return;
@@ -710,6 +723,20 @@ export function StudioEditorPage({
                   ref={audioRef}
                   src={streamUrl}
                   preload="metadata"
+                  onLoadedMetadata={(e) => {
+                    const d = e.currentTarget.duration;
+                    if (Number.isFinite(d) && d > 0) {
+                      const actualMs = Math.round(d * 1000);
+                      setTotalDurationMs(actualMs);
+                      setClips((prev) =>
+                        prev.map((c) => ({
+                          ...c,
+                          startMs: Math.min(c.startMs, Math.max(0, actualMs - 200)),
+                          endMs: c.endMs > actualMs ? actualMs : c.endMs,
+                        })),
+                      );
+                    }
+                  }}
                   onTimeUpdate={(e) => setCurrentTimeMs(Math.round(e.currentTarget.currentTime * 1000))}
                   onEnded={() => setPlaying(false)}
                 />
@@ -1132,13 +1159,39 @@ export function StudioEditorPage({
               );
             }}
             onUpdateWordTiming={(wordId: number, startMs: number, endMs: number) => {
-              setTimings((prev) =>
-                prev.map((w) =>
-                  w.wordId === wordId
-                    ? { ...w, startMs, endMs: Math.max(startMs + 100, endMs) }
-                    : w,
-                ),
-              );
+              setTimings((prev) => {
+                const idx = prev.findIndex((w) => w.wordId === wordId);
+                if (idx === -1) return prev;
+                const next = prev.map((w) => ({ ...w }));
+                const clampedStart = Math.max(0, Math.min(totalDurationMs - 100, startMs));
+                const clampedEnd = Math.max(clampedStart + 100, Math.min(totalDurationMs, endMs));
+                next[idx].startMs = clampedStart;
+                next[idx].endMs = clampedEnd;
+                next[idx].isManualOverride = true;
+
+                // Auto-arrange subsequent words forward so none overlap
+                for (let j = idx + 1; j < next.length; j += 1) {
+                  const prevEnd = next[j - 1].endMs;
+                  if (next[j].startMs < prevEnd) {
+                    const dur = Math.max(100, next[j].endMs - next[j].startMs);
+                    const newStart = Math.min(totalDurationMs - 100, prevEnd);
+                    next[j].startMs = newStart;
+                    next[j].endMs = Math.min(totalDurationMs, Math.max(newStart + 100, newStart + dur));
+                  }
+                }
+
+                // Auto-arrange preceding words backward if needed so none overlap
+                for (let j = idx - 1; j >= 0; j -= 1) {
+                  const nextStart = next[j + 1].startMs;
+                  if (next[j].endMs > nextStart) {
+                    const dur = Math.max(100, next[j].endMs - next[j].startMs);
+                    const newEnd = Math.max(100, nextStart);
+                    next[j].endMs = newEnd;
+                    next[j].startMs = Math.max(0, Math.min(newEnd - 100, newEnd - dur));
+                  }
+                }
+                return next;
+              });
             }}
             onAddClipToTrack={(trackId) => {
               const track = tracks.find((t) => t.id === trackId);

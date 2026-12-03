@@ -12,6 +12,9 @@ export interface AssTemplateStyle {
   arabicColorAss: string;
   highlightColorAss: string;
   safeMarginPx: number;
+  playResX?: number;
+  playResY?: number;
+  marginV?: number;
 }
 
 function formatAssTime(ms: number): string {
@@ -33,17 +36,20 @@ export function generateQuranAssScript(
   words: AssWordInput[],
   style: AssTemplateStyle,
 ): string {
+  const playResX = style.playResX ?? 1080;
+  const playResY = style.playResY ?? 1920;
+  const marginV = style.marginV ?? 160;
   const header = [
     '[Script Info]',
     'ScriptType: v4.00+',
-    'PlayResX: 1080',
-    'PlayResY: 1920',
+    `PlayResX: ${playResX}`,
+    `PlayResY: ${playResY}`,
     'WrapStyle: 2',
     'ScaledBorderAndShadow: yes',
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: QuranArabic,${style.arabicFont},${style.arabicFontSize},${style.highlightColorAss},${style.arabicColorAss},&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,2,1,5,${style.safeMarginPx},${style.safeMarginPx},160,1`,
+    `Style: QuranArabic,${style.arabicFont},${style.arabicFontSize},${style.highlightColorAss},${style.arabicColorAss},&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,2,1,5,${style.safeMarginPx},${style.safeMarginPx},${marginV},1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',

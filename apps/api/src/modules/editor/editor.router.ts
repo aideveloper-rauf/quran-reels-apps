@@ -52,10 +52,9 @@ editorRouter.get('/projects/:projectId/editor', requireAuth, async (req, res, ne
     }
 
     const proj = projRows[0];
-    const totalDurationMs = Math.max(
-      Number(proj.recitation_duration_ms ?? 0),
-      Number(proj.target_duration_sec ?? 60) * 1000,
-    );
+    const recDurationMs = Number(proj.recitation_duration_ms ?? 0);
+    const totalDurationMs =
+      recDurationMs > 0 ? recDurationMs : Number(proj.target_duration_sec ?? 60) * 1000;
 
     let [trackRows] = await pool.query<mysql.RowDataPacket[]>(
       `SELECT id, project_id, track_type, label, track_order, is_visible, is_locked, is_muted
@@ -82,7 +81,7 @@ editorRouter.get('/projects/:projectId/editor', requireAuth, async (req, res, ne
               t.trackType,
               t.label,
               t.order,
-              t.trackType === 'word_highlight_sync' ? 1 : 0,
+              0,
             ],
           );
 

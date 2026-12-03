@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Copy,
   Eye,
@@ -101,49 +101,95 @@ export function EditorTimelinePanel({
     startX: number;
     laneWidth: number;
   } | null>(null);
+  const scrubRef = useRef<{ left: number; width: number } | null>(null);
   const safeDuration = Math.max(1000, totalDurationMs);
 
-  function snapMs(rawMs: number): number {
-    if (!snapEnabled) return Math.round(rawMs);
-    if (Math.abs(rawMs - currentTimeMs) < 250) return currentTimeMs;
-    return Math.round(rawMs / 100) * 100;
-  }
+  const callbacksRef = useRef({
+    onUpdateClipBounds,
+    onUpdateWordTiming,
+    onSeek,
+    snapEnabled,
+    currentTimeMs,
+    safeDuration,
+  });
+  callbacksRef.current = {
+    onUpdateClipBounds,
+    onUpdateWordTiming,
+    onSeek,
+    snapEnabled,
+    currentTimeMs,
+    safeDuration,
+  };
 
-  function handleLanePointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    const d = dragStateRef.current;
-    if (!d || !onUpdateClipBounds) return;
-    const deltaMs = ((e.clientX - d.startX) / Math.max(100, d.laneWidth)) * safeDuration;
-    const dur = d.clip.endMs - d.clip.startMs;
-
-    if (d.mode === 'move') {
-      const nextStart = Math.max(0, Math.min(safeDuration - dur, snapMs(d.clip.startMs + deltaMs)));
-      onUpdateClipBounds(d.clip.id, nextStart, nextStart + dur);
-    } else if (d.mode === 'trim-left') {
-      const nextStart = Math.max(0, Math.min(d.clip.endMs - 200, snapMs(d.clip.startMs + deltaMs)));
-      onUpdateClipBounds(d.clip.id, nextStart, d.clip.endMs);
-    } else if (d.mode === 'trim-right') {
-      const nextEnd = Math.min(safeDuration, Math.max(d.clip.startMs + 200, snapMs(d.clip.endMs + deltaMs)));
-      onUpdateClipBounds(d.clip.id, d.clip.startMs, nextEnd);
+  useEffect(() => {
+    function snapVal(rawMs: number): number {
+      const { snapEnabled: snap, currentTimeMs: cur } = callbacksRef.current;
+      if (!snap) return Math.round(rawMs);
+      if (Math.abs(rawMs - cur) < 200) return cur;
+      return Math.round(rawMs / 50) * 50;
     }
-  }
 
-  function handleWordPointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    const d = wordDragStateRef.current;
-    if (!d || !onUpdateWordTiming) return;
-    const deltaMs = ((e.clientX - d.startX) / Math.max(100, d.laneWidth)) * safeDuration;
-    const dur = Math.max(100, d.word.endMs - d.word.startMs);
+    function onWindowPointerMove(e: PointerEvent) {
+      const {
+        onUpdateClipBounds: updateClip,
+        onUpdateWordTiming: updateWord,
+        onSeek: seek,
+        safeDuration: durTotal,
+      } = callbacksRef.current;
 
-    if (d.mode === 'move') {
-      const nextStart = Math.max(0, Math.min(safeDuration - dur, snapMs(d.word.startMs + deltaMs)));
-      onUpdateWordTiming(d.word.wordId, nextStart, nextStart + dur);
-    } else if (d.mode === 'trim-left') {
-      const nextStart = Math.max(0, Math.min(d.word.endMs - 100, snapMs(d.word.startMs + deltaMs)));
-      onUpdateWordTiming(d.word.wordId, nextStart, d.word.endMs);
-    } else if (d.mode === 'trim-right') {
-      const nextEnd = Math.min(safeDuration, Math.max(d.word.startMs + 100, snapMs(d.word.endMs + deltaMs)));
-      onUpdateWordTiming(d.word.wordId, d.word.startMs, nextEnd);
+      if (scrubRef.current) {
+        const ratio = Math.max(0, Math.min(1, (e.clientX - scrubRef.current.left) / Math.max(100, scrubRef.current.width)));
+        seek(Math.round(ratio * durTotal));
+        return;
+      }
+
+      const d = dragStateRef.current;
+      if (d && updateClip) {
+        const deltaMs = ((e.clientX - d.startX) / Math.max(100, d.laneWidth)) * durTotal;
+        const dur = d.clip.endMs - d.clip.startMs;
+        if (d.mode === 'move') {
+          const nextStart = Math.max(0, Math.min(durTotal - dur, snapVal(d.clip.startMs + deltaMs)));
+          updateClip(d.clip.id, nextStart, nextStart + dur);
+        } else if (d.mode === 'trim-left') {
+          const nextStart = Math.max(0, Math.min(d.clip.endMs - 200, snapVal(d.clip.startMs + deltaMs)));
+          updateClip(d.clip.id, nextStart, d.clip.endMs);
+        } else if (d.mode === 'trim-right') {
+          const nextEnd = Math.min(durTotal, Math.max(d.clip.startMs + 200, snapVal(d.clip.endMs + deltaMs)));
+          updateClip(d.clip.id, d.clip.startMs, nextEnd);
+        }
+        return;
+      }
+
+      const wd = wordDragStateRef.current;
+      if (wd && updateWord) {
+        const deltaMs = ((e.clientX - wd.startX) / Math.max(100, wd.laneWidth)) * durTotal;
+        const dur = Math.max(100, wd.word.endMs - wd.word.startMs);
+        if (wd.mode === 'move') {
+          const nextStart = Math.max(0, Math.min(durTotal - dur, snapVal(wd.word.startMs + deltaMs)));
+          updateWord(wd.word.wordId, nextStart, nextStart + dur);
+        } else if (wd.mode === 'trim-left') {
+          const nextStart = Math.max(0, Math.min(wd.word.endMs - 100, snapVal(wd.word.startMs + deltaMs)));
+          updateWord(wd.word.wordId, nextStart, wd.word.endMs);
+        } else if (wd.mode === 'trim-right') {
+          const nextEnd = Math.min(durTotal, Math.max(wd.word.startMs + 100, snapVal(wd.word.endMs + deltaMs)));
+          updateWord(wd.word.wordId, wd.word.startMs, nextEnd);
+        }
+      }
     }
-  }
+
+    function onWindowPointerUp() {
+      dragStateRef.current = null;
+      wordDragStateRef.current = null;
+      scrubRef.current = null;
+    }
+
+    window.addEventListener('pointermove', onWindowPointerMove);
+    window.addEventListener('pointerup', onWindowPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onWindowPointerMove);
+      window.removeEventListener('pointerup', onWindowPointerUp);
+    };
+  }, []);
   const playheadPct = Math.min(100, Math.max(0, (currentTimeMs / safeDuration) * 100));
   const selectedClip = clips.find((c) => c.id === selectedClipId) ?? null;
   const selectedClipTrack = selectedClip
@@ -289,13 +335,21 @@ export function EditorTimelinePanel({
               aria-valuemax={safeDuration}
               aria-valuenow={currentTimeMs}
               tabIndex={0}
-              onClick={(e) => {
+              onPointerDown={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
+                scrubRef.current = { left: rect.left, width: rect.width };
                 const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                 onSeek(Math.round(ratio * safeDuration));
               }}
-              className="relative flex flex-1 cursor-pointer items-center justify-between border-b border-[#D4AF6A]/25 pb-1 font-mono text-[10px] text-[#AAB5C3]"
+              className="relative flex flex-1 cursor-ew-resize select-none items-center justify-between border-b border-[#D4AF6A]/25 pb-1 font-mono text-[10px] text-[#AAB5C3]"
             >
+              <div
+                aria-hidden="true"
+                style={{ left: `${playheadPct}%` }}
+                className="pointer-events-none absolute -bottom-1 z-30 -translate-x-1/2"
+              >
+                <div className="h-3 w-3 rotate-45 rounded-xs border border-[#07111F] bg-[#D4AF6A] shadow" />
+              </div>
               {Array.from({ length: rulerTicks + 1 }).map((_, idx) => {
                 const ms = Math.round((idx / rulerTicks) * safeDuration);
                 const s = Math.floor(ms / 1000);
@@ -378,7 +432,15 @@ export function EditorTimelinePanel({
                   </div>
 
                   {/* Track Lane */}
-                  <div className="relative h-7 flex-1 overflow-hidden rounded-r-lg border border-l-0 border-[#D4AF6A]/15 bg-[#07111F]/60">
+                  <div
+                    onPointerDown={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      scrubRef.current = { left: rect.left, width: rect.width };
+                      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                      onSeek(Math.round(ratio * safeDuration));
+                    }}
+                    className="relative h-7 flex-1 cursor-pointer overflow-hidden rounded-r-lg border border-l-0 border-[#D4AF6A]/15 bg-[#07111F]/60"
+                  >
                     {/* Word highlight sync sub-blocks */}
                     {track.trackType === 'word_highlight_sync' &&
                       timings.map((w) => {
@@ -391,23 +453,19 @@ export function EditorTimelinePanel({
                             key={w.wordId}
                             role="button"
                             tabIndex={0}
-                            onClick={() => onSeek(w.startMs)}
                             onPointerDown={(e) => {
+                              e.stopPropagation();
                               onSelectTrack(track.id);
+                              onSeek(w.startMs);
                               if (!canEditWord) return;
                               const lane = e.currentTarget.parentElement;
                               if (!lane) return;
-                              e.currentTarget.setPointerCapture(e.pointerId);
                               wordDragStateRef.current = {
                                 word: w,
                                 mode: 'move',
                                 startX: e.clientX,
                                 laneWidth: lane.getBoundingClientRect().width,
                               };
-                            }}
-                            onPointerMove={handleWordPointerMove}
-                            onPointerUp={() => {
-                              wordDragStateRef.current = null;
                             }}
                             style={{ left: `${left}%`, width: `${width}%` }}
                             className={`group absolute top-0.5 bottom-0.5 flex items-center justify-between truncate rounded border px-1 font-arabic text-[10px] select-none ${
@@ -422,7 +480,6 @@ export function EditorTimelinePanel({
                                   e.stopPropagation();
                                   const lane = e.currentTarget.parentElement?.parentElement;
                                   if (!lane) return;
-                                  e.currentTarget.parentElement?.setPointerCapture(e.pointerId);
                                   wordDragStateRef.current = {
                                     word: w,
                                     mode: 'trim-left',
@@ -430,7 +487,7 @@ export function EditorTimelinePanel({
                                     laneWidth: lane.getBoundingClientRect().width,
                                   };
                                 }}
-                                className="h-3.5 w-1 shrink-0 cursor-ew-resize rounded bg-white/40 opacity-0 group-hover:opacity-100"
+                                className="h-4 w-1.5 shrink-0 cursor-ew-resize rounded bg-white/50 opacity-0 group-hover:opacity-100"
                               />
                             )}
                             <span className="truncate">{w.tokenCanonical}</span>
@@ -440,7 +497,6 @@ export function EditorTimelinePanel({
                                   e.stopPropagation();
                                   const lane = e.currentTarget.parentElement?.parentElement;
                                   if (!lane) return;
-                                  e.currentTarget.parentElement?.setPointerCapture(e.pointerId);
                                   wordDragStateRef.current = {
                                     word: w,
                                     mode: 'trim-right',
@@ -448,7 +504,7 @@ export function EditorTimelinePanel({
                                     laneWidth: lane.getBoundingClientRect().width,
                                   };
                                 }}
-                                className="h-3.5 w-1 shrink-0 cursor-ew-resize rounded bg-white/40 opacity-0 group-hover:opacity-100"
+                                className="h-4 w-1.5 shrink-0 cursor-ew-resize rounded bg-white/50 opacity-0 group-hover:opacity-100"
                               />
                             )}
                           </div>
@@ -471,6 +527,7 @@ export function EditorTimelinePanel({
                             role="button"
                             tabIndex={0}
                             onPointerDown={(e) => {
+                              e.stopPropagation();
                               onSelectTrack(track.id);
                               onSelectClip(clip);
                               if (!canDrag) return;
@@ -483,12 +540,8 @@ export function EditorTimelinePanel({
                                 laneWidth: lane.getBoundingClientRect().width,
                               };
                             }}
-                            onPointerMove={handleLanePointerMove}
-                            onPointerUp={() => {
-                              dragStateRef.current = null;
-                            }}
                             style={{ left: `${left}%`, width: `${width}%` }}
-                            className={`group absolute top-0.5 bottom-0.5 flex items-center justify-between truncate rounded border px-2 text-left text-[10px] font-medium transition select-none ${colorClass} ${
+                            className={`group absolute top-0.5 bottom-0.5 flex items-center justify-between truncate rounded border px-2 text-left text-[10px] font-medium select-none ${colorClass} ${
                               active ? 'ring-1 ring-[#F5F1E8]' : 'opacity-90 hover:opacity-100'
                             } ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
                           >
@@ -505,7 +558,7 @@ export function EditorTimelinePanel({
                                     laneWidth: lane.getBoundingClientRect().width,
                                   };
                                 }}
-                                className="mr-1 h-4 w-1 shrink-0 cursor-ew-resize rounded bg-white/40 opacity-0 group-hover:opacity-100"
+                                className="mr-1 h-4 w-2 shrink-0 cursor-ew-resize rounded bg-white/50 opacity-0 group-hover:opacity-100"
                               />
                             )}
                             <span className="truncate">{clip.label}</span>
@@ -522,7 +575,7 @@ export function EditorTimelinePanel({
                                     laneWidth: lane.getBoundingClientRect().width,
                                   };
                                 }}
-                                className="ml-1 h-4 w-1 shrink-0 cursor-ew-resize rounded bg-white/40 opacity-0 group-hover:opacity-100"
+                                className="ml-1 h-4 w-2 shrink-0 cursor-ew-resize rounded bg-white/50 opacity-0 group-hover:opacity-100"
                               />
                             )}
                           </div>

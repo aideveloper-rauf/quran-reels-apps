@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 import { generateQuranAssScript } from './ass-generator.js';
@@ -13,6 +13,100 @@ import { generateQuranAssScript } from './ass-generator.js';
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 const execFileAsync = promisify(execFile);
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+function hexToAssColor(hex: string | undefined, fallbackAss: string): string {
+  if (!hex) return fallbackAss;
+  const clean = hex.replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return fallbackAss;
+  const r = clean.slice(0, 2);
+  const g = clean.slice(2, 4);
+  const b = clean.slice(4, 6);
+  return `&H00${b}${g}${r}`.toUpperCase();
+}
+
+function createR2Client(): S3Client | null {
+  const r2Endpoint = process.env.R2_ENDPOINT;
+  const r2KeyId = process.env.R2_ACCESS_KEY_ID;
+  const r2Secret = process.env.R2_SECRET_ACCESS_KEY;
+  if (!r2Endpoint || !r2KeyId || !r2Secret) return null;
+  return new S3Client({
+    region: process.env.R2_REGION || 'auto',
+    endpoint: r2Endpoint,
+    forcePathStyle: true,
+    credentials: { accessKeyId: r2KeyId, secretAccessKey: r2Secret },
+  });
+}
+
+async function resolveAssetToLocalFile(
+  objectKey: string | null,
+  externalUrl: string | null,
+  destPath: string,
+): Promise<boolean> {
+  const storageDriver = process.env.STORAGE_DRIVER || 'r2';
+  if (objectKey) {
+    if (storageDriver === 'local' && process.env.NODE_ENV !== 'production') {
+      const localSrc = path.resolve(REPO_ROOT, 'tmp/local-storage', objectKey);
+      try {
+        await fs.copyFile(localSrc, destPath);
+        return true;
+      } catch {
+        // fallback below
+      }
+    }
+    const s3 = createR2Client();
+    const r2Bucket = process.env.R2_BUCKET_NAME;
+    if (s3 && r2Bucket) {
+      try {
+        const resp = await s3.send(new GetObjectCommand({ Bucket: r2Bucket, Key: objectKey }));
+        if (resp.Body) {
+          const bytes = await resp.Body.transformToByteArray();
+          await fs.writeFile(destPath, bytes);
+          return true;
+        }
+      } catch {
+        // fallback below
+      }
+    }
+  }
+  if (externalUrl) {
+    if (externalUrl.startsWith('http://') || externalUrl.startsWith('https://')) {
+      try {
+        const res = await fetch(externalUrl);
+        if (res.ok) {
+          const buf = Buffer.from(await res.arrayBuffer());
+          await fs.writeFile(destPath, buf);
+          return true;
+        }
+      } catch {
+        // ignore
+      }
+    } else if (externalUrl.startsWith('/')) {
+      const publicPath = path.resolve(REPO_ROOT, 'apps/web/public', externalUrl.replace(/^\/+/, ''));
+      try {
+        await fs.copyFile(publicPath, destPath);
+        return true;
+      } catch {
+        // ignore
+      }
+    }
+  }
+  return false;
+}
+
+function getDimensions(
+  aspectRatio: string | undefined,
+  resolution: string | undefined,
+): { width: number; height: number } {
+  const is720 = resolution === '720p';
+  if (aspectRatio === '1:1') {
+    return is720 ? { width: 720, height: 720 } : { width: 1080, height: 1080 };
+  }
+  if (aspectRatio === '16:9') {
+    return is720 ? { width: 1280, height: 720 } : { width: 1920, height: 1080 };
+  }
+  return is720 ? { width: 720, height: 1280 } : { width: 1080, height: 1920 };
+}
 
 async function resolveFfmpegBin(): Promise<string | null> {
   const candidates = [
@@ -43,9 +137,15 @@ async function resolveFfmpegBin(): Promise<string | null> {
 
 async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
   const [jobs] = await pool.query<mysql.RowDataPacket[]>(
-    `SELECT rj.id, rj.project_id, p.edition_id, p.template_id, p.target_duration_sec
+    `SELECT rj.id, rj.project_id, p.edition_id, p.template_id, p.target_duration_sec,
+            p.background_media_id, p.recitation_id, p.settings_json,
+            r.object_key AS recitation_object_key, r.external_stream_url AS recitation_external_url,
+            r.duration_ms AS recitation_duration_ms,
+            ma.object_key AS bg_object_key, ma.asset_type AS bg_asset_type, ma.mime_type AS bg_mime_type
      FROM render_jobs rj
      INNER JOIN projects p ON p.id = rj.project_id
+     LEFT JOIN recitations r ON r.id = p.recitation_id
+     LEFT JOIN media_assets ma ON ma.id = p.background_media_id
      WHERE rj.status = 'queued'
      ORDER BY rj.created_at ASC
      LIMIT 1`,
@@ -94,6 +194,58 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       throw new Error('No approved word timings found for project.');
     }
 
+    // Load track states (visibility / mute)
+    const [trackRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT track_type, is_visible, is_muted FROM video_timeline_tracks WHERE project_id = ?`,
+      [projectId],
+    );
+    const trackMap = new Map<string, { visible: boolean; muted: boolean }>();
+    for (const tr of trackRows) {
+      trackMap.set(String(tr.track_type), {
+        visible: Boolean(tr.is_visible),
+        muted: Boolean(tr.is_muted),
+      });
+    }
+
+    // Parse project settings & design
+    let settings: Record<string, unknown> = {};
+    if (typeof job.settings_json === 'string') {
+      try {
+        settings = JSON.parse(job.settings_json) as Record<string, unknown>;
+      } catch {
+        settings = {};
+      }
+    } else if (job.settings_json && typeof job.settings_json === 'object') {
+      settings = job.settings_json as Record<string, unknown>;
+    }
+
+    const design = (settings.design ?? {}) as {
+      themeColor?: string;
+      typography?: {
+        arabicFontFamily?: string;
+        arabicFontSize?: number;
+        arabicColor?: string;
+        highlightColor?: string;
+      };
+      layout?: {
+        backgroundBlur?: number;
+        vignetteIntensity?: number;
+      };
+      presetBackgroundUrl?: string;
+    };
+
+    const { width, height } = getDimensions(
+      typeof settings.aspectRatio === 'string' ? settings.aspectRatio : '9:16',
+      typeof settings.resolution === 'string' ? settings.resolution : '1080p',
+    );
+    const fps =
+      settings.fps === 24 || settings.fps === 30 || settings.fps === 60 ? settings.fps : 30;
+
+    const typo = design.typography ?? {};
+    const scaleFactor = height / 1920;
+    const rawFontSize = typeof typo.arabicFontSize === 'number' ? typo.arabicFontSize : 28;
+    const assFontSize = Math.max(36, Math.round(rawFontSize * 2.3 * scaleFactor));
+
     const assContent = generateQuranAssScript(
       wordRows.map((w) => ({
         ayahNumber: Number(w.ayah_number),
@@ -103,11 +255,14 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         endMs: Number(w.end_ms),
       })),
       {
-        arabicFont: 'Amiri',
-        arabicFontSize: 68,
-        arabicColorAss: '&H00FCFAF8',
-        highlightColorAss: '&H0024BFFB',
-        safeMarginPx: 96,
+        arabicFont: typo.arabicFontFamily || 'Amiri',
+        arabicFontSize: assFontSize,
+        arabicColorAss: hexToAssColor(typo.arabicColor, '&H00FCFAF8'),
+        highlightColorAss: hexToAssColor(typo.highlightColor, '&H006AAFD4'),
+        safeMarginPx: Math.round(80 * (width / 1080)),
+        playResX: width,
+        playResY: height,
+        marginV: Math.round(140 * scaleFactor),
       },
     );
 
@@ -115,33 +270,101 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     const outputPath = path.join(workDir, 'output.mp4');
     await fs.writeFile(assPath, assContent, 'utf8');
 
-    const durationSec = Math.min(180, Math.max(30, Number(job.target_duration_sec) || 30));
-    const fontsDir = path.resolve(process.cwd(), 'workers/render-worker/fonts');
+    const lastWordEndMs = wordRows.reduce((max, w) => Math.max(max, Number(w.end_ms) || 0), 0);
+    const recDurationMs = Number(job.recitation_duration_ms ?? 0);
+    const durationMs = recDurationMs > 0 ? recDurationMs : lastWordEndMs > 0 ? lastWordEndMs : (Number(job.target_duration_sec) || 30) * 1000;
+    const durationSec = Math.max(1, Math.min(300, Math.round((durationMs / 1000) * 100) / 100));
+
+    // Resolve background media (uploaded video/image or preset/template image)
+    const bgVisible =
+      (trackMap.get('background_video')?.visible ?? true) &&
+      (trackMap.get('background_image')?.visible ?? true);
+    const bgAssetType = job.bg_asset_type ? String(job.bg_asset_type) : null;
+    const bgExt = bgAssetType === 'video' ? '.mp4' : '.jpg';
+    const bgLocalPath = path.join(workDir, `bg${bgExt}`);
+    let hasBgFile = false;
+    if (bgVisible) {
+      hasBgFile = await resolveAssetToLocalFile(
+        job.bg_object_key ? String(job.bg_object_key) : null,
+        design.presetBackgroundUrl && !design.presetBackgroundUrl.includes('gradient(')
+          ? design.presetBackgroundUrl
+          : '/images/templates/emerald-waterfall.jpg',
+        bgLocalPath,
+      );
+    }
+
+    // Resolve recitation audio
+    const audioMuted = trackMap.get('recitation_audio')?.muted ?? false;
+    const audioLocalPath = path.join(workDir, 'recitation.mp3');
+    const hasAudioFile =
+      !audioMuted &&
+      (await resolveAssetToLocalFile(
+        job.recitation_object_key ? String(job.recitation_object_key) : null,
+        job.recitation_external_url ? String(job.recitation_external_url) : null,
+        audioLocalPath,
+      ));
+
+    const fontsDir = path.resolve(REPO_ROOT, 'workers/render-worker/fonts');
     const escapedAss = assPath.replace(/\\/g, '/').replace(/:/g, '\\:');
     const escapedFontsDir = fontsDir.replace(/\\/g, '/').replace(/:/g, '\\:');
 
-    // Deterministic 1080x1920 9:16 H.264/AAC composition
-    await execFileAsync(ffmpegBin, [
-      '-y',
-      '-f',
-      'lavfi',
-      '-i',
-      `color=c=0x090D16:s=1080x1920:r=30:d=${durationSec}`,
-      '-f',
-      'lavfi',
-      '-i',
-      `anullsrc=r=44100:cl=stereo:d=${durationSec}`,
+    const blurPx = Math.max(0, Math.min(16, Number(design.layout?.backgroundBlur ?? 0)));
+    const vignettePct = Math.max(0, Math.min(90, Number(design.layout?.vignetteIntensity ?? 45)));
+    const arabicVisible = trackMap.get('arabic_text')?.visible ?? true;
+
+    const vfParts: string[] = [
+      `scale=${width}:${height}:force_original_aspect_ratio=increase`,
+      `crop=${width}:${height}`,
+    ];
+    if (blurPx > 0) {
+      vfParts.push(`boxblur=${blurPx}:1`);
+    }
+    if (vignettePct > 0) {
+      vfParts.push(`eq=brightness=${(-0.18 * (vignettePct / 100)).toFixed(2)}`);
+    }
+    if (arabicVisible) {
+      vfParts.push(`ass='${escapedAss}':fontsdir='${escapedFontsDir}'`);
+    }
+
+    const ffmpegArgs: string[] = ['-y'];
+    if (hasBgFile && bgAssetType === 'video') {
+      ffmpegArgs.push('-stream_loop', '-1', '-i', bgLocalPath);
+    } else if (hasBgFile) {
+      ffmpegArgs.push('-loop', '1', '-i', bgLocalPath);
+    } else {
+      ffmpegArgs.push('-f', 'lavfi', '-i', `color=c=0x091624:s=${width}x${height}:r=${fps}:d=${durationSec}`);
+    }
+
+    if (hasAudioFile) {
+      ffmpegArgs.push('-i', audioLocalPath);
+    } else {
+      ffmpegArgs.push('-f', 'lavfi', '-i', `anullsrc=r=44100:cl=stereo:d=${durationSec}`);
+    }
+
+    ffmpegArgs.push(
+      '-t',
+      String(durationSec),
+      '-r',
+      String(fps),
       '-vf',
-      `ass='${escapedAss}':fontsdir='${escapedFontsDir}'`,
+      vfParts.join(','),
+      '-map',
+      '0:v:0',
+      '-map',
+      '1:a:0',
       '-c:v',
       'libx264',
       '-pix_fmt',
       'yuv420p',
       '-c:a',
       'aac',
+      '-b:a',
+      '192k',
       '-shortest',
       outputPath,
-    ]);
+    );
+
+    await execFileAsync(ffmpegBin, ffmpegArgs);
 
     const stat = await fs.stat(outputPath);
     const objectKey = `renders/${crypto.randomUUID()}.mp4`;
