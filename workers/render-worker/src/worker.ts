@@ -221,7 +221,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     // Load canonical words + approved timings + translations
     const [wordRows] = await pool.query<mysql.RowDataPacket[]>(
       `SELECT qa.surah_number, qa.ayah_number, qw.word_position, qw.token_canonical, wt.start_ms, wt.end_ms,
-              ta.translated_text
+              ta.text_translated AS translated_text
        FROM alignment_jobs aj
        INNER JOIN word_timings wt ON wt.alignment_job_id = aj.id
        INNER JOIN quran_words qw ON qw.id = wt.word_id
