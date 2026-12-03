@@ -710,6 +710,35 @@ export function StudioEditorPage({
             onSplitSelectedClip={handleSplitSelectedClip}
             onDeleteSelectedClip={handleDeleteSelectedClip}
             onDuplicateSelectedClip={handleDuplicateSelectedClip}
+            onUpdateClipBounds={(clipId, startMs, endMs) => {
+              setClips((prev) =>
+                prev.map((c) =>
+                  c.id === clipId ? { ...c, startMs, endMs: Math.max(startMs + 150, endMs) } : c,
+                ),
+              );
+            }}
+            onAddClipToTrack={(trackId) => {
+              const track = tracks.find((t) => t.id === trackId);
+              if (!track || track.isLocked) return;
+              pushHistory();
+              const startMs = Math.min(totalDurationMs - 1000, Math.max(0, currentTimeMs));
+              const endMs = Math.min(totalDurationMs, startMs + 4000);
+              const newClip = {
+                id: `clip-${Date.now().toString(36)}`,
+                projectId: projectId ?? '',
+                trackId,
+                clipType: track.trackType,
+                label: `${track.label} Clip`,
+                startMs,
+                endMs,
+                sourceStartMs: 0,
+                sourceEndMs: endMs - startMs,
+                assetId: null,
+                properties: {},
+              };
+              setClips((prev) => [...prev, newClip]);
+              setSelectedClipId(newClip.id);
+            }}
           />
 
           {/* Bottom Action Bar */}

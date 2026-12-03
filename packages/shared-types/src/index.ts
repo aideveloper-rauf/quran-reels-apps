@@ -168,6 +168,57 @@ export const DesignLayerSchema = z.object({
   visible: z.boolean(),
 });
 
+export const DesignElementSchema = z.object({
+  id: z.string().min(1).max(64),
+  type: z.enum([
+    'bismillah_banner',
+    'surah_header',
+    'arch_frame',
+    'gold_divider',
+    'progress_bar',
+    'reciter_badge',
+    'crescent_stars',
+    'waveform_viz',
+  ]),
+  label: z.string().min(1).max(80),
+  enabled: z.boolean().default(true),
+  xPct: z.number().min(0).max(100).default(50),
+  yPct: z.number().min(0).max(100).default(20),
+  scale: z.number().min(0.4).max(2.5).default(1),
+  opacity: z.number().min(0).max(1).default(0.95),
+  color: z.string().max(32).default('#D4AF6A'),
+});
+export type DesignElementItem = z.infer<typeof DesignElementSchema>;
+
+export const DesignLayoutSchema = z.object({
+  arabicX: z.number().min(5).max(95).default(50),
+  arabicY: z.number().min(10).max(90).default(46),
+  translationX: z.number().min(5).max(95).default(50),
+  translationY: z.number().min(15).max(95).default(70),
+  ayahBadgeX: z.number().min(5).max(95).default(50),
+  ayahBadgeY: z.number().min(8).max(85).default(20),
+  safeZoneGuides: z.boolean().default(false),
+  vignetteIntensity: z.number().min(0).max(100).default(45),
+  backgroundBlur: z.number().min(0).max(20).default(0),
+  kenBurnsZoom: z.boolean().default(true),
+  frameBorder: z.enum(['none', 'gold-thin', 'islamic-arch', 'double-line']).default('gold-thin'),
+});
+
+export const DesignTypographySchema = z.object({
+  arabicFontFamily: z
+    .enum(['Amiri', 'Scheherazade New', 'Noto Naskh Arabic', 'Lateef', 'Aref Ruqaa', 'Reem Kufi'])
+    .default('Amiri'),
+  arabicFontSize: z.number().min(16).max(56).default(28),
+  arabicLineHeight: z.number().min(1.2).max(2.8).default(1.85),
+  arabicLetterSpacing: z.number().min(-2).max(8).default(0),
+  arabicColor: z.string().max(32).default('#F5F1E8'),
+  arabicStrokeWidth: z.number().min(0).max(3).default(0),
+  arabicShadow: z.boolean().default(true),
+  translationFontSize: z.number().min(10).max(24).default(13),
+  translationColor: z.string().max(32).default('#D5DCE6'),
+  highlightColor: z.string().max(32).default('#D4AF6A'),
+});
+
 export const ProjectDesignConfigSchema = z.object({
   themeColor: z.enum(['gold', 'emerald', 'teal', 'sapphire', 'ruby', 'amethyst']).default('gold'),
   quranTextStyle: z
@@ -184,6 +235,10 @@ export const ProjectDesignConfigSchema = z.object({
   useArabicCalligraphy: z.boolean().default(false),
   cinematicEffects: z.boolean().default(true),
   layers: z.array(DesignLayerSchema).optional(),
+  elements: z.array(DesignElementSchema).optional(),
+  layout: DesignLayoutSchema.optional(),
+  typography: DesignTypographySchema.optional(),
+  presetBackgroundUrl: z.string().max(255).nullable().optional(),
 });
 export type ProjectDesignConfig = z.infer<typeof ProjectDesignConfigSchema>;
 

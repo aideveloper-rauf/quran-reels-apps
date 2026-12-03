@@ -1,8 +1,11 @@
+import { useRef, useState } from 'react';
 import {
   Copy,
   Eye,
   EyeOff,
   Lock,
+  Magnet,
+  Plus,
   Redo2,
   Scissors,
   Trash2,
@@ -36,6 +39,8 @@ interface EditorTimelinePanelProps {
   onSplitSelectedClip: () => void;
   onDeleteSelectedClip: () => void;
   onDuplicateSelectedClip: () => void;
+  onUpdateClipBounds?: (clipId: string, startMs: number, endMs: number) => void;
+  onAddClipToTrack?: (trackId: string) => void;
 }
 
 function formatTimecode(ms: number): string {
@@ -78,8 +83,41 @@ export function EditorTimelinePanel({
   onSplitSelectedClip,
   onDeleteSelectedClip,
   onDuplicateSelectedClip,
+  onUpdateClipBounds,
+  onAddClipToTrack,
 }: EditorTimelinePanelProps) {
+  const [snapEnabled, setSnapEnabled] = useState(true);
+  const dragStateRef = useRef<{
+    clip: EditorClip;
+    mode: 'move' | 'trim-left' | 'trim-right';
+    startX: number;
+    laneWidth: number;
+  } | null>(null);
   const safeDuration = Math.max(1000, totalDurationMs);
+
+  function snapMs(rawMs: number): number {
+    if (!snapEnabled) return Math.round(rawMs);
+    if (Math.abs(rawMs - currentTimeMs) < 250) return currentTimeMs;
+    return Math.round(rawMs / 100) * 100;
+  }
+
+  function handleLanePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const d = dragStateRef.current;
+    if (!d || !onUpdateClipBounds) return;
+    const deltaMs = ((e.clientX - d.startX) / Math.max(100, d.laneWidth)) * safeDuration;
+    const dur = d.clip.endMs - d.clip.startMs;
+
+    if (d.mode === 'move') {
+      const nextStart = Math.max(0, Math.min(safeDuration - dur, snapMs(d.clip.startMs + deltaMs)));
+      onUpdateClipBounds(d.clip.id, nextStart, nextStart + dur);
+    } else if (d.mode === 'trim-left') {
+      const nextStart = Math.max(0, Math.min(d.clip.endMs - 200, snapMs(d.clip.startMs + deltaMs)));
+      onUpdateClipBounds(d.clip.id, nextStart, d.clip.endMs);
+    } else if (d.mode === 'trim-right') {
+      const nextEnd = Math.min(safeDuration, Math.max(d.clip.startMs + 200, snapMs(d.clip.endMs + deltaMs)));
+      onUpdateClipBounds(d.clip.id, d.clip.startMs, nextEnd);
+    }
+  }
   const playheadPct = Math.min(100, Math.max(0, (currentTimeMs / safeDuration) * 100));
   const selectedClip = clips.find((c) => c.id === selectedClipId) ?? null;
   const selectedClipTrack = selectedClip
@@ -150,6 +188,31 @@ export function EditorTimelinePanel({
             <Copy className="h-3 w-3 text-[#D4AF6A]" />
             Duplicate
           </button>
+
+          <button
+            type="button"
+            onClick={() => setSnapEnabled((s) => !s)}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
+              snapEnabled
+                ? 'border-[#0D806A] bg-[#0D806A]/20 text-[#F5F1E8]'
+                : 'border-[#D4AF6A]/20 bg-[#07111F] text-[#AAB5C3]'
+            }`}
+            title="Toggle magnetic playhead snap"
+          >
+            <Magnet className="h-3 w-3 text-[#D4AF6A]" />
+            Snap
+          </button>
+
+          {selectedTrackId && onAddClipToTrack && !tracks.find((t) => t.id === selectedTrackId)?.isLocked && (
+            <button
+              type="button"
+              onClick={() => onAddClipToTrack(selectedTrackId)}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#D4AF6A]/35 bg-[#07111F] px-2.5 py-1 text-[11px] text-[#D4AF6A] hover:border-[#D4AF6A]"
+            >
+              <Plus className="h-3 w-3" />
+              Add Clip
+            </button>
+          )}
 
           <span className="ml-2 rounded-full bg-[#D4AF6A] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#07111F]">
             {formatTimecode(currentTimeMs)}
@@ -320,21 +383,72 @@ export function EditorTimelinePanel({
                         const width = Math.max(2, ((clip.endMs - clip.startMs) / safeDuration) * 100);
                         const active = clip.id === selectedClipId;
                         const colorClass = TRACK_COLORS[track.trackType] ?? TRACK_COLORS.arabic_text;
+                        const canDrag =
+                          Boolean(onUpdateClipBounds) &&
+                          !track.isLocked &&
+                          track.trackType !== 'arabic_text' &&
+                          track.trackType !== 'recitation_audio';
                         return (
-                          <button
+                          <div
                             key={clip.id}
-                            type="button"
-                            onClick={() => {
+                            role="button"
+                            tabIndex={0}
+                            onPointerDown={(e) => {
                               onSelectTrack(track.id);
                               onSelectClip(clip);
+                              if (!canDrag) return;
+                              const lane = e.currentTarget.parentElement;
+                              if (!lane) return;
+                              dragStateRef.current = {
+                                clip,
+                                mode: 'move',
+                                startX: e.clientX,
+                                laneWidth: lane.getBoundingClientRect().width,
+                              };
+                            }}
+                            onPointerMove={handleLanePointerMove}
+                            onPointerUp={() => {
+                              dragStateRef.current = null;
                             }}
                             style={{ left: `${left}%`, width: `${width}%` }}
-                            className={`absolute top-0.5 bottom-0.5 truncate rounded border px-2 text-left text-[10px] font-medium transition ${colorClass} ${
+                            className={`group absolute top-0.5 bottom-0.5 flex items-center justify-between truncate rounded border px-2 text-left text-[10px] font-medium transition select-none ${colorClass} ${
                               active ? 'ring-1 ring-[#F5F1E8]' : 'opacity-90 hover:opacity-100'
-                            }`}
+                            } ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
                           >
-                            {clip.label}
-                          </button>
+                            {canDrag && (
+                              <span
+                                onPointerDown={(e) => {
+                                  e.stopPropagation();
+                                  const lane = e.currentTarget.parentElement?.parentElement;
+                                  if (!lane) return;
+                                  dragStateRef.current = {
+                                    clip,
+                                    mode: 'trim-left',
+                                    startX: e.clientX,
+                                    laneWidth: lane.getBoundingClientRect().width,
+                                  };
+                                }}
+                                className="mr-1 h-4 w-1 shrink-0 cursor-ew-resize rounded bg-white/40 opacity-0 group-hover:opacity-100"
+                              />
+                            )}
+                            <span className="truncate">{clip.label}</span>
+                            {canDrag && (
+                              <span
+                                onPointerDown={(e) => {
+                                  e.stopPropagation();
+                                  const lane = e.currentTarget.parentElement?.parentElement;
+                                  if (!lane) return;
+                                  dragStateRef.current = {
+                                    clip,
+                                    mode: 'trim-right',
+                                    startX: e.clientX,
+                                    laneWidth: lane.getBoundingClientRect().width,
+                                  };
+                                }}
+                                className="ml-1 h-4 w-1 shrink-0 cursor-ew-resize rounded bg-white/40 opacity-0 group-hover:opacity-100"
+                              />
+                            )}
+                          </div>
                         );
                       })}
 

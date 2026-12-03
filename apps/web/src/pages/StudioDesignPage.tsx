@@ -33,6 +33,12 @@ import {
   DesignLayersOptionsPanel,
 } from '../components/studio-design/DesignLayersOptionsPanel.tsx';
 import { DesignLivePreviewPanel } from '../components/studio-design/DesignLivePreviewPanel.tsx';
+import {
+  DesignBackgroundTabPanel,
+  DesignElementsTabPanel,
+  DesignLayoutTabPanel,
+  DesignTextStyleTabPanel,
+} from '../components/studio-design/DesignTabPanels.tsx';
 import { TemplateLibraryPanel } from '../components/studio-design/TemplateLibraryPanel.tsx';
 import { CreationProgressStepper } from '../components/studio-setup/CreationProgressStepper.tsx';
 import { api, ApiError } from '../services/api.ts';
@@ -422,40 +428,81 @@ export function StudioDesignPage({
 
           {/* 4-Panel STU-006 Grid */}
           <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-12">
-            <div className="xl:col-span-3">
-              <TemplateLibraryPanel
-                mode={activeTab === 'background' ? 'background' : 'templates'}
-                templates={templates}
-                selectedTemplateId={selectedTemplateId}
-                onSelectTemplate={(tpl) => {
-                  setSelectedTemplateId(tpl.id);
-                  if (
-                    tpl.aspectRatio === '9:16' ||
-                    tpl.aspectRatio === '1:1' ||
-                    tpl.aspectRatio === '16:9'
-                  ) {
-                    setAspectRatio(tpl.aspectRatio);
-                  }
-                }}
-                mediaAssets={mediaAssets}
-                selectedBackgroundMediaId={selectedBackgroundMediaId}
-                onSelectBackgroundMedia={setSelectedBackgroundMediaId}
-                onUploadBackground={(f) => void handleUploadBackground(f)}
-                onDeleteMedia={(id) => void handleDeleteMedia(id)}
-                uploadingMedia={uploadingMedia}
-                uploadError={uploadError}
-                searchQuery={headerSearch}
-              />
-            </div>
+            {activeTab === 'templates' && (
+              <>
+                <div className="xl:col-span-3">
+                  <TemplateLibraryPanel
+                    mode="templates"
+                    templates={templates}
+                    selectedTemplateId={selectedTemplateId}
+                    onSelectTemplate={(tpl) => {
+                      setSelectedTemplateId(tpl.id);
+                      setDesign((prev) => ({ ...prev, presetBackgroundUrl: null }));
+                      if (
+                        tpl.aspectRatio === '9:16' ||
+                        tpl.aspectRatio === '1:1' ||
+                        tpl.aspectRatio === '16:9'
+                      ) {
+                        setAspectRatio(tpl.aspectRatio);
+                      }
+                    }}
+                    mediaAssets={mediaAssets}
+                    selectedBackgroundMediaId={selectedBackgroundMediaId}
+                    onSelectBackgroundMedia={setSelectedBackgroundMediaId}
+                    onUploadBackground={(f) => void handleUploadBackground(f)}
+                    onDeleteMedia={(id) => void handleDeleteMedia(id)}
+                    uploadingMedia={uploadingMedia}
+                    uploadError={uploadError}
+                    searchQuery={headerSearch}
+                  />
+                </div>
 
-            <div className="xl:col-span-3">
-              <DesignCustomizationPanel
-                aspectRatio={aspectRatio}
-                onChangeAspectRatio={setAspectRatio}
+                <div className="xl:col-span-3">
+                  <DesignCustomizationPanel
+                    aspectRatio={aspectRatio}
+                    onChangeAspectRatio={setAspectRatio}
+                    design={design}
+                    onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
+                  />
+                </div>
+              </>
+            )}
+
+            {activeTab === 'design' && (
+              <DesignLayoutTabPanel
                 design={design}
                 onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
               />
-            </div>
+            )}
+
+            {activeTab === 'elements' && (
+              <DesignElementsTabPanel
+                design={design}
+                onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
+              />
+            )}
+
+            {activeTab === 'background' && (
+              <DesignBackgroundTabPanel
+                design={design}
+                mediaAssets={mediaAssets}
+                selectedBackgroundMediaId={selectedBackgroundMediaId}
+                uploadingMedia={uploadingMedia}
+                onSelectPresetBackground={(url) =>
+                  setDesign((prev) => ({ ...prev, presetBackgroundUrl: url }))
+                }
+                onSelectBackgroundMedia={setSelectedBackgroundMediaId}
+                onUploadBackground={(f) => void handleUploadBackground(f)}
+                onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
+              />
+            )}
+
+            {activeTab === 'text' && (
+              <DesignTextStyleTabPanel
+                design={design}
+                onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
+              />
+            )}
 
             <div className="xl:col-span-3">
               <DesignLivePreviewPanel
@@ -470,6 +517,7 @@ export function StudioDesignPage({
                 streamUrl={streamUrl}
                 durationMs={recitationDurationMs}
                 onOpenFullscreen={() => setFullscreenOpen(true)}
+                onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
               />
             </div>
 
@@ -528,36 +576,42 @@ export function StudioDesignPage({
         </main>
       </div>
 
-      {/* Fullscreen Preview Modal */}
+      {/* Real 9:16 Phone Fullscreen Preview Modal */}
       {fullscreenOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Full Video Preview"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
         >
-          <div className="relative w-full max-w-md rounded-2xl border border-[#D4AF6A]/40 bg-[#07111F] p-4">
+          <div className="relative flex flex-col items-center">
             <button
               type="button"
               aria-label="Close preview"
               onClick={() => setFullscreenOpen(false)}
-              className="absolute right-3 top-3 z-20 rounded-full border border-[#D4AF6A]/40 bg-[#101C2C] p-1.5 text-[#F5F1E8] hover:border-[#D4AF6A]"
+              className="absolute -right-3 -top-3 z-30 rounded-full border border-[#D4AF6A]/60 bg-[#101C2C] p-2 text-[#F5F1E8] shadow-xl hover:border-[#D4AF6A]"
             >
               <X className="h-4 w-4" />
             </button>
-            <DesignLivePreviewPanel
-              aspectRatio={aspectRatio}
-              template={activeTemplate}
-              backgroundMediaUrl={backgroundMediaUrl}
-              backgroundMimeType={selectedMedia?.mimeType ?? null}
-              design={design}
-              showTranslation={showTranslation}
-              ayahs={ayahs}
-              timings={timings}
-              streamUrl={streamUrl}
-              durationMs={recitationDurationMs}
-              onOpenFullscreen={() => setFullscreenOpen(false)}
-            />
+            <div className="w-[340px] sm:w-[375px] rounded-[40px] border-[6px] border-[#26354a] bg-[#040912] p-2.5 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
+              <div className="mx-auto mb-2 flex h-5 w-28 items-center justify-center rounded-full bg-black">
+                <div className="h-1.5 w-10 rounded-full bg-[#1b2738]" />
+              </div>
+              <DesignLivePreviewPanel
+                aspectRatio="9:16"
+                template={activeTemplate}
+                backgroundMediaUrl={backgroundMediaUrl}
+                backgroundMimeType={selectedMedia?.mimeType ?? null}
+                design={design}
+                showTranslation={showTranslation}
+                ayahs={ayahs}
+                timings={timings}
+                streamUrl={streamUrl}
+                durationMs={recitationDurationMs}
+                onOpenFullscreen={() => setFullscreenOpen(false)}
+                isFullscreenModal
+              />
+            </div>
           </div>
         </div>
       )}
