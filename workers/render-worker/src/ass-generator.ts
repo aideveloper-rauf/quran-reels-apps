@@ -6,6 +6,17 @@ export interface AssWordInput {
   endMs: number;
 }
 
+export interface AssOverlayItem {
+  startMs: number;
+  endMs: number;
+  text: string;
+  xPct: number;
+  yPct: number;
+  fontSizePx?: number;
+  colorAss?: string;
+  isArabic?: boolean;
+}
+
 export interface AssTemplateStyle {
   arabicFont: string;
   arabicFontSize: number;
@@ -15,6 +26,9 @@ export interface AssTemplateStyle {
   playResX?: number;
   playResY?: number;
   marginV?: number;
+  arabicXPct?: number;
+  arabicYPct?: number;
+  overlays?: AssOverlayItem[];
 }
 
 function formatAssTime(ms: number): string {
@@ -39,6 +53,9 @@ export function generateQuranAssScript(
   const playResX = style.playResX ?? 1080;
   const playResY = style.playResY ?? 1920;
   const marginV = style.marginV ?? 160;
+  const arabicX = Math.round(((style.arabicXPct ?? 50) / 100) * playResX);
+  const arabicY = Math.round(((style.arabicYPct ?? 46) / 100) * playResY);
+  const transFontSize = Math.max(24, Math.round(style.arabicFontSize * 0.45));
   const header = [
     '[Script Info]',
     'ScriptType: v4.00+',
@@ -49,7 +66,8 @@ export function generateQuranAssScript(
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: QuranArabic,${style.arabicFont},${style.arabicFontSize},${style.highlightColorAss},${style.arabicColorAss},&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,2,1,5,${style.safeMarginPx},${style.safeMarginPx},${marginV},1`,
+    `Style: QuranArabic,${style.arabicFont},${style.arabicFontSize},${style.highlightColorAss},${style.arabicColorAss},&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,3,2,5,${style.safeMarginPx},${style.safeMarginPx},${marginV},1`,
+    `Style: QuranOverlay,Arial,${transFontSize},&H00E6DCD5,&H00E6DCD5,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,5,${style.safeMarginPx},${style.safeMarginPx},80,1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -75,7 +93,20 @@ export function generateQuranAssScript(
     });
 
     events.push(
-      `Dialogue: 0,${formatAssTime(lineStart)},${formatAssTime(lineEnd)},QuranArabic,,0,0,0,,${karaokeSegments.join(' ')}`,
+      `Dialogue: 1,${formatAssTime(lineStart)},${formatAssTime(lineEnd)},QuranArabic,,0,0,0,,{\\pos(${arabicX},${arabicY})}${karaokeSegments.join(' ')}`,
+    );
+  }
+
+  for (const ov of style.overlays ?? []) {
+    if (!ov.text.trim()) continue;
+    const ox = Math.round((ov.xPct / 100) * playResX);
+    const oy = Math.round((ov.yPct / 100) * playResY);
+    const fsTag = ov.fontSizePx ? `\\fs${ov.fontSizePx}` : '';
+    const colTag = ov.colorAss ? `\\c${ov.colorAss}` : '';
+    const fnTag = ov.isArabic ? `\\fn${style.arabicFont}` : '';
+    const cleanText = ov.text.replace(/\r?\n/g, '\\N');
+    events.push(
+      `Dialogue: 2,${formatAssTime(ov.startMs)},${formatAssTime(ov.endMs)},QuranOverlay,,0,0,0,,{\\pos(${ox},${oy})${fnTag}${fsTag}${colTag}}${cleanText}`,
     );
   }
 

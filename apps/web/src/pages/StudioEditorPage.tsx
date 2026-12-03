@@ -613,6 +613,13 @@ export function StudioEditorPage({
         ...prev,
         elements: (prev.elements ?? []).map((el) => (el.id === elId ? { ...el, xPct, yPct } : el)),
       }));
+    } else if (target.startsWith('clip:')) {
+      const clipId = target.slice(5);
+      setClips((prev) =>
+        prev.map((c) =>
+          c.id === clipId ? { ...c, properties: { ...c.properties, xPct, yPct } } : c,
+        ),
+      );
     }
   }
 
@@ -1015,6 +1022,36 @@ export function StudioEditorPage({
                           {activeAyah.translationText}
                         </p>
                       )}
+
+                      {/* Custom Text Overlay Clips */}
+                      {elementsVisible &&
+                        clips
+                          .filter(
+                            (c) =>
+                              typeof c.properties?.customText === 'string' &&
+                              currentTimeMs >= c.startMs &&
+                              currentTimeMs <= c.endMs,
+                          )
+                          .map((c) => (
+                            <div
+                              key={c.id}
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                setSelectedClipId(c.id);
+                                dragTargetRef.current = `clip:${c.id}`;
+                              }}
+                              style={{
+                                left: `${Number(c.properties.xPct ?? 50)}%`,
+                                top: `${Number(c.properties.yPct ?? 82)}%`,
+                                transform: 'translate(-50%, -50%)',
+                                color: String(c.properties.color ?? '#F5F1E8'),
+                                fontSize: `${Math.max(9, Math.round(Number(c.properties.fontSize ?? 16) * 0.75))}px`,
+                              }}
+                              className="absolute z-20 cursor-grab px-2 text-center font-semibold drop-shadow active:cursor-grabbing"
+                            >
+                              {String(c.properties.customText)}
+                            </div>
+                          ))}
                     </div>
                   </div>
                 </div>
@@ -1125,6 +1162,22 @@ export function StudioEditorPage({
                     ),
                   );
                 }}
+                onUpdateClipProperties={(clipId, props) => {
+                  setClips((prev) =>
+                    prev.map((c) =>
+                      c.id === clipId
+                        ? {
+                            ...c,
+                            label:
+                              typeof props.customText === 'string' && props.customText.trim()
+                                ? props.customText.trim().slice(0, 24)
+                                : c.label,
+                            properties: props,
+                          }
+                        : c,
+                    ),
+                  );
+                }}
               />
             </div>
           </div>
@@ -1203,7 +1256,6 @@ export function StudioEditorPage({
                 id: `clip-${Date.now().toString(36)}`,
                 projectId: projectId ?? '',
                 trackId,
-                clipType: track.trackType,
                 label: `${track.label} Clip`,
                 startMs,
                 endMs,
@@ -1213,6 +1265,36 @@ export function StudioEditorPage({
                 properties: {},
               };
               setClips((prev) => [...prev, newClip]);
+              setSelectedClipId(newClip.id);
+            }}
+            onAddTextOverlay={() => {
+              const elTrack =
+                tracks.find((t) => t.trackType === 'decorative_elements' && !t.isLocked) ??
+                tracks.find((t) => !t.isLocked && t.trackType !== 'arabic_text');
+              if (!elTrack) return;
+              pushHistory();
+              const startMs = Math.min(Math.max(0, totalDurationMs - 1000), Math.max(0, currentTimeMs));
+              const endMs = Math.min(totalDurationMs, startMs + 5000);
+              const newClip: EditorClip = {
+                id: `clip-txt-${Date.now().toString(36)}`,
+                projectId: projectId ?? '',
+                trackId: elTrack.id,
+                label: 'Custom Text',
+                startMs,
+                endMs,
+                sourceStartMs: 0,
+                sourceEndMs: endMs - startMs,
+                assetId: null,
+                properties: {
+                  customText: 'Custom Text',
+                  xPct: 50,
+                  yPct: 82,
+                  fontSize: 16,
+                  color: '#F5F1E8',
+                },
+              };
+              setClips((prev) => [...prev, newClip]);
+              setSelectedTrackId(elTrack.id);
               setSelectedClipId(newClip.id);
             }}
           />
@@ -1241,7 +1323,7 @@ export function StudioEditorPage({
 
               <button
                 type="button"
-                onClick={() => setExportModalOpen(true)}
+                onClick={() => void saveEditor('Pre-render save').then(() => setExportModalOpen(true))}
                 className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#D4AF6A] to-[#c29749] px-5 py-2 text-xs font-bold text-[#07111F] shadow-lg transition-opacity hover:opacity-95"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />

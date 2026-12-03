@@ -42,6 +42,7 @@ interface EditorTimelinePanelProps {
   onUpdateClipBounds?: (clipId: string, startMs: number, endMs: number) => void;
   onUpdateWordTiming?: (wordId: number, startMs: number, endMs: number) => void;
   onAddClipToTrack?: (trackId: string) => void;
+  onAddTextOverlay?: () => void;
 }
 
 function formatTimecode(ms: number): string {
@@ -87,6 +88,7 @@ export function EditorTimelinePanel({
   onUpdateClipBounds,
   onUpdateWordTiming,
   onAddClipToTrack,
+  onAddTextOverlay,
 }: EditorTimelinePanelProps) {
   const [snapEnabled, setSnapEnabled] = useState(true);
   const dragStateRef = useRef<{
@@ -282,6 +284,16 @@ export function EditorTimelinePanel({
             >
               <Plus className="h-3 w-3" />
               Add Clip
+            </button>
+          )}
+          {onAddTextOverlay && (
+            <button
+              type="button"
+              onClick={onAddTextOverlay}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#0D806A]/50 bg-[#0D806A]/20 px-2.5 py-1 text-[11px] font-semibold text-[#6ee7b7] hover:bg-[#0D806A]/35"
+            >
+              <Plus className="h-3 w-3" />
+              Add Text
             </button>
           )}
 

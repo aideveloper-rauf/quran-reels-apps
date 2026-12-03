@@ -8,7 +8,44 @@ import { promisify } from 'node:util';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
-import { generateQuranAssScript } from './ass-generator.js';
+import { generateQuranAssScript, type AssOverlayItem } from './ass-generator.js';
+
+const CATEGORY_IMAGE_MAP: Record<string, string> = {
+  dark_luxury: '/images/tpl-night-moon.jpg',
+  classic: '/images/hero-arch-mosque.jpg',
+  modern: '/images/phone-sunrise.jpg',
+  cinematic_nature: '/images/tpl-waterfall.jpg',
+  nature: '/images/tpl-waterfall.jpg',
+  mosque_architecture: '/images/hero-mosque.jpg',
+  masjid: '/images/tpl-kaaba.jpg',
+  minimal_arabic: '/images/tpl-desert.jpg',
+  minimal: '/images/tpl-desert.jpg',
+  reflection_inspiration: '/images/tpl-blossom.jpg',
+};
+
+const FALLBACK_TEMPLATE_IMAGES = [
+  '/images/tpl-night-moon.jpg',
+  '/images/hero-arch-mosque.jpg',
+  '/images/tpl-desert.jpg',
+  '/images/tpl-waterfall.jpg',
+  '/images/tpl-kaaba.jpg',
+  '/images/tpl-blossom.jpg',
+  '/images/phone-sunrise.jpg',
+  '/images/hero-mosque.jpg',
+];
+
+function getTemplatePreviewImage(templateId: string | null | undefined, category?: string | null): string {
+  if (category) {
+    const key = category.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+    if (CATEGORY_IMAGE_MAP[key]) return CATEGORY_IMAGE_MAP[key];
+  }
+  if (!templateId) return '/images/tpl-night-moon.jpg';
+  let hash = 0;
+  for (let i = 0; i < templateId.length; i++) {
+    hash = (hash * 31 + templateId.charCodeAt(i)) >>> 0;
+  }
+  return FALLBACK_TEMPLATE_IMAGES[hash % FALLBACK_TEMPLATE_IMAGES.length];
+}
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
@@ -137,13 +174,15 @@ async function resolveFfmpegBin(): Promise<string | null> {
 
 async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
   const [jobs] = await pool.query<mysql.RowDataPacket[]>(
-    `SELECT rj.id, rj.project_id, p.edition_id, p.template_id, p.target_duration_sec,
+    `SELECT rj.id, rj.project_id, p.edition_id, p.template_id, p.translation_id, p.target_duration_sec,
             p.background_media_id, p.recitation_id, p.settings_json,
+            tpl.category AS template_category,
             r.object_key AS recitation_object_key, r.external_stream_url AS recitation_external_url,
             r.duration_ms AS recitation_duration_ms,
             ma.object_key AS bg_object_key, ma.asset_type AS bg_asset_type, ma.mime_type AS bg_mime_type
      FROM render_jobs rj
      INNER JOIN projects p ON p.id = rj.project_id
+     LEFT JOIN templates tpl ON tpl.id = p.template_id
      LEFT JOIN recitations r ON r.id = p.recitation_id
      LEFT JOIN media_assets ma ON ma.id = p.background_media_id
      WHERE rj.status = 'queued'
@@ -179,20 +218,32 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     }
     const verificationReportId = String(verifyRows[0].id);
 
-    // Load canonical words + approved timings
+    // Load canonical words + approved timings + translations
     const [wordRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT qa.ayah_number, qw.word_position, qw.token_canonical, wt.start_ms, wt.end_ms
+      `SELECT qa.surah_number, qa.ayah_number, qw.word_position, qw.token_canonical, wt.start_ms, wt.end_ms,
+              ta.translated_text
        FROM alignment_jobs aj
        INNER JOIN word_timings wt ON wt.alignment_job_id = aj.id
        INNER JOIN quran_words qw ON qw.id = wt.word_id
        INNER JOIN quran_ayahs qa ON qa.id = qw.ayah_id
+       LEFT JOIN ayah_translations ta
+         ON ta.translation_id = ? AND ta.surah_number = qa.surah_number AND ta.ayah_number = qa.ayah_number
        WHERE aj.project_id = ? AND aj.status = 'approved'
        ORDER BY aj.created_at DESC, wt.id ASC`,
-      [projectId],
+      [job.translation_id ?? '', projectId],
     );
     if (wordRows.length === 0) {
       throw new Error('No approved word timings found for project.');
     }
+
+    // Load custom text/element clips from timeline
+    const [clipRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT c.label, c.start_ms, c.end_ms, c.properties_json, t.track_type, t.is_visible
+       FROM video_timeline_clips c
+       INNER JOIN video_timeline_tracks t ON t.id = c.track_id
+       WHERE c.project_id = ?`,
+      [projectId],
+    );
 
     // Load track states (visibility / mute)
     const [trackRows] = await pool.query<mysql.RowDataPacket[]>(
@@ -221,16 +272,33 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
 
     const design = (settings.design ?? {}) as {
       themeColor?: string;
+      showAyahNumber?: boolean;
       typography?: {
         arabicFontFamily?: string;
         arabicFontSize?: number;
         arabicColor?: string;
         highlightColor?: string;
+        translationFontSize?: number;
+        translationColor?: string;
       };
       layout?: {
+        arabicX?: number;
+        arabicY?: number;
+        translationX?: number;
+        translationY?: number;
+        ayahBadgeX?: number;
+        ayahBadgeY?: number;
         backgroundBlur?: number;
         vignetteIntensity?: number;
       };
+      elements?: Array<{
+        type: string;
+        label: string;
+        enabled: boolean;
+        xPct: number;
+        yPct: number;
+        color?: string;
+      }>;
       presetBackgroundUrl?: string;
     };
 
@@ -242,9 +310,125 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       settings.fps === 24 || settings.fps === 30 || settings.fps === 60 ? settings.fps : 30;
 
     const typo = design.typography ?? {};
+    const layoutCfg = design.layout ?? {};
     const scaleFactor = height / 1920;
     const rawFontSize = typeof typo.arabicFontSize === 'number' ? typo.arabicFontSize : 28;
-    const assFontSize = Math.max(36, Math.round(rawFontSize * 2.3 * scaleFactor));
+    const assFontSize = Math.max(40, Math.round(rawFontSize * 2.4 * scaleFactor));
+
+    const lastWordEndMs = wordRows.reduce((max, w) => Math.max(max, Number(w.end_ms) || 0), 0);
+    const recDurationMs = Number(job.recitation_duration_ms ?? 0);
+    const durationMs =
+      recDurationMs > 0
+        ? recDurationMs
+        : lastWordEndMs > 0
+          ? lastWordEndMs
+          : (Number(job.target_duration_sec) || 30) * 1000;
+    const durationSec = Math.max(1, Math.min(300, Math.round((durationMs / 1000) * 100) / 100));
+
+    // Build overlays: Translation, Ayah Number Badge, Enabled Elements, and Custom Text Clips
+    const overlays: AssOverlayItem[] = [];
+    const transVisible =
+      (trackMap.get('translation_text')?.visible ?? true) && settings.showTranslation !== false;
+    const ayahBadgeVisible =
+      (trackMap.get('ayah_numbers')?.visible ?? true) && design.showAyahNumber !== false;
+    const elementsVisible = trackMap.get('decorative_elements')?.visible ?? true;
+
+    const ayahBounds = new Map<number, { startMs: number; endMs: number; trans: string | null }>();
+    for (const w of wordRows) {
+      const aNum = Number(w.ayah_number);
+      const s = Number(w.start_ms);
+      const e = Number(w.end_ms);
+      const cur = ayahBounds.get(aNum);
+      if (!cur) {
+        ayahBounds.set(aNum, {
+          startMs: s,
+          endMs: e,
+          trans: w.translated_text ? String(w.translated_text) : null,
+        });
+      } else {
+        cur.startMs = Math.min(cur.startMs, s);
+        cur.endMs = Math.max(cur.endMs, e);
+      }
+    }
+
+    for (const [aNum, info] of ayahBounds) {
+      if (transVisible && info.trans) {
+        overlays.push({
+          startMs: info.startMs,
+          endMs: info.endMs,
+          text: info.trans,
+          xPct: layoutCfg.translationX ?? 50,
+          yPct: layoutCfg.translationY ?? 70,
+          fontSizePx: Math.max(24, Math.round((typo.translationFontSize ?? 13) * 2.3 * scaleFactor)),
+          colorAss: hexToAssColor(typo.translationColor, '&H00E6DCD5'),
+        });
+      }
+      if (ayahBadgeVisible) {
+        overlays.push({
+          startMs: info.startMs,
+          endMs: info.endMs,
+          text: `﴿ ${aNum} ﴾`,
+          xPct: layoutCfg.ayahBadgeX ?? 50,
+          yPct: layoutCfg.ayahBadgeY ?? 20,
+          fontSizePx: Math.max(30, Math.round(42 * scaleFactor)),
+          colorAss: hexToAssColor(typo.highlightColor, '&H006AAFD4'),
+          isArabic: true,
+        });
+      }
+    }
+
+    if (elementsVisible) {
+      for (const el of design.elements ?? []) {
+        if (!el.enabled) continue;
+        if (el.type === 'bismillah_banner') {
+          overlays.push({
+            startMs: 0,
+            endMs: durationMs,
+            text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+            xPct: el.xPct,
+            yPct: el.yPct,
+            fontSizePx: Math.max(28, Math.round(40 * scaleFactor)),
+            colorAss: hexToAssColor(el.color, '&H006AAFD4'),
+            isArabic: true,
+          });
+        } else if (el.type === 'reciter_badge') {
+          overlays.push({
+            startMs: 0,
+            endMs: durationMs,
+            text: 'Verified Quran Recitation',
+            xPct: el.xPct,
+            yPct: el.yPct,
+            fontSizePx: Math.max(20, Math.round(28 * scaleFactor)),
+            colorAss: hexToAssColor(el.color, '&H006AAFD4'),
+          });
+        }
+      }
+    }
+
+    for (const c of clipRows) {
+      if (!c.is_visible) continue;
+      let props: Record<string, unknown> = {};
+      if (typeof c.properties_json === 'string') {
+        try {
+          props = JSON.parse(c.properties_json) as Record<string, unknown>;
+        } catch {
+          props = {};
+        }
+      } else if (c.properties_json && typeof c.properties_json === 'object') {
+        props = c.properties_json as Record<string, unknown>;
+      }
+      if (typeof props.customText === 'string' && props.customText.trim()) {
+        overlays.push({
+          startMs: Number(c.start_ms) || 0,
+          endMs: Number(c.end_ms) || durationMs,
+          text: props.customText.trim(),
+          xPct: typeof props.xPct === 'number' ? props.xPct : 50,
+          yPct: typeof props.yPct === 'number' ? props.yPct : 82,
+          fontSizePx: Math.max(24, Math.round((typeof props.fontSize === 'number' ? props.fontSize : 16) * 2.2 * scaleFactor)),
+          colorAss: hexToAssColor(typeof props.color === 'string' ? props.color : undefined, '&H00F8F1F5'),
+        });
+      }
+    }
 
     const assContent = generateQuranAssScript(
       wordRows.map((w) => ({
@@ -255,7 +439,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         endMs: Number(w.end_ms),
       })),
       {
-        arabicFont: typo.arabicFontFamily || 'Amiri',
+        arabicFont: 'Amiri',
         arabicFontSize: assFontSize,
         arabicColorAss: hexToAssColor(typo.arabicColor, '&H00FCFAF8'),
         highlightColorAss: hexToAssColor(typo.highlightColor, '&H006AAFD4'),
@@ -263,6 +447,9 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         playResX: width,
         playResY: height,
         marginV: Math.round(140 * scaleFactor),
+        arabicXPct: layoutCfg.arabicX ?? 50,
+        arabicYPct: layoutCfg.arabicY ?? 46,
+        overlays,
       },
     );
 
@@ -270,25 +457,28 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     const outputPath = path.join(workDir, 'output.mp4');
     await fs.writeFile(assPath, assContent, 'utf8');
 
-    const lastWordEndMs = wordRows.reduce((max, w) => Math.max(max, Number(w.end_ms) || 0), 0);
-    const recDurationMs = Number(job.recitation_duration_ms ?? 0);
-    const durationMs = recDurationMs > 0 ? recDurationMs : lastWordEndMs > 0 ? lastWordEndMs : (Number(job.target_duration_sec) || 30) * 1000;
-    const durationSec = Math.max(1, Math.min(300, Math.round((durationMs / 1000) * 100) / 100));
-
     // Resolve background media (uploaded video/image or preset/template image)
     const bgVisible =
       (trackMap.get('background_video')?.visible ?? true) &&
       (trackMap.get('background_image')?.visible ?? true);
     const bgAssetType = job.bg_asset_type ? String(job.bg_asset_type) : null;
+    const isVisualBgAsset = bgAssetType === 'video' || bgAssetType === 'image';
     const bgExt = bgAssetType === 'video' ? '.mp4' : '.jpg';
     const bgLocalPath = path.join(workDir, `bg${bgExt}`);
+    const fallbackTemplateImg = getTemplatePreviewImage(
+      job.template_id ? String(job.template_id) : null,
+      job.template_category ? String(job.template_category) : null,
+    );
+    const presetOrTemplateImg =
+      design.presetBackgroundUrl && !design.presetBackgroundUrl.includes('gradient(')
+        ? design.presetBackgroundUrl
+        : fallbackTemplateImg;
+
     let hasBgFile = false;
     if (bgVisible) {
       hasBgFile = await resolveAssetToLocalFile(
-        job.bg_object_key ? String(job.bg_object_key) : null,
-        design.presetBackgroundUrl && !design.presetBackgroundUrl.includes('gradient(')
-          ? design.presetBackgroundUrl
-          : '/images/templates/emerald-waterfall.jpg',
+        isVisualBgAsset && job.bg_object_key ? String(job.bg_object_key) : null,
+        presetOrTemplateImg,
         bgLocalPath,
       );
     }

@@ -36,6 +36,7 @@ interface EditorPropertiesPanelProps {
   onChangeLineSpacing: (spacing: number) => void;
   onChangeAudioVolume: (vol: number) => void;
   onUpdateClipBounds: (clipId: string, startMs: number, endMs: number) => void;
+  onUpdateClipProperties?: (clipId: string, props: Record<string, unknown>) => void;
 }
 
 export function EditorPropertiesPanel({
@@ -58,6 +59,7 @@ export function EditorPropertiesPanel({
   onChangeLineSpacing,
   onChangeAudioVolume,
   onUpdateClipBounds,
+  onUpdateClipProperties,
 }: EditorPropertiesPanelProps) {
   const [tab, setTab] = useState<RightPanelTab>('properties');
   const typography = design.typography ?? {
@@ -133,6 +135,74 @@ export function EditorPropertiesPanel({
       <div className="flex-1 space-y-2.5 overflow-y-auto pr-1 text-xs">
         {tab === 'properties' && (
           <>
+            {selectedClip &&
+              typeof selectedClip.properties?.customText === 'string' &&
+              onUpdateClipProperties && (
+                <div className="space-y-2 rounded-xl border border-[#0D806A]/45 bg-[#07111F]/80 p-2.5">
+                  <p className="text-[11px] font-semibold text-[#6ee7b7]">Custom Text Overlay</p>
+                  <input
+                    type="text"
+                    value={String(selectedClip.properties.customText)}
+                    onChange={(e) =>
+                      onUpdateClipProperties(selectedClip.id, {
+                        ...selectedClip.properties,
+                        customText: e.target.value,
+                      })
+                    }
+                    placeholder="Enter overlay text..."
+                    className="w-full rounded-lg border border-[#D4AF6A]/25 bg-[#101C2C] px-2 py-1 text-[11px] text-[#F5F1E8]"
+                  />
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <div>
+                      <label className="block text-[9px] text-[#AAB5C3]">Size</label>
+                      <input
+                        type="number"
+                        min={10}
+                        max={48}
+                        value={Number(selectedClip.properties.fontSize ?? 16)}
+                        onChange={(e) =>
+                          onUpdateClipProperties(selectedClip.id, {
+                            ...selectedClip.properties,
+                            fontSize: Number(e.target.value),
+                          })
+                        }
+                        className="w-full rounded border border-[#D4AF6A]/25 bg-[#101C2C] px-1.5 py-0.5 text-[10px] text-[#F5F1E8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] text-[#AAB5C3]">Y %</label>
+                      <input
+                        type="number"
+                        min={8}
+                        max={92}
+                        value={Math.round(Number(selectedClip.properties.yPct ?? 82))}
+                        onChange={(e) =>
+                          onUpdateClipProperties(selectedClip.id, {
+                            ...selectedClip.properties,
+                            yPct: Number(e.target.value),
+                          })
+                        }
+                        className="w-full rounded border border-[#D4AF6A]/25 bg-[#101C2C] px-1.5 py-0.5 text-[10px] text-[#F5F1E8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] text-[#AAB5C3]">Color</label>
+                      <input
+                        type="color"
+                        value={String(selectedClip.properties.color ?? '#F5F1E8')}
+                        onChange={(e) =>
+                          onUpdateClipProperties(selectedClip.id, {
+                            ...selectedClip.properties,
+                            color: e.target.value,
+                          })
+                        }
+                        className="h-6 w-full cursor-pointer rounded border border-[#D4AF6A]/25 bg-[#101C2C] p-0.5"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
             <div>
               <span className="mb-1 block text-[11px] text-[#AAB5C3]">Video Size / Aspect Ratio</span>
               <div className="grid grid-cols-3 gap-1">
