@@ -22,6 +22,41 @@ import { hasValidAudioSignature } from '../reciters/reciters.router.js';
 
 const execFileAsync = promisify(execFile);
 
+async function probeAudioDurationMs(filePath: string): Promise<number | null> {
+  const exeName = process.platform === 'win32' ? 'ffprobe.exe' : 'ffprobe';
+  const candidates = [
+    process.env.FFPROBE_PATH,
+    'ffprobe',
+    path.join(
+      process.env.LOCALAPPDATA || '',
+      'Microsoft',
+      'WinGet',
+      'Packages',
+      'Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe',
+      'ffmpeg-9.1-full_build',
+      'bin',
+      exeName,
+    ),
+  ].filter((x): x is string => Boolean(x));
+
+  for (const bin of candidates) {
+    try {
+      const { stdout } = await execFileAsync(
+        bin,
+        ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', filePath],
+        { timeout: 8000 },
+      );
+      const sec = Number.parseFloat(stdout.trim());
+      if (Number.isFinite(sec) && sec > 0) {
+        return Math.round(sec * 1000);
+      }
+    } catch {
+      // try next
+    }
+  }
+  return null;
+}
+
 function decryptJsonSecrets(payload: string | null): Record<string, string> {
   if (!payload) return {};
   try {
@@ -444,6 +479,7 @@ adminAdvancedRouter.post('/sync/live-test', async (req, res, next) => {
 
     let totalDurationMs = Math.max(2400, wordRows.length * 650);
     let audioUrl: string | null = null;
+    let localAudioPath: string | null = null;
     let reciterName = 'Canonical Acoustic Estimator';
 
     if (recitationId) {
@@ -455,43 +491,113 @@ adminAdvancedRouter.post('/sync/live-test', async (req, res, next) => {
         [recitationId],
       );
       if (recRows.length > 0) {
-        const d = Number(recRows[0].duration_ms);
-        if (d > 0) totalDurationMs = d;
+        let d = Number(recRows[0].duration_ms);
         if (recRows[0].reciter_name) reciterName = String(recRows[0].reciter_name);
         if (recRows[0].object_key) {
+          const objKey = String(recRows[0].object_key);
+          if (isLocalStorageDriver()) {
+            localAudioPath = resolveLocalObjectPath(objKey);
+            if (d === 0 || d === 30000) {
+              const probed = await probeAudioDurationMs(localAudioPath);
+              if (probed && probed > 0) {
+                d = probed;
+                await pool.query('UPDATE recitations SET duration_ms = ? WHERE id = ?', [d, recitationId]).catch(() => {});
+              }
+            }
+          }
           const { url } = await createPresignedDownloadUrl({
-            objectKey: String(recRows[0].object_key),
+            objectKey: objKey,
             expiresInSeconds: 600,
           });
           audioUrl = url;
         } else if (recRows[0].external_stream_url) {
           audioUrl = String(recRows[0].external_stream_url);
         }
+        if (d > 0) totalDurationMs = d;
       }
     }
 
-    // Weight duration by canonical Arabic character count (excluding diacritics for acoustic length approximation)
-    const weights = wordRows.map((w) => Math.max(2, normalizeArabicForSearch(String(w.token_canonical)).length));
-    const totalWeight = weights.reduce((acc, v) => acc + v, 0) || 1;
-    let cursorMs = 150;
-    const usableMs = Math.max(1000, totalDurationMs - 300);
+    let alignmentMethod = 'character-weighted-fallback';
+    let words: Array<{
+      wordId: number;
+      position: number;
+      token: string;
+      startMs: number;
+      endMs: number;
+      confidencePct: number;
+      status: string;
+    }> = [];
 
-    const words = wordRows.map((w, idx) => {
-      const sliceMs = Math.round((weights[idx] / totalWeight) * usableMs);
-      const startMs = cursorMs;
-      const endMs = idx === wordRows.length - 1 ? totalDurationMs : cursorMs + sliceMs;
-      cursorMs = endMs;
-      const confidencePct = engine === 'ai_forced_alignment' ? 96 : engine === 'hybrid_llm_phoneme' ? 98 : 91;
-      return {
-        wordId: Number(w.id),
-        position: Number(w.word_position),
-        token: String(w.token_canonical),
-        startMs,
-        endMs,
-        confidencePct,
-        status: confidencePct >= 90 ? 'matched' : 'review',
-      };
-    });
+    // Try calling real Python audio alignment worker (16kHz mono RMS energy VAD)
+    if (localAudioPath) {
+      try {
+        const workerUrl = (process.env.ALIGNMENT_WORKER_URL || 'http://127.0.0.1:5050').replace(/\/+$/, '');
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 10000);
+        const workerRes = await fetch(`${workerUrl}/align`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            words: wordRows.map((w) => ({
+              wordId: Number(w.id),
+              tokenCanonical: String(w.token_canonical),
+            })),
+            audioDurationMs: totalDurationMs,
+            audioPath: localAudioPath,
+          }),
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (workerRes.ok) {
+          const wData = (await workerRes.json()) as {
+            alignmentMethod?: string;
+            words?: Array<{ wordId: number; startMs: number; endMs: number; confidence: number }>;
+          };
+          if (Array.isArray(wData.words) && wData.words.length === wordRows.length) {
+            alignmentMethod = wData.alignmentMethod ?? 'energy-weighted-forced-alignment';
+            words = wordRows.map((w, idx) => {
+              const aligned = wData.words![idx];
+              const confPct = Math.round((aligned.confidence <= 1 ? aligned.confidence * 100 : aligned.confidence));
+              return {
+                wordId: Number(w.id),
+                position: Number(w.word_position),
+                token: String(w.token_canonical),
+                startMs: Number(aligned.startMs),
+                endMs: Number(aligned.endMs),
+                confidencePct: confPct,
+                status: confPct >= 85 ? 'matched' : 'review',
+              };
+            });
+          }
+        }
+      } catch {
+        // fallback below if worker unavailable
+      }
+    }
+
+    if (words.length === 0) {
+      const weights = wordRows.map((w) => Math.max(2, normalizeArabicForSearch(String(w.token_canonical)).length));
+      const totalWeight = weights.reduce((acc, v) => acc + v, 0) || 1;
+      let cursorMs = 150;
+      const usableMs = Math.max(1000, totalDurationMs - 300);
+
+      words = wordRows.map((w, idx) => {
+        const sliceMs = Math.round((weights[idx] / totalWeight) * usableMs);
+        const startMs = cursorMs;
+        const endMs = idx === wordRows.length - 1 ? totalDurationMs : cursorMs + sliceMs;
+        cursorMs = endMs;
+        const confidencePct = engine === 'ai_forced_alignment' ? 92 : engine === 'hybrid_llm_phoneme' ? 94 : 88;
+        return {
+          wordId: Number(w.id),
+          position: Number(w.word_position),
+          token: String(w.token_canonical),
+          startMs,
+          endMs,
+          confidencePct,
+          status: confidencePct >= 90 ? 'matched' : 'review',
+        };
+      });
+    }
 
     const overallConfidencePct = words.length > 0
       ? Math.round(words.reduce((acc, w) => acc + w.confidencePct, 0) / words.length)
@@ -503,6 +609,7 @@ adminAdvancedRouter.post('/sync/live-test', async (req, res, next) => {
       arabicText,
       engine,
       matchingMode,
+      alignmentMethod,
       reciterName,
       durationMs: totalDurationMs,
       overallConfidencePct,
@@ -734,7 +841,12 @@ adminAdvancedRouter.post('/recitations/upload', async (req, res, next) => {
 
     const reciterId = parsed.data.qariName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || crypto.randomUUID().slice(0, 12);
     const recitationId = crypto.randomUUID();
-    const durationMs = parsed.data.durationMs && parsed.data.durationMs > 0 ? parsed.data.durationMs : 30000;
+    let durationMs = parsed.data.durationMs && parsed.data.durationMs > 0 ? parsed.data.durationMs : 0;
+    if (durationMs === 0 && isLocalStorageDriver()) {
+      const probed = await probeAudioDurationMs(resolveLocalObjectPath(objectKey));
+      if (probed && probed > 0) durationMs = probed;
+    }
+    if (durationMs <= 0) durationMs = 30000;
 
     await pool.query(
       `INSERT INTO reciters (id, name, name_arabic, reading, style, is_active)

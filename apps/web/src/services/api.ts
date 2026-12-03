@@ -691,6 +691,7 @@ export const api = {
       arabicText: string;
       engine: string;
       matchingMode: string;
+      alignmentMethod?: string;
       reciterName: string;
       durationMs: number;
       overallConfidencePct: number;

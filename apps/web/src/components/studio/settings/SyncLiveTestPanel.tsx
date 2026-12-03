@@ -47,6 +47,7 @@ export function SyncLiveTestPanel({
     arabicText: string;
     engine: string;
     matchingMode: string;
+    alignmentMethod?: string;
     reciterName: string;
     durationMs: number;
     overallConfidencePct: number;
@@ -146,6 +147,32 @@ export function SyncLiveTestPanel({
     } finally {
       setUploadingAudio(false);
     }
+  };
+
+  const updateWordTiming = (wordId: number, field: 'startMs' | 'endMs', value: number) => {
+    setResult((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        words: prev.words.map((w) =>
+          w.wordId === wordId ? { ...w, [field]: Math.max(0, value) } : w,
+        ),
+      };
+    });
+  };
+
+  const shiftAllTimings = (deltaMs: number) => {
+    setResult((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        words: prev.words.map((w) => ({
+          ...w,
+          startMs: Math.max(0, w.startMs + deltaMs),
+          endMs: Math.max(10, w.endMs + deltaMs),
+        })),
+      };
+    });
   };
 
   const togglePlayback = () => {
@@ -321,14 +348,32 @@ export function SyncLiveTestPanel({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={() => shiftAllTimings(-100)}
+                className="rounded border border-white/15 bg-[#0A1626] px-2 py-1 font-mono text-[#AAB5C3] hover:text-[#F5F1E8]"
+                title="Shift all word timestamps 100ms earlier"
+              >
+                -100ms
+              </button>
+              <button
+                type="button"
+                onClick={() => shiftAllTimings(100)}
+                className="rounded border border-white/15 bg-[#0A1626] px-2 py-1 font-mono text-[#AAB5C3] hover:text-[#F5F1E8]"
+                title="Shift all word timestamps 100ms later"
+              >
+                +100ms
+              </button>
+              {result.alignmentMethod && (
+                <span className="rounded-full bg-[#D4AF6A]/15 px-2.5 py-0.5 font-mono text-[10px] text-[#D4AF6A]">
+                  {result.alignmentMethod}
+                </span>
+              )}
               <span className="rounded-full bg-[#0D806A]/20 px-2.5 py-0.5 font-medium text-emerald-300">
                 Confidence: {result.overallConfidencePct}%
               </span>
               <span className="rounded-full bg-white/5 px-2.5 py-0.5 text-[#AAB5C3]">
                 Latency: {result.latencyMs}ms
-              </span>
-              <span className="rounded-full bg-white/5 px-2.5 py-0.5 text-[#AAB5C3]">
-                {result.reciterName}
               </span>
             </div>
           </div>
@@ -370,8 +415,22 @@ export function SyncLiveTestPanel({
                     <td className="px-3 py-1.5 font-serif text-base text-[#F5F1E8]" dir="rtl">
                       {w.token}
                     </td>
-                    <td className="px-3 py-1.5 font-mono text-[#AAB5C3]">{w.startMs}</td>
-                    <td className="px-3 py-1.5 font-mono text-[#AAB5C3]">{w.endMs}</td>
+                    <td className="px-3 py-1.5 font-mono text-[#AAB5C3]">
+                      <input
+                        type="number"
+                        value={w.startMs}
+                        onChange={(e) => updateWordTiming(w.wordId, 'startMs', Number(e.target.value) || 0)}
+                        className="w-20 rounded border border-white/15 bg-[#0A1626] px-2 py-1 text-xs text-[#F5F1E8] outline-none focus:border-[#D4AF6A]/60"
+                      />
+                    </td>
+                    <td className="px-3 py-1.5 font-mono text-[#AAB5C3]">
+                      <input
+                        type="number"
+                        value={w.endMs}
+                        onChange={(e) => updateWordTiming(w.wordId, 'endMs', Number(e.target.value) || 0)}
+                        className="w-20 rounded border border-white/15 bg-[#0A1626] px-2 py-1 text-xs text-[#F5F1E8] outline-none focus:border-[#D4AF6A]/60"
+                      />
+                    </td>
                     <td className="px-3 py-1.5 font-mono text-emerald-300">{w.confidencePct}%</td>
                     <td className="px-3 py-1.5">
                       <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300">
