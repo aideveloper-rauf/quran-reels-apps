@@ -11,6 +11,7 @@ import { env } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
 import { normalizeArabicForSearch } from '../../database/seed.js';
 import {
+  createPresignedDownloadUrl,
   deleteStoredObject,
   generateSafeObjectKey,
   isLocalStorageDriver,
@@ -447,7 +448,7 @@ adminAdvancedRouter.post('/sync/live-test', async (req, res, next) => {
 
     if (recitationId) {
       const [recRows] = await pool.query<mysql.RowDataPacket[]>(
-        `SELECT r.id, r.duration_ms, r.object_key, rec.name AS reciter_name
+        `SELECT r.id, r.duration_ms, r.object_key, r.external_stream_url, rec.name AS reciter_name
          FROM recitations r
          LEFT JOIN reciters rec ON rec.id = r.reciter_id
          WHERE r.id = ?`,
@@ -458,7 +459,13 @@ adminAdvancedRouter.post('/sync/live-test', async (req, res, next) => {
         if (d > 0) totalDurationMs = d;
         if (recRows[0].reciter_name) reciterName = String(recRows[0].reciter_name);
         if (recRows[0].object_key) {
-          audioUrl = `/api/v1/recitations/${encodeURIComponent(recitationId)}/stream`;
+          const { url } = await createPresignedDownloadUrl({
+            objectKey: String(recRows[0].object_key),
+            expiresInSeconds: 600,
+          });
+          audioUrl = url;
+        } else if (recRows[0].external_stream_url) {
+          audioUrl = String(recRows[0].external_stream_url);
         }
       }
     }
