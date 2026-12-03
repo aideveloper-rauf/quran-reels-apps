@@ -18,6 +18,7 @@ import {
   putStoredObjectBuffer,
   resolveLocalObjectPath,
 } from '../../providers/object-storage/r2.js';
+import { alignAudioWithWhisper } from '../alignment/whisper-aligner.js';
 import { hasValidAudioSignature } from '../reciters/reciters.router.js';
 
 const execFileAsync = promisify(execFile);
@@ -445,36 +446,47 @@ adminAdvancedRouter.post('/sync/live-test', async (req, res, next) => {
     }
 
     const surahNumber = Number(req.body?.surahNumber ?? 1);
-    const ayahNumber = Number(req.body?.ayahNumber ?? 1);
+    const ayahNumber = Number(req.body?.ayahNumber ?? 0); // 0 = All Ayahs (Full Surah)
     const recitationId = typeof req.body?.recitationId === 'string' ? req.body.recitationId : '';
     const engine = typeof req.body?.engine === 'string' ? req.body.engine : 'ai_forced_alignment';
     const matchingMode = typeof req.body?.matchingMode === 'string' ? req.body.matchingMode : 'word_level_exact';
 
-    if (!Number.isInteger(surahNumber) || surahNumber < 1 || surahNumber > 114 || !Number.isInteger(ayahNumber) || ayahNumber < 1) {
-      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Valid surahNumber and ayahNumber are required.' } });
+    if (!Number.isInteger(surahNumber) || surahNumber < 1 || surahNumber > 114 || !Number.isInteger(ayahNumber) || ayahNumber < 0) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Valid surahNumber (1-114) and ayahNumber (0 for full surah) are required.' } });
       return;
     }
 
     const started = Date.now();
+    const [edRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT id FROM quran_editions WHERE is_approved = TRUE AND is_active = TRUE ORDER BY is_demo_sample ASC LIMIT 1`,
+    );
+    if (edRows.length === 0) {
+      res.status(404).json({ error: { code: 'NO_EDITION', message: 'No active approved Quran edition found.' } });
+      return;
+    }
+    const editionId = String(edRows[0].id);
+
     const [ayahRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT a.id, a.text_canonical, a.edition_id
-       FROM quran_ayahs a
-       JOIN quran_editions e ON e.id = a.edition_id
-       WHERE a.surah_number = ? AND a.ayah_number = ? AND e.is_approved = TRUE AND e.is_active = TRUE
-       ORDER BY e.is_demo_sample ASC LIMIT 1`,
-      [surahNumber, ayahNumber],
+      ayahNumber === 0
+        ? `SELECT id, ayah_number, text_canonical FROM quran_ayahs WHERE edition_id = ? AND surah_number = ? ORDER BY ayah_number ASC`
+        : `SELECT id, ayah_number, text_canonical FROM quran_ayahs WHERE edition_id = ? AND surah_number = ? AND ayah_number = ?`,
+      ayahNumber === 0 ? [editionId, surahNumber] : [editionId, surahNumber, ayahNumber],
     );
 
     if (ayahRows.length === 0) {
-      res.status(404).json({ error: { code: 'AYAH_NOT_FOUND', message: `Surah ${surahNumber}, Ayah ${ayahNumber} not found.` } });
+      res.status(404).json({ error: { code: 'AYAH_NOT_FOUND', message: `Surah ${surahNumber}${ayahNumber ? `, Ayah ${ayahNumber}` : ''} not found.` } });
       return;
     }
 
-    const ayahId = Number(ayahRows[0].id);
-    const arabicText = String(ayahRows[0].text_canonical);
+    const ayahIds = ayahRows.map((a) => Number(a.id));
+    const arabicText = ayahRows.map((a) => String(a.text_canonical)).join(' ');
     const [wordRows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, word_position, token_canonical FROM quran_words WHERE ayah_id = ? ORDER BY word_position ASC',
-      [ayahId],
+      `SELECT w.id, w.ayah_id, a.ayah_number, w.word_position, w.token_canonical
+       FROM quran_words w
+       JOIN quran_ayahs a ON a.id = w.ayah_id
+       WHERE w.ayah_id IN (?)
+       ORDER BY a.ayah_number ASC, w.word_position ASC`,
+      [ayahIds],
     );
 
     let totalDurationMs = Math.max(2400, wordRows.length * 650);
@@ -520,6 +532,7 @@ adminAdvancedRouter.post('/sync/live-test', async (req, res, next) => {
     let alignmentMethod = 'character-weighted-fallback';
     let words: Array<{
       wordId: number;
+      ayahNumber: number;
       position: number;
       token: string;
       startMs: number;
@@ -528,12 +541,43 @@ adminAdvancedRouter.post('/sync/live-test', async (req, res, next) => {
       status: string;
     }> = [];
 
-    // Try calling real Python audio alignment worker (16kHz mono RMS energy VAD)
+    // 1. Try real AI Whisper word-timestamp + canonical Quran DP alignment (Groq / OpenAI)
     if (localAudioPath) {
+      const whisperAligned = await alignAudioWithWhisper({
+        pool,
+        audioPath: localAudioPath,
+        audioDurationMs: totalDurationMs,
+        words: wordRows.map((w) => ({
+          wordId: Number(w.id),
+          tokenCanonical: String(w.token_canonical),
+        })),
+        canonicalPrompt: arabicText,
+      });
+
+      if (whisperAligned && whisperAligned.words.length === wordRows.length) {
+        alignmentMethod = whisperAligned.method;
+        words = wordRows.map((w, idx) => {
+          const aligned = whisperAligned.words[idx];
+          return {
+            wordId: Number(w.id),
+            ayahNumber: Number(w.ayah_number),
+            position: Number(w.word_position),
+            token: String(w.token_canonical),
+            startMs: aligned.startMs,
+            endMs: aligned.endMs,
+            confidencePct: aligned.confidencePct,
+            status: aligned.confidencePct >= 85 ? 'matched' : 'review',
+          };
+        });
+      }
+    }
+
+    // 2. Fallback to Python pause-aware RMS speech-energy forced aligner
+    if (words.length === 0 && localAudioPath) {
       try {
         const workerUrl = (process.env.ALIGNMENT_WORKER_URL || 'http://127.0.0.1:5050').replace(/\/+$/, '');
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 10000);
+        const timer = setTimeout(() => controller.abort(), 15000);
         const workerRes = await fetch(`${workerUrl}/align`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -560,6 +604,7 @@ adminAdvancedRouter.post('/sync/live-test', async (req, res, next) => {
               const confPct = Math.round((aligned.confidence <= 1 ? aligned.confidence * 100 : aligned.confidence));
               return {
                 wordId: Number(w.id),
+                ayahNumber: Number(w.ayah_number),
                 position: Number(w.word_position),
                 token: String(w.token_canonical),
                 startMs: Number(aligned.startMs),
@@ -589,6 +634,7 @@ adminAdvancedRouter.post('/sync/live-test', async (req, res, next) => {
         const confidencePct = engine === 'ai_forced_alignment' ? 92 : engine === 'hybrid_llm_phoneme' ? 94 : 88;
         return {
           wordId: Number(w.id),
+          ayahNumber: Number(w.ayah_number),
           position: Number(w.word_position),
           token: String(w.token_canonical),
           startMs,
@@ -606,6 +652,10 @@ adminAdvancedRouter.post('/sync/live-test', async (req, res, next) => {
     res.json({
       surahNumber,
       ayahNumber,
+      ayahs: ayahRows.map((a) => ({
+        ayahNumber: Number(a.ayah_number),
+        textCanonical: String(a.text_canonical),
+      })),
       arabicText,
       engine,
       matchingMode,
@@ -884,6 +934,92 @@ adminAdvancedRouter.post('/recitations/upload', async (req, res, next) => {
     );
 
     res.status(201).json({ reciterId, recitationId, durationMs });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 4b. Bulk import 114-Surah local folder (e.g. .doc/quran/full-quran/001.mp3 .. 114.mp3)
+adminAdvancedRouter.post('/recitations/import-local-folder', async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({ error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' } });
+      return;
+    }
+
+    const folderInput = typeof req.body?.folderPath === 'string' && req.body.folderPath.trim()
+      ? req.body.folderPath.trim()
+      : path.resolve(process.cwd(), '.doc/quran/full-quran');
+    const qariName = typeof req.body?.qariName === 'string' && req.body.qariName.trim()
+      ? req.body.qariName.trim()
+      : 'Full Quran Official Reciter';
+    const reading = typeof req.body?.reading === 'string' && req.body.reading.trim()
+      ? req.body.reading.trim()
+      : 'hafs_an_asim';
+
+    const entries = await fs.readdir(folderInput).catch(() => null);
+    if (!entries) {
+      res.status(404).json({ error: { code: 'FOLDER_NOT_FOUND', message: `Folder not found: ${folderInput}` } });
+      return;
+    }
+
+    const [surahRows] = await pool.query<mysql.RowDataPacket[]>('SELECT surah_number, ayah_count FROM quran_surahs');
+    const ayahCountMap = new Map<number, number>(surahRows.map((s) => [Number(s.surah_number), Number(s.ayah_count)]));
+
+    const reciterId = qariName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'full-quran-reciter';
+    await pool.query(
+      `INSERT INTO reciters (id, name, reading, style, is_active)
+       VALUES (?, ?, ?, 'Murattal', TRUE)
+       ON DUPLICATE KEY UPDATE name = VALUES(name), is_active = TRUE`,
+      [reciterId, qariName, reading],
+    );
+
+    const audioFiles = entries.filter((f) => /^\d{1,3}\.(mp3|wav|m4a)$/i.test(f)).sort();
+    let importedCount = 0;
+
+    for (const file of audioFiles) {
+      const surahNumber = Number.parseInt(file, 10);
+      if (!Number.isInteger(surahNumber) || surahNumber < 1 || surahNumber > 114) continue;
+      const ayahEnd = ayahCountMap.get(surahNumber) ?? 1;
+      const srcPath = path.join(folderInput, file);
+      const objectKey = `uploads/audio/full-quran/${reciterId}/${file}`;
+      const destPath = resolveLocalObjectPath(objectKey);
+
+      if (isLocalStorageDriver()) {
+        await fs.mkdir(path.dirname(destPath), { recursive: true });
+        await fs.copyFile(srcPath, destPath);
+      } else {
+        const buf = await fs.readFile(srcPath);
+        await putStoredObjectBuffer(objectKey, buf, 'audio/mpeg');
+      }
+
+      const probed = await probeAudioDurationMs(srcPath);
+      const durationMs = probed && probed > 0 ? probed : 30000;
+
+      const [existing] = await pool.query<mysql.RowDataPacket[]>(
+        'SELECT id FROM recitations WHERE reciter_id = ? AND surah_number = ? AND ayah_start = 1 AND ayah_end = ? LIMIT 1',
+        [reciterId, surahNumber, ayahEnd],
+      );
+
+      if (existing.length > 0) {
+        await pool.query('UPDATE recitations SET object_key = ?, duration_ms = ? WHERE id = ?', [
+          objectKey,
+          durationMs,
+          existing[0].id,
+        ]);
+      } else {
+        await pool.query(
+          `INSERT INTO recitations
+           (id, reciter_id, uploaded_by_user_id, surah_number, ayah_start, ayah_end, reading, object_key, duration_ms, license_type, attribution_text)
+           VALUES (?, ?, NULL, ?, 1, ?, ?, ?, ?, 'Official Library', ?)`,
+          [crypto.randomUUID(), reciterId, surahNumber, ayahEnd, reading, objectKey, durationMs, `Full Quran Library • ${qariName}`],
+        );
+      }
+      importedCount++;
+    }
+
+    res.status(201).json({ reciterId, qariName, importedCount });
   } catch (err) {
     next(err);
   }

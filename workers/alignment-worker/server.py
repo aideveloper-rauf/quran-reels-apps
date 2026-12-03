@@ -119,38 +119,71 @@ class AlignmentHandler(BaseHTTPRequestHandler):
         if energies:
             alignment_method = "energy-weighted-forced-alignment"
             peak = max(energies) or 1e-6
-            threshold = max(0.01, peak * 0.08)
-            active_indices = [i for i, e in enumerate(energies) if e >= threshold]
-            if active_indices:
-                first_active_ms = active_indices[0] * 20
-                last_active_ms = min(window_end_ms - window_start_ms, (active_indices[-1] + 1) * 20)
-                eff_start = window_start_ms + first_active_ms
-                eff_end = max(eff_start + len(words) * 10, window_start_ms + last_active_ms)
-                eff_end = min(window_end_ms, eff_end)
-            else:
-                eff_start = window_start_ms
-                eff_end = window_end_ms
+            threshold = max(0.008, peak * 0.06)
+            # Group active 20ms frames into speech segments, bridging short gaps < 160ms (8 frames)
+            raw_segments: list[tuple[int, int]] = []
+            in_seg = False
+            seg_start = 0
+            for idx_f, e in enumerate(energies):
+                if e >= threshold and not in_seg:
+                    in_seg = True
+                    seg_start = idx_f
+                elif e < threshold and in_seg:
+                    in_seg = False
+                    raw_segments.append((seg_start, idx_f))
+            if in_seg:
+                raw_segments.append((seg_start, len(energies)))
+
+            merged_segments: list[tuple[int, int]] = []
+            for s, e in raw_segments:
+                if merged_segments and (s - merged_segments[-1][1]) <= 8:
+                    merged_segments[-1] = (merged_segments[-1][0], e)
+                elif (e - s) >= 3:
+                    merged_segments.append((s, e))
+
+            if not merged_segments:
+                merged_segments = [(0, len(energies))]
+
+            speech_segments = [
+                (
+                    window_start_ms + s * 20,
+                    min(window_end_ms, window_start_ms + e * 20),
+                )
+                for s, e in merged_segments
+            ]
         else:
             alignment_method = "character-weighted-fallback"
             pad_ms = min(250, (window_end_ms - window_start_ms) // 12)
             eff_start = window_start_ms + pad_ms
             eff_end = max(eff_start + len(words) * 10, window_end_ms - pad_ms)
+            speech_segments = [(eff_start, eff_end)]
 
-        usable_ms = max(len(words), eff_end - eff_start)
+        total_speech_ms = sum(max(10, e - s) for s, e in speech_segments)
         weights = [arabic_char_weight(str(w.get("tokenCanonical", ""))) for w in words]
         total_weight = sum(weights) or float(len(words))
 
+        # Map cumulative speech-time position to actual wall-clock time across speech_segments
+        def speech_offset_to_ms(offset_ms: float) -> int:
+            rem = max(0.0, min(float(total_speech_ms), offset_ms))
+            for seg_s, seg_e in speech_segments:
+                seg_len = float(max(10, seg_e - seg_s))
+                if rem <= seg_len or (seg_s, seg_e) == speech_segments[-1]:
+                    return int(round(min(float(seg_e), seg_s + rem)))
+                rem -= seg_len
+            return speech_segments[-1][1]
+
         aligned_words = []
-        cursor_ms = float(eff_start)
+        cursor_speech = 0.0
         confidences: list[float] = []
 
         for idx, w in enumerate(words):
-            share_ms = usable_ms * (weights[idx] / total_weight)
-            start_ms = int(round(cursor_ms))
+            share_ms = total_speech_ms * (weights[idx] / total_weight)
+            start_ms = speech_offset_to_ms(cursor_speech)
             if idx == len(words) - 1:
-                end_ms = int(eff_end)
+                end_ms = speech_segments[-1][1]
             else:
-                end_ms = int(round(cursor_ms + share_ms))
+                end_ms = speech_offset_to_ms(cursor_speech + share_ms)
+            cursor_speech += share_ms
             if end_ms <= start_ms:
                 end_ms = start_ms + 1
             if end_ms > window_end_ms:

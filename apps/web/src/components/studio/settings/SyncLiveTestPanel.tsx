@@ -36,14 +36,16 @@ export function SyncLiveTestPanel({
   const [users, setUsers] = useState<Array<{ id: string; email: string; displayName: string }>>([]);
 
   const [surahNumber, setSurahNumber] = useState(1);
-  const [ayahNumber, setAyahNumber] = useState(1);
+  const [ayahNumber, setAyahNumber] = useState(0); // 0 = All Ayahs (Full Surah)
   const [recitationId, setRecitationId] = useState('');
   const [running, setRunning] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
+  const [importingFolder, setImportingFolder] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
     surahNumber: number;
     ayahNumber: number;
+    ayahs?: Array<{ ayahNumber: number; textCanonical: string }>;
     arabicText: string;
     engine: string;
     matchingMode: string;
@@ -55,6 +57,7 @@ export function SyncLiveTestPanel({
     audioUrl: string | null;
     words: Array<{
       wordId: number;
+      ayahNumber?: number;
       position: number;
       token: string;
       startMs: number;
@@ -220,6 +223,23 @@ export function SyncLiveTestPanel({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={importingFolder}
+            onClick={() => {
+              setImportingFolder(true);
+              setError(null);
+              void api
+                .importLocalQuranAudioFolder(accessToken)
+                .then(() => loadRecitations())
+                .catch((err) => setError(err instanceof Error ? err.message : 'Folder import failed.'))
+                .finally(() => setImportingFolder(false));
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4AF6A]/40 bg-[#07111F] px-3 py-2 text-xs font-semibold text-[#F5F1E8] hover:border-[#D4AF6A] disabled:opacity-50"
+          >
+            {importingFolder ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5 text-[#D4AF6A]" />}
+            {importingFolder ? 'Importing 114 Surahs...' : 'Import 114-Surah Audio'}
+          </button>
           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#0D806A] bg-[#0D806A]/20 px-3 py-2 text-xs font-semibold text-[#F5F1E8] hover:bg-[#0D806A]/35">
             {uploadingAudio ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5 text-[#D4AF6A]" />}
             {uploadingAudio ? 'Uploading...' : 'Upload Test Audio'}
@@ -265,8 +285,11 @@ export function SyncLiveTestPanel({
           <StudioSelect
             value={String(surahNumber)}
             onChange={(v) => {
-              setSurahNumber(Number(v));
-              setAyahNumber(1);
+              const nextSurah = Number(v);
+              setSurahNumber(nextSurah);
+              setAyahNumber(0);
+              const matchingRec = recitations.find((r) => r.surahNumber === nextSurah && r.hasAudio);
+              if (matchingRec) setRecitationId(matchingRec.id);
             }}
             options={
               surahs.length > 0
@@ -283,12 +306,15 @@ export function SyncLiveTestPanel({
         <div>
           <label className="mb-1 block text-[11px] text-[#AAB5C3]">Test Ayah</label>
           <StudioSelect
-            value={String(Math.min(ayahNumber, maxAyah))}
+            value={String(ayahNumber === 0 ? 0 : Math.min(ayahNumber, maxAyah))}
             onChange={(v) => setAyahNumber(Number(v))}
-            options={Array.from({ length: maxAyah }, (_, i) => ({
-              value: String(i + 1),
-              label: `Ayah ${i + 1}`,
-            }))}
+            options={[
+              { value: '0', label: `All Ayahs (Full Surah 1–${maxAyah})` },
+              ...Array.from({ length: maxAyah }, (_, i) => ({
+                value: String(i + 1),
+                label: `Ayah ${i + 1}`,
+              })),
+            ]}
             ariaLabel="Test Ayah"
           />
         </div>
@@ -378,29 +404,42 @@ export function SyncLiveTestPanel({
             </div>
           </div>
 
-          <div dir="rtl" className="flex flex-wrap gap-2 rounded-lg bg-[#0A1626] p-4 text-right font-serif text-2xl leading-loose">
-            {result.words.map((w) => {
+          <div dir="rtl" className="max-h-64 overflow-y-auto flex flex-wrap gap-2 rounded-lg bg-[#0A1626] p-4 text-right font-serif text-2xl leading-loose">
+            {result.words.map((w, idx) => {
               const active = playing && currentMs >= w.startMs && currentMs <= w.endMs;
+              const prevAyah = idx > 0 ? result.words[idx - 1].ayahNumber : w.ayahNumber;
+              const isNewAyah = idx > 0 && w.ayahNumber && prevAyah && w.ayahNumber !== prevAyah;
               return (
-                <span
-                  key={w.wordId}
-                  className={`rounded-md px-2 py-0.5 transition-all ${
-                    active
-                      ? 'bg-[#D4AF6A]/25 text-[#D4AF6A] ring-1 ring-[#D4AF6A]/60'
-                      : 'text-[#F5F1E8]'
-                  }`}
-                >
-                  {w.token}
+                <span key={w.wordId} className="inline-flex items-center gap-1.5">
+                  {isNewAyah && (
+                    <span className="mx-1 rounded-full border border-[#D4AF6A]/40 bg-[#D4AF6A]/10 px-2 py-0.5 font-mono text-xs text-[#D4AF6A]">
+                      ﴿{prevAyah}﴾
+                    </span>
+                  )}
+                  <span
+                    className={`rounded-md px-2 py-0.5 transition-all ${
+                      active
+                        ? 'bg-[#D4AF6A]/25 text-[#D4AF6A] ring-1 ring-[#D4AF6A]/60'
+                        : 'text-[#F5F1E8]'
+                    }`}
+                  >
+                    {w.token}
+                  </span>
                 </span>
               );
             })}
+            {result.words.length > 0 && result.words[result.words.length - 1].ayahNumber && (
+              <span className="mx-1 self-center rounded-full border border-[#D4AF6A]/40 bg-[#D4AF6A]/10 px-2 py-0.5 font-mono text-xs text-[#D4AF6A]">
+                ﴿{result.words[result.words.length - 1].ayahNumber}﴾
+              </span>
+            )}
           </div>
 
           <div className="max-h-56 overflow-y-auto rounded-lg border border-white/10">
             <table className="w-full text-left text-xs">
               <thead className="bg-[#0A1626] text-[10px] uppercase text-[#AAB5C3]">
                 <tr>
-                  <th className="px-3 py-2">#</th>
+                  <th className="px-3 py-2">Ayah:#</th>
                   <th className="px-3 py-2">Arabic Word</th>
                   <th className="px-3 py-2">Start (ms)</th>
                   <th className="px-3 py-2">End (ms)</th>
@@ -411,7 +450,9 @@ export function SyncLiveTestPanel({
               <tbody className="divide-y divide-white/5">
                 {result.words.map((w) => (
                   <tr key={w.wordId} className="hover:bg-white/[0.02]">
-                    <td className="px-3 py-1.5 font-mono text-[#AAB5C3]">{w.position}</td>
+                    <td className="px-3 py-1.5 font-mono text-[#AAB5C3]">
+                      {w.ayahNumber ? `${w.ayahNumber}:${w.position}` : w.position}
+                    </td>
                     <td className="px-3 py-1.5 font-serif text-base text-[#F5F1E8]" dir="rtl">
                       {w.token}
                     </td>

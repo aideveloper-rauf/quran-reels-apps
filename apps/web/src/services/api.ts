@@ -688,6 +688,7 @@ export const api = {
     request<{
       surahNumber: number;
       ayahNumber: number;
+      ayahs?: Array<{ ayahNumber: number; textCanonical: string }>;
       arabicText: string;
       engine: string;
       matchingMode: string;
@@ -699,6 +700,7 @@ export const api = {
       audioUrl: string | null;
       words: Array<{
         wordId: number;
+        ayahNumber?: number;
         position: number;
         token: string;
         startMs: number;
@@ -816,6 +818,19 @@ export const api = {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${accessToken}` },
     }),
+
+  importLocalQuranAudioFolder: (
+    accessToken: string,
+    payload?: { folderPath?: string; qariName?: string; reading?: string },
+  ) =>
+    request<{ reciterId: string; qariName: string; importedCount: number }>(
+      '/admin/recitations/import-local-folder',
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(payload ?? {}),
+      },
+    ),
 
   getAdminUsers: (accessToken: string) =>
     request<{
