@@ -2,45 +2,49 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Play, SlidersHorizontal } from 'lucide-react';
 import type { SyncCanonicalAyah, WordTimingEntry } from '@quran-reels/shared-types';
 
-function MsInput({
-  value,
+function SecInput({
+  valueMs,
   ariaLabel,
-  onCommit,
+  onCommitMs,
 }: {
-  value: number;
+  valueMs: number;
   ariaLabel: string;
-  onCommit: (next: number) => void;
+  onCommitMs: (nextMs: number) => void;
 }) {
-  const [draft, setDraft] = useState(String(value));
+  const formatted = (valueMs / 1000).toFixed(2);
+  const [draft, setDraft] = useState(formatted);
   useEffect(() => {
-    setDraft(String(value));
-  }, [value]);
+    setDraft((valueMs / 1000).toFixed(2));
+  }, [valueMs]);
 
   function commit() {
-    const parsed = Number.parseInt(draft, 10);
-    if (Number.isFinite(parsed) && parsed >= 0) {
-      onCommit(parsed);
+    const parsedSec = Number.parseFloat(draft);
+    if (Number.isFinite(parsedSec) && parsedSec >= 0) {
+      onCommitMs(Math.round(parsedSec * 1000));
     } else {
-      setDraft(String(value));
+      setDraft((valueMs / 1000).toFixed(2));
     }
   }
 
   return (
-    <input
-      type="text"
-      inputMode="numeric"
-      aria-label={ariaLabel}
-      value={draft}
-      onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ''))}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          commit();
-          e.currentTarget.blur();
-        }
-      }}
-      className="w-20 rounded border border-[#D4AF6A]/35 bg-[#07111F] px-1.5 py-0.5 font-mono text-[11px] text-[#F5F1E8] focus:border-[#D4AF6A] focus:outline-none"
-    />
+    <div className="inline-flex items-center gap-1">
+      <input
+        type="text"
+        inputMode="decimal"
+        aria-label={ariaLabel}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value.replace(/[^0-9.]/g, ''))}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            commit();
+            e.currentTarget.blur();
+          }
+        }}
+        className="w-20 rounded border border-[#D4AF6A]/35 bg-[#07111F] px-1.5 py-0.5 font-mono text-[11px] text-[#F5F1E8] focus:border-[#D4AF6A] focus:outline-none"
+      />
+      <span className="text-[10px] text-[#AAB5C3]">s</span>
+    </div>
   );
 }
 
@@ -97,8 +101,8 @@ export function SyncWordTimingsTable({
               <tr className="border-b border-[#D4AF6A]/20">
                 <th className="py-1.5 pr-2 font-medium">#</th>
                 <th className="py-1.5 px-2 font-medium">Word (Arabic)</th>
-                <th className="py-1.5 px-2 font-medium">Start (ms)</th>
-                <th className="py-1.5 px-2 font-medium">End (ms)</th>
+                <th className="py-1.5 px-2 font-medium">Start (s)</th>
+                <th className="py-1.5 px-2 font-medium">End (s)</th>
                 <th className="py-1.5 px-2 font-medium">Duration</th>
                 <th className="py-1.5 px-2 font-medium">Confidence</th>
                 <th className="py-1.5 px-2 font-medium">Status</th>
@@ -131,10 +135,10 @@ export function SyncWordTimingsTable({
                     </td>
                     <td className="py-1.5 px-2 font-mono text-[11px]">
                       {t ? (
-                        <MsInput
-                          value={t.startMs}
-                          ariaLabel={`Start ms for word ${idx + 1}`}
-                          onCommit={(nextStart) => onUpdateTiming(w.wordId, nextStart, t.endMs)}
+                        <SecInput
+                          valueMs={t.startMs}
+                          ariaLabel={`Start seconds for word ${idx + 1}`}
+                          onCommitMs={(nextStart) => onUpdateTiming(w.wordId, nextStart, t.endMs)}
                         />
                       ) : (
                         <span className="text-[#AAB5C3]">--</span>
@@ -142,10 +146,10 @@ export function SyncWordTimingsTable({
                     </td>
                     <td className="py-1.5 px-2 font-mono text-[11px]">
                       {t ? (
-                        <MsInput
-                          value={t.endMs}
-                          ariaLabel={`End ms for word ${idx + 1}`}
-                          onCommit={(nextEnd) => onUpdateTiming(w.wordId, t.startMs, nextEnd)}
+                        <SecInput
+                          valueMs={t.endMs}
+                          ariaLabel={`End seconds for word ${idx + 1}`}
+                          onCommitMs={(nextEnd) => onUpdateTiming(w.wordId, t.startMs, nextEnd)}
                         />
                       ) : (
                         <span className="text-[#AAB5C3]">--</span>

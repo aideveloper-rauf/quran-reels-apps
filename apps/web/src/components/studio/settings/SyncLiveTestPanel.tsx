@@ -441,8 +441,8 @@ export function SyncLiveTestPanel({
                 <tr>
                   <th className="px-3 py-2">Ayah:#</th>
                   <th className="px-3 py-2">Arabic Word</th>
-                  <th className="px-3 py-2">Start (ms)</th>
-                  <th className="px-3 py-2">End (ms)</th>
+                  <th className="px-3 py-2">Start (s)</th>
+                  <th className="px-3 py-2">End (s)</th>
                   <th className="px-3 py-2">Confidence</th>
                   <th className="px-3 py-2">Status</th>
                 </tr>
@@ -459,16 +459,22 @@ export function SyncLiveTestPanel({
                     <td className="px-3 py-1.5 font-mono text-[#AAB5C3]">
                       <input
                         type="number"
-                        value={w.startMs}
-                        onChange={(e) => updateWordTiming(w.wordId, 'startMs', Number(e.target.value) || 0)}
+                        step="0.01"
+                        value={Number((w.startMs / 1000).toFixed(2))}
+                        onChange={(e) =>
+                          updateWordTiming(w.wordId, 'startMs', Math.round((Number(e.target.value) || 0) * 1000))
+                        }
                         className="w-20 rounded border border-white/15 bg-[#0A1626] px-2 py-1 text-xs text-[#F5F1E8] outline-none focus:border-[#D4AF6A]/60"
                       />
                     </td>
                     <td className="px-3 py-1.5 font-mono text-[#AAB5C3]">
                       <input
                         type="number"
-                        value={w.endMs}
-                        onChange={(e) => updateWordTiming(w.wordId, 'endMs', Number(e.target.value) || 0)}
+                        step="0.01"
+                        value={Number((w.endMs / 1000).toFixed(2))}
+                        onChange={(e) =>
+                          updateWordTiming(w.wordId, 'endMs', Math.round((Number(e.target.value) || 0) * 1000))
+                        }
                         className="w-20 rounded border border-white/15 bg-[#0A1626] px-2 py-1 text-xs text-[#F5F1E8] outline-none focus:border-[#D4AF6A]/60"
                       />
                     </td>

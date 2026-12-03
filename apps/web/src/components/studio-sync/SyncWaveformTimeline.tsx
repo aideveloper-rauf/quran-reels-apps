@@ -47,6 +47,9 @@ export function SyncWaveformTimeline({
   seekRequestMs,
 }: SyncWaveformTimelineProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const onTimeUpdateRef = useRef(onTimeUpdateMs);
+  onTimeUpdateRef.current = onTimeUpdateMs;
+  const lastSeekSeqRef = useRef<number | null>(null);
   const [displayMode, setDisplayMode] = useState<SyncDisplayMode>('both');
   const [arabicFont, setArabicFont] = useState<string>('Amiri');
   const [fontScale, setFontScale] = useState<'sm' | 'md' | 'lg'>('md');
@@ -109,12 +112,28 @@ export function SyncWaveformTimeline({
 
   useEffect(() => {
     if (!seekRequestMs || !audioRef.current) return;
-    audioRef.current.currentTime = Math.max(0, seekRequestMs.ms) / 1000;
-    onTimeUpdateMs(Math.max(0, seekRequestMs.ms));
+    if (lastSeekSeqRef.current === seekRequestMs.seq) return;
+    lastSeekSeqRef.current = seekRequestMs.seq;
+    const targetMs = Math.max(0, seekRequestMs.ms);
+    audioRef.current.currentTime = targetMs / 1000;
+    onTimeUpdateRef.current(targetMs);
     if (seekRequestMs.play && streamUrl) {
       void audioRef.current.play().then(() => setPlaying(true)).catch(() => undefined);
     }
-  }, [seekRequestMs, onTimeUpdateMs, streamUrl]);
+  }, [seekRequestMs, streamUrl]);
+
+  useEffect(() => {
+    if (!playing) return;
+    let rafId = 0;
+    const tick = () => {
+      if (audioRef.current && !audioRef.current.paused) {
+        onTimeUpdateRef.current(Math.round(audioRef.current.currentTime * 1000));
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [playing]);
 
   function togglePlay() {
     const el = audioRef.current;
@@ -232,7 +251,9 @@ export function SyncWaveformTimeline({
                       {w.tokenCanonical}
                     </span>
                     <span dir="ltr" className="font-mono text-[10px] text-[#AAB5C3]">
-                      {timing ? `${timing.startMs}–${timing.endMs}ms` : 'Unaligned'}
+                      {timing
+                        ? `${(timing.startMs / 1000).toFixed(2)}–${(timing.endMs / 1000).toFixed(2)}s`
+                        : 'Unaligned'}
                     </span>
                   </button>
                 );
@@ -253,7 +274,11 @@ export function SyncWaveformTimeline({
                       key={w.wordId}
                       type="button"
                       onClick={() => timing && seekTo(timing.startMs)}
-                      title={timing ? `${timing.startMs}ms – ${timing.endMs}ms` : 'Not aligned yet'}
+                      title={
+                        timing
+                          ? `${(timing.startMs / 1000).toFixed(2)}s – ${(timing.endMs / 1000).toFixed(2)}s`
+                          : 'Not aligned yet'
+                      }
                       className={`rounded-lg px-2 py-0.5 transition-all ${
                         isHighlighted
                           ? 'bg-[#D4AF6A]/25 text-[#FFD98E] shadow-[0_0_16px_rgba(212,175,106,0.35)] ring-1 ring-[#D4AF6A]/60'
