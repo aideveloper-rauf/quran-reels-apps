@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   BookOpen,
   Film,
   Image as ImageIcon,
@@ -10,9 +11,15 @@ import {
   Mic,
   Palette,
   Play,
+  Redo2,
+  RotateCcw,
   Save,
+  Sliders,
+  Sparkles,
   Timer,
   Type,
+  Undo2,
+  Wand2,
   X,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -31,14 +38,16 @@ import { DesignCustomizationPanel } from '../components/studio-design/DesignCust
 import {
   DEFAULT_DESIGN_LAYERS,
   DesignLayersOptionsPanel,
+  type DesignQuickActionId,
 } from '../components/studio-design/DesignLayersOptionsPanel.tsx';
 import { DesignLivePreviewPanel } from '../components/studio-design/DesignLivePreviewPanel.tsx';
 import {
   DesignBackgroundTabPanel,
   DesignElementsTabPanel,
   DesignTextStyleTabPanel,
+  ELEMENT_PRESETS,
 } from '../components/studio-design/DesignTabPanels.tsx';
-import { DesignStudioPanel } from '../components/studio-design/DesignStudioPanel.tsx';
+import { DesignStudioPanel, type DesignConfigSection } from '../components/studio-design/DesignStudioPanel.tsx';
 import { getTemplatePreviewImage } from '../components/studio-design/templateVisuals.ts';
 import { TemplateLibraryPanel } from '../components/studio-design/TemplateLibraryPanel.tsx';
 import { CreationProgressStepper } from '../components/studio-setup/CreationProgressStepper.tsx';
@@ -50,7 +59,18 @@ interface StudioDesignPageProps {
   onLogout: () => void;
 }
 
-type DesignWorkspaceTab = 'templates' | 'design' | 'elements' | 'background' | 'text';
+type DesignWorkspaceTab =
+  | 'templates'
+  | 'design'
+  | 'elements'
+  | 'background'
+  | 'text'
+  | 'animations'
+  | 'transitions'
+  | 'overlays'
+  | 'filters'
+  | 'branding'
+  | 'ai_tools';
 
 const DEFAULT_DESIGN: ProjectDesignConfig = {
   themeColor: 'gold',
@@ -98,6 +118,113 @@ export function StudioDesignPage({
 
   // Design State
   const [activeTab, setActiveTab] = useState<DesignWorkspaceTab>('templates');
+  const [designUndo, setDesignUndo] = useState<ProjectDesignConfig[]>([]);
+  const [designRedo, setDesignRedo] = useState<ProjectDesignConfig[]>([]);
+  const [savedTemplateNotice, setSavedTemplateNotice] = useState(false);
+
+  const updateDesignWithHistory = useCallback((patch: Partial<ProjectDesignConfig>) => {
+    setDesign((prev) => {
+      setDesignUndo((u) => [...u.slice(-14), prev]);
+      setDesignRedo([]);
+      return { ...prev, ...patch };
+    });
+  }, []);
+
+  function handleDesignUndo() {
+    if (designUndo.length === 0) return;
+    const prev = designUndo[designUndo.length - 1];
+    setDesignRedo((r) => [...r, design]);
+    setDesignUndo((u) => u.slice(0, -1));
+    setDesign(prev);
+  }
+
+  function handleDesignRedo() {
+    if (designRedo.length === 0) return;
+    const next = designRedo[designRedo.length - 1];
+    setDesignUndo((u) => [...u, design]);
+    setDesignRedo((r) => r.slice(0, -1));
+    setDesign(next);
+  }
+
+  function handleSaveCustomTemplate() {
+    try {
+      const existingRaw = window.localStorage.getItem('quran_reels_custom_templates');
+      const existing = existingRaw ? (JSON.parse(existingRaw) as unknown[]) : [];
+      existing.unshift({
+        id: `custom-${Date.now().toString(36)}`,
+        name: `${projectTitle} Preset`,
+        aspectRatio,
+        design,
+        createdAt: new Date().toISOString(),
+      });
+      window.localStorage.setItem('quran_reels_custom_templates', JSON.stringify(existing.slice(0, 20)));
+      setSavedTemplateNotice(true);
+      window.setTimeout(() => setSavedTemplateNotice(false), 2500);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function handleQuickAction(action: DesignQuickActionId) {
+    if (action === 'add_text') {
+      setActiveTab('text');
+    } else if (action === 'add_image' || action === 'add_video') {
+      setActiveTab('background');
+    } else if (action === 'add_logo') {
+      setActiveTab('branding');
+    } else if (action === 'add_shape' || action === 'add_icon' || action === 'add_dua' || action === 'add_timer') {
+      const presetIdx =
+        action === 'add_dua' ? 0 : action === 'add_timer' ? 4 : action === 'add_icon' ? 6 : 2;
+      const preset = ELEMENT_PRESETS[presetIdx];
+      const existing = (design.elements ?? []).find((el) => el.type === preset.type);
+      if (existing) {
+        updateDesignWithHistory({
+          elements: (design.elements ?? []).map((el) =>
+            el.id === existing.id ? { ...el, enabled: true } : el,
+          ),
+        });
+      } else {
+        updateDesignWithHistory({
+          elements: [
+            ...(design.elements ?? []),
+            {
+              id: `el-${preset.type}-${Date.now().toString(36)}`,
+              type: preset.type,
+              label: preset.label,
+              enabled: true,
+              xPct: 50,
+              yPct: preset.defaultY,
+              scale: 1,
+              opacity: 1,
+              color: '#D4AF6A',
+            },
+          ],
+        });
+      }
+    }
+  }
+
+  function handleAiAssist() {
+    updateDesignWithHistory({
+      themeColor: 'gold',
+      highlightEffect: 'glow',
+      animation: 'smooth-fade',
+      particlesEnabled: true,
+      layout: {
+        arabicX: 50,
+        arabicY: 45,
+        translationX: 50,
+        translationY: 72,
+        ayahBadgeX: 50,
+        ayahBadgeY: 18,
+        safeZoneGuides: false,
+        vignetteIntensity: 48,
+        backgroundBlur: 0,
+        kenBurnsZoom: true,
+        frameBorder: 'mihrab-dome',
+      },
+    });
+  }
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [selectedBackgroundMediaId, setSelectedBackgroundMediaId] = useState<string | null>(null);
   const [backgroundMediaUrl, setBackgroundMediaUrl] = useState<string | null>(null);
@@ -394,34 +521,79 @@ export function StudioDesignPage({
             </span>
           </div>
 
-          {/* Sub-navigation Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                ['templates', 'Templates', LayoutGrid],
-                ['design', 'Design', Palette],
-                ['elements', 'Elements', Layers],
-                ['background', 'Background', ImageIcon],
-                ['text', 'Text Style', Type],
-              ] as const
-            ).map(([id, label, Icon]) => {
-              const active = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setActiveTab(id)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                    active
-                      ? 'border-[#0D806A] bg-[#0D806A]/25 text-[#F5F1E8]'
-                      : 'border-[#D4AF6A]/20 bg-[#101C2C] text-[#AAB5C3] hover:border-[#D4AF6A]/45 hover:text-[#F5F1E8]'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 text-[#D4AF6A]" />
-                  {label}
-                </button>
-              );
-            })}
+          {/* Sub-navigation Tabs + Actions */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  ['templates', 'Templates', LayoutGrid],
+                  ['design', 'Design', Palette],
+                  ['elements', 'Elements', Layers],
+                  ['background', 'Background', ImageIcon],
+                  ['text', 'Text Style', Type],
+                  ['animations', 'Animations', Wand2],
+                  ['transitions', 'Transitions', Sparkles],
+                  ['overlays', 'Overlays', Layers],
+                  ['filters', 'Filters & LUT', Sliders],
+                  ['branding', 'Branding', Award],
+                  ['ai_tools', 'AI Tools', Sparkles],
+                ] as const
+              ).map(([id, label, Icon]) => {
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setActiveTab(id)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                      active
+                        ? 'border-[#0D806A] bg-[#0D806A]/25 text-[#F5F1E8]'
+                        : 'border-[#D4AF6A]/20 bg-[#101C2C] text-[#AAB5C3] hover:border-[#D4AF6A]/45 hover:text-[#F5F1E8]'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 text-[#D4AF6A]" />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Undo design change"
+                disabled={designUndo.length === 0}
+                onClick={handleDesignUndo}
+                className="rounded-lg border border-[#D4AF6A]/20 bg-[#101C2C] p-1.5 text-[#AAB5C3] hover:text-[#F5F1E8] disabled:opacity-35"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Redo design change"
+                disabled={designRedo.length === 0}
+                onClick={handleDesignRedo}
+                className="rounded-lg border border-[#D4AF6A]/20 bg-[#101C2C] p-1.5 text-[#AAB5C3] hover:text-[#F5F1E8] disabled:opacity-35"
+              >
+                <Redo2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => updateDesignWithHistory(DEFAULT_DESIGN)}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#D4AF6A]/20 bg-[#101C2C] px-2.5 py-1.5 text-[11px] text-[#AAB5C3] hover:text-[#F5F1E8]"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Reset Design
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveCustomTemplate}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#D4AF6A]/35 bg-[#101C2C] px-2.5 py-1.5 text-[11px] font-semibold text-[#D4AF6A] hover:border-[#D4AF6A]"
+              >
+                <Save className="h-3 w-3" />
+                {savedTemplateNotice ? 'Template Saved!' : 'Save as Template'}
+              </button>
+            </div>
           </div>
 
           {pageError && (
@@ -475,19 +647,38 @@ export function StudioDesignPage({
               </>
             )}
 
-            {activeTab === 'design' && (
+            {(activeTab === 'design' ||
+              activeTab === 'animations' ||
+              activeTab === 'transitions' ||
+              activeTab === 'overlays' ||
+              activeTab === 'filters' ||
+              activeTab === 'branding' ||
+              activeTab === 'ai_tools') && (
               <div className="xl:col-span-6">
                 <DesignStudioPanel
                   aspectRatio={aspectRatio}
                   showTranslation={showTranslation}
                   design={design}
+                  initialSection={
+                    (activeTab === 'animations' || activeTab === 'transitions'
+                      ? 'effects'
+                      : activeTab === 'overlays'
+                        ? 'visualizer'
+                        : activeTab === 'filters'
+                          ? 'background'
+                          : activeTab === 'branding'
+                            ? 'branding'
+                            : activeTab === 'ai_tools'
+                              ? 'ai'
+                              : 'layout') as DesignConfigSection
+                  }
                   onChangeAspectRatio={setAspectRatio}
                   onChangeShowTranslation={setShowTranslation}
-                  onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
+                  onChangeDesign={updateDesignWithHistory}
                   onSelectPresetBackground={(url) =>
-                    setDesign((prev) => ({ ...prev, presetBackgroundUrl: url }))
+                    updateDesignWithHistory({ presetBackgroundUrl: url })
                   }
-                  onResetDesign={() => setDesign(DEFAULT_DESIGN)}
+                  onResetDesign={() => updateDesignWithHistory(DEFAULT_DESIGN)}
                 />
               </div>
             )}
@@ -543,7 +734,9 @@ export function StudioDesignPage({
                 design={design}
                 showTranslation={showTranslation}
                 onToggleShowTranslation={setShowTranslation}
-                onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
+                onChangeDesign={updateDesignWithHistory}
+                onQuickAction={handleQuickAction}
+                onGenerateWithAi={handleAiAssist}
               />
             </div>
           </div>

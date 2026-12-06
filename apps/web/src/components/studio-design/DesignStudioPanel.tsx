@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Activity,
   Award,
@@ -87,6 +87,7 @@ interface DesignStudioPanelProps {
   aspectRatio: '9:16' | '1:1' | '16:9';
   showTranslation: boolean;
   design: ProjectDesignConfig;
+  initialSection?: DesignConfigSection;
   onChangeAspectRatio: (ratio: '9:16' | '1:1' | '16:9') => void;
   onChangeShowTranslation: (v: boolean) => void;
   onChangeDesign: (patch: Partial<ProjectDesignConfig>) => void;
@@ -98,13 +99,18 @@ export function DesignStudioPanel({
   aspectRatio,
   showTranslation,
   design,
+  initialSection = 'layout',
   onChangeAspectRatio,
   onChangeShowTranslation,
   onChangeDesign,
   onSelectPresetBackground,
   onResetDesign,
 }: DesignStudioPanelProps) {
-  const [section, setSection] = useState<DesignConfigSection>('layout');
+  const [section, setSection] = useState<DesignConfigSection>(initialSection);
+
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
   const [presetName, setPresetName] = useState('elegant-dark');
 
   const layout = design.layout ?? {
