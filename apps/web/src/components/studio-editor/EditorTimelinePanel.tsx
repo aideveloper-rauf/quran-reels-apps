@@ -43,6 +43,7 @@ interface EditorTimelinePanelProps {
   onUpdateWordTiming?: (wordId: number, startMs: number, endMs: number) => void;
   onAddClipToTrack?: (trackId: string) => void;
   onAddTextOverlay?: () => void;
+  onQuickAddTrackAction?: (kind: 'image' | 'overlay' | 'effect' | 'transition') => void;
 }
 
 function formatTimecode(ms: number): string {
@@ -89,6 +90,7 @@ export function EditorTimelinePanel({
   onUpdateWordTiming,
   onAddClipToTrack,
   onAddTextOverlay,
+  onQuickAddTrackAction,
 }: EditorTimelinePanelProps) {
   const [snapEnabled, setSnapEnabled] = useState(true);
   const dragStateRef = useRef<{
@@ -295,6 +297,28 @@ export function EditorTimelinePanel({
               <Plus className="h-3 w-3" />
               Add Text
             </button>
+          )}
+          {onQuickAddTrackAction && (
+            <>
+              {(
+                [
+                  ['image', 'Add Image'],
+                  ['overlay', 'Add Overlay'],
+                  ['effect', 'Add Effect'],
+                  ['transition', 'Add Transition'],
+                ] as const
+              ).map(([kind, label]) => (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => onQuickAddTrackAction(kind)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#07111F] px-2 py-1 text-[10px] font-medium text-[#AAB5C3] hover:border-[#D4AF6A]/50 hover:text-[#F5F1E8]"
+                >
+                  <Plus className="h-2.5 w-2.5 text-[#D4AF6A]" />
+                  {label}
+                </button>
+              ))}
+            </>
           )}
 
           <span className="ml-2 rounded-full bg-[#D4AF6A] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#07111F]">

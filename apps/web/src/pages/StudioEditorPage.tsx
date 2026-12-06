@@ -2,15 +2,28 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
+  Crop,
   Film,
+  Frame,
+  Gauge,
+  Image as ImageIcon,
   Maximize2,
   Mic,
+  MousePointer,
+  Palette,
   Pause,
   Play,
   Save,
+  Shapes,
+  Sliders,
+  Sparkles,
+  Star,
   Timer,
+  Type,
+  Video,
   Volume2,
   VolumeX,
+  Wand2,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type {
@@ -35,7 +48,10 @@ import {
   EditorLeftAssetsPanel,
   type EditorLeftTab,
 } from '../components/studio-editor/EditorLeftAssetsPanel.tsx';
-import { EditorPropertiesPanel } from '../components/studio-editor/EditorPropertiesPanel.tsx';
+import {
+  EditorPropertiesPanel,
+  type EditorRightTab,
+} from '../components/studio-editor/EditorPropertiesPanel.tsx';
 import { EditorTimelinePanel } from '../components/studio-editor/EditorTimelinePanel.tsx';
 import { CreationProgressStepper } from '../components/studio-setup/CreationProgressStepper.tsx';
 import { api, ApiError } from '../services/api.ts';
@@ -136,6 +152,7 @@ export function StudioEditorPage({
 
   // UI States
   const [leftTab, setLeftTab] = useState<EditorLeftTab>('media');
+  const [rightTab, setRightTab] = useState<EditorRightTab>('properties');
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [pageError, setPageError] = useState<string | null>(null);
@@ -709,6 +726,8 @@ export function StudioEditorPage({
                 selectedTemplateId={selectedTemplateId}
                 selectedBackgroundMediaId={selectedBackgroundMediaId}
                 elements={design.elements ?? []}
+                design={design}
+                onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
                 onSelectTemplate={(tpl) => {
                   setSelectedTemplateId(tpl.id);
                   setDesign((prev) => ({ ...prev, presetBackgroundUrl: undefined }));
@@ -750,7 +769,66 @@ export function StudioEditorPage({
                 />
               )}
 
-              <div className="flex flex-1 items-center justify-center overflow-hidden">
+              <div className="flex flex-1 items-center justify-between gap-2 overflow-hidden">
+                {/* Left Vertical Canvas Tool Rail */}
+                <div className="hidden flex-col gap-1.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/90 p-1.5 sm:flex">
+                  {(
+                    [
+                      ['Select', MousePointer, () => setRightTab('properties')],
+                      [
+                        'Text',
+                        Type,
+                        () => {
+                          const elTrack = tracks.find((t) => t.trackType === 'decorative_elements' && !t.isLocked);
+                          if (!elTrack) return;
+                          pushHistory();
+                          const startMs = Math.min(Math.max(0, totalDurationMs - 1000), Math.max(0, currentTimeMs));
+                          const endMs = Math.min(totalDurationMs, startMs + 5000);
+                          const newClip: EditorClip = {
+                            id: `clip-txt-${Date.now().toString(36)}`,
+                            projectId: projectId ?? '',
+                            trackId: elTrack.id,
+                            label: 'Custom Text',
+                            startMs,
+                            endMs,
+                            sourceStartMs: 0,
+                            sourceEndMs: endMs - startMs,
+                            assetId: null,
+                            properties: {
+                              customText: 'Custom Text',
+                              xPct: 50,
+                              yPct: 82,
+                              fontSize: 16,
+                              color: '#F5F1E8',
+                            },
+                          };
+                          setClips((prev) => [...prev, newClip]);
+                          setSelectedTrackId(elTrack.id);
+                          setSelectedClipId(newClip.id);
+                          setRightTab('properties');
+                        },
+                      ],
+                      ['Image', ImageIcon, () => setLeftTab('media')],
+                      ['Video', Video, () => setLeftTab('media')],
+                      ['Shape', Shapes, () => setLeftTab('elements')],
+                      ['Sticker', Star, () => setLeftTab('elements')],
+                      ['Frame', Frame, () => setRightTab('effects')],
+                    ] as const
+                  ).map(([lbl, Icon, action]) => (
+                    <button
+                      key={lbl}
+                      type="button"
+                      onClick={action}
+                      title={lbl}
+                      className="flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-[9px] text-[#AAB5C3] transition hover:bg-[#101C2C] hover:text-[#D4AF6A]"
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      <span>{lbl}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-1 items-center justify-center overflow-hidden">
                 <div
                   className={`relative flex flex-col overflow-hidden bg-[#040a14] shadow-2xl ${
                     aspectRatio === '9:16'
@@ -1080,6 +1158,44 @@ export function StudioEditorPage({
                     </div>
                   </div>
                 </div>
+                </div>
+
+                {/* Right Vertical Canvas Tool Rail */}
+                <div className="hidden flex-col gap-1.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/90 p-1.5 sm:flex">
+                  {(
+                    [
+                      ['Transform', Sliders, () => setRightTab('properties')],
+                      ['Animate', Sparkles, () => setRightTab('animation')],
+                      ['Effect', Wand2, () => setRightTab('effects')],
+                      ['Filter', Palette, () => setLeftTab('effects')],
+                      ['Color', Palette, () => setRightTab('properties')],
+                      [
+                        'Speed',
+                        Gauge,
+                        () => setSpeed((s) => (s === 1 ? 1.25 : s === 1.25 ? 1.5 : s === 1.5 ? 0.75 : 1)),
+                      ],
+                      [
+                        'Crop',
+                        Crop,
+                        () =>
+                          setAspectRatio((r) =>
+                            r === '9:16' ? '1:1' : r === '1:1' ? '16:9' : '9:16',
+                          ),
+                      ],
+                    ] as const
+                  ).map(([lbl, Icon, action]) => (
+                    <button
+                      key={lbl}
+                      type="button"
+                      onClick={action}
+                      title={lbl}
+                      className="flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-[9px] text-[#AAB5C3] transition hover:bg-[#101C2C] hover:text-[#D4AF6A]"
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      <span>{lbl}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Preview Transport Controls */}
@@ -1147,6 +1263,8 @@ export function StudioEditorPage({
                 alignment={alignment}
                 lineSpacing={lineSpacing}
                 audioVolume={audioVolume}
+                activeTab={rightTab}
+                onChangeTab={setRightTab}
                 onChangeAspectRatio={setAspectRatio}
                 onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
                 onChangeFontSize={(sz) => {
@@ -1321,6 +1439,12 @@ export function StudioEditorPage({
               setClips((prev) => [...prev, newClip]);
               setSelectedTrackId(elTrack.id);
               setSelectedClipId(newClip.id);
+            }}
+            onQuickAddTrackAction={(kind) => {
+              if (kind === 'image') setLeftTab('media');
+              else if (kind === 'overlay') setLeftTab('elements');
+              else if (kind === 'effect') setLeftTab('effects');
+              else if (kind === 'transition') setLeftTab('transitions');
             }}
           />
 

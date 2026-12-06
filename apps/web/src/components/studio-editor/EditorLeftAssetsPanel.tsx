@@ -12,11 +12,11 @@ import {
   Type,
   Upload,
 } from 'lucide-react';
-import type { DesignElementItem, MediaAssetItem, TemplateItem } from '@quran-reels/shared-types';
+import type { DesignElementItem, MediaAssetItem, ProjectDesignConfig, TemplateItem } from '@quran-reels/shared-types';
 import { ELEMENT_PRESETS } from '../studio-design/DesignTabPanels.tsx';
 import { getTemplatePreviewImage } from '../studio-design/templateVisuals.ts';
 
-export type EditorLeftTab = 'media' | 'templates' | 'elements';
+export type EditorLeftTab = 'media' | 'elements' | 'templates' | 'transitions' | 'effects';
 
 interface EditorLeftAssetsPanelProps {
   activeTab: EditorLeftTab;
@@ -27,6 +27,8 @@ interface EditorLeftAssetsPanelProps {
   selectedTemplateId: string | null;
   selectedBackgroundMediaId: string | null;
   elements?: DesignElementItem[];
+  design?: ProjectDesignConfig;
+  onChangeDesign?: (patch: Partial<ProjectDesignConfig>) => void;
   onSelectTemplate: (tpl: TemplateItem) => void;
   onSelectBackgroundMedia: (mediaId: string | null, asset?: MediaAssetItem) => void;
   onUploadMedia: (file: File) => void;
@@ -44,6 +46,8 @@ export function EditorLeftAssetsPanel({
   selectedTemplateId,
   selectedBackgroundMediaId,
   elements = [],
+  design,
+  onChangeDesign,
   onSelectTemplate,
   onSelectBackgroundMedia,
   onUploadMedia,
@@ -70,13 +74,15 @@ export function EditorLeftAssetsPanel({
       aria-label="Editor Assets"
       className="flex flex-col rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3 lg:h-[520px]"
     >
-      {/* Top 3 Tabs */}
-      <div className="mb-2.5 grid grid-cols-3 gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1">
+      {/* Top 5 Tabs */}
+      <div className="mb-2.5 grid grid-cols-5 gap-0.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1">
         {(
           [
             ['media', 'Media', Film],
-            ['templates', 'Templates', LayoutGrid],
             ['elements', 'Elements', Layers],
+            ['templates', 'Templates', LayoutGrid],
+            ['transitions', 'Trans.', Sparkles],
+            ['effects', 'Effects', Sparkles],
           ] as const
         ).map(([id, label, Icon]) => {
           const active = activeTab === id;
@@ -85,14 +91,14 @@ export function EditorLeftAssetsPanel({
               key={id}
               type="button"
               onClick={() => onChangeTab(id)}
-              className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold transition ${
+              className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[10px] font-semibold transition ${
                 active
                   ? 'bg-[#0D806A] text-[#F5F1E8]'
                   : 'text-[#AAB5C3] hover:text-[#F5F1E8]'
               }`}
             >
-              <Icon className="h-3 w-3" />
-              {label}
+              <Icon className="h-3 w-3 shrink-0" />
+              <span className="truncate">{label}</span>
             </button>
           );
         })}
@@ -293,6 +299,104 @@ export function EditorLeftAssetsPanel({
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {activeTab === 'transitions' && (
+        <div className="flex-1 space-y-2 overflow-y-auto pr-1">
+          <p className="text-[11px] font-semibold text-[#F5F1E8]">Scene &amp; Ayah Transitions</p>
+          {(
+            [
+              ['smooth-fade', 'Smooth Fade', 'Gentle opacity crossfade between Ayahs'],
+              ['gentle-slide', 'Gentle Slide', 'Upward vertical slide entrance'],
+              ['subtle-scale', 'Subtle Scale', 'Smooth cinematic zoom-in reveal'],
+              ['none', 'Cut (None)', 'Instant switch on Ayah boundary'],
+            ] as const
+          ).map(([val, title, desc]) => {
+            const active = design?.animation === val;
+            return (
+              <button
+                key={val}
+                type="button"
+                onClick={() => onChangeDesign?.({ animation: val })}
+                className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition ${
+                  active
+                    ? 'border-[#0D806A] bg-[#0D806A]/20 text-[#F5F1E8]'
+                    : 'border-[#D4AF6A]/20 bg-[#07111F]/80 text-[#F5F1E8] hover:border-[#D4AF6A]/50'
+                }`}
+              >
+                <div>
+                  <p className="font-semibold">{title}</p>
+                  <p className="text-[10px] text-[#AAB5C3]">{desc}</p>
+                </div>
+                {active && <CheckCircle2 className="h-3.5 w-3.5 text-[#0D806A]" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {activeTab === 'effects' && (
+        <div className="flex-1 space-y-2 overflow-y-auto pr-1">
+          <p className="text-[11px] font-semibold text-[#F5F1E8]">Visual Effects &amp; Filters</p>
+          {[
+            {
+              label: 'Light Particles Overlay',
+              desc: 'Ambient golden dust particles',
+              active: Boolean(design?.particlesEnabled),
+              onClick: () => onChangeDesign?.({ particlesEnabled: !design?.particlesEnabled }),
+            },
+            {
+              label: 'Cinematic Effects',
+              desc: 'Enhanced contrast & depth',
+              active: Boolean(design?.cinematicEffects),
+              onClick: () => onChangeDesign?.({ cinematicEffects: !design?.cinematicEffects }),
+            },
+            {
+              label: 'Golden Glow Highlight',
+              desc: 'Luminous word-by-word highlight',
+              active: design?.highlightEffect === 'glow',
+              onClick: () => onChangeDesign?.({ highlightEffect: 'glow' }),
+            },
+            {
+              label: 'Soft Background Blur',
+              desc: 'Depth-of-field backdrop blur',
+              active: (design?.layout?.backgroundBlur ?? 0) > 0,
+              onClick: () =>
+                onChangeDesign?.({
+                  layout: {
+                    arabicX: design?.layout?.arabicX ?? 50,
+                    arabicY: design?.layout?.arabicY ?? 46,
+                    translationX: design?.layout?.translationX ?? 50,
+                    translationY: design?.layout?.translationY ?? 70,
+                    ayahBadgeX: design?.layout?.ayahBadgeX ?? 50,
+                    ayahBadgeY: design?.layout?.ayahBadgeY ?? 20,
+                    safeZoneGuides: design?.layout?.safeZoneGuides ?? false,
+                    vignetteIntensity: design?.layout?.vignetteIntensity ?? 45,
+                    backgroundBlur: (design?.layout?.backgroundBlur ?? 0) > 0 ? 0 : 4,
+                    kenBurnsZoom: design?.layout?.kenBurnsZoom ?? true,
+                    frameBorder: design?.layout?.frameBorder ?? 'gold-thin',
+                  },
+                }),
+            },
+          ].map((eff) => (
+            <button
+              key={eff.label}
+              type="button"
+              onClick={eff.onClick}
+              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition ${
+                eff.active
+                  ? 'border-[#0D806A] bg-[#0D806A]/20 text-[#F5F1E8]'
+                  : 'border-[#D4AF6A]/20 bg-[#07111F]/80 text-[#F5F1E8] hover:border-[#D4AF6A]/50'
+              }`}
+            >
+              <div>
+                <p className="font-semibold">{eff.label}</p>
+                <p className="text-[10px] text-[#AAB5C3]">{eff.desc}</p>
+              </div>
+              {eff.active && <CheckCircle2 className="h-3.5 w-3.5 text-[#0D806A]" />}
+            </button>
+          ))}
         </div>
       )}
     </aside>

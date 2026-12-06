@@ -10,11 +10,13 @@ import {
   Sparkles,
   Type,
   Volume2,
+  Wand2,
 } from 'lucide-react';
 import type { EditorClip, EditorTrack, ProjectDesignConfig } from '@quran-reels/shared-types';
 import { StudioSelect } from '../studio/StudioSelect.tsx';
+import { FRAME_BORDER_OPTIONS, type FrameBorderId } from '../studio-design/frameBorders.ts';
 
-type RightPanelTab = 'properties' | 'animation' | 'audio';
+export type EditorRightTab = 'properties' | 'animation' | 'effects' | 'audio';
 
 interface EditorPropertiesPanelProps {
   selectedTrack: EditorTrack | null;
@@ -37,6 +39,8 @@ interface EditorPropertiesPanelProps {
   onChangeAudioVolume: (vol: number) => void;
   onUpdateClipBounds: (clipId: string, startMs: number, endMs: number) => void;
   onUpdateClipProperties?: (clipId: string, props: Record<string, unknown>) => void;
+  activeTab?: EditorRightTab;
+  onChangeTab?: (tab: EditorRightTab) => void;
 }
 
 export function EditorPropertiesPanel({
@@ -60,8 +64,15 @@ export function EditorPropertiesPanel({
   onChangeAudioVolume,
   onUpdateClipBounds,
   onUpdateClipProperties,
+  activeTab: controlledTab,
+  onChangeTab,
 }: EditorPropertiesPanelProps) {
-  const [tab, setTab] = useState<RightPanelTab>('properties');
+  const [internalTab, setInternalTab] = useState<EditorRightTab>('properties');
+  const tab = controlledTab ?? internalTab;
+  const setTab = (next: EditorRightTab) => {
+    setInternalTab(next);
+    onChangeTab?.(next);
+  };
   const typography = design.typography ?? {
     arabicFontFamily: 'Amiri' as const,
     arabicFontSize: 24,
@@ -93,12 +104,13 @@ export function EditorPropertiesPanel({
       aria-label="Properties Panel"
       className="flex flex-col rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3 lg:h-[520px]"
     >
-      {/* Top Tabs */}
-      <div className="mb-2.5 grid grid-cols-3 gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1">
+      {/* Top 4 Tabs */}
+      <div className="mb-2.5 grid grid-cols-4 gap-0.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1">
         {(
           [
-            ['properties', 'Properties', Sliders],
-            ['animation', 'Animation', Sparkles],
+            ['properties', 'Props', Sliders],
+            ['animation', 'Animate', Sparkles],
+            ['effects', 'Effects', Wand2],
             ['audio', 'Audio', Volume2],
           ] as const
         ).map(([id, label, Icon]) => (
@@ -106,14 +118,14 @@ export function EditorPropertiesPanel({
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold transition ${
+            className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[10px] font-semibold transition ${
               tab === id
                 ? 'bg-[#0D806A] text-[#F5F1E8]'
                 : 'text-[#AAB5C3] hover:text-[#F5F1E8]'
             }`}
           >
-            <Icon className="h-3 w-3" />
-            {label}
+            <Icon className="h-3 w-3 shrink-0" />
+            <span className="truncate">{label}</span>
           </button>
         ))}
       </div>
@@ -135,6 +147,35 @@ export function EditorPropertiesPanel({
       <div className="flex-1 space-y-2.5 overflow-y-auto pr-1 text-xs">
         {tab === 'properties' && (
           <>
+            {/* Position & Size */}
+            <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/70 p-2">
+              <div>
+                <label className="block text-[9px] text-[#AAB5C3]">Arabic X (%)</label>
+                <input
+                  type="number"
+                  min={8}
+                  max={92}
+                  value={Math.round(layout.arabicX)}
+                  onChange={(e) =>
+                    onChangeDesign({ layout: { ...layout, arabicX: Number(e.target.value) } })
+                  }
+                  className="w-full rounded border border-[#D4AF6A]/25 bg-[#101C2C] px-2 py-0.5 font-mono text-[10px] text-[#F5F1E8]"
+                />
+              </div>
+              <div>
+                <label className="block text-[9px] text-[#AAB5C3]">Arabic Y (%)</label>
+                <input
+                  type="number"
+                  min={8}
+                  max={92}
+                  value={Math.round(layout.arabicY)}
+                  onChange={(e) =>
+                    onChangeDesign({ layout: { ...layout, arabicY: Number(e.target.value) } })
+                  }
+                  className="w-full rounded border border-[#D4AF6A]/25 bg-[#101C2C] px-2 py-0.5 font-mono text-[10px] text-[#F5F1E8]"
+                />
+              </div>
+            </div>
             {selectedClip &&
               typeof selectedClip.properties?.customText === 'string' &&
               onUpdateClipProperties && (
@@ -488,6 +529,56 @@ export function EditorPropertiesPanel({
               </div>
             )}
           </>
+        )}
+
+        {tab === 'effects' && (
+          <div className="space-y-3">
+            <div>
+              <label className="mb-1 block text-[11px] text-[#AAB5C3]">
+                Frame Border ({FRAME_BORDER_OPTIONS.length} Styles)
+              </label>
+              <StudioSelect
+                compact
+                value={layout.frameBorder}
+                onChange={(v) =>
+                  onChangeDesign({ layout: { ...layout, frameBorder: v as FrameBorderId } })
+                }
+                options={FRAME_BORDER_OPTIONS}
+              />
+            </div>
+
+            <label className="flex items-center justify-between rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/70 px-2.5 py-2 text-[11px]">
+              <span>Light Particles Overlay</span>
+              <input
+                type="checkbox"
+                checked={Boolean(design.particlesEnabled)}
+                onChange={(e) => onChangeDesign({ particlesEnabled: e.target.checked })}
+                className="h-4 w-4 accent-[#0D806A]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/70 px-2.5 py-2 text-[11px]">
+              <span>Cinematic Effects</span>
+              <input
+                type="checkbox"
+                checked={design.cinematicEffects}
+                onChange={(e) => onChangeDesign({ cinematicEffects: e.target.checked })}
+                className="h-4 w-4 accent-[#0D806A]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/70 px-2.5 py-2 text-[11px]">
+              <span>Reels Safe-Zone Guides</span>
+              <input
+                type="checkbox"
+                checked={layout.safeZoneGuides}
+                onChange={(e) =>
+                  onChangeDesign({ layout: { ...layout, safeZoneGuides: e.target.checked } })
+                }
+                className="h-4 w-4 accent-[#0D806A]"
+              />
+            </label>
+          </div>
         )}
 
         {tab === 'audio' && (
