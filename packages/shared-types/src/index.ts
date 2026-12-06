@@ -201,7 +201,32 @@ export const DesignLayoutSchema = z.object({
   vignetteIntensity: z.number().min(0).max(100).default(45),
   backgroundBlur: z.number().min(0).max(20).default(0),
   kenBurnsZoom: z.boolean().default(true),
-  frameBorder: z.enum(['none', 'gold-thin', 'islamic-arch', 'double-line']).default('gold-thin'),
+  frameBorder: z
+    .enum([
+      'none',
+      'gold-thin',
+      'islamic-arch',
+      'double-line',
+      'ornate-corner',
+      'classic-frame',
+      'modern-minimal',
+      'glass-bezel',
+      'arabesque-gold',
+      'emerald-glow',
+      'royal-double',
+      'calligraphy-arch',
+      'mihrab-dome',
+      'octagon-star',
+      'crescent-crest',
+      'vintage-parchment',
+      'neon-teal',
+      'sapphire-edge',
+      'ruby-velvet',
+      'amethyst-royal',
+      'dotted-gold',
+      'dashed-safe',
+    ])
+    .default('gold-thin'),
 });
 
 export const DesignTypographySchema = z.object({
@@ -239,6 +264,17 @@ export const ProjectDesignConfigSchema = z.object({
   layout: DesignLayoutSchema.optional(),
   typography: DesignTypographySchema.optional(),
   presetBackgroundUrl: z.string().max(255).nullable().optional(),
+  particlesEnabled: z.boolean().optional(),
+  audioVisualizerEnabled: z.boolean().optional(),
+  branding: z
+    .object({
+      watermarkText: z.string().max(64).default(''),
+      watermarkPosition: z
+        .enum(['top-left', 'top-right', 'bottom-left', 'bottom-right', 'bottom-center'])
+        .default('bottom-center'),
+      showChannelBadge: z.boolean().default(false),
+    })
+    .optional(),
 });
 export type ProjectDesignConfig = z.infer<typeof ProjectDesignConfigSchema>;
 

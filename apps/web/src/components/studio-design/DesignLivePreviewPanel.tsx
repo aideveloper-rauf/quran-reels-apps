@@ -7,6 +7,7 @@ import type {
   WordTimingEntry,
 } from '@quran-reels/shared-types';
 import { getTemplatePreviewImage } from './templateVisuals.ts';
+import { getFrameBorderClass } from './frameBorders.ts';
 
 interface DesignLivePreviewPanelProps {
   aspectRatio: '9:16' | '1:1' | '16:9';
@@ -157,8 +158,13 @@ export function DesignLivePreviewPanel({
       : '#07111F';
   const defaultTemplateImage = getTemplatePreviewImage(template?.id, template?.category);
 
-  const frameAspectClass =
-    aspectRatio === '9:16'
+  const frameAspectClass = isFullscreenModal
+    ? aspectRatio === '9:16'
+      ? 'h-[80vh] max-h-[820px] aspect-[9/16]'
+      : aspectRatio === '1:1'
+        ? 'h-[76vh] max-h-[720px] aspect-square'
+        : 'w-[86vw] max-w-[960px] aspect-video'
+    : aspectRatio === '9:16'
       ? 'w-[268px] sm:w-[288px] aspect-[9/16]'
       : aspectRatio === '1:1'
         ? 'w-[300px] sm:w-[340px] aspect-square'
@@ -178,7 +184,9 @@ export function DesignLivePreviewPanel({
   return (
     <section
       aria-label="Live Video Preview"
-      className="flex flex-col items-center justify-center rounded-2xl border border-[#D4AF6A]/30 bg-[#0b1626] p-3 lg:h-[560px]"
+      className={`flex flex-col items-center justify-center rounded-2xl border border-[#D4AF6A]/30 bg-[#0b1626] p-3 ${
+        isFullscreenModal ? '' : 'lg:h-[560px]'
+      }`}
     >
       {streamUrl && (
         <audio
@@ -196,7 +204,7 @@ export function DesignLivePreviewPanel({
 
       {/* Realistic Mobile / Device Environment Bezel */}
       <div
-        className={`relative flex flex-col overflow-hidden bg-[#040a14] shadow-[0_20px_50px_rgba(0,0,0,0.75)] transition-all ${
+        className={`relative flex flex-col overflow-hidden bg-[#040a14] shadow-[0_20px_50px_rgba(0,0,0,0.75)] transition-colors ${
           aspectRatio === '9:16'
             ? 'rounded-[38px] border-[4px] border-[#2f3b4d] p-2 ring-2 ring-[#D4AF6A]/65'
             : 'rounded-[22px] border-[3px] border-[#2f3b4d] p-1.5 ring-1 ring-[#D4AF6A]/50'
@@ -275,18 +283,47 @@ export function DesignLivePreviewPanel({
             />
           )}
 
-          {/* Frame Border */}
+          {/* Frame Border (22 styles) */}
           {layout.frameBorder !== 'none' && (
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute inset-x-3 top-3 bottom-12 ${
-                layout.frameBorder === 'islamic-arch'
-                  ? 'rounded-t-full border border-[#D4AF6A]/45'
-                  : layout.frameBorder === 'double-line'
-                    ? 'rounded-2xl border-2 border-double border-[#D4AF6A]/50'
-                    : 'rounded-2xl border border-[#D4AF6A]/30'
-              }`}
+              className={`pointer-events-none absolute inset-x-3 top-3 bottom-12 ${getFrameBorderClass(
+                layout.frameBorder,
+              )}`}
             />
+          )}
+
+          {/* Subtle Light Particles Overlay */}
+          {design.particlesEnabled && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-10 opacity-45"
+              style={{
+                backgroundImage:
+                  'radial-gradient(circle at 20% 25%, rgba(212,175,106,0.45) 1px, transparent 1px), radial-gradient(circle at 75% 40%, rgba(255,255,255,0.4) 1px, transparent 1px), radial-gradient(circle at 40% 75%, rgba(212,175,106,0.35) 1.5px, transparent 1.5px), radial-gradient(circle at 85% 80%, rgba(255,255,255,0.35) 1px, transparent 1px)',
+                backgroundSize: '120px 120px',
+              }}
+            />
+          )}
+
+          {/* Branding Watermark */}
+          {design.branding?.watermarkText && (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute z-20 rounded-md bg-black/45 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#F5F1E8]/85 backdrop-blur-xs ${
+                design.branding.watermarkPosition === 'top-left'
+                  ? 'left-4 top-10'
+                  : design.branding.watermarkPosition === 'top-right'
+                    ? 'right-4 top-10'
+                    : design.branding.watermarkPosition === 'bottom-left'
+                      ? 'bottom-14 left-4'
+                      : design.branding.watermarkPosition === 'bottom-right'
+                        ? 'bottom-14 right-4'
+                        : 'bottom-14 left-1/2 -translate-x-1/2'
+              }`}
+            >
+              {design.branding.watermarkText}
+            </div>
           )}
 
           {/* Reels Safe-Zone Guides */}

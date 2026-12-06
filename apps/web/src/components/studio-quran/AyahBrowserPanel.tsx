@@ -1,6 +1,31 @@
 import { Check, Volume2 } from 'lucide-react';
 import type { QuranAyah, QuranSurah } from '@quran-reels/shared-types';
 
+export function normalizeArabicToken(token: string): string {
+  return token
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[ٱأإآ]/g, 'ا')
+    .trim();
+}
+
+export function splitLeadingBismillah(text: string): { bismillah: string | null; rest: string } {
+  const tokens = text.trim().split(/\s+/);
+  if (tokens.length <= 4) return { bismillah: null, rest: text };
+  const firstFour = tokens.slice(0, 4).map(normalizeArabicToken);
+  if (
+    firstFour[0] === 'بسم' &&
+    firstFour[1] === 'الله' &&
+    firstFour[2] === 'الرحمن' &&
+    firstFour[3] === 'الرحيم'
+  ) {
+    return {
+      bismillah: tokens.slice(0, 4).join(' '),
+      rest: tokens.slice(4).join(' '),
+    };
+  }
+  return { bismillah: null, rest: text };
+}
+
 export interface SelectedVerseRef {
   surahNumber: number;
   ayahNumber: number;
@@ -128,22 +153,22 @@ export function AyahBrowserPanel({
             const key = `${ayah.surahNumber}:${ayah.ayahNumber}`;
             const isSelected = selectedKeys.has(key);
             const isAnchor = selectionMode === 'range' && rangeAnchorAyah === ayah.ayahNumber;
-            const BASMALAH_PREFIX = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ';
-            const hasSeparateBasmalah =
-              ayah.ayahNumber === 1 &&
-              ayah.surahNumber !== 1 &&
-              ayah.surahNumber !== 9 &&
-              ayah.textCanonical.startsWith(BASMALAH_PREFIX);
-            const displayAyahText = hasSeparateBasmalah
-              ? ayah.textCanonical.slice(BASMALAH_PREFIX.length)
-              : ayah.textCanonical;
+            const splitResult =
+              ayah.ayahNumber === 1 && ayah.surahNumber !== 1 && ayah.surahNumber !== 9
+                ? splitLeadingBismillah(ayah.textCanonical)
+                : { bismillah: null, rest: ayah.textCanonical };
+            const hasSeparateBasmalah = Boolean(splitResult.bismillah);
+            const displayAyahText = splitResult.rest;
 
             return (
               <div key={ayah.id} className="space-y-2.5">
-                {hasSeparateBasmalah && (
+                {hasSeparateBasmalah && splitResult.bismillah && (
                   <div className="rounded-xl border border-[#D4AF6A]/30 bg-[#07111F]/90 px-4 py-3 text-center">
+                    <span className="mb-1 inline-block rounded-full border border-[#D4AF6A]/30 bg-[#D4AF6A]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#D4AF6A]">
+                      Bismillah
+                    </span>
                     <p dir="rtl" lang="ar" className="font-quran text-xl text-[#D4AF6A] sm:text-2xl">
-                      {BASMALAH_PREFIX.trim()}
+                      {splitResult.bismillah}
                     </p>
                   </div>
                 )}

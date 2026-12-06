@@ -29,6 +29,7 @@ import { StudioHeader } from '../components/studio/StudioHeader.tsx';
 import { StudioSidebar } from '../components/studio/StudioSidebar.tsx';
 import { ELEMENT_PRESETS } from '../components/studio-design/DesignTabPanels.tsx';
 import { getTemplatePreviewImage } from '../components/studio-design/templateVisuals.ts';
+import { getFrameBorderClass } from '../components/studio-design/frameBorders.ts';
 import { EditorExportModal } from '../components/studio-editor/EditorExportModal.tsx';
 import {
   EditorLeftAssetsPanel,
@@ -825,18 +826,35 @@ export function StudioEditorPage({
                       }}
                     />
 
-                    {/* Frame Border */}
+                    {/* Frame Border (22 styles) */}
                     {layout.frameBorder !== 'none' && (
                       <div
                         aria-hidden="true"
-                        className={`pointer-events-none absolute inset-x-2 top-2 bottom-2 ${
-                          layout.frameBorder === 'islamic-arch'
-                            ? 'rounded-t-full border border-[#D4AF6A]/45'
-                            : layout.frameBorder === 'double-line'
-                              ? 'rounded-2xl border-2 border-double border-[#D4AF6A]/50'
-                              : 'rounded-2xl border border-[#D4AF6A]/30'
-                        }`}
+                        className={`pointer-events-none absolute inset-x-2 top-2 bottom-2 ${getFrameBorderClass(
+                          layout.frameBorder,
+                        )}`}
                       />
+                    )}
+
+                    {/* Particles & Branding */}
+                    {design.particlesEnabled && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 z-10 opacity-45"
+                        style={{
+                          backgroundImage:
+                            'radial-gradient(circle at 20% 25%, rgba(212,175,106,0.45) 1px, transparent 1px), radial-gradient(circle at 75% 40%, rgba(255,255,255,0.4) 1px, transparent 1px)',
+                          backgroundSize: '120px 120px',
+                        }}
+                      />
+                    )}
+                    {design.branding?.watermarkText && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded bg-black/45 px-2 py-0.5 text-[9px] font-semibold text-[#F5F1E8]/85"
+                      >
+                        {design.branding.watermarkText}
+                      </div>
                     )}
 
                     {/* Draggable Stage */}
@@ -1344,6 +1362,9 @@ export function StudioEditorPage({
           initialAspectRatio={aspectRatio}
           initialResolution={resolution}
           initialFps={fps}
+          previewBgUrl={previewBg}
+          durationMs={totalDurationMs}
+          watermarkText={design.branding?.watermarkText ?? ''}
         />
       )}
     </div>

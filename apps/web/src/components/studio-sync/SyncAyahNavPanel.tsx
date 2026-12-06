@@ -10,6 +10,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { SyncCanonicalAyah, WordTimingEntry } from '@quran-reels/shared-types';
+import { splitLeadingBismillah } from '../studio-quran/AyahBrowserPanel.tsx';
 
 interface SyncAyahNavPanelProps {
   ayahs: SyncCanonicalAyah[];
@@ -57,6 +58,32 @@ export function SyncAyahNavPanel({
 }: SyncAyahNavPanelProps) {
   return (
     <div className="flex flex-col gap-3">
+      {/* Primary Next Step: Auto Sync (AI) */}
+      <section
+        aria-label="Auto Sync AI"
+        className="rounded-2xl border border-[#D4AF6A]/60 bg-gradient-to-br from-[#17283f] via-[#101C2C] to-[#0b2320] p-3 shadow-[0_0_24px_rgba(212,175,106,0.14)]"
+      >
+        <div className="mb-2 flex items-center justify-between">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#D4AF6A]/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#D4AF6A]">
+            <Sparkles className="h-3 w-3" />
+            {hasAlignmentJob ? 'AI Sync Ready' : 'Next Step'}
+          </span>
+          <span className="text-[10px] text-[#AAB5C3]">One-Click Alignment</span>
+        </div>
+        <button
+          type="button"
+          onClick={onRunAutoSync}
+          disabled={syncing}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D4AF6A] to-[#c29749] px-3.5 py-2.5 text-xs font-bold text-[#07111F] shadow-lg transition hover:opacity-95 disabled:opacity-50"
+        >
+          {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          {syncing ? 'Aligning Audio with AI...' : 'Auto Sync (AI)'}
+        </button>
+        <p className="mt-1.5 text-center text-[10px] text-[#AAB5C3]">
+          Automatically match recitation audio to every canonical Arabic word.
+        </p>
+      </section>
+
       {/* Ayah Navigation */}
       <section
         aria-label="Ayah Navigation"
@@ -66,6 +93,9 @@ export function SyncAyahNavPanel({
           <h2 className="text-xs font-bold text-[#F5F1E8]">
             Ayah Navigation ({ayahs.length})
           </h2>
+          {ayahs.length === 1 && (
+            <span className="text-[10px] text-[#D4AF6A]">1 Ayah selected</span>
+          )}
         </div>
 
         <div className="max-h-60 space-y-1.5 overflow-y-auto pr-1">
@@ -78,6 +108,10 @@ export function SyncAyahNavPanel({
             const hasAllTimings = ayah.words.length > 0 && ayahTimings.length === ayah.words.length;
             const startMs = ayahTimings[0]?.startMs;
             const endMs = ayahTimings[ayahTimings.length - 1]?.endMs;
+            const split =
+              ayah.ayahNumber === 1 && ayah.surahNumber !== 1 && ayah.surahNumber !== 9
+                ? splitLeadingBismillah(ayah.textCanonical)
+                : { bismillah: null, rest: ayah.textCanonical };
 
             return (
               <button
@@ -105,7 +139,7 @@ export function SyncAyahNavPanel({
                       dir="rtl"
                       className="truncate font-arabic text-xs text-[#F5F1E8]"
                     >
-                      {ayah.textCanonical}
+                      {split.rest}
                     </p>
                     <p className="text-[10px] text-[#AAB5C3]">
                       {hasAllTimings && startMs !== undefined && endMs !== undefined
@@ -136,24 +170,6 @@ export function SyncAyahNavPanel({
         </div>
 
         <div className="space-y-2">
-          <button
-            type="button"
-            onClick={onRunAutoSync}
-            disabled={syncing}
-            className="flex w-full items-center gap-2.5 rounded-xl border border-[#D4AF6A]/60 bg-gradient-to-r from-[#D4AF6A]/20 to-[#0D806A]/20 px-3 py-2 text-left transition hover:border-[#D4AF6A] disabled:opacity-50"
-          >
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#D4AF6A]/20 text-[#D4AF6A]">
-              {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-[#F5F1E8]">
-                {syncing ? 'Aligning Audio...' : 'Auto Sync (AI)'}
-              </p>
-              <p className="text-[10px] text-[#AAB5C3]">
-                Generate word timing candidates
-              </p>
-            </div>
-          </button>
 
           <button
             type="button"

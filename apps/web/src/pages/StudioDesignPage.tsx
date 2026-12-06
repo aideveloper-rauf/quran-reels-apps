@@ -352,11 +352,17 @@ export function StudioDesignPage({
                 subtitle="Choose a template and customize the visual design for your Quran video."
               />
             </div>
-            {saveState === 'saved' && (
-              <span className="rounded-full border border-[#0D806A]/60 bg-[#0D806A]/20 px-3 py-1 text-xs font-semibold text-[#6ee7b7]">
-                Draft Saved
-              </span>
-            )}
+            <span
+              className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                saveState === 'saving'
+                  ? 'border-[#D4AF6A]/40 bg-[#D4AF6A]/10 text-[#D4AF6A]'
+                  : saveState === 'saved'
+                    ? 'border-[#0D806A]/60 bg-[#0D806A]/20 text-[#6ee7b7]'
+                    : 'border-transparent bg-transparent text-transparent'
+              }`}
+            >
+              {saveState === 'saving' ? 'Saving...' : 'Draft Saved'}
+            </span>
           </div>
 
           {/* Project Context Strip */}
@@ -576,7 +582,7 @@ export function StudioDesignPage({
         </main>
       </div>
 
-      {/* Real 9:16 Phone Fullscreen Preview Modal */}
+      {/* Real Aspect-Ratio Fullscreen Preview Modal */}
       {fullscreenOpen && (
         <div
           role="dialog"
@@ -593,25 +599,20 @@ export function StudioDesignPage({
             >
               <X className="h-4 w-4" />
             </button>
-            <div className="w-[340px] sm:w-[375px] rounded-[40px] border-[6px] border-[#26354a] bg-[#040912] p-2.5 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
-              <div className="mx-auto mb-2 flex h-5 w-28 items-center justify-center rounded-full bg-black">
-                <div className="h-1.5 w-10 rounded-full bg-[#1b2738]" />
-              </div>
-              <DesignLivePreviewPanel
-                aspectRatio="9:16"
-                template={activeTemplate}
-                backgroundMediaUrl={backgroundMediaUrl}
-                backgroundMimeType={selectedMedia?.mimeType ?? null}
-                design={design}
-                showTranslation={showTranslation}
-                ayahs={ayahs}
-                timings={timings}
-                streamUrl={streamUrl}
-                durationMs={recitationDurationMs}
-                onOpenFullscreen={() => setFullscreenOpen(false)}
-                isFullscreenModal
-              />
-            </div>
+            <DesignLivePreviewPanel
+              aspectRatio={aspectRatio}
+              template={activeTemplate}
+              backgroundMediaUrl={backgroundMediaUrl}
+              backgroundMimeType={selectedMedia?.mimeType ?? null}
+              design={design}
+              showTranslation={showTranslation}
+              ayahs={ayahs}
+              timings={timings}
+              streamUrl={streamUrl}
+              durationMs={recitationDurationMs}
+              onOpenFullscreen={() => setFullscreenOpen(false)}
+              isFullscreenModal
+            />
           </div>
         </div>
       )}

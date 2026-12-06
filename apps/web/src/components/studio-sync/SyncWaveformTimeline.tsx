@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { SyncCanonicalAyah, WordTimingEntry } from '@quran-reels/shared-types';
 import { StudioSelect } from '../studio/StudioSelect.tsx';
+import { normalizeArabicToken } from '../studio-quran/AyahBrowserPanel.tsx';
 
 export type SyncDisplayMode = 'both' | 'arabic' | 'words';
 
@@ -266,36 +267,63 @@ export function SyncWaveformTimeline({
                 style={{ fontFamily: `'${arabicFont}', serif` }}
                 className={`flex flex-wrap items-center justify-center gap-x-2.5 gap-y-2 leading-relaxed text-[#F5F1E8] ${fontSizeClass}`}
               >
-                {ayah.words.map((w) => {
-                  const isHighlighted = activeWord?.wordId === w.wordId;
-                  const timing = timings.find((t) => t.wordId === w.wordId);
+                {(() => {
+                  const hasSeparateBismillah =
+                    ayah.ayahNumber === 1 &&
+                    ayah.surahNumber !== 1 &&
+                    ayah.surahNumber !== 9 &&
+                    ayah.words.length > 4 &&
+                    normalizeArabicToken(ayah.words[0].tokenCanonical) === 'بسم' &&
+                    normalizeArabicToken(ayah.words[1].tokenCanonical) === 'الله' &&
+                    normalizeArabicToken(ayah.words[2].tokenCanonical) === 'الرحمن' &&
+                    normalizeArabicToken(ayah.words[3].tokenCanonical) === 'الرحيم';
+                  const bismillahWords = hasSeparateBismillah ? ayah.words.slice(0, 4) : [];
+                  const verseWords = hasSeparateBismillah ? ayah.words.slice(4) : ayah.words;
+
+                  const renderWordBtn = (w: (typeof ayah.words)[number]) => {
+                    const isHighlighted = activeWord?.wordId === w.wordId;
+                    const timing = timings.find((t) => t.wordId === w.wordId);
+                    return (
+                      <button
+                        key={w.wordId}
+                        type="button"
+                        onClick={() => timing && seekTo(timing.startMs)}
+                        title={
+                          timing
+                            ? `${(timing.startMs / 1000).toFixed(2)}s – ${(timing.endMs / 1000).toFixed(2)}s`
+                            : 'Not aligned yet'
+                        }
+                        className={`rounded-lg px-2 py-0.5 transition-all ${
+                          isHighlighted
+                            ? 'bg-[#D4AF6A]/25 text-[#FFD98E] shadow-[0_0_16px_rgba(212,175,106,0.35)] ring-1 ring-[#D4AF6A]/60'
+                            : 'hover:bg-[#101C2C]/80'
+                        }`}
+                      >
+                        {w.tokenCanonical}
+                      </button>
+                    );
+                  };
+
                   return (
-                    <button
-                      key={w.wordId}
-                      type="button"
-                      onClick={() => timing && seekTo(timing.startMs)}
-                      title={
-                        timing
-                          ? `${(timing.startMs / 1000).toFixed(2)}s – ${(timing.endMs / 1000).toFixed(2)}s`
-                          : 'Not aligned yet'
-                      }
-                      className={`rounded-lg px-2 py-0.5 transition-all ${
-                        isHighlighted
-                          ? 'bg-[#D4AF6A]/25 text-[#FFD98E] shadow-[0_0_16px_rgba(212,175,106,0.35)] ring-1 ring-[#D4AF6A]/60'
-                          : 'hover:bg-[#101C2C]/80'
-                      }`}
-                    >
-                      {w.tokenCanonical}
-                    </button>
+                    <>
+                      {bismillahWords.length > 0 && (
+                        <div className="mb-1 flex w-full flex-wrap items-center justify-center gap-x-2 border-b border-[#D4AF6A]/20 pb-2 text-lg text-[#D4AF6A]">
+                          {bismillahWords.map(renderWordBtn)}
+                        </div>
+                      )}
+                      {verseWords.map(renderWordBtn)}
+                    </>
                   );
-                })}
+                })()}
                 <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#D4AF6A]/50 text-xs text-[#D4AF6A]">
                   {ayah.ayahNumber}
                 </span>
               </div>
 
-              {displayMode === 'both' && ayah.translationText && (
-                <p className="mt-3 text-xs text-[#AAB5C3] sm:text-sm">{ayah.translationText}</p>
+              {displayMode === 'both' && (
+                <p className="mt-3 text-xs text-[#AAB5C3] sm:text-sm">
+                  {ayah.translationText || 'Translation not available for this Ayah.'}
+                </p>
               )}
             </>
           )

@@ -522,7 +522,7 @@ alignmentRouter.get('/projects/:projectId/alignment/latest', requireAuth, async 
          ON ta.translation_id = ? AND ta.surah_number = pv.surah_number AND ta.ayah_number = pv.ayah_number
        WHERE pv.project_id = ?
        ORDER BY pv.sequence_order ASC`,
-      [proj.edition_id, proj.translation_id ?? '', projectId],
+      [proj.edition_id, proj.translation_id || 'en-sahih', projectId],
     );
 
     const [wordRows] = await pool.query<mysql.RowDataPacket[]>(

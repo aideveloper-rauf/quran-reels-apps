@@ -17,6 +17,7 @@ import type {
 } from '@quran-reels/shared-types';
 import { StudioSelect } from '../studio/StudioSelect.tsx';
 import { CURATED_BACKGROUNDS } from './templateVisuals.ts';
+import { FRAME_BORDER_OPTIONS } from './frameBorders.ts';
 
 export const ELEMENT_PRESETS: Array<{
   type: DesignElementItem['type'];
@@ -90,16 +91,13 @@ export function DesignLayoutTabPanel({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-[11px] text-[#AAB5C3]">Frame Border Style</label>
+          <label className="mb-1 block text-[11px] text-[#AAB5C3]">
+            Frame Border Style ({FRAME_BORDER_OPTIONS.length} Styles)
+          </label>
           <StudioSelect
             value={layout.frameBorder}
             onChange={(v) => updateLayout({ frameBorder: v as typeof layout.frameBorder })}
-            options={[
-              { value: 'none', label: 'No Border' },
-              { value: 'gold-thin', label: 'Thin Gold Frame' },
-              { value: 'islamic-arch', label: 'Islamic Arch Frame' },
-              { value: 'double-line', label: 'Double Luxury Border' },
-            ]}
+            options={FRAME_BORDER_OPTIONS}
           />
         </div>
 
@@ -143,6 +141,81 @@ export function DesignLayoutTabPanel({
             value={layout.backgroundBlur}
             onChange={(e) => updateLayout({ backgroundBlur: Number(e.target.value) })}
             className="w-full accent-[#0D806A]"
+          />
+        </div>
+      </div>
+
+      {/* AI Design Assistant & Visual Effects */}
+      <div className="rounded-xl border border-[#D4AF6A]/25 bg-gradient-to-r from-[#162235] to-[#0b2421] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="flex items-center gap-1.5 text-xs font-bold text-[#F5F1E8]">
+              <Sparkles className="h-3.5 w-3.5 text-[#D4AF6A]" />
+              AI Design Assistant
+            </p>
+            <p className="text-[10px] text-[#AAB5C3]">
+              Auto-apply balanced Islamic Reel layouts, gold accents, and glow presets.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onChangeDesign({
+                themeColor: 'gold',
+                highlightEffect: 'glow',
+                animation: 'smooth-fade',
+                particlesEnabled: true,
+                layout: {
+                  ...layout,
+                  arabicX: 50,
+                  arabicY: 45,
+                  translationX: 50,
+                  translationY: 72,
+                  ayahBadgeX: 50,
+                  ayahBadgeY: 18,
+                  vignetteIntensity: 48,
+                  frameBorder: 'mihrab-dome',
+                },
+              })
+            }
+            className="rounded-lg bg-gradient-to-r from-[#D4AF6A] to-[#c29749] px-3 py-1.5 text-[11px] font-bold text-[#07111F] shadow hover:opacity-95"
+          >
+            Generate with AI
+          </button>
+        </div>
+      </div>
+
+      {/* Effects & Branding */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#07111F] px-3 py-2">
+          <div>
+            <p className="font-medium text-[#F5F1E8]">Light Particles Overlay</p>
+            <p className="text-[10px] text-[#AAB5C3]">Subtle ambient golden dust</p>
+          </div>
+          <input
+            type="checkbox"
+            checked={Boolean(design.particlesEnabled)}
+            onChange={(e) => onChangeDesign({ particlesEnabled: e.target.checked })}
+            className="h-4 w-4 accent-[#0D806A]"
+          />
+        </div>
+
+        <div className="rounded-xl border border-white/10 bg-[#07111F] px-3 py-2">
+          <label className="mb-1 block text-[10px] text-[#AAB5C3]">Channel / Watermark Branding</label>
+          <input
+            type="text"
+            value={design.branding?.watermarkText ?? ''}
+            onChange={(e) =>
+              onChangeDesign({
+                branding: {
+                  watermarkText: e.target.value,
+                  watermarkPosition: design.branding?.watermarkPosition ?? 'bottom-center',
+                  showChannelBadge: Boolean(e.target.value),
+                },
+              })
+            }
+            placeholder="@YourQuranChannel"
+            className="w-full rounded-lg border border-white/15 bg-[#101C2C] px-2.5 py-1 text-[11px] text-[#F5F1E8]"
           />
         </div>
       </div>
