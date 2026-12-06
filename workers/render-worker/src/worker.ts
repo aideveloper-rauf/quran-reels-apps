@@ -441,7 +441,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         endMs: Number(w.end_ms),
       })),
       {
-        arabicFont: 'Amiri',
+        arabicFont: typo.arabicFontFamily || 'Amiri',
         arabicFontSize: assFontSize,
         arabicColorAss: hexToAssColor(typo.arabicColor, '&H00FCFAF8'),
         highlightColorAss: hexToAssColor(typo.highlightColor, '&H006AAFD4'),

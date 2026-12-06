@@ -153,6 +153,13 @@ export function StudioEditorPage({
   // UI States
   const [leftTab, setLeftTab] = useState<EditorLeftTab>('media');
   const [rightTab, setRightTab] = useState<EditorRightTab>('properties');
+  const [activeTool, setActiveTool] = useState<string>('select');
+  const [selectedCanvasTarget, setSelectedCanvasTarget] = useState<string | null>('arabic');
+  const resizeRef = useRef<{
+    target: string;
+    startX: number;
+    startVal: number;
+  } | null>(null);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [pageError, setPageError] = useState<string | null>(null);
@@ -240,11 +247,16 @@ export function StudioEditorPage({
     };
   }, [accessToken, navigate, projectId]);
 
+  const fetchedMediaIdsRef = useRef<Set<string>>(new Set());
+
   useEffect(() => {
     if (mediaAssets.length === 0) return;
     let cancelled = false;
-    const missing = mediaAssets.filter((m) => m.assetType !== 'audio' && !mediaPreviewUrls[m.id]).slice(0, 24);
+    const missing = mediaAssets
+      .filter((m) => m.assetType !== 'audio' && !fetchedMediaIdsRef.current.has(m.id))
+      .slice(0, 24);
     if (missing.length === 0) return;
+    for (const m of missing) fetchedMediaIdsRef.current.add(m.id);
     Promise.all(
       missing.map(async (m) => {
         try {
@@ -267,7 +279,7 @@ export function StudioEditorPage({
     return () => {
       cancelled = true;
     };
-  }, [accessToken, mediaAssets, mediaPreviewUrls]);
+  }, [accessToken, mediaAssets]);
 
   useEffect(() => {
     if (!selectedBackgroundMediaId) {
@@ -295,6 +307,59 @@ export function StudioEditorPage({
       audioRef.current.playbackRate = speed;
     }
   }, [audioVolume, muted, speed]);
+
+  useEffect(() => {
+    function onWinMove(e: PointerEvent) {
+      const r = resizeRef.current;
+      if (!r) return;
+      const dx = e.clientX - r.startX;
+      if (r.target === 'arabic') {
+        const nextSz = Math.max(16, Math.min(56, Math.round(r.startVal + dx * 0.25)));
+        setFontSize(nextSz);
+        setDesign((prev) => ({
+          ...prev,
+          typography: {
+            arabicFontFamily: prev.typography?.arabicFontFamily ?? 'Amiri',
+            arabicFontSize: nextSz,
+            arabicLineHeight: prev.typography?.arabicLineHeight ?? lineSpacing,
+            arabicLetterSpacing: prev.typography?.arabicLetterSpacing ?? 0,
+            arabicColor: prev.typography?.arabicColor ?? textColor,
+            arabicStrokeWidth: prev.typography?.arabicStrokeWidth ?? 0,
+            arabicShadow: prev.typography?.arabicShadow ?? true,
+            translationFontSize: prev.typography?.translationFontSize ?? 13,
+            translationColor: prev.typography?.translationColor ?? '#D5DCE6',
+            highlightColor: prev.typography?.highlightColor ?? highlightColor,
+          },
+        }));
+      } else if (r.target.startsWith('el:')) {
+        const elId = r.target.slice(3);
+        const nextScale = Math.max(0.5, Math.min(2.2, Number((r.startVal + dx * 0.01).toFixed(2))));
+        setDesign((prev) => ({
+          ...prev,
+          elements: (prev.elements ?? []).map((el) =>
+            el.id === elId ? { ...el, scale: nextScale } : el,
+          ),
+        }));
+      } else if (r.target.startsWith('clip:')) {
+        const clipId = r.target.slice(5);
+        const nextSz = Math.max(10, Math.min(48, Math.round(r.startVal + dx * 0.2)));
+        setClips((prev) =>
+          prev.map((c) =>
+            c.id === clipId ? { ...c, properties: { ...c.properties, fontSize: nextSz } } : c,
+          ),
+        );
+      }
+    }
+    function onWinUp() {
+      resizeRef.current = null;
+    }
+    window.addEventListener('pointermove', onWinMove);
+    window.addEventListener('pointerup', onWinUp);
+    return () => {
+      window.removeEventListener('pointermove', onWinMove);
+      window.removeEventListener('pointerup', onWinUp);
+    };
+  }, [highlightColor, lineSpacing, textColor]);
 
   useEffect(() => {
     if (!playing) return;
@@ -675,11 +740,17 @@ export function StudioEditorPage({
                 subtitle="Edit and finalize your Quran video with synchronized audio, visuals and effects."
               />
             </div>
-            {saveState === 'saved' && (
-              <span className="rounded-full border border-[#0D806A]/60 bg-[#0D806A]/20 px-3 py-1 text-xs font-semibold text-[#6ee7b7]">
-                Draft Saved
-              </span>
-            )}
+            <span
+              className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                saveState === 'saving'
+                  ? 'border-[#D4AF6A]/40 bg-[#D4AF6A]/10 text-[#D4AF6A]'
+                  : saveState === 'saved'
+                    ? 'border-[#0D806A]/60 bg-[#0D806A]/20 text-[#6ee7b7]'
+                    : 'border-transparent bg-transparent text-transparent'
+              }`}
+            >
+              {saveState === 'saving' ? 'Saving...' : 'Draft Saved'}
+            </span>
           </div>
 
           {/* Project Context Bar */}
@@ -771,14 +842,16 @@ export function StudioEditorPage({
 
               <div className="flex flex-1 items-center justify-between gap-2 overflow-hidden">
                 {/* Left Vertical Canvas Tool Rail */}
-                <div className="hidden flex-col gap-1.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/90 p-1.5 sm:flex">
+                <div className="hidden flex-col gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/90 p-1.5 sm:flex">
                   {(
                     [
-                      ['Select', MousePointer, () => setRightTab('properties')],
+                      ['select', 'Select', MousePointer, () => { setActiveTool('select'); setRightTab('properties'); }],
                       [
+                        'text',
                         'Text',
                         Type,
                         () => {
+                          setActiveTool('text');
                           const elTrack = tracks.find((t) => t.trackType === 'decorative_elements' && !t.isLocked);
                           if (!elTrack) return;
                           pushHistory();
@@ -805,22 +878,27 @@ export function StudioEditorPage({
                           setClips((prev) => [...prev, newClip]);
                           setSelectedTrackId(elTrack.id);
                           setSelectedClipId(newClip.id);
+                          setSelectedCanvasTarget(`clip:${newClip.id}`);
                           setRightTab('properties');
                         },
                       ],
-                      ['Image', ImageIcon, () => setLeftTab('media')],
-                      ['Video', Video, () => setLeftTab('media')],
-                      ['Shape', Shapes, () => setLeftTab('elements')],
-                      ['Sticker', Star, () => setLeftTab('elements')],
-                      ['Frame', Frame, () => setRightTab('effects')],
+                      ['image', 'Image', ImageIcon, () => { setActiveTool('image'); setLeftTab('media'); }],
+                      ['video', 'Video', Video, () => { setActiveTool('video'); setLeftTab('media'); }],
+                      ['shape', 'Shape', Shapes, () => { setActiveTool('shape'); setLeftTab('elements'); }],
+                      ['sticker', 'Sticker', Star, () => { setActiveTool('sticker'); setLeftTab('elements'); }],
+                      ['frame', 'Frame', Frame, () => { setActiveTool('frame'); setRightTab('effects'); }],
                     ] as const
-                  ).map(([lbl, Icon, action]) => (
+                  ).map(([id, lbl, Icon, action]) => (
                     <button
-                      key={lbl}
+                      key={id}
                       type="button"
                       onClick={action}
                       title={lbl}
-                      className="flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-[9px] text-[#AAB5C3] transition hover:bg-[#101C2C] hover:text-[#D4AF6A]"
+                      className={`flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-[9px] transition ${
+                        activeTool === id
+                          ? 'bg-[#0D806A]/25 text-[#6ee7b7] ring-1 ring-[#0D806A]/60'
+                          : 'text-[#AAB5C3] hover:bg-[#101C2C] hover:text-[#D4AF6A]'
+                      }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
                       <span>{lbl}</span>
@@ -958,22 +1036,42 @@ export function StudioEditorPage({
                       {elementsVisible &&
                         (design.elements ?? [])
                           .filter((el) => el.enabled)
-                          .map((el) => (
-                            <div
-                              key={el.id}
-                              onPointerDown={(e) => {
-                                e.stopPropagation();
-                                dragTargetRef.current = `el:${el.id}`;
-                              }}
-                              style={{
-                                left: `${el.xPct}%`,
-                                top: `${el.yPct}%`,
-                                transform: `translate(-50%, -50%) scale(${el.scale})`,
-                                opacity: el.opacity,
-                                color: el.color,
-                              }}
-                              className="absolute z-20 cursor-grab active:cursor-grabbing"
-                            >
+                          .map((el) => {
+                            const isElSelected = selectedCanvasTarget === `el:${el.id}`;
+                            return (
+                              <div
+                                key={el.id}
+                                onPointerDown={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedCanvasTarget(`el:${el.id}`);
+                                  setRightTab('properties');
+                                  dragTargetRef.current = `el:${el.id}`;
+                                }}
+                                style={{
+                                  left: `${el.xPct}%`,
+                                  top: `${el.yPct}%`,
+                                  transform: `translate(-50%, -50%) scale(${el.scale})`,
+                                  opacity: el.opacity,
+                                  color: el.color,
+                                }}
+                                className={`absolute z-20 cursor-grab active:cursor-grabbing ${
+                                  isElSelected ? 'rounded border border-dashed border-[#D4AF6A] p-0.5' : ''
+                                }`}
+                              >
+                                {isElSelected && (
+                                  <span
+                                    title="Drag to resize"
+                                    onPointerDown={(e) => {
+                                      e.stopPropagation();
+                                      resizeRef.current = {
+                                        target: `el:${el.id}`,
+                                        startX: e.clientX,
+                                        startVal: el.scale,
+                                      };
+                                    }}
+                                    className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-full border border-[#07111F] bg-[#D4AF6A]"
+                                  />
+                                )}
                               {el.type === 'bismillah_banner' && (
                                 <span dir="rtl" className="font-arabic text-xs drop-shadow">
                                   بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
@@ -1017,8 +1115,9 @@ export function StudioEditorPage({
                               {el.type === 'arch_frame' && (
                                 <div className="h-32 w-24 rounded-t-full border border-current/40" />
                               )}
-                            </div>
-                          ))}
+                              </div>
+                            );
+                          })}
 
                       {/* Ayah Badge */}
                       {design.showAyahNumber && ayahBadgeVisible && activeAyah && (
@@ -1052,6 +1151,8 @@ export function StudioEditorPage({
                         <div
                           onPointerDown={(e) => {
                             e.stopPropagation();
+                            setSelectedCanvasTarget('arabic');
+                            setRightTab('properties');
                             dragTargetRef.current = 'arabic';
                           }}
                           style={{
@@ -1059,8 +1160,26 @@ export function StudioEditorPage({
                             top: `${layout.arabicY}%`,
                             transform: 'translate(-50%, -50%)',
                           }}
-                          className="absolute z-10 w-[90%] cursor-grab px-2 active:cursor-grabbing"
+                          className={`absolute z-10 w-[90%] cursor-grab px-2 active:cursor-grabbing ${
+                            selectedCanvasTarget === 'arabic'
+                              ? 'rounded-lg border border-dashed border-[#D4AF6A]/70 py-1'
+                              : ''
+                          }`}
                         >
+                          {selectedCanvasTarget === 'arabic' && (
+                            <span
+                              title="Drag to resize Arabic text"
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                resizeRef.current = {
+                                  target: 'arabic',
+                                  startX: e.clientX,
+                                  startVal: fontSize,
+                                };
+                              }}
+                              className="absolute -bottom-1.5 -right-1.5 z-30 h-3 w-3 cursor-nwse-resize rounded-full border border-[#07111F] bg-[#D4AF6A]"
+                            />
+                          )}
                           <div
                             dir="rtl"
                             className={`flex flex-wrap gap-x-1.5 gap-y-0.5 ${
@@ -1161,35 +1280,39 @@ export function StudioEditorPage({
                 </div>
 
                 {/* Right Vertical Canvas Tool Rail */}
-                <div className="hidden flex-col gap-1.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/90 p-1.5 sm:flex">
+                <div className="hidden flex-col gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/90 p-1.5 sm:flex">
                   {(
                     [
-                      ['Transform', Sliders, () => setRightTab('properties')],
-                      ['Animate', Sparkles, () => setRightTab('animation')],
-                      ['Effect', Wand2, () => setRightTab('effects')],
-                      ['Filter', Palette, () => setLeftTab('effects')],
-                      ['Color', Palette, () => setRightTab('properties')],
+                      ['transform', 'Transform', Sliders, () => { setActiveTool('transform'); setSelectedCanvasTarget('arabic'); setRightTab('properties'); }],
+                      ['animate', 'Animate', Sparkles, () => { setActiveTool('animate'); setRightTab('animation'); }],
+                      ['effect', 'Effect', Wand2, () => { setActiveTool('effect'); setRightTab('effects'); }],
+                      ['filter', 'Filter', Palette, () => { setActiveTool('filter'); setLeftTab('effects'); }],
+                      ['color', 'Color', Palette, () => { setActiveTool('color'); setRightTab('properties'); }],
+                      ['speed', 'Speed', Gauge, () => { setActiveTool('speed'); setRightTab('properties'); }],
                       [
-                        'Speed',
-                        Gauge,
-                        () => setSpeed((s) => (s === 1 ? 1.25 : s === 1.25 ? 1.5 : s === 1.5 ? 0.75 : 1)),
-                      ],
-                      [
+                        'crop',
                         'Crop',
                         Crop,
-                        () =>
+                        () => {
+                          setActiveTool('crop');
+                          setRightTab('properties');
                           setAspectRatio((r) =>
                             r === '9:16' ? '1:1' : r === '1:1' ? '16:9' : '9:16',
-                          ),
+                          );
+                        },
                       ],
                     ] as const
-                  ).map(([lbl, Icon, action]) => (
+                  ).map(([id, lbl, Icon, action]) => (
                     <button
-                      key={lbl}
+                      key={id}
                       type="button"
                       onClick={action}
                       title={lbl}
-                      className="flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-[9px] text-[#AAB5C3] transition hover:bg-[#101C2C] hover:text-[#D4AF6A]"
+                      className={`flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-[9px] transition ${
+                        activeTool === id
+                          ? 'bg-[#0D806A]/25 text-[#6ee7b7] ring-1 ring-[#0D806A]/60'
+                          : 'text-[#AAB5C3] hover:bg-[#101C2C] hover:text-[#D4AF6A]'
+                      }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
                       <span>{lbl}</span>
@@ -1265,6 +1388,10 @@ export function StudioEditorPage({
                 audioVolume={audioVolume}
                 activeTab={rightTab}
                 onChangeTab={setRightTab}
+                selectedCanvasTarget={selectedCanvasTarget}
+                activeTool={activeTool}
+                speed={speed}
+                onChangeSpeed={setSpeed}
                 onChangeAspectRatio={setAspectRatio}
                 onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
                 onChangeFontSize={(sz) => {

@@ -68,7 +68,7 @@ export function generateQuranAssScript(
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: QuranArabic,${style.arabicFont},${style.arabicFontSize},${style.highlightColorAss},${style.arabicColorAss},&H00000000,&H80000000,${boldFlag},0,0,0,100,100,0,0,1,3,2,5,${style.safeMarginPx},${style.safeMarginPx},${marginV},1`,
+    `Style: QuranArabic,${style.arabicFont},${style.arabicFontSize},${style.highlightColorAss},${style.arabicColorAss},&H00000000,&H80000000,${boldFlag},0,0,0,100,100,0,0,1,3,2,5,${style.safeMarginPx},${style.safeMarginPx},${marginV},178`,
     `Style: QuranOverlay,Arial,${transFontSize},&H00E6DCD5,&H00E6DCD5,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,5,${style.safeMarginPx},${style.safeMarginPx},80,1`,
     '',
     '[Events]',
@@ -95,7 +95,7 @@ export function generateQuranAssScript(
       const durCs = Math.max(1, Math.round((w.endMs - w.startMs) / 10));
       const seg = `{\\kf${durCs}}${w.tokenCanonical}`;
       if (idx > 0 && idx % 4 === 0 && ayahWords.length > 4) {
-        parts.push(`\\N${seg}`);
+        parts.push(`\\N\u200F${seg}`);
       } else if (idx > 0) {
         parts.push(` ${seg}`);
       } else {
@@ -104,7 +104,7 @@ export function generateQuranAssScript(
     });
 
     events.push(
-      `Dialogue: 1,${formatAssTime(lineStart)},${formatAssTime(lineEnd)},QuranArabic,,0,0,0,,{\\an5\\pos(${arabicX},${arabicY})}${parts.join('')}`,
+      `Dialogue: 1,${formatAssTime(lineStart)},${formatAssTime(lineEnd)},QuranArabic,,0,0,0,,{\\an5\\pos(${arabicX},${arabicY})}\u202B${parts.join('')}\u202C`,
     );
   }
 

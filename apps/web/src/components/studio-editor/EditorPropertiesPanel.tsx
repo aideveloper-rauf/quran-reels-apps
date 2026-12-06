@@ -41,6 +41,10 @@ interface EditorPropertiesPanelProps {
   onUpdateClipProperties?: (clipId: string, props: Record<string, unknown>) => void;
   activeTab?: EditorRightTab;
   onChangeTab?: (tab: EditorRightTab) => void;
+  selectedCanvasTarget?: string | null;
+  activeTool?: string;
+  speed?: number;
+  onChangeSpeed?: (spd: number) => void;
 }
 
 export function EditorPropertiesPanel({
@@ -66,6 +70,10 @@ export function EditorPropertiesPanel({
   onUpdateClipProperties,
   activeTab: controlledTab,
   onChangeTab,
+  selectedCanvasTarget,
+  activeTool,
+  speed = 1,
+  onChangeSpeed,
 }: EditorPropertiesPanelProps) {
   const [internalTab, setInternalTab] = useState<EditorRightTab>('properties');
   const tab = controlledTab ?? internalTab;
@@ -147,6 +155,109 @@ export function EditorPropertiesPanel({
       <div className="flex-1 space-y-2.5 overflow-y-auto pr-1 text-xs">
         {tab === 'properties' && (
           <>
+            {/* Active Tool Quick Panel (Speed / Crop / Selected Element) */}
+            {activeTool === 'speed' && onChangeSpeed && (
+              <div className="space-y-1.5 rounded-xl border border-[#D4AF6A]/35 bg-[#07111F]/90 p-2.5">
+                <div className="flex justify-between text-[11px]">
+                  <span className="font-semibold text-[#D4AF6A]">Playback Speed</span>
+                  <span className="font-mono text-[#F5F1E8]">{speed.toFixed(2)}x</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={2.0}
+                  step={0.25}
+                  value={speed}
+                  onChange={(e) => onChangeSpeed(Number(e.target.value))}
+                  className="h-1.5 w-full accent-[#0D806A]"
+                />
+              </div>
+            )}
+
+            {selectedCanvasTarget?.startsWith('el:') && (() => {
+              const elId = selectedCanvasTarget.slice(3);
+              const el = (design.elements ?? []).find((item) => item.id === elId);
+              if (!el) return null;
+              const updateEl = (patch: Partial<typeof el>) =>
+                onChangeDesign({
+                  elements: (design.elements ?? []).map((item) =>
+                    item.id === elId ? { ...item, ...patch } : item,
+                  ),
+                });
+              return (
+                <div className="space-y-2 rounded-xl border border-[#0D806A]/45 bg-[#07111F]/85 p-2.5">
+                  <p className="text-[11px] font-semibold text-[#6ee7b7]">
+                    Element: {el.label}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <div className="mb-0.5 flex justify-between text-[9px] text-[#AAB5C3]">
+                        <span>Scale</span>
+                        <span className="font-mono text-[#D4AF6A]">{el.scale.toFixed(2)}x</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.5}
+                        max={2.2}
+                        step={0.05}
+                        value={el.scale}
+                        onChange={(e) => updateEl({ scale: Number(e.target.value) })}
+                        className="w-full accent-[#0D806A]"
+                      />
+                    </div>
+                    <div>
+                      <div className="mb-0.5 flex justify-between text-[9px] text-[#AAB5C3]">
+                        <span>Opacity</span>
+                        <span className="font-mono text-[#D4AF6A]">{Math.round(el.opacity * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.2}
+                        max={1}
+                        step={0.05}
+                        value={el.opacity}
+                        onChange={(e) => updateEl({ opacity: Number(e.target.value) })}
+                        className="w-full accent-[#0D806A]"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <div>
+                      <label className="block text-[9px] text-[#AAB5C3]">X %</label>
+                      <input
+                        type="number"
+                        min={8}
+                        max={92}
+                        value={Math.round(el.xPct)}
+                        onChange={(e) => updateEl({ xPct: Number(e.target.value) })}
+                        className="w-full rounded border border-white/15 bg-[#101C2C] px-1.5 py-0.5 text-[10px] text-[#F5F1E8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] text-[#AAB5C3]">Y %</label>
+                      <input
+                        type="number"
+                        min={8}
+                        max={92}
+                        value={Math.round(el.yPct)}
+                        onChange={(e) => updateEl({ yPct: Number(e.target.value) })}
+                        className="w-full rounded border border-white/15 bg-[#101C2C] px-1.5 py-0.5 text-[10px] text-[#F5F1E8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] text-[#AAB5C3]">Color</label>
+                      <input
+                        type="color"
+                        value={el.color}
+                        onChange={(e) => updateEl({ color: e.target.value })}
+                        className="h-6 w-full cursor-pointer rounded border border-white/15 bg-[#101C2C]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Position & Size */}
             <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/70 p-2">
               <div>

@@ -1,11 +1,19 @@
 import { useMemo, useRef, useState } from 'react';
 import {
+  Activity,
+  Award,
+  BarChart3,
+  BookOpen,
   CheckCircle2,
   Film,
+  Frame,
   Image as ImageIcon,
   Layers,
   LayoutGrid,
   Loader2,
+  Mic,
+  Minus,
+  Moon,
   Music,
   Search,
   Sparkles,
@@ -253,6 +261,22 @@ export function EditorLeftAssetsPanel({
         <div className="flex-1 space-y-1.5 overflow-y-auto pr-1">
           {ELEMENT_PRESETS.map((preset) => {
             const active = elements.some((e) => e.type === preset.type && e.enabled);
+            const Icon =
+              preset.type === 'bismillah_banner'
+                ? BookOpen
+                : preset.type === 'surah_header'
+                  ? Award
+                  : preset.type === 'arch_frame'
+                    ? Frame
+                    : preset.type === 'gold_divider'
+                      ? Minus
+                      : preset.type === 'progress_bar'
+                        ? Activity
+                        : preset.type === 'reciter_badge'
+                          ? Mic
+                          : preset.type === 'crescent_stars'
+                            ? Moon
+                            : BarChart3;
             return (
               <button
                 key={preset.type}
@@ -268,7 +292,9 @@ export function EditorLeftAssetsPanel({
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-3.5 w-3.5 text-[#D4AF6A]" />
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#D4AF6A]/25 bg-[#101C2C]">
+                    <Icon className="h-3.5 w-3.5 text-[#D4AF6A]" />
+                  </div>
                   <div>
                     <p className="font-medium">{preset.label}</p>
                     <p className="text-[10px] text-[#AAB5C3]">{preset.desc}</p>
