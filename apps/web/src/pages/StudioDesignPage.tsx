@@ -36,9 +36,10 @@ import { DesignLivePreviewPanel } from '../components/studio-design/DesignLivePr
 import {
   DesignBackgroundTabPanel,
   DesignElementsTabPanel,
-  DesignLayoutTabPanel,
   DesignTextStyleTabPanel,
 } from '../components/studio-design/DesignTabPanels.tsx';
+import { DesignStudioPanel } from '../components/studio-design/DesignStudioPanel.tsx';
+import { getTemplatePreviewImage } from '../components/studio-design/templateVisuals.ts';
 import { TemplateLibraryPanel } from '../components/studio-design/TemplateLibraryPanel.tsx';
 import { CreationProgressStepper } from '../components/studio-setup/CreationProgressStepper.tsx';
 import { api, ApiError } from '../services/api.ts';
@@ -475,10 +476,20 @@ export function StudioDesignPage({
             )}
 
             {activeTab === 'design' && (
-              <DesignLayoutTabPanel
-                design={design}
-                onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
-              />
+              <div className="xl:col-span-6">
+                <DesignStudioPanel
+                  aspectRatio={aspectRatio}
+                  showTranslation={showTranslation}
+                  design={design}
+                  onChangeAspectRatio={setAspectRatio}
+                  onChangeShowTranslation={setShowTranslation}
+                  onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
+                  onSelectPresetBackground={(url) =>
+                    setDesign((prev) => ({ ...prev, presetBackgroundUrl: url }))
+                  }
+                  onResetDesign={() => setDesign(DEFAULT_DESIGN)}
+                />
+              </div>
             )}
 
             {activeTab === 'elements' && (
@@ -536,6 +547,54 @@ export function StudioDesignPage({
               />
             </div>
           </div>
+
+          {/* Bottom Template Library Strip */}
+          {templates.length > 0 && (
+            <section
+              aria-label="Quick Template Library"
+              className="rounded-2xl border border-[#D4AF6A]/25 bg-[#101C2C]/90 p-3"
+            >
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#F5F1E8]">Template Library</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('templates')}
+                  className="text-[11px] font-semibold text-[#D4AF6A] hover:underline"
+                >
+                  View All ({templates.length}) →
+                </button>
+              </div>
+              <div className="flex gap-2.5 overflow-x-auto pb-1">
+                {templates.slice(0, 12).map((tpl) => {
+                  const selected = tpl.id === selectedTemplateId;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedTemplateId(tpl.id);
+                        setDesign((prev) => ({ ...prev, presetBackgroundUrl: null }));
+                      }}
+                      className={`group relative h-14 w-24 shrink-0 overflow-hidden rounded-xl border transition ${
+                        selected
+                          ? 'border-[#0D806A] ring-2 ring-[#0D806A]/50'
+                          : 'border-white/15 hover:border-[#D4AF6A]/60'
+                      }`}
+                    >
+                      <img
+                        src={getTemplatePreviewImage(tpl.id, tpl.category)}
+                        alt={tpl.name}
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1.5 py-0.5 text-[9px] text-[#F5F1E8]">
+                        {tpl.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Bottom Action Bar */}
           <div className="fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-[#D4AF6A]/25 bg-[#07111F]/95 px-4 py-3 backdrop-blur md:static md:rounded-2xl md:border md:bg-[#101C2C] md:px-5">
