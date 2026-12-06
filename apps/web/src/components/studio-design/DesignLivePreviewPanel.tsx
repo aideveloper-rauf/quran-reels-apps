@@ -306,11 +306,11 @@ export function DesignLivePreviewPanel({
             />
           )}
 
-          {/* Branding Watermark */}
-          {design.branding?.watermarkText && (
+          {/* Branding Logo & Watermark */}
+          {(design.branding?.watermarkText || design.branding?.logoUrl) && (
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute z-20 rounded-md bg-black/45 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#F5F1E8]/85 backdrop-blur-xs ${
+              className={`pointer-events-none absolute z-20 flex items-center gap-1.5 rounded-md bg-black/45 px-2 py-1 text-[10px] font-semibold tracking-wide text-[#F5F1E8]/90 backdrop-blur-xs ${
                 design.branding.watermarkPosition === 'top-left'
                   ? 'left-4 top-10'
                   : design.branding.watermarkPosition === 'top-right'
@@ -322,7 +322,14 @@ export function DesignLivePreviewPanel({
                         : 'bottom-14 left-1/2 -translate-x-1/2'
               }`}
             >
-              {design.branding.watermarkText}
+              {design.branding.logoUrl && (
+                <img
+                  src={design.branding.logoUrl}
+                  alt="Brand logo"
+                  className="h-4 w-4 rounded-full object-cover"
+                />
+              )}
+              {design.branding.watermarkText && <span>{design.branding.watermarkText}</span>}
             </div>
           )}
 

@@ -269,6 +269,7 @@ export const ProjectDesignConfigSchema = z.object({
   branding: z
     .object({
       watermarkText: z.string().max(64).default(''),
+      logoUrl: z.string().max(500000).optional(),
       watermarkPosition: z
         .enum(['top-left', 'top-right', 'bottom-left', 'bottom-right', 'bottom-center'])
         .default('bottom-center'),

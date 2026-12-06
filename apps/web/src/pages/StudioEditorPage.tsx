@@ -848,12 +848,19 @@ export function StudioEditorPage({
                         }}
                       />
                     )}
-                    {design.branding?.watermarkText && (
+                    {(design.branding?.watermarkText || design.branding?.logoUrl) && (
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded bg-black/45 px-2 py-0.5 text-[9px] font-semibold text-[#F5F1E8]/85"
+                        className="pointer-events-none absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded bg-black/45 px-2 py-0.5 text-[9px] font-semibold text-[#F5F1E8]/90"
                       >
-                        {design.branding.watermarkText}
+                        {design.branding.logoUrl && (
+                          <img
+                            src={design.branding.logoUrl}
+                            alt="Brand logo"
+                            className="h-3.5 w-3.5 rounded-full object-cover"
+                          />
+                        )}
+                        {design.branding.watermarkText && <span>{design.branding.watermarkText}</span>}
                       </div>
                     )}
 

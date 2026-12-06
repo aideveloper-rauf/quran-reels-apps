@@ -742,7 +742,66 @@ export function DesignStudioPanel({
 
           {section === 'branding' && (
             <div className="space-y-3">
-              <p className="text-xs font-bold text-[#F5F1E8]">Branding &amp; Watermark</p>
+              <p className="text-xs font-bold text-[#F5F1E8]">Branding &amp; Logo Upload</p>
+              <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#101C2C] p-2.5">
+                {design.branding?.logoUrl ? (
+                  <img
+                    src={design.branding.logoUrl}
+                    alt="Brand logo"
+                    className="h-10 w-10 rounded-full border border-[#D4AF6A]/50 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full border border-dashed border-[#D4AF6A]/40 text-[10px] text-[#AAB5C3]">
+                    Logo
+                  </div>
+                )}
+                <div className="flex flex-1 flex-wrap items-center gap-2">
+                  <label className="cursor-pointer rounded-lg border border-[#D4AF6A]/40 bg-[#07111F] px-3 py-1.5 text-[11px] font-semibold text-[#D4AF6A] hover:border-[#D4AF6A]">
+                    Upload Brand Logo
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            onChangeDesign({
+                              branding: {
+                                watermarkText: design.branding?.watermarkText ?? '',
+                                logoUrl: reader.result,
+                                watermarkPosition: design.branding?.watermarkPosition ?? 'bottom-center',
+                                showChannelBadge: true,
+                              },
+                            });
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                  {design.branding?.logoUrl && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChangeDesign({
+                          branding: {
+                            watermarkText: design.branding?.watermarkText ?? '',
+                            logoUrl: undefined,
+                            watermarkPosition: design.branding?.watermarkPosition ?? 'bottom-center',
+                            showChannelBadge: Boolean(design.branding?.watermarkText),
+                          },
+                        })
+                      }
+                      className="rounded-lg border border-rose-400/35 px-2.5 py-1 text-[10px] text-rose-300 hover:bg-rose-950/30"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
               <input
                 type="text"
                 value={design.branding?.watermarkText ?? ''}
@@ -750,8 +809,9 @@ export function DesignStudioPanel({
                   onChangeDesign({
                     branding: {
                       watermarkText: e.target.value,
+                      logoUrl: design.branding?.logoUrl,
                       watermarkPosition: design.branding?.watermarkPosition ?? 'bottom-center',
-                      showChannelBadge: Boolean(e.target.value),
+                      showChannelBadge: Boolean(e.target.value || design.branding?.logoUrl),
                     },
                   })
                 }
@@ -765,8 +825,9 @@ export function DesignStudioPanel({
                   onChangeDesign({
                     branding: {
                       watermarkText: design.branding?.watermarkText ?? '',
+                      logoUrl: design.branding?.logoUrl,
                       watermarkPosition: v as NonNullable<ProjectDesignConfig['branding']>['watermarkPosition'],
-                      showChannelBadge: Boolean(design.branding?.watermarkText),
+                      showChannelBadge: Boolean(design.branding?.watermarkText || design.branding?.logoUrl),
                     },
                   })
                 }

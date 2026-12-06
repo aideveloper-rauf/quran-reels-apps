@@ -520,6 +520,12 @@ export function DesignTextStyleTabPanel({
   design: ProjectDesignConfig;
   onChangeDesign: (patch: Partial<ProjectDesignConfig>) => void;
 }) {
+  const [subTab, setSubTab] = useState<
+    'arabic' | 'translation' | 'ayah' | 'typography' | 'effects' | 'animation' | 'advanced'
+  >('arabic');
+  const [preset, setPreset] = useState<'classic' | 'elegant' | 'modern' | 'glow'>('elegant');
+  const [textEffect, setTextEffect] = useState<'none' | 'shadow' | 'glow' | 'outline' | '3d' | 'gradient'>('glow');
+
   const typo = design.typography ?? {
     arabicFontFamily: 'Amiri' as const,
     arabicFontSize: 28,
@@ -536,121 +542,338 @@ export function DesignTextStyleTabPanel({
   const updateTypo = (patch: Partial<typeof typo>) =>
     onChangeDesign({ typography: { ...typo, ...patch } });
 
+  function applyTextPreset(p: 'classic' | 'elegant' | 'modern' | 'glow') {
+    setPreset(p);
+    if (p === 'classic') {
+      updateTypo({ arabicFontFamily: 'Amiri', arabicColor: '#F5F1E8', highlightColor: '#D4AF6A', arabicShadow: true });
+      onChangeDesign({ highlightEffect: 'underline', quranTextStyle: 'classic-naskh' });
+    } else if (p === 'elegant') {
+      updateTypo({ arabicFontFamily: 'Aref Ruqaa', arabicColor: '#FFFFFF', highlightColor: '#FFD700', arabicShadow: true });
+      onChangeDesign({ highlightEffect: 'glow', quranTextStyle: 'uthmani-standard' });
+    } else if (p === 'modern') {
+      updateTypo({ arabicFontFamily: 'Noto Naskh Arabic', arabicColor: '#F5F1E8', highlightColor: '#14B8A6', arabicShadow: false });
+      onChangeDesign({ highlightEffect: 'fill', quranTextStyle: 'uthmani-bold' });
+    } else {
+      updateTypo({ arabicFontFamily: 'Scheherazade New', arabicColor: '#FFFFFF', highlightColor: '#D4AF6A', arabicShadow: true });
+      onChangeDesign({ highlightEffect: 'glow', quranTextStyle: 'uthmani-bold' });
+    }
+  }
+
   return (
-    <section className="space-y-3 rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3.5 text-xs lg:col-span-6">
-      <div className="border-b border-[#D4AF6A]/20 pb-2">
-        <h2 className="flex items-center gap-1.5 text-sm font-bold text-[#F5F1E8]">
-          <Type className="h-4 w-4 text-[#D4AF6A]" />
-          Arabic &amp; Translation Text Style Studio
-        </h2>
-        <p className="text-[11px] text-[#AAB5C3]">
-          Customize Arabic calligraphy font, size, line spacing, shadow, outline, and highlight color.
-        </p>
+    <section className="space-y-2.5 rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3.5 text-xs lg:col-span-6">
+      {/* Header + Preset */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D4AF6A]/20 pb-2">
+        <div>
+          <h2 className="flex items-center gap-1.5 text-sm font-bold text-[#F5F1E8]">
+            <Type className="h-4 w-4 text-[#D4AF6A]" />
+            Arabic &amp; Translation Text Style Studio
+          </h2>
+          <p className="text-[10px] text-[#AAB5C3]">
+            Customize Arabic calligraphy, translation, ayah number style, and text effects.
+          </p>
+        </div>
+        <StudioSelect
+          compact
+          className="w-40"
+          value={preset}
+          onChange={(v) => applyTextPreset(v as typeof preset)}
+          options={[
+            { value: 'elegant', label: 'Preset: Elegant Quran' },
+            { value: 'classic', label: 'Preset: Classic Mushaf' },
+            { value: 'modern', label: 'Preset: Modern Clean' },
+            { value: 'glow', label: 'Preset: Luminous Glow' },
+          ]}
+        />
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
-          <label className="mb-1 block text-[11px] text-[#AAB5C3]">Arabic Font Family</label>
+      {/* Sub-Tabs */}
+      <div className="flex flex-wrap gap-1">
+        {(
+          [
+            ['arabic', 'Arabic Text'],
+            ['translation', 'Translation'],
+            ['ayah', 'Ayah Number'],
+            ['typography', 'Typography'],
+            ['effects', 'Effects'],
+            ['animation', 'Animation'],
+            ['advanced', 'Advanced'],
+          ] as const
+        ).map(([id, lbl]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSubTab(id)}
+            className={`rounded-lg border px-2.5 py-1 text-[10px] font-semibold transition ${
+              subTab === id
+                ? 'border-[#0D806A] bg-[#0D806A]/25 text-[#F5F1E8]'
+                : 'border-white/10 bg-[#07111F] text-[#AAB5C3] hover:text-[#F5F1E8]'
+            }`}
+          >
+            {lbl}
+          </button>
+        ))}
+      </div>
+
+      {(subTab === 'arabic' || subTab === 'typography') && (
+        <div className="space-y-2.5">
+          {/* Font & Calligraphy 6-Card Selector */}
+          <div className="rounded-xl border border-white/10 bg-[#07111F]/70 p-2.5">
+            <p className="mb-1.5 text-[11px] font-semibold text-[#F5F1E8]">Font &amp; Calligraphy</p>
+            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+              {(
+                [
+                  ['Aref Ruqaa', 'Aref Ruqaa'],
+                  ['Amiri', 'Amiri'],
+                  ['Scheherazade New', 'Scheherazade'],
+                  ['Noto Naskh Arabic', 'Naskh'],
+                  ['Lateef', 'Lateef'],
+                  ['Reem Kufi', 'Kufic'],
+                ] as const
+              ).map(([font, shortLabel]) => {
+                const active = typo.arabicFontFamily === font;
+                return (
+                  <button
+                    key={font}
+                    type="button"
+                    onClick={() => updateTypo({ arabicFontFamily: font })}
+                    className={`rounded-lg border p-1.5 text-center transition ${
+                      active
+                        ? 'border-[#0D806A] bg-[#0D806A]/25 text-[#F5F1E8]'
+                        : 'border-white/10 bg-[#101C2C] text-[#AAB5C3] hover:border-[#D4AF6A]/45'
+                    }`}
+                  >
+                    <p dir="rtl" style={{ fontFamily: `'${font}', serif` }} className="text-sm">
+                      القرآن
+                    </p>
+                    <p className="mt-0.5 truncate text-[9px]">{shortLabel}</p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Sliders */}
+            <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div>
+                <div className="mb-0.5 flex justify-between text-[10px] text-[#AAB5C3]">
+                  <span>Font Size</span>
+                  <span className="font-mono text-[#D4AF6A]">{typo.arabicFontSize}px</span>
+                </div>
+                <input
+                  type="range"
+                  min={18}
+                  max={48}
+                  value={typo.arabicFontSize}
+                  onChange={(e) => updateTypo({ arabicFontSize: Number(e.target.value) })}
+                  className="w-full accent-[#0D806A]"
+                />
+              </div>
+              <div>
+                <div className="mb-0.5 flex justify-between text-[10px] text-[#AAB5C3]">
+                  <span>Line Height</span>
+                  <span className="font-mono text-[#D4AF6A]">{typo.arabicLineHeight.toFixed(2)}</span>
+                </div>
+                <input
+                  type="range"
+                  min={1.3}
+                  max={2.6}
+                  step={0.05}
+                  value={typo.arabicLineHeight}
+                  onChange={(e) => updateTypo({ arabicLineHeight: Number(e.target.value) })}
+                  className="w-full accent-[#0D806A]"
+                />
+              </div>
+              <div>
+                <div className="mb-0.5 flex justify-between text-[10px] text-[#AAB5C3]">
+                  <span>Letter Spacing</span>
+                  <span className="font-mono text-[#D4AF6A]">{typo.arabicLetterSpacing}px</span>
+                </div>
+                <input
+                  type="range"
+                  min={-2}
+                  max={6}
+                  value={typo.arabicLetterSpacing}
+                  onChange={(e) => updateTypo({ arabicLetterSpacing: Number(e.target.value) })}
+                  className="w-full accent-[#0D806A]"
+                />
+              </div>
+              <div>
+                <div className="mb-0.5 flex justify-between text-[10px] text-[#AAB5C3]">
+                  <span>Outline</span>
+                  <span className="font-mono text-[#D4AF6A]">{typo.arabicStrokeWidth}px</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={3}
+                  step={0.5}
+                  value={typo.arabicStrokeWidth}
+                  onChange={(e) => updateTypo({ arabicStrokeWidth: Number(e.target.value) })}
+                  className="w-full accent-[#0D806A]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Colors & Quick Style */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-lg border border-white/10 bg-[#07111F] p-2">
+              <label className="mb-1 block text-[10px] text-[#AAB5C3]">Text Color</label>
+              <input
+                type="color"
+                value={typo.arabicColor}
+                onChange={(e) => updateTypo({ arabicColor: e.target.value })}
+                className="h-7 w-full cursor-pointer rounded border border-white/15 bg-transparent"
+              />
+            </div>
+            <div className="rounded-lg border border-white/10 bg-[#07111F] p-2">
+              <label className="mb-1 block text-[10px] text-[#AAB5C3]">Highlight (Sync)</label>
+              <input
+                type="color"
+                value={typo.highlightColor || '#D4AF6A'}
+                onChange={(e) => updateTypo({ highlightColor: e.target.value })}
+                className="h-7 w-full cursor-pointer rounded border border-white/15 bg-transparent"
+              />
+            </div>
+            <div className="rounded-lg border border-white/10 bg-[#07111F] p-2">
+              <label className="mb-1 block text-[10px] text-[#AAB5C3]">Script Weight</label>
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeDesign({
+                    quranTextStyle:
+                      design.quranTextStyle === 'uthmani-bold' ? 'uthmani-standard' : 'uthmani-bold',
+                  })
+                }
+                className={`w-full rounded py-1 text-[10px] font-bold ${
+                  design.quranTextStyle === 'uthmani-bold'
+                    ? 'bg-[#0D806A] text-[#F5F1E8]'
+                    : 'bg-[#101C2C] text-[#AAB5C3]'
+                }`}
+              >
+                {design.quranTextStyle === 'uthmani-bold' ? 'Bold Active' : 'Bold Off'}
+              </button>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-[#07111F] p-2">
+              <label className="mb-1 block text-[10px] text-[#AAB5C3]">Shadow &amp; Glow</label>
+              <button
+                type="button"
+                onClick={() => updateTypo({ arabicShadow: !typo.arabicShadow })}
+                className={`w-full rounded py-1 text-[10px] font-semibold ${
+                  typo.arabicShadow ? 'bg-[#0D806A] text-[#F5F1E8]' : 'bg-[#101C2C] text-[#AAB5C3]'
+                }`}
+              >
+                {typo.arabicShadow ? 'Shadow On' : 'Shadow Off'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {subTab === 'translation' && (
+        <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#07111F]/70 p-3">
           <StudioSelect
-            value={typo.arabicFontFamily}
-            onChange={(v) => updateTypo({ arabicFontFamily: v as typeof typo.arabicFontFamily })}
+            compact
+            value={design.translationStyle}
+            onChange={(v) =>
+              onChangeDesign({ translationStyle: v as ProjectDesignConfig['translationStyle'] })
+            }
             options={[
-              { value: 'Amiri', label: 'Amiri (Verified Quranic)' },
-              { value: 'Scheherazade New', label: 'Scheherazade New (Naskh)' },
-              { value: 'Noto Naskh Arabic', label: 'Noto Naskh Arabic' },
-              { value: 'Lateef', label: 'Lateef (Nastaliq-Inspired)' },
-              { value: 'Aref Ruqaa', label: 'Aref Ruqaa (Calligraphy)' },
-              { value: 'Reem Kufi', label: 'Reem Kufi (Modern Kufic)' },
+              { value: 'clean-modern', label: 'Clean Modern Sans' },
+              { value: 'italic-serif', label: 'Classic Italic Serif' },
+              { value: 'minimal-subtle', label: 'Minimal Subtle' },
             ]}
           />
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <div className="mb-1 flex justify-between text-[10px] text-[#AAB5C3]">
+                <span>Translation Size</span>
+                <span className="font-mono text-[#D4AF6A]">{typo.translationFontSize}px</span>
+              </div>
+              <input
+                type="range"
+                min={10}
+                max={22}
+                value={typo.translationFontSize}
+                onChange={(e) => updateTypo({ translationFontSize: Number(e.target.value) })}
+                className="w-full accent-[#0D806A]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] text-[#AAB5C3]">Translation Color</label>
+              <input
+                type="color"
+                value={typo.translationColor}
+                onChange={(e) => updateTypo({ translationColor: e.target.value })}
+                className="h-7 w-full cursor-pointer rounded border border-white/15 bg-transparent"
+              />
+            </div>
+          </div>
         </div>
+      )}
 
-        <div className="grid grid-cols-3 gap-2">
-          <div>
-            <label className="mb-1 block text-[10px] text-[#AAB5C3]">Arabic</label>
+      {subTab === 'ayah' && (
+        <div className="rounded-xl border border-white/10 bg-[#07111F]/70 p-3">
+          <label className="flex items-center justify-between">
+            <span>Show Ayah Number Diamond Badge</span>
             <input
-              type="color"
-              value={typo.arabicColor}
-              onChange={(e) => updateTypo({ arabicColor: e.target.value })}
-              className="h-8 w-full cursor-pointer rounded border border-white/15 bg-transparent"
+              type="checkbox"
+              checked={design.showAyahNumber}
+              onChange={(e) => onChangeDesign({ showAyahNumber: e.target.checked })}
+              className="h-4 w-4 accent-[#0D806A]"
             />
+          </label>
+        </div>
+      )}
+
+      {(subTab === 'effects' || subTab === 'animation' || subTab === 'advanced') && (
+        <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-white/10 bg-[#07111F]/70 p-3">
+          <div>
+            <p className="mb-1.5 text-[10px] font-semibold text-[#AAB5C3]">Quick Text Presets</p>
+            <div className="grid grid-cols-2 gap-1">
+              {(['classic', 'elegant', 'modern', 'glow'] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => applyTextPreset(p)}
+                  className={`rounded-lg border py-1.5 text-[10px] capitalize ${
+                    preset === p
+                      ? 'border-[#0D806A] bg-[#0D806A]/25 text-[#F5F1E8]'
+                      : 'border-white/10 bg-[#101C2C] text-[#AAB5C3]'
+                  }`}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
           </div>
           <div>
-            <label className="mb-1 block text-[10px] text-[#AAB5C3]">Highlight</label>
-            <input
-              type="color"
-              value={typo.highlightColor}
-              onChange={(e) => updateTypo({ highlightColor: e.target.value })}
-              className="h-8 w-full cursor-pointer rounded border border-white/15 bg-transparent"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[10px] text-[#AAB5C3]">Translation</label>
-            <input
-              type="color"
-              value={typo.translationColor}
-              onChange={(e) => updateTypo({ translationColor: e.target.value })}
-              className="h-8 w-full cursor-pointer rounded border border-white/15 bg-transparent"
-            />
+            <p className="mb-1.5 text-[10px] font-semibold text-[#AAB5C3]">Text Effects</p>
+            <div className="grid grid-cols-3 gap-1">
+              {(['none', 'shadow', 'glow', 'outline', '3d', 'gradient'] as const).map((eff) => (
+                <button
+                  key={eff}
+                  type="button"
+                  onClick={() => {
+                    setTextEffect(eff);
+                    updateTypo({
+                      arabicShadow: eff !== 'none',
+                      arabicStrokeWidth: eff === 'outline' ? 1.5 : 0,
+                    });
+                    if (eff === 'glow') onChangeDesign({ highlightEffect: 'glow' });
+                  }}
+                  className={`rounded-lg border py-1.5 text-[10px] capitalize ${
+                    textEffect === eff
+                      ? 'border-[#D4AF6A] bg-[#D4AF6A]/20 text-[#D4AF6A]'
+                      : 'border-white/10 bg-[#101C2C] text-[#AAB5C3]'
+                  }`}
+                >
+                  {eff}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-
-        <div className="rounded-xl border border-white/10 bg-[#07111F] p-2.5">
-          <div className="mb-1 flex justify-between text-[11px]">
-            <span className="text-[#AAB5C3]">Arabic Font Size</span>
-            <span className="font-mono text-[#D4AF6A]">{typo.arabicFontSize}px</span>
-          </div>
-          <input
-            type="range"
-            min={18}
-            max={48}
-            value={typo.arabicFontSize}
-            onChange={(e) => updateTypo({ arabicFontSize: Number(e.target.value) })}
-            className="w-full accent-[#0D806A]"
-          />
-        </div>
-
-        <div className="rounded-xl border border-white/10 bg-[#07111F] p-2.5">
-          <div className="mb-1 flex justify-between text-[11px]">
-            <span className="text-[#AAB5C3]">Line Height</span>
-            <span className="font-mono text-[#D4AF6A]">{typo.arabicLineHeight.toFixed(2)}</span>
-          </div>
-          <input
-            type="range"
-            min={1.3}
-            max={2.6}
-            step={0.05}
-            value={typo.arabicLineHeight}
-            onChange={(e) => updateTypo({ arabicLineHeight: Number(e.target.value) })}
-            className="w-full accent-[#0D806A]"
-          />
-        </div>
-
-        <div className="rounded-xl border border-white/10 bg-[#07111F] p-2.5">
-          <div className="mb-1 flex justify-between text-[11px]">
-            <span className="text-[#AAB5C3]">Translation Size</span>
-            <span className="font-mono text-[#D4AF6A]">{typo.translationFontSize}px</span>
-          </div>
-          <input
-            type="range"
-            min={10}
-            max={22}
-            value={typo.translationFontSize}
-            onChange={(e) => updateTypo({ translationFontSize: Number(e.target.value) })}
-            className="w-full accent-[#0D806A]"
-          />
-        </div>
-
-        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#07111F] px-3 py-2">
-          <span className="text-[#F5F1E8]">Arabic Drop Shadow</span>
-          <input
-            type="checkbox"
-            checked={typo.arabicShadow}
-            onChange={(e) => updateTypo({ arabicShadow: e.target.checked })}
-            className="h-4 w-4 accent-[#0D806A]"
-          />
-        </div>
-      </div>
+      )}
     </section>
   );
 }
