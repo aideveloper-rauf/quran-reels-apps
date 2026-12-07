@@ -9,6 +9,7 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 import { generateQuranAssScript, type AssOverlayItem } from './ass-generator.js';
+import { renderOverlaySlicesWithBrowser } from './overlay-renderer.js';
 
 const CATEGORY_IMAGE_MAP: Record<string, string> = {
   dark_luxury: '/images/tpl-night-moon.jpg',
@@ -218,19 +219,30 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     }
     const verificationReportId = String(verifyRows[0].id);
 
-    // Load canonical words + approved timings + translations
+    // Load latest approved alignment job only (prevent duplicate/repeating Ayahs)
+    const [latestAjRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT id FROM alignment_jobs
+       WHERE project_id = ? AND status = 'approved'
+       ORDER BY created_at DESC LIMIT 1`,
+      [projectId],
+    );
+    if (latestAjRows.length === 0) {
+      throw new Error('No approved alignment job found for project.');
+    }
+    const latestAlignmentJobId = String(latestAjRows[0].id);
+
+    // Load canonical words + approved timings + translations for that single job
     const [wordRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT qa.surah_number, qa.ayah_number, qw.word_position, qw.token_canonical, wt.start_ms, wt.end_ms,
-              ta.text_translated AS translated_text
-       FROM alignment_jobs aj
-       INNER JOIN word_timings wt ON wt.alignment_job_id = aj.id
+      `SELECT qw.id AS word_id, qa.surah_number, qa.ayah_number, qw.word_position, qw.token_canonical,
+              wt.start_ms, wt.end_ms, ta.text_translated AS translated_text
+       FROM word_timings wt
        INNER JOIN quran_words qw ON qw.id = wt.word_id
        INNER JOIN quran_ayahs qa ON qa.id = qw.ayah_id
        LEFT JOIN ayah_translations ta
          ON ta.translation_id = ? AND ta.surah_number = qa.surah_number AND ta.ayah_number = qa.ayah_number
-       WHERE aj.project_id = ? AND aj.status = 'approved'
-       ORDER BY aj.created_at DESC, wt.id ASC`,
-      [job.translation_id ?? '', projectId],
+       WHERE wt.alignment_job_id = ?
+       ORDER BY wt.id ASC`,
+      [job.translation_id || 'en-sahih', latestAlignmentJobId],
     );
     if (wordRows.length === 0) {
       throw new Error('No approved word timings found for project.');
@@ -505,18 +517,81 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     const vignettePct = Math.max(0, Math.min(90, Number(design.layout?.vignetteIntensity ?? 45)));
     const arabicVisible = trackMap.get('arabic_text')?.visible ?? true;
 
-    const vfParts: string[] = [
+    const baseVfParts: string[] = [
       `scale=${width}:${height}:force_original_aspect_ratio=increase`,
       `crop=${width}:${height}`,
     ];
     if (blurPx > 0) {
-      vfParts.push(`boxblur=${blurPx}:1`);
+      baseVfParts.push(`boxblur=${blurPx}:1`);
     }
     if (vignettePct > 0) {
-      vfParts.push(`eq=brightness=${(-0.18 * (vignettePct / 100)).toFixed(2)}`);
+      baseVfParts.push(`eq=brightness=${(-0.18 * (vignettePct / 100)).toFixed(2)}`);
     }
-    if (arabicVisible) {
-      vfParts.push(`ass='${escapedAss}':fontsdir='${escapedFontsDir}'`);
+
+    // Try pixel-perfect Chromium/Edge HTML+CSS overlay rendering first
+    const translationsByAyah = new Map<number, string>();
+    for (const [aNum, info] of ayahBounds) {
+      if (info.trans) translationsByAyah.set(aNum, info.trans);
+    }
+    const customTextClips: Array<{
+      startMs: number;
+      endMs: number;
+      text: string;
+      xPct: number;
+      yPct: number;
+      fontSize: number;
+      color: string;
+    }> = [];
+    for (const c of clipRows) {
+      if (!c.is_visible) continue;
+      let props: Record<string, unknown> = {};
+      if (typeof c.properties_json === 'string') {
+        try {
+          props = JSON.parse(c.properties_json) as Record<string, unknown>;
+        } catch {
+          props = {};
+        }
+      } else if (c.properties_json && typeof c.properties_json === 'object') {
+        props = c.properties_json as Record<string, unknown>;
+      }
+      if (typeof props.customText === 'string' && props.customText.trim()) {
+        customTextClips.push({
+          startMs: Number(c.start_ms) || 0,
+          endMs: Number(c.end_ms) || durationMs,
+          text: props.customText.trim(),
+          xPct: typeof props.xPct === 'number' ? props.xPct : 50,
+          yPct: typeof props.yPct === 'number' ? props.yPct : 82,
+          fontSize: typeof props.fontSize === 'number' ? props.fontSize : 16,
+          color: typeof props.color === 'string' ? props.color : '#F5F1E8',
+        });
+      }
+    }
+
+    let browserSlices = null;
+    try {
+      browserSlices = await renderOverlaySlicesWithBrowser(workDir, {
+        width,
+        height,
+        fontsDir,
+        words: wordRows.map((w) => ({
+          wordId: Number(w.word_id),
+          ayahNumber: Number(w.ayah_number),
+          tokenCanonical: String(w.token_canonical),
+          startMs: Number(w.start_ms),
+          endMs: Number(w.end_ms),
+        })),
+        translationsByAyah,
+        design: design as Parameters<typeof renderOverlaySlicesWithBrowser>[1]['design'],
+        customTextClips,
+        showArabic: arabicVisible,
+        showTranslation: transVisible,
+        showAyahBadge: ayahBadgeVisible,
+        showElements: elementsVisible,
+        durationMs,
+      });
+    } catch (browserErr) {
+      console.warn('Browser overlay renderer failed, falling back to ASS:', browserErr);
+      browserSlices = null;
     }
 
     const ffmpegArgs: string[] = ['-y'];
@@ -534,17 +609,48 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       ffmpegArgs.push('-f', 'lavfi', '-i', `anullsrc=r=44100:cl=stereo:d=${durationSec}`);
     }
 
+    if (browserSlices && browserSlices.length > 0) {
+      for (const sl of browserSlices) {
+        ffmpegArgs.push('-i', sl.pngPath);
+      }
+      const filterSteps: string[] = [`[0:v]${baseVfParts.join(',')}[v0]`];
+      for (let i = 0; i < browserSlices.length; i += 1) {
+        const sl = browserSlices[i];
+        const inIdx = i + 2;
+        const prevLabel = `v${i}`;
+        const nextLabel = i === browserSlices.length - 1 ? 'vout' : `v${i + 1}`;
+        filterSteps.push(
+          `[${prevLabel}][${inIdx}:v]overlay=0:0:enable='between(t,${sl.startSec},${sl.endSec})'[${nextLabel}]`,
+        );
+      }
+      ffmpegArgs.push(
+        '-filter_complex',
+        filterSteps.join(';'),
+        '-map',
+        '[vout]',
+        '-map',
+        '1:a:0',
+      );
+    } else {
+      const vfParts = [...baseVfParts];
+      if (arabicVisible) {
+        vfParts.push(`ass='${escapedAss}':fontsdir='${escapedFontsDir}'`);
+      }
+      ffmpegArgs.push(
+        '-vf',
+        vfParts.join(','),
+        '-map',
+        '0:v:0',
+        '-map',
+        '1:a:0',
+      );
+    }
+
     ffmpegArgs.push(
       '-t',
       String(durationSec),
       '-r',
       String(fps),
-      '-vf',
-      vfParts.join(','),
-      '-map',
-      '0:v:0',
-      '-map',
-      '1:a:0',
       '-c:v',
       'libx264',
       '-pix_fmt',
