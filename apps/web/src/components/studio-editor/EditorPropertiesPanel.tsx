@@ -644,6 +644,47 @@ export function EditorPropertiesPanel({
 
         {tab === 'effects' && (
           <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <div className="mb-1 flex justify-between text-[10px] text-[#AAB5C3]">
+                  <span>Vignette</span>
+                  <span className="font-mono text-[#F5F1E8]">{layout.vignetteIntensity}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={90}
+                  step={5}
+                  value={layout.vignetteIntensity}
+                  onChange={(e) =>
+                    onChangeDesign({
+                      layout: { ...layout, vignetteIntensity: Number(e.target.value) },
+                    })
+                  }
+                  className="h-1.5 w-full accent-[#D4AF6A]"
+                />
+              </div>
+              <div>
+                <div className="mb-1 flex justify-between text-[10px] text-[#AAB5C3]">
+                  <span>Bg Blur</span>
+                  <span className="font-mono text-[#F5F1E8]">{layout.backgroundBlur}px</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={16}
+                  step={1}
+                  value={layout.backgroundBlur}
+                  onChange={(e) =>
+                    onChangeDesign({
+                      layout: { ...layout, backgroundBlur: Number(e.target.value) },
+                    })
+                  }
+                  className="h-1.5 w-full accent-[#D4AF6A]"
+                />
+              </div>
+            </div>
+
             <div>
               <label className="mb-1 block text-[11px] text-[#AAB5C3]">
                 Frame Border ({FRAME_BORDER_OPTIONS.length} Styles)

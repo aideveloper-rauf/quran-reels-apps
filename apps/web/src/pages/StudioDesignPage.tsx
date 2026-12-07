@@ -472,26 +472,11 @@ export function StudioDesignPage({
         />
 
         <main className="w-full flex-1 space-y-3.5 overflow-y-auto px-3.5 py-3.5 pb-28 sm:px-5 md:pb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex-1">
-              <CreationProgressStepper
-                currentStep={5}
-                title="Template & Design"
-                subtitle="Choose a template and customize the visual design for your Quran video."
-              />
-            </div>
-            <span
-              className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-                saveState === 'saving'
-                  ? 'border-[#D4AF6A]/40 bg-[#D4AF6A]/10 text-[#D4AF6A]'
-                  : saveState === 'saved'
-                    ? 'border-[#0D806A]/60 bg-[#0D806A]/20 text-[#6ee7b7]'
-                    : 'border-transparent bg-transparent text-transparent'
-              }`}
-            >
-              {saveState === 'saving' ? 'Saving...' : 'Draft Saved'}
-            </span>
-          </div>
+          <CreationProgressStepper
+            currentStep={5}
+            title="Template & Design"
+            subtitle="Choose a template and customize the visual design for your Quran video."
+          />
 
           {/* Project Context Strip */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4AF6A]/25 bg-[#101C2C]/85 px-3.5 py-2 text-xs">
@@ -518,6 +503,17 @@ export function StudioDesignPage({
             <span className="flex items-center gap-1.5 text-[#AAB5C3]">
               <Timer className="h-3.5 w-3.5 text-[#D4AF6A]" />
               Duration: <strong className="font-mono text-[#F5F1E8]">{formatClock(recitationDurationMs)}</strong>
+            </span>
+            <span
+              className={`w-24 rounded-full border px-2 py-0.5 text-center text-[10px] font-semibold transition-colors ${
+                saveState === 'saving'
+                  ? 'border-[#D4AF6A]/40 bg-[#D4AF6A]/10 text-[#D4AF6A]'
+                  : saveState === 'saved'
+                    ? 'border-[#0D806A]/60 bg-[#0D806A]/20 text-[#6ee7b7]'
+                    : 'border-transparent bg-transparent text-transparent'
+              }`}
+            >
+              {saveState === 'saving' ? 'Saving...' : 'Draft Saved'}
             </span>
           </div>
 

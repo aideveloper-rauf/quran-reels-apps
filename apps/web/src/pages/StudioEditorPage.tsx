@@ -152,6 +152,7 @@ export function StudioEditorPage({
 
   // UI States
   const [leftTab, setLeftTab] = useState<EditorLeftTab>('media');
+  const [mediaFilter, setMediaFilter] = useState<'all' | 'video' | 'image' | 'audio'>('all');
   const [rightTab, setRightTab] = useState<EditorRightTab>('properties');
   const [activeTool, setActiveTool] = useState<string>('select');
   const [selectedCanvasTarget, setSelectedCanvasTarget] = useState<string | null>('arabic');
@@ -732,26 +733,11 @@ export function StudioEditorPage({
         />
 
         <main className="w-full flex-1 space-y-3 overflow-y-auto px-3.5 py-3 pb-28 sm:px-5 md:pb-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex-1">
-              <CreationProgressStepper
-                currentStep={6}
-                title="Video Editor"
-                subtitle="Edit and finalize your Quran video with synchronized audio, visuals and effects."
-              />
-            </div>
-            <span
-              className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-                saveState === 'saving'
-                  ? 'border-[#D4AF6A]/40 bg-[#D4AF6A]/10 text-[#D4AF6A]'
-                  : saveState === 'saved'
-                    ? 'border-[#0D806A]/60 bg-[#0D806A]/20 text-[#6ee7b7]'
-                    : 'border-transparent bg-transparent text-transparent'
-              }`}
-            >
-              {saveState === 'saving' ? 'Saving...' : 'Draft Saved'}
-            </span>
-          </div>
+          <CreationProgressStepper
+            currentStep={6}
+            title="Video Editor"
+            subtitle="Edit and finalize your Quran video with synchronized audio, visuals and effects."
+          />
 
           {/* Project Context Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D4AF6A]/25 bg-[#101C2C]/85 px-3.5 py-1.5 text-xs">
@@ -777,6 +763,17 @@ export function StudioEditorPage({
             <span className="text-[#AAB5C3]">
               Format: <strong className="text-[#D4AF6A]">{aspectRatio} ({resolution})</strong>
             </span>
+            <span
+              className={`w-24 rounded-full border px-2 py-0.5 text-center text-[10px] font-semibold transition-colors ${
+                saveState === 'saving'
+                  ? 'border-[#D4AF6A]/40 bg-[#D4AF6A]/10 text-[#D4AF6A]'
+                  : saveState === 'saved'
+                    ? 'border-[#0D806A]/60 bg-[#0D806A]/20 text-[#6ee7b7]'
+                    : 'border-transparent bg-transparent text-transparent'
+              }`}
+            >
+              {saveState === 'saving' ? 'Saving...' : 'Draft Saved'}
+            </span>
           </div>
 
           {pageError && (
@@ -791,6 +788,8 @@ export function StudioEditorPage({
               <EditorLeftAssetsPanel
                 activeTab={leftTab}
                 onChangeTab={setLeftTab}
+                mediaFilter={mediaFilter}
+                onChangeMediaFilter={setMediaFilter}
                 mediaAssets={mediaAssets}
                 mediaPreviewUrls={mediaPreviewUrls}
                 templates={templates}
@@ -882,10 +881,88 @@ export function StudioEditorPage({
                           setRightTab('properties');
                         },
                       ],
-                      ['image', 'Image', ImageIcon, () => { setActiveTool('image'); setLeftTab('media'); }],
-                      ['video', 'Video', Video, () => { setActiveTool('video'); setLeftTab('media'); }],
-                      ['shape', 'Shape', Shapes, () => { setActiveTool('shape'); setLeftTab('elements'); }],
-                      ['sticker', 'Sticker', Star, () => { setActiveTool('sticker'); setLeftTab('elements'); }],
+                      ['image', 'Image', ImageIcon, () => { setActiveTool('image'); setLeftTab('media'); setMediaFilter('image'); setRightTab('properties'); }],
+                      ['video', 'Video', Video, () => { setActiveTool('video'); setLeftTab('media'); setMediaFilter('video'); setRightTab('properties'); }],
+                      [
+                        'shape',
+                        'Shape',
+                        Shapes,
+                        () => {
+                          setActiveTool('shape');
+                          setLeftTab('elements');
+                          const preset = ELEMENT_PRESETS[2];
+                          const existing = (design.elements ?? []).find((el) => el.type === preset.type);
+                          const elId = existing?.id ?? `el-${preset.type}-${Date.now().toString(36)}`;
+                          if (!existing) {
+                            setDesign((prev) => ({
+                              ...prev,
+                              elements: [
+                                ...(prev.elements ?? []),
+                                {
+                                  id: elId,
+                                  type: preset.type,
+                                  label: preset.label,
+                                  enabled: true,
+                                  xPct: 50,
+                                  yPct: preset.defaultY,
+                                  scale: 1,
+                                  opacity: 1,
+                                  color: accentHex,
+                                },
+                              ],
+                            }));
+                          } else if (!existing.enabled) {
+                            setDesign((prev) => ({
+                              ...prev,
+                              elements: (prev.elements ?? []).map((el) =>
+                                el.id === elId ? { ...el, enabled: true } : el,
+                              ),
+                            }));
+                          }
+                          setSelectedCanvasTarget(`el:${elId}`);
+                          setRightTab('properties');
+                        },
+                      ],
+                      [
+                        'sticker',
+                        'Sticker',
+                        Star,
+                        () => {
+                          setActiveTool('sticker');
+                          setLeftTab('elements');
+                          const preset = ELEMENT_PRESETS[6];
+                          const existing = (design.elements ?? []).find((el) => el.type === preset.type);
+                          const elId = existing?.id ?? `el-${preset.type}-${Date.now().toString(36)}`;
+                          if (!existing) {
+                            setDesign((prev) => ({
+                              ...prev,
+                              elements: [
+                                ...(prev.elements ?? []),
+                                {
+                                  id: elId,
+                                  type: preset.type,
+                                  label: preset.label,
+                                  enabled: true,
+                                  xPct: 50,
+                                  yPct: preset.defaultY,
+                                  scale: 1,
+                                  opacity: 1,
+                                  color: accentHex,
+                                },
+                              ],
+                            }));
+                          } else if (!existing.enabled) {
+                            setDesign((prev) => ({
+                              ...prev,
+                              elements: (prev.elements ?? []).map((el) =>
+                                el.id === elId ? { ...el, enabled: true } : el,
+                              ),
+                            }));
+                          }
+                          setSelectedCanvasTarget(`el:${elId}`);
+                          setRightTab('properties');
+                        },
+                      ],
                       ['frame', 'Frame', Frame, () => { setActiveTool('frame'); setRightTab('effects'); }],
                     ] as const
                   ).map(([id, lbl, Icon, action]) => (
@@ -1286,7 +1363,7 @@ export function StudioEditorPage({
                       ['transform', 'Transform', Sliders, () => { setActiveTool('transform'); setSelectedCanvasTarget('arabic'); setRightTab('properties'); }],
                       ['animate', 'Animate', Sparkles, () => { setActiveTool('animate'); setRightTab('animation'); }],
                       ['effect', 'Effect', Wand2, () => { setActiveTool('effect'); setRightTab('effects'); }],
-                      ['filter', 'Filter', Palette, () => { setActiveTool('filter'); setLeftTab('effects'); }],
+                      ['filter', 'Filter', Palette, () => { setActiveTool('filter'); setLeftTab('effects'); setRightTab('effects'); }],
                       ['color', 'Color', Palette, () => { setActiveTool('color'); setRightTab('properties'); }],
                       ['speed', 'Speed', Gauge, () => { setActiveTool('speed'); setRightTab('properties'); }],
                       [

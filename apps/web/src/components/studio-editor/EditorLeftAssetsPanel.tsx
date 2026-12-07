@@ -43,6 +43,8 @@ interface EditorLeftAssetsPanelProps {
   uploadingMedia: boolean;
   onSelectElementTrack: (trackType: string) => void;
   onToggleDesignElement?: (preset: (typeof ELEMENT_PRESETS)[number]) => void;
+  mediaFilter?: 'all' | 'video' | 'image' | 'audio';
+  onChangeMediaFilter?: (filter: 'all' | 'video' | 'image' | 'audio') => void;
 }
 
 export function EditorLeftAssetsPanel({
@@ -62,9 +64,16 @@ export function EditorLeftAssetsPanel({
   uploadingMedia,
   onSelectElementTrack,
   onToggleDesignElement,
+  mediaFilter: controlledMediaFilter,
+  onChangeMediaFilter,
 }: EditorLeftAssetsPanelProps) {
   const [search, setSearch] = useState('');
-  const [mediaFilter, setMediaFilter] = useState<'all' | 'video' | 'image' | 'audio'>('all');
+  const [internalMediaFilter, setInternalMediaFilter] = useState<'all' | 'video' | 'image' | 'audio'>('all');
+  const mediaFilter = controlledMediaFilter ?? internalMediaFilter;
+  const setMediaFilter = (f: 'all' | 'video' | 'image' | 'audio') => {
+    setInternalMediaFilter(f);
+    onChangeMediaFilter?.(f);
+  };
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const filteredMedia = useMemo(() => {
