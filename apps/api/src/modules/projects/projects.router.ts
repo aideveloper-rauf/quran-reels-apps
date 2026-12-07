@@ -147,8 +147,8 @@ projectsRouter.get('/', async (req, res, next) => {
                 MAX(pv.ayah_number) AS ayah_end,
                 COUNT(DISTINCT pv.surah_number) AS surah_count,
                 COALESCE(
-                  MAX(rec.name_en),
-                  MAX(rec.name_ar),
+                  MAX(rec.name),
+                  MAX(rec.name_arabic),
                   CASE WHEN p.recitation_id IS NOT NULL THEN 'My Uploaded Recitation' ELSE NULL END
                 ) AS reciter_name,
                 EXISTS(
