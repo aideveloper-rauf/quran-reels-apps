@@ -130,7 +130,7 @@ projectsRouter.get('/', async (req, res, next) => {
     }
 
     const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(24, Math.max(1, Number(req.query.limit) || 12));
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 12));
     const offset = (page - 1) * limit;
 
     const [[countRows], [rows]] = await Promise.all([
@@ -139,14 +139,29 @@ projectsRouter.get('/', async (req, res, next) => {
         [req.authUser!.userId],
       ),
       pool.query<mysql.RowDataPacket[]>(
-        `SELECT p.id, p.title, p.edition_id, p.template_id, p.status, p.target_duration_sec, p.updated_at,
+        `SELECT p.id, p.title, p.edition_id, p.template_id, p.recitation_id, p.status,
+                p.target_duration_sec, p.settings_json, p.created_at, p.updated_at,
                 MIN(qs.name_transliteration) AS surah_name,
+                MIN(pv.surah_number) AS surah_number,
                 MIN(pv.ayah_number) AS ayah_start,
                 MAX(pv.ayah_number) AS ayah_end,
-                COUNT(DISTINCT pv.surah_number) AS surah_count
+                COUNT(DISTINCT pv.surah_number) AS surah_count,
+                COALESCE(
+                  MAX(rec.name_en),
+                  MAX(rec.name_ar),
+                  CASE WHEN p.recitation_id IS NOT NULL THEN 'My Uploaded Recitation' ELSE NULL END
+                ) AS reciter_name,
+                EXISTS(
+                  SELECT 1 FROM alignment_jobs aj WHERE aj.project_id = p.id AND aj.status = 'approved'
+                ) AS has_approved_sync,
+                EXISTS(
+                  SELECT 1 FROM render_jobs rj WHERE rj.project_id = p.id AND rj.status = 'completed'
+                ) AS is_rendered
          FROM projects p
          LEFT JOIN project_verses pv ON pv.project_id = p.id
          LEFT JOIN quran_surahs qs ON qs.surah_number = pv.surah_number
+         LEFT JOIN recitations r ON r.id = p.recitation_id
+         LEFT JOIN reciters rec ON rec.id = r.reciter_id
          WHERE p.user_id = ?
          GROUP BY p.id
          ORDER BY p.updated_at DESC
@@ -156,14 +171,30 @@ projectsRouter.get('/', async (req, res, next) => {
     ]);
 
     const projects: ProjectSummary[] = rows.map((r) => {
+      const surahNumber = r.surah_number !== null && r.surah_number !== undefined ? Number(r.surah_number) : null;
+      const ayahStart = r.ayah_start !== null && r.ayah_start !== undefined ? Number(r.ayah_start) : null;
+      const ayahEnd = r.ayah_end !== null && r.ayah_end !== undefined ? Number(r.ayah_end) : null;
+
       let quranReference: string | null = null;
       if (Number(r.surah_count) > 1) {
-        quranReference = 'Multiple Ayahs';
-      } else if (r.surah_name && r.ayah_start !== null) {
+        quranReference = 'Multiple Surahs';
+      } else if (r.surah_name && surahNumber !== null && ayahStart !== null && ayahEnd !== null) {
         quranReference =
-          Number(r.ayah_start) === Number(r.ayah_end)
-            ? `${r.surah_name} (${r.ayah_start})`
-            : `${r.surah_name} (${r.ayah_start} - ${r.ayah_end})`;
+          ayahStart === ayahEnd
+            ? `${r.surah_name} (${surahNumber}:${ayahStart})`
+            : `${r.surah_name} (${surahNumber}:${ayahStart} – ${surahNumber}:${ayahEnd})`;
+      }
+
+      let parsedSettings: Record<string, unknown> = {};
+      if (r.settings_json) {
+        try {
+          parsedSettings =
+            typeof r.settings_json === 'string'
+              ? (JSON.parse(r.settings_json) as Record<string, unknown>)
+              : (r.settings_json as Record<string, unknown>);
+        } catch {
+          parsedSettings = {};
+        }
       }
 
       return {
@@ -172,8 +203,18 @@ projectsRouter.get('/', async (req, res, next) => {
         editionId: String(r.edition_id),
         templateId: r.template_id ? String(r.template_id) : null,
         quranReference,
+        surahNumber,
+        ayahStart,
+        ayahEnd,
+        reciterName: r.reciter_name ? String(r.reciter_name) : null,
+        hasAudio: Boolean(r.recitation_id),
+        hasApprovedSync: Boolean(r.has_approved_sync),
+        hasDesign: Boolean(parsedSettings.design) || Boolean(r.template_id),
+        isRendered: Boolean(r.is_rendered),
+        isFavorite: Boolean(parsedSettings.isFavorite),
         status: r.status as ProjectSummary['status'],
         targetDurationSec: Number(r.target_duration_sec),
+        createdAt: r.created_at ? new Date(r.created_at).toISOString() : undefined,
         updatedAt: new Date(r.updated_at).toISOString(),
       };
     });
@@ -463,6 +504,85 @@ projectsRouter.delete('/:projectId', async (req, res, next) => {
     }
 
     res.json({ deleted: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+projectsRouter.post('/:projectId/duplicate', async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({
+        error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' },
+      });
+      return;
+    }
+
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT id, title, edition_id, translation_id, recitation_id, template_id,
+              background_media_id, target_duration_sec, settings_json
+       FROM projects WHERE id = ? AND user_id = ?`,
+      [req.params.projectId, req.authUser!.userId],
+    );
+    if (rows.length === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Project not found.' } });
+      return;
+    }
+
+    const src = rows[0];
+    const [verses] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT sequence_order, surah_number, ayah_number
+       FROM project_verses WHERE project_id = ? ORDER BY sequence_order ASC`,
+      [req.params.projectId],
+    );
+
+    const newProjectId = crypto.randomUUID();
+    const copyTitle = `${String(src.title)} (Copy)`.slice(0, 255);
+    const settingsStr =
+      src.settings_json === null || src.settings_json === undefined
+        ? null
+        : typeof src.settings_json === 'string'
+          ? src.settings_json
+          : JSON.stringify(src.settings_json);
+
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.query(
+        `INSERT INTO projects (id, user_id, title, edition_id, translation_id, recitation_id, template_id, background_media_id, target_duration_sec, status, settings_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
+        [
+          newProjectId,
+          req.authUser!.userId,
+          copyTitle,
+          src.edition_id,
+          src.translation_id ?? null,
+          src.recitation_id ?? null,
+          src.template_id ?? null,
+          src.background_media_id ?? null,
+          src.target_duration_sec,
+          settingsStr,
+        ],
+      );
+
+      for (const v of verses) {
+        await conn.query(
+          `INSERT INTO project_verses (project_id, sequence_order, surah_number, ayah_number)
+           VALUES (?, ?, ?, ?)`,
+          [newProjectId, v.sequence_order, v.surah_number, v.ayah_number],
+        );
+      }
+
+      await conn.commit();
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+
+    res.status(201).json({ id: newProjectId, title: copyTitle });
   } catch (err) {
     next(err);
   }

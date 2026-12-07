@@ -1017,6 +1017,12 @@ export const api = {
       headers: { Authorization: `Bearer ${accessToken}` },
     }),
 
+  duplicateProject: (accessToken: string, projectId: string) =>
+    request<{ id: string; title: string }>(`/projects/${projectId}/duplicate`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
   requestMediaUploadIntent: (
     accessToken: string,
     payload: {

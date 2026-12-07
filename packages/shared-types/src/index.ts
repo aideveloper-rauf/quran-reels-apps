@@ -294,6 +294,7 @@ export const ProjectSetupSettingsSchema = z.object({
   showTranslation: z.boolean().default(true),
   highlightStyle: z.enum(['gold-glow', 'emerald-fill', 'subtle-underline']).default('gold-glow'),
   autosaveEnabled: z.boolean().default(true),
+  isFavorite: z.boolean().optional(),
   design: ProjectDesignConfigSchema.optional(),
 });
 export type ProjectSetupSettings = z.infer<typeof ProjectSetupSettingsSchema>;
@@ -369,8 +370,18 @@ export interface ProjectSummary {
   editionId: string;
   templateId: string | null;
   quranReference: string | null;
+  surahNumber?: number | null;
+  ayahStart?: number | null;
+  ayahEnd?: number | null;
+  reciterName?: string | null;
+  hasAudio?: boolean;
+  hasApprovedSync?: boolean;
+  hasDesign?: boolean;
+  isRendered?: boolean;
+  isFavorite?: boolean;
   status: ProjectStatus;
   targetDurationSec: number;
+  createdAt?: string;
   updatedAt: string;
 }
 
