@@ -2,7 +2,9 @@
 
 **Date:** 2026-12-07  **Scope:** `apps/api`, `apps/web`, `packages/shared-types`, `workers/render-worker`, `workers/alignment-worker`, `infrastructure/`  **Baseline commit:** `50be8b8`
 
-Status legend: ✅ Fixed in this audit · ⚠️ Open (recommendation) · ℹ️ Informational
+Status legend: ✅ Fixed · ⚠️ Open (recommendation) · ℹ️ Informational
+
+> **Round 2 update:** the open items from the first pass are now resolved: password reset, email verification, HttpOnly cookie sessions, enforcement of the access settings and the AI-alignment permission, a dedicated encryption key, the zod 4 upgrade, code-splitting, the simulated-training label, legal contact details, and deployment configs. The only remaining items are operational: §3.4 (clean up `.env`) and §6 (deploy steps).
 
 ---
 
@@ -56,8 +58,8 @@ On the **UI/UX** side, the main defect was that **refreshing any Studio page log
 | Production config | Only the `dev-only` JWT prefix was checked. | ✅ Production now also requires 32+ characters and warns on a localhost `CORS_ORIGIN` or the local storage driver. |
 | Self-registration toggle | Ignored. | ✅ `POST /auth/register` returns `403 REGISTRATION_CLOSED` when an admin disables it. |
 | Last admin | An admin could delete their own account and leave no admin. | ✅ Blocked (`LAST_ADMIN`). |
-| Token storage | Tokens are kept in `localStorage`, so any XSS can steal them. | ⚠️ Recommend moving the refresh token to an `HttpOnly; Secure; SameSite=Strict` cookie and keeping the access token in memory. |
-| Email verification / password reset | Not implemented. SMTP is a connection test only and sends no mail. | ⚠️ **Required before a public launch**: forgot-password flow, email verification and real SMTP sending (for example nodemailer). |
+| Token storage | Tokens were kept in `localStorage`, so any XSS could steal them. | ✅ The refresh token is now an `HttpOnly; SameSite=Strict; Secure` (in production) cookie scoped to `/api/v1/auth`, and the access token lives only in memory. Browsers opt in with `X-Auth-Transport: cookie`; mobile/API clients still get the token in the body. Old `localStorage` sessions are migrated once, then deleted. Refreshes are serialized across tabs with the Web Locks API. Reusing a token more than 60 s after rotation revokes the whole session (theft detection). |
+| Email verification / password reset | Not implemented, and SMTP sent no mail. | ✅ Real SMTP sending via nodemailer, using the Admin Panel SMTP settings and logging every send to `smtp_delivery_logs`. New endpoints: `/auth/forgot-password`, `/auth/reset-password`, `/auth/verify-email`, `/auth/resend-verification` and `/auth/change-password`, with pages `/forgot-password`, `/reset-password` and `/verify-email`. Tokens are single-use, stored hashed, and expire (1 h reset / 48 h verify). Forgot-password returns the same response whether or not the account exists (no user enumeration). A reset signs out every session; a password change signs out all other sessions. Email endpoints are rate-limited to 5 per hour per IP. Without SMTP in development, email links are printed to the API console. |
 
 ### 3.2 Authorization / IDOR
 - ✅ `POST /projects` and `PATCH /projects/:id` now verify that `recitationId` is a public library recitation or the caller's own upload, and that `backgroundMediaId` is owned by the caller and not deleted (`RESOURCE_NOT_ACCESSIBLE`).
@@ -70,15 +72,22 @@ On the **UI/UX** side, the main defect was that **refreshing any Studio page log
 - ✅ `upload_custom_audio` is enforced on `POST /recitations/upload-intent` and `/recitations/extract-from-video`.
 - ✅ `/me` and the login response now include `permissions` for UI gating.
 - ✅ Role and permission writes are validated against the known permission list and audit-logged.
-- ⚠️ `use_ai_alignment` and `export_4k` are **not** enforced yet. The default `user` role (assigned at sign-up) does not include `use_ai_alignment`, so enforcing it today would block every new user. **Decision needed:** either assign new users the `creator` role (which matches the `users_access.defaultRole` setting) or add `use_ai_alignment` to `user`, then enforce it.
-- ⚠️ The `users_access` settings `requireEmailVerification`, `maxProjectsPerUser`, `sessionTimeoutHours` and `defaultRole`, and `general.maintenanceMode`, are saved but not enforced.
+- ✅ `use_ai_alignment` is enforced on alignment start, run and retry. New sign-ups get the configurable `users_access.defaultRole` (default `creator`; `admin` is never allowed). Migration `008` upgrades existing accounts that only had `user` to `creator`, so nobody loses access they had before.
+- ℹ️ `export_4k` stays reserved: the renderer only outputs 720p/1080p, so there is no 4K feature to gate yet.
+- ✅ Every `users_access` / `general` setting is now enforced, with a 15 s cache that is cleared on save:
+  - `allowSelfRegistration`
+  - `requireEmailVerification`: login returns `403 EMAIL_NOT_VERIFIED` with a resend option. Existing accounts are grandfathered as verified.
+  - `maxProjectsPerUser`: project create and duplicate return `403 PROJECT_LIMIT_REACHED`.
+  - `sessionTimeoutHours`: a sliding idle timeout on refresh tokens.
+  - `defaultRole`
+  - `maintenanceMode`: non-admin API calls get `503 MAINTENANCE_MODE` and registration is paused; admins keep full access.
 
 ### 3.4 Secrets & admin panel ("never show hardcoded keys")
 - ✅ No hardcoded keys in source or git history (scanned for common key formats, `password=` and `apiKey=` literals).
 - ✅ Keys are AES-256-GCM encrypted in `system_settings.encrypted_secrets_json`. The API only returns `hasApiKey` and `maskedKey` (last 4 characters), and the UI never receives a full key.
 - ✅ Masked fragments are no longer written into the plain `value_json` column.
 - ✅ A stored key is only sent to the **endpoint host saved with that provider** (`ENDPOINT_MISMATCH` otherwise). To test a new host, the admin has to re-enter the key.
-- ⚠️ The encryption key is derived from `JWT_SECRET`, so rotating the JWT secret makes stored provider keys unreadable. Recommend a dedicated `SETTINGS_ENCRYPTION_KEY`.
+- ✅ New `SETTINGS_ENCRYPTION_KEY` (shared module `src/lib/secrets.ts`). Decryption falls back to the legacy `JWT_SECRET`-derived key, so existing stored keys keep working and are re-encrypted with the new key on the next save.
 - ⚠️ The root `.env` holds live `MISTRAL_API_KEY` (twice) and `GROQ_API_KEY` values that **no code reads**, because keys are managed in the Admin Panel. Remove them from `.env`, and rotate them if the file was ever shared.
 
 ### 3.5 Injection / file handling
@@ -87,15 +96,16 @@ On the **UI/UX** side, the main defect was that **refreshing any Studio page log
 - ✅ Admin folder import is restricted to `RECITATION_IMPORT_ROOT` (default `<repo>/.doc/quran`) and no longer echoes server paths.
 - ✅ Malformed JSON returns `400 INVALID_JSON` and oversized bodies return `413`, instead of a 500.
 - ℹ️ FFmpeg and ffprobe are invoked with `execFile`/`spawn` argument arrays (no shell). SQL is fully parameterised.
-- ⚠️ The headless Chrome runs with `--no-sandbox`. Run the render worker in a locked-down container with no egress to the internal network.
+- ✅ / ⚠️ The headless Chrome runs with `--no-sandbox`. `infrastructure/deploy/quran-reels-render-worker.service.example` runs it as a dedicated user with `ProtectSystem=strict`, `PrivateTmp`, `PrivateDevices` and CPU/memory limits. Also block its access to your internal network at the firewall.
 
 ### 3.6 Dependencies (`npm audit --omit=dev`)
 - 41 advisories (1 critical, 6 high). **Almost all come from `apps/mobile` (Expo tooling: `tar`, `@xmldom/xmldom`, `cacache`, `image-size`)**, which is not part of the web or API deployment.
-- ⚠️ `zod <4.6.6` (high, memory exhaustion on oversized collections) is a direct dependency. It is mitigated by the 15 MB body cap and `.max()` limits on arrays. Plan a migration to zod 4 (a breaking change).
-- ⚠️ `postcss` advisory (build-time only).
+- ✅ Upgraded to **zod 4.6.7**. This caught a real regression: zod 4 applies `.default()` inside `.partial()`, which would have reset every project setting on a one-field PATCH. It is fixed with a defaults-free `ProjectSetupSettingsPatchSchema` and covered by an integration test.
+- ✅ `nodemailer` is on **10.6.4** (patched).
+- ℹ️ After round 2, every remaining high/critical advisory (`tar`, `@xmldom/xmldom`, `cacache`, `image-size`, `@expo/cli`, and the `postcss` copy under `@expo/metro-config`) is inside the **Expo mobile tooling only**. The web build uses a patched `postcss@8.5.34`. Upgrade Expo when the mobile app is revived.
 
 ### 3.7 Integrity / honesty
-- ⚠️ **AI model training is simulated.** `POST /admin/settings/training/start` produces synthetic loss/F1/WER curves from stored word-timing confidence; no model is trained. ✅ The job log now says so explicitly. The Admin UI should label this feature "Calibration (simulated)" until a real training pipeline exists.
+- ℹ️ **AI model training is simulated.** `POST /admin/settings/training/start` produces synthetic loss/F1/WER curves from stored word-timing confidence; no model is trained. ✅ Both the job log and the Admin UI now say so, with a "Simulated calibration — no real model training" badge.
 
 ---
 
@@ -111,8 +121,9 @@ On the **UI/UX** side, the main defect was that **refreshing any Studio page log
 | Footer | Terms, Privacy and Content Policy pointed to `#about`, social icons to `#top`, and links used the obsolete `/studio?tab=`. | ✅ New `/privacy`, `/terms` and `/content-policy` pages. Social icons render only when `VITE_SOCIAL_*` URLs are configured, and links now target `/app/studio?section=...`. |
 | SEO | The sitemap listed auth-only `/studio`, and `robots.txt` allowed crawling of private app routes. | ✅ `robots.txt` disallows `/app/` and the sitemap lists the public pages. |
 | Dead code | About 230 lines of the legacy `StudioShell` in `App.tsx` were never routed. | ✅ Removed. `src/i18n/translations.ts` is now unused (kept for future i18n). |
-| Bundle size | A single 945 kB JS chunk (242 kB gzip). | ⚠️ Lazy-load Studio pages with `React.lazy` so the landing page loads faster. |
-| Legal copy | The new legal pages are a sensible baseline. | ⚠️ **Have the owner or legal counsel review them** and add a contact address. |
+| Bundle size | A single 945 kB JS chunk (242 kB gzip). | ✅ Studio pages are code-split with `React.lazy`. The landing-page bundle is now **354 kB (108 kB gzip)**. |
+| Password recovery UX | There was no "Forgot password?" flow. | ✅ Forgot / reset / verify pages, a "Forgot password?" link, resend verification, and change password in Account & Settings. |
+| Legal copy | The new legal pages are a sensible baseline. | ✅ A contact address comes from `VITE_CONTACT_EMAIL`. ⚠️ Have the owner or legal counsel review the wording. |
 | i18n / RTL | The Studio UI is English-only. | ⚠️ Future work. |
 
 ---
@@ -137,22 +148,26 @@ All routes were read and checked for auth, ownership, validation and error handl
 
 **Verification performed**
 - `npm run typecheck`: passes (shared-types, api, web).
-- `npm test`: **30/30 pass**, including 6 new tests in `apps/api/tests/security.test.ts` covering permission/role guards, path traversal, forged and `alg=none` JWTs, a DB-revoked identity, and malformed JSON.
+- `npm test`: **31/31 pass**, including:
+  - `security.test.ts`: guards, path traversal, forged and `alg=none` JWTs, a DB-revoked identity, malformed JSON.
+  - `account-flows.test.ts` (DB-backed): HttpOnly cookie, rotation and multi-tab grace, settings PATCH preservation, no enumeration, single-use reset that revokes sessions, email verification, change password.
+- Cookie session verified end to end through the Vite proxy.
 - `npm run build`: passes.
 - Live smoke test against local MySQL: register, then `/me` (roles + permissions), user → `/admin/settings` = **403**, wrong password = 401, correct password = 200, PATCH a project with a foreign media id = **400 `RESOURCE_NOT_ACCESSIBLE`**, then delete the account and confirm its token is rejected. The throwaway account was deleted afterwards.
-- ⚠️ Existing tests mostly assert 401s. Add DB-backed integration tests for the full create → align → verify → render path.
+- ⚠️ Add DB-backed tests for the align → verify → render path. These need the alignment worker and FFmpeg in CI.
 
 ---
 
 ## 6. Go-live checklist
 
-1. `NODE_ENV=production`, a 64-character random `JWT_SECRET`, `CORS_ORIGIN=https://your-domain`, `STORAGE_DRIVER=r2` with R2 credentials, and `TRUST_PROXY=true` behind a proxy.
+1. `NODE_ENV=production`, a 64-character random `JWT_SECRET`, a separate random `SETTINGS_ENCRYPTION_KEY`, `APP_PUBLIC_URL=https://your-domain`, `CORS_ORIGIN=https://your-domain`, `STORAGE_DRIVER=r2` with R2 credentials, and `TRUST_PROXY=true` behind a proxy. Serve the web app and `/api` from the **same site** so the SameSite=Strict cookie works (see `infrastructure/deploy/nginx.conf.example`).
 2. `npm run build`, then run the migrations (`db:migrate`) and the seed.
 3. Register your own account on the website, then run `npm --workspace=@quran-reels/api run db:create-admin -- you@domain.com`, then sign out and back in to see **Admin Panel**.
 4. In Admin Panel → AI & LLM, enter provider keys (they are stored encrypted and shown masked). Remove the unused keys from `.env`.
-5. Serve `apps/web/dist` with HTTPS, HSTS and a strict **Content-Security-Policy** at the web server, plus SPA fallback to `index.html`.
+4b. In Admin Panel → SMTP, configure and enable SMTP so password-reset and verification emails are delivered. Optionally turn on "Require email verification".
+5. Use `infrastructure/deploy/nginx.conf.example` for HTTPS, HSTS, CSP (add your R2 host), immutable asset caching and SPA fallback, and the systemd unit examples for the API and render worker.
 6. Run the render worker in an isolated container. Keep the alignment worker on localhost only.
-7. Before opening to the public, implement **password reset and email verification** (§3.1), decide the default role / `use_ai_alignment` question (§3.3), and review the legal pages.
+7. Set `VITE_CONTACT_EMAIL` (and optionally `VITE_SOCIAL_*`) before `npm run build`, and have the legal pages reviewed.
 
 ---
 
@@ -162,3 +177,5 @@ All routes were read and checked for auth, ownership, validation and error handl
 **Shared:** `packages/shared-types/src/index.ts` (`UserProfile.permissions`).
 **Worker:** `workers/render-worker/src/{worker,overlay-renderer}.ts`.
 **Web:** `src/App.tsx`, `src/components/AuthPanel.tsx`, `src/components/studio/StudioSidebar.tsx`, `src/components/home/FinalCtaAndFooter.tsx`, `src/pages/LegalPage.tsx` (new), `src/pages/Studio*Page.tsx`, `src/services/api.ts`, `src/vite-env.d.ts`, `public/{robots.txt,sitemap.xml}`, `.env.example`.
+
+**Round 2:** `apps/api/src/lib/{secrets,settings,mailer}.ts` (new), `src/modules/auth/auth.router.ts` (rewritten), `src/middleware/auth.ts` (maintenance mode), `src/modules/{alignment,projects,users,admin}/*`, `tests/account-flows.test.ts` (new), `infrastructure/migrations/008_account_security.sql` (new), `infrastructure/deploy/*` (new), `packages/shared-types` (zod 4, `ProjectSetupSettingsPatchSchema`), `apps/web/src/pages/AccountRecoveryPages.tsx` (new), `src/services/api.ts` (cookie sessions), `src/App.tsx` (lazy routes, session restore), `src/components/AuthPanel.tsx`, `src/pages/LegalPage.tsx`, `src/components/studio/settings/ModelTrainingSettingsTab.tsx`.

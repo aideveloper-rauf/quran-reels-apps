@@ -27,7 +27,15 @@ A free, worldwide, AI-assisted Islamic content creation platform for generating 
    npm run dev:api
    npm run dev:web
    ```
-5. **Verify:**
+5. **Database:** `npm --workspace=@quran-reels/api run db:migrate` then `db:seed`.
+6. **First admin:** register on the website, then run
+   `npm --workspace=@quran-reels/api run db:create-admin -- you@example.com` and sign in again.
+7. **Verify:**
    - API Health: `GET http://localhost:4000/api/v1/health`
    - OpenAPI Spec: `GET http://localhost:4000/api/v1/openapi.json`
    - Web UI: `http://localhost:5173`
+
+## Production
+
+See [AUDIT-REPORT.md](AUDIT-REPORT.md) (security audit and go-live checklist) and
+`infrastructure/deploy/` (Nginx with CSP/HSTS, systemd units).

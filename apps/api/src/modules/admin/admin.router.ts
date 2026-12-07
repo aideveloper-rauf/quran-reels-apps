@@ -5,32 +5,12 @@ import type mysql from 'mysql2/promise';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
+import { encryptJsonSecrets, decryptJsonSecrets } from '../../lib/secrets.js';
+import { invalidateSettingsCache } from '../../lib/settings.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { adminAdvancedRouter } from './admin-advanced.router.js';
 
-function encryptJsonSecrets(secrets: Record<string, string>): string {
-  const key = crypto.createHash('sha256').update(env.JWT_SECRET).digest();
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const encrypted = Buffer.concat([cipher.update(JSON.stringify(secrets), 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return `${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
-}
 
-function decryptJsonSecrets(payload: string | null): Record<string, string> {
-  if (!payload) return {};
-  try {
-    const [ivHex, tagHex, dataHex] = payload.split(':');
-    if (!ivHex || !tagHex || !dataHex) return {};
-    const key = crypto.createHash('sha256').update(env.JWT_SECRET).digest();
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
-    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
-    const plain = Buffer.concat([decipher.update(Buffer.from(dataHex, 'hex')), decipher.final()]);
-    return JSON.parse(plain.toString('utf8')) as Record<string, string>;
-  } catch {
-    return {};
-  }
-}
 
 function stripSecretHints(value: Record<string, unknown>): Record<string, unknown> {
   const clone: Record<string, unknown> = { ...value };
@@ -587,6 +567,7 @@ adminRouter.put('/settings/:module', async (req, res, next) => {
       [req.authUser!.userId, moduleKey, JSON.stringify({ module: moduleKey }), req.ip ?? null],
     );
 
+    invalidateSettingsCache(moduleKey);
     res.json({ saved: true, module: moduleKey });
   } catch (err) {
     next(err);
@@ -816,6 +797,7 @@ adminRouter.post('/settings/reset', async (req, res, next) => {
        VALUES (?, 'admin.settings.reset', 'system_settings', 'all', '{}', ?)`,
       [req.authUser!.userId, req.ip ?? null],
     );
+    invalidateSettingsCache();
     res.json({ reset: true });
   } catch (err) {
     next(err);

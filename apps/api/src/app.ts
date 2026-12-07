@@ -58,6 +58,17 @@ export function createApp() {
     },
   });
 
+  // Email-sending endpoints: limit every request (not just failures) to prevent mail bombing.
+  const emailFlowLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: env.NODE_ENV === 'production' ? 5 : 1000,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: { code: 'TOO_MANY_ATTEMPTS', message: 'Too many requests. Please try again in an hour.' },
+    },
+  });
+
   const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: env.NODE_ENV === 'production' ? 600 : 5000,
@@ -69,6 +80,10 @@ export function createApp() {
   app.use('/api/v1', healthRouter);
   app.use('/api/v1/auth/login', credentialLimiter);
   app.use('/api/v1/auth/register', credentialLimiter);
+  app.use('/api/v1/auth/reset-password', credentialLimiter);
+  app.use('/api/v1/auth/change-password', credentialLimiter);
+  app.use('/api/v1/auth/forgot-password', emailFlowLimiter);
+  app.use('/api/v1/auth/resend-verification', emailFlowLimiter);
   app.use('/api/v1/auth', authLimiter, authRouter);
   app.use('/api/v1', usersRouter);
   app.use('/api/v1/quran', quranRouter);
@@ -94,6 +109,11 @@ export function createApp() {
       paths: {
         '/api/v1/health': { get: { summary: 'System, MySQL, and Object Storage health check' } },
         '/api/v1/auth/register': { post: { summary: 'Register a new creator account' } },
+        '/api/v1/auth/forgot-password': { post: { summary: 'Email a one-time password reset link' } },
+        '/api/v1/auth/reset-password': { post: { summary: 'Set a new password using a reset token' } },
+        '/api/v1/auth/verify-email': { post: { summary: 'Verify email address using a token' } },
+        '/api/v1/auth/resend-verification': { post: { summary: 'Resend the email verification link' } },
+        '/api/v1/auth/change-password': { post: { summary: 'Change password (signed in)' } },
         '/api/v1/auth/login': { post: { summary: 'Authenticate and receive access + refresh tokens' } },
         '/api/v1/auth/refresh': { post: { summary: 'Rotate refresh token and issue new access token' } },
         '/api/v1/auth/logout': { post: { summary: 'Revoke refresh token' } },

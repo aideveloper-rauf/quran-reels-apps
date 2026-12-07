@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Eye, EyeOff, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
+import { Download, Eye, EyeOff, KeyRound, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
 import type { AuthResponse, UserProfile } from '@quran-reels/shared-types';
 import { api, ApiError } from '../services/api.ts';
 
@@ -36,7 +36,11 @@ function SignedInAccountCard({
   accessToken?: string | null;
   onLogout: () => void;
 }) {
-  const [busy, setBusy] = useState<'export' | 'delete' | null>(null);
+  const [busy, setBusy] = useState<'export' | 'delete' | 'password' | null>(null);
+  const [showPwForm, setShowPwForm] = useState(false);
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState('');
   const [showDelete, setShowDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +60,25 @@ function SignedInAccountCard({
       URL.revokeObjectURL(url);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not export your data.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleChangePassword(e: FormEvent) {
+    e.preventDefault();
+    if (!accessToken) return;
+    setBusy('password');
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await api.changePassword(accessToken, currentPw, newPw);
+      setNotice(res.message);
+      setCurrentPw('');
+      setNewPw('');
+      setShowPwForm(false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not change your password.');
     } finally {
       setBusy(null);
     }
@@ -118,8 +141,24 @@ function SignedInAccountCard({
         </div>
       )}
 
+      {notice && (
+        <div role="status" className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 p-3 text-sm text-emerald-200">
+          {notice}
+        </div>
+      )}
+
       {accessToken && (
-        <div className="grid gap-3 border-t border-[#D4AF6A]/15 pt-5 sm:grid-cols-2">
+        <div className="grid gap-3 border-t border-[#D4AF6A]/15 pt-5 sm:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => setShowPwForm((v) => !v)}
+            disabled={busy !== null}
+            aria-expanded={showPwForm}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#D4AF6A]/30 px-4 py-2.5 text-sm text-[#F5F1E8] hover:border-[#D4AF6A] disabled:opacity-50"
+          >
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+            Change password
+          </button>
           <button
             type="button"
             onClick={() => void handleExport()}
@@ -139,8 +178,44 @@ function SignedInAccountCard({
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             Delete account
           </button>
+          {showPwForm && (
+            <form
+              onSubmit={(e) => void handleChangePassword(e)}
+              className="sm:col-span-3 grid gap-2 rounded-lg border border-[#D4AF6A]/25 bg-[#07111F]/60 p-4 sm:grid-cols-[1fr_1fr_auto]"
+            >
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                aria-label="Current password"
+                placeholder="Current password"
+                value={currentPw}
+                onChange={(e) => setCurrentPw(e.target.value)}
+                className={INPUT_CLASS}
+              />
+              <input
+                type="password"
+                required
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
+                aria-label="New password"
+                placeholder="New password (8+ characters)"
+                value={newPw}
+                onChange={(e) => setNewPw(e.target.value)}
+                className={INPUT_CLASS}
+              />
+              <button
+                type="submit"
+                disabled={busy !== null}
+                className="rounded-lg bg-[#0D806A] px-4 py-2 text-sm font-semibold text-[#F5F1E8] hover:bg-[#0f967d] disabled:opacity-50"
+              >
+                {busy === 'password' ? 'Saving…' : 'Update'}
+              </button>
+            </form>
+          )}
           {showDelete && (
-            <div className="sm:col-span-2 space-y-2 rounded-lg border border-rose-500/40 bg-rose-950/20 p-4">
+            <div className="sm:col-span-3 space-y-2 rounded-lg border border-rose-500/40 bg-rose-950/20 p-4">
               <p className="text-sm text-rose-100">
                 This permanently deletes your account, projects and uploads. Type <strong>DELETE</strong> to confirm.
               </p>
@@ -183,6 +258,8 @@ export function AuthPanel({
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const ids = useId();
 
   useEffect(() => {
@@ -191,6 +268,8 @@ export function AuthPanel({
 
   useEffect(() => {
     setError(null);
+    setErrorCode(null);
+    setInfo(null);
   }, [mode]);
 
   if (user) {
@@ -208,13 +287,23 @@ export function AuthPanel({
     }
     setSubmitting(true);
     setError(null);
+    setErrorCode(null);
+    setInfo(null);
     try {
       const auth =
         mode === 'register'
           ? await api.register({ email: email.trim(), password, displayName: displayName.trim() })
           : await api.login({ email: email.trim(), password });
+      if ('verificationRequired' in auth) {
+        setInfo(auth.message);
+        setMode('login');
+        setPassword('');
+        setConfirmPassword('');
+        return;
+      }
       onAuthenticated(auth);
     } catch (err) {
+      if (err instanceof ApiError) setErrorCode(err.code);
       if (err instanceof ApiError) {
         setError(
           err.status === 0 || err.code === 'HTTP_ERROR'
@@ -259,9 +348,29 @@ export function AuthPanel({
         ))}
       </div>
 
+      {info && (
+        <div role="status" className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 p-3 text-sm text-emerald-200">
+          {info}
+        </div>
+      )}
+
       {error && (
         <div role="alert" className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-sm text-rose-200">
           {error}
+          {errorCode === 'EMAIL_NOT_VERIFIED' && (
+            <button
+              type="button"
+              onClick={() =>
+                void api.resendVerification(email.trim()).then((r) => {
+                  setError(null);
+                  setInfo(r.message);
+                })
+              }
+              className="mt-2 block font-semibold text-[#D4AF6A] hover:underline"
+            >
+              Resend verification email
+            </button>
+          )}
         </div>
       )}
 
@@ -302,9 +411,16 @@ export function AuthPanel({
           />
         </div>
         <div>
-          <label htmlFor={`${ids}-password`} className="mb-1 block text-xs font-medium text-[#D5DCE6]">
-            Password
-          </label>
+          <div className="mb-1 flex items-center justify-between">
+            <label htmlFor={`${ids}-password`} className="block text-xs font-medium text-[#D5DCE6]">
+              Password
+            </label>
+            {mode === 'login' && (
+              <Link to="/forgot-password" className="text-xs text-[#D4AF6A] hover:underline">
+                Forgot password?
+              </Link>
+            )}
+          </div>
           <div className="relative">
             <input
               id={`${ids}-password`}
@@ -378,10 +494,15 @@ export function AuthPanel({
       </form>
 
       <p className="text-center text-xs text-[#6B7A8C]">
-        By continuing you agree to use this platform respectfully. Quran text is never altered by AI.{' '}
-        <Link to="/" className="text-[#D4AF6A] hover:underline">
-          Learn more
+        By continuing you agree to our{' '}
+        <Link to="/terms" className="text-[#D4AF6A] hover:underline">
+          Terms
+        </Link>{' '}
+        and{' '}
+        <Link to="/privacy" className="text-[#D4AF6A] hover:underline">
+          Privacy Policy
         </Link>
+        .
       </p>
     </div>
   );

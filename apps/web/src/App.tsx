@@ -1,17 +1,20 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactElement } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { AuthResponse, UserProfile } from '@quran-reels/shared-types';
 import { AuthPanel } from './components/AuthPanel.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { LegalPage } from './pages/LegalPage.tsx';
-import { StudioAudioSelectionPage } from './pages/StudioAudioSelectionPage.tsx';
-import { StudioAudioSynchronizationPage } from './pages/StudioAudioSynchronizationPage.tsx';
-import { StudioDesignPage } from './pages/StudioDesignPage.tsx';
-import { StudioEditorPage } from './pages/StudioEditorPage.tsx';
-import { StudioHomePage } from './pages/StudioHomePage.tsx';
-import { StudioQuranSelectionPage } from './pages/StudioQuranSelectionPage.tsx';
-import { StudioSetupPage } from './pages/StudioSetupPage.tsx';
-import { api, AUTH_STORAGE_KEY, setAuthSessionHandlers } from './services/api.ts';
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/AccountRecoveryPages.tsx';
+import { api, restoreSession, setAuthSessionHandlers } from './services/api.ts';
+
+// Studio pages are code-split so the public landing page ships a much smaller bundle.
+const StudioAudioSelectionPage = lazy(() => import('./pages/StudioAudioSelectionPage.tsx').then((m) => ({ default: m.StudioAudioSelectionPage })));
+const StudioAudioSynchronizationPage = lazy(() => import('./pages/StudioAudioSynchronizationPage.tsx').then((m) => ({ default: m.StudioAudioSynchronizationPage })));
+const StudioDesignPage = lazy(() => import('./pages/StudioDesignPage.tsx').then((m) => ({ default: m.StudioDesignPage })));
+const StudioEditorPage = lazy(() => import('./pages/StudioEditorPage.tsx').then((m) => ({ default: m.StudioEditorPage })));
+const StudioHomePage = lazy(() => import('./pages/StudioHomePage.tsx').then((m) => ({ default: m.StudioHomePage })));
+const StudioQuranSelectionPage = lazy(() => import('./pages/StudioQuranSelectionPage.tsx').then((m) => ({ default: m.StudioQuranSelectionPage })));
+const StudioSetupPage = lazy(() => import('./pages/StudioSetupPage.tsx').then((m) => ({ default: m.StudioSetupPage })));
 
 interface StudioPageProps {
   user: UserProfile;
@@ -19,7 +22,7 @@ interface StudioPageProps {
   onLogout: () => void;
 }
 
-function FullScreenLoader() {
+function FullScreenLoader({ label = 'Restoring your session…' }: { label?: string }) {
   return (
     <div
       role="status"
@@ -27,7 +30,7 @@ function FullScreenLoader() {
       className="flex min-h-screen items-center justify-center bg-[#07111F] text-sm text-[#AAB5C3]"
     >
       <span className="mr-3 h-5 w-5 animate-spin rounded-full border-2 border-[#D4AF6A] border-t-transparent" />
-      Restoring your session…
+      {label}
     </div>
   );
 }
@@ -98,7 +101,7 @@ function AuthRoutePage({
   );
 }
 
-const STUDIO_ROUTES: Array<{ path: string; Page: (props: StudioPageProps) => ReactElement }> = [
+const STUDIO_ROUTES: Array<{ path: string; Page: ComponentType<StudioPageProps> }> = [
   { path: '/app/studio', Page: StudioHomePage },
   { path: '/app/studio/new', Page: StudioSetupPage },
   { path: '/app/studio/quran', Page: StudioQuranSelectionPage },
@@ -111,60 +114,27 @@ const STUDIO_ROUTES: Array<{ path: string; Page: (props: StudioPageProps) => Rea
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [refreshToken, setRefreshToken] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     setAuthSessionHandlers({
       onRefreshed: (auth) => {
+        if (cancelled) return;
         setUser(auth.user);
         setAccessToken(auth.accessToken);
-        setRefreshToken(auth.refreshToken);
       },
       onExpired: () => {
+        if (cancelled) return;
         setUser(null);
         setAccessToken(null);
-        setRefreshToken(null);
       },
     });
 
-    let cancelled = false;
-    const saved = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!saved) {
-      setAuthReady(true);
-    } else {
-      try {
-        const parsed = JSON.parse(saved) as { accessToken: string; refreshToken: string };
-        setAccessToken(parsed.accessToken);
-        setRefreshToken(parsed.refreshToken);
-        // getMe transparently refreshes an expired access token via the refresh token.
-        void api
-          .getMe(parsed.accessToken)
-          .then((profile) => {
-            if (cancelled) return;
-            setUser(profile);
-            const latest = localStorage.getItem(AUTH_STORAGE_KEY);
-            if (latest) {
-              const l = JSON.parse(latest) as { accessToken: string; refreshToken: string };
-              setAccessToken(l.accessToken);
-              setRefreshToken(l.refreshToken);
-            }
-          })
-          .catch(() => {
-            if (cancelled) return;
-            localStorage.removeItem(AUTH_STORAGE_KEY);
-            setUser(null);
-            setAccessToken(null);
-            setRefreshToken(null);
-          })
-          .finally(() => {
-            if (!cancelled) setAuthReady(true);
-          });
-      } catch {
-        localStorage.removeItem(AUTH_STORAGE_KEY);
-        setAuthReady(true);
-      }
-    }
+    // The refresh token is an HttpOnly cookie; ask the API to turn it into an access token.
+    void restoreSession().finally(() => {
+      if (!cancelled) setAuthReady(true);
+    });
 
     return () => {
       cancelled = true;
@@ -172,30 +142,31 @@ export default function App() {
     };
   }, []);
 
+  // Proactively renew the in-memory access token shortly before it expires.
+  useEffect(() => {
+    if (!accessToken) return;
+    const timer = window.setInterval(() => void restoreSession(), 10 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [accessToken]);
+
   function handleAuthenticated(auth: AuthResponse) {
     setUser(auth.user);
     setAccessToken(auth.accessToken);
-    setRefreshToken(auth.refreshToken);
-    localStorage.setItem(
-      AUTH_STORAGE_KEY,
-      JSON.stringify({ accessToken: auth.accessToken, refreshToken: auth.refreshToken }),
-    );
   }
 
   async function handleLogout() {
-    if (refreshToken) {
-      await api.logout(refreshToken).catch(() => undefined);
-    }
-    localStorage.removeItem(AUTH_STORAGE_KEY);
+    await api.logout().catch(() => undefined);
     setUser(null);
     setAccessToken(null);
-    setRefreshToken(null);
   }
 
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<HomePage isAuthenticated={Boolean(user)} />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/privacy" element={<LegalPage doc="privacy" />} />
         <Route path="/terms" element={<LegalPage doc="terms" />} />
         <Route path="/content-policy" element={<LegalPage doc="content-policy" />} />
@@ -220,7 +191,11 @@ export default function App() {
             path={path}
             element={
               <RequireAuth authReady={authReady} user={user} accessToken={accessToken}>
-                {(p) => <Page user={p.user} accessToken={p.accessToken} onLogout={() => void handleLogout()} />}
+                {(p) => (
+                  <Suspense fallback={<FullScreenLoader label="Loading studio…" />}>
+                    <Page user={p.user} accessToken={p.accessToken} onLogout={() => void handleLogout()} />
+                  </Suspense>
+                )}
               </RequireAuth>
             }
           />

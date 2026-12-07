@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 export type LegalDoc = 'privacy' | 'terms' | 'content-policy';
 
 const LAST_UPDATED = '2026-12-07';
+const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL ?? '';
 
 const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string; body: string[] }> }> = {
   privacy: {
@@ -36,7 +37,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
         heading: 'Your rights',
         body: [
           'You can download a copy of your account data and permanently delete your account at any time from Studio → Account & Settings.',
-          'For any other privacy request, contact the site administrator.',
+          'For any other privacy request, use the contact details below.',
         ],
       },
     ],
@@ -122,6 +123,21 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
             ))}
           </section>
         ))}
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold text-[#D4AF6A]">Contact</h2>
+          <p className="text-sm leading-relaxed text-[#D5DCE6]">
+            {CONTACT_EMAIL ? (
+              <>
+                Questions or requests:{' '}
+                <a href={`mailto:${CONTACT_EMAIL}`} className="text-[#D4AF6A] hover:underline">
+                  {CONTACT_EMAIL}
+                </a>
+              </>
+            ) : (
+              'Contact the site administrator for any questions or requests.'
+            )}
+          </p>
+        </section>
         <nav aria-label="Legal documents" className="flex flex-wrap gap-4 border-t border-[#D4AF6A]/15 pt-6 text-xs">
           <Link to="/privacy" className="text-[#AAB5C3] hover:text-[#D4AF6A]">Privacy Policy</Link>
           <Link to="/terms" className="text-[#AAB5C3] hover:text-[#D4AF6A]">Terms of Service</Link>

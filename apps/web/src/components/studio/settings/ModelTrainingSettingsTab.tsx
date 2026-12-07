@@ -343,6 +343,12 @@ export function ModelTrainingSettingsTab({
           <div className="flex flex-wrap items-center gap-2">
             <Cpu className="h-4 w-4 text-[#D4AF6A]" />
             <h2 className="text-sm font-bold text-[#F5F1E8]">AI Model Training & Experiment Management</h2>
+            <span
+              title="Runs are calibration simulations computed from stored word-timing confidence. No neural network weights are trained yet."
+              className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-amber-200"
+            >
+              Simulated calibration — no real model training
+            </span>
             <span className="rounded-full bg-[#0D806A]/25 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
               Active: {String(modelTraining.activeModelVersion ?? 'Quran Alignment v2.1')}
             </span>

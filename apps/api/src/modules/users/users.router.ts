@@ -18,7 +18,7 @@ usersRouter.get('/me', requireAuth, async (req, res, next) => {
 
     const userId = req.authUser!.userId;
     const [userRows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, email, display_name FROM users WHERE id = ? AND is_active = TRUE',
+      'SELECT id, email, display_name, email_verified_at FROM users WHERE id = ? AND is_active = TRUE',
       [userId],
     );
     if (userRows.length === 0) {
@@ -38,6 +38,7 @@ usersRouter.get('/me', requireAuth, async (req, res, next) => {
       displayName: String(userRows[0].display_name),
       roles: req.authUser!.roles,
       permissions: req.authUser!.permissions,
+      emailVerified: Boolean(userRows[0].email_verified_at),
       preferences: {
         uiLanguage: pref ? String(pref.ui_language) : 'en',
         theme: pref?.theme ?? 'dark',

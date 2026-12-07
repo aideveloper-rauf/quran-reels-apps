@@ -10,6 +10,7 @@ import type mysql from 'mysql2/promise';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
+import { decryptJsonSecrets } from '../../lib/secrets.js';
 import { normalizeArabicForSearch } from '../../database/seed.js';
 import {
   createPresignedDownloadUrl,
@@ -60,20 +61,6 @@ async function probeAudioDurationMs(filePath: string): Promise<number | null> {
   return null;
 }
 
-function decryptJsonSecrets(payload: string | null): Record<string, string> {
-  if (!payload) return {};
-  try {
-    const [ivHex, tagHex, dataHex] = payload.split(':');
-    if (!ivHex || !tagHex || !dataHex) return {};
-    const key = crypto.createHash('sha256').update(env.JWT_SECRET).digest();
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
-    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
-    const plain = Buffer.concat([decipher.update(Buffer.from(dataHex, 'hex')), decipher.final()]);
-    return JSON.parse(plain.toString('utf8')) as Record<string, string>;
-  } catch {
-    return {};
-  }
-}
 
 
 interface ParsedEditionAyah {

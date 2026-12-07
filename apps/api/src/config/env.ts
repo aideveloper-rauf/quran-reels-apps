@@ -33,6 +33,13 @@ const EnvSchema = z.object({
 
   // 'true' (one hop), a hop count, or a comma-separated list of trusted proxy IPs/CIDRs.
   TRUST_PROXY: z.string().optional().default(''),
+
+  // Dedicated key for encrypting admin-stored secrets (LLM keys, SMTP password).
+  // Falls back to JWT_SECRET for backwards compatibility.
+  SETTINGS_ENCRYPTION_KEY: z.string().optional().default(''),
+
+  // Public URL of the web app, used in password-reset / verification email links.
+  APP_PUBLIC_URL: z.string().default('http://localhost:5173'),
 });
 
 export const env = EnvSchema.parse(process.env);
@@ -40,6 +47,12 @@ export const env = EnvSchema.parse(process.env);
 if (env.NODE_ENV === 'production') {
   if (env.JWT_SECRET.startsWith('dev-only') || env.JWT_SECRET.length < 32) {
     throw new Error('JWT_SECRET must be set to a strong secret (32+ random characters) in production.');
+  }
+  if (!env.SETTINGS_ENCRYPTION_KEY) {
+    console.warn('[config] SETTINGS_ENCRYPTION_KEY is not set; admin secrets are encrypted with a JWT_SECRET-derived key.');
+  }
+  if (/localhost|127\.0\.0\.1/.test(env.APP_PUBLIC_URL)) {
+    console.warn('[config] APP_PUBLIC_URL still points at localhost; email links will be broken.');
   }
   if (/localhost|127\.0\.0\.1/.test(env.CORS_ORIGIN)) {
     console.warn('[config] CORS_ORIGIN still points at localhost in production.');

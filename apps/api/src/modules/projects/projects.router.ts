@@ -9,9 +9,26 @@ import {
 } from '@quran-reels/shared-types';
 import { getMysqlPool } from '../../database/mysql.js';
 import { requireAuth } from '../../middleware/auth.js';
+import { getUsersAccessSettings } from '../../lib/settings.js';
 
 export const projectsRouter = Router();
 projectsRouter.use(requireAuth);
+
+async function projectQuotaExceeded(pool: mysql.Pool, userId: string, roles: string[]): Promise<number | null> {
+  if (roles.includes('admin')) return null;
+  const { maxProjectsPerUser } = await getUsersAccessSettings(pool);
+  const [rows] = await pool.query<mysql.RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM projects WHERE user_id = ?', [userId]);
+  return Number(rows[0]?.cnt ?? 0) >= maxProjectsPerUser ? maxProjectsPerUser : null;
+}
+
+function sendQuotaError(res: import('express').Response, limit: number): void {
+  res.status(403).json({
+    error: {
+      code: 'PROJECT_LIMIT_REACHED',
+      message: `You have reached the limit of ${limit} projects. Delete an old project to create a new one.`,
+    },
+  });
+}
 
 /**
  * Prevents a user from attaching another user's private recitation or media asset
@@ -61,6 +78,9 @@ projectsRouter.post('/', async (req, res, next) => {
       });
       return;
     }
+
+    const quotaLimit = await projectQuotaExceeded(pool, req.authUser!.userId, req.authUser!.roles);
+    if (quotaLimit !== null) return sendQuotaError(res, quotaLimit);
 
     const refError = await checkReferencedResourceAccess(pool, req.authUser!.userId, parsed.data);
     if (refError) {
@@ -557,6 +577,9 @@ projectsRouter.post('/:projectId/duplicate', async (req, res, next) => {
       });
       return;
     }
+
+    const quotaLimit = await projectQuotaExceeded(pool, req.authUser!.userId, req.authUser!.roles);
+    if (quotaLimit !== null) return sendQuotaError(res, quotaLimit);
 
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
       `SELECT id, title, edition_id, translation_id, recitation_id, template_id,

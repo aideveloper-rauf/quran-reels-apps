@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import type mysql from 'mysql2/promise';
 import { env } from '../config/env.js';
 import { getMysqlPool } from '../database/mysql.js';
+import { getGeneralSettings } from '../lib/settings.js';
 
 export interface AuthenticatedUser {
   userId: string;
@@ -176,7 +177,22 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
         roles: snap.roles,
         permissions: snap.permissions,
       };
-      next();
+      if (snap.roles.includes('admin') || (req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/v1/me')) {
+        next();
+        return;
+      }
+      return getGeneralSettings(pool).then((general) => {
+        if (general.maintenanceMode) {
+          res.status(503).json({
+            error: {
+              code: 'MAINTENANCE_MODE',
+              message: 'The studio is temporarily under maintenance. Please try again shortly.',
+            },
+          });
+          return;
+        }
+        next();
+      });
     })
     .catch(next);
 }

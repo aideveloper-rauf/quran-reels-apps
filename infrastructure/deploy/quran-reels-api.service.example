@@ -1,0 +1,21 @@
+# /etc/systemd/system/quran-reels-api.service
+[Unit]
+Description=AI Quran Reels API
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=quranreels
+WorkingDirectory=/var/www/quran-reels/apps/api
+# Secrets live in a root-owned file outside the repository (chmod 600).
+EnvironmentFile=/etc/quran-reels/api.env
+ExecStart=/usr/bin/node dist/server.js
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/www/quran-reels/tmp
+
+[Install]
+WantedBy=multi-user.target

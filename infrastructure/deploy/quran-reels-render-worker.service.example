@@ -1,0 +1,25 @@
+# /etc/systemd/system/quran-reels-render-worker.service
+# Headless Chrome runs with --no-sandbox, so isolate the worker: dedicated user,
+# read-only filesystem except its temp dir, and no access to home directories.
+[Unit]
+Description=AI Quran Reels render worker (FFmpeg + headless Chrome)
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=quranreels-render
+WorkingDirectory=/var/www/quran-reels
+EnvironmentFile=/etc/quran-reels/api.env
+ExecStart=/usr/bin/npx tsx workers/render-worker/src/worker.ts
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/www/quran-reels/tmp
+MemoryMax=3G
+CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target

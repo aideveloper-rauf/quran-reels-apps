@@ -82,6 +82,7 @@ export interface UserProfile {
   roles: string[];
   /** Effective permissions resolved from the user's roles (server authoritative). */
   permissions?: string[];
+  emailVerified?: boolean;
   preferences: {
     uiLanguage: string;
     theme: 'dark' | 'light' | 'system';
@@ -91,7 +92,8 @@ export interface UserProfile {
 
 export interface AuthResponse {
   accessToken: string;
-  refreshToken: string;
+  /** Omitted for browser clients, which receive it as an HttpOnly cookie instead. */
+  refreshToken?: string;
   expiresInSeconds: number;
   user: UserProfile;
 }
@@ -334,6 +336,19 @@ export const CreateProjectRequestSchema = z.object({
 });
 export type CreateProjectRequest = z.infer<typeof CreateProjectRequestSchema>;
 
+/**
+ * Partial update of project settings. Fields are optional WITHOUT defaults, so a PATCH of
+ * one field never resets the others (zod 4 applies `.default()` even inside `.partial()`).
+ */
+export const ProjectSetupSettingsPatchSchema = z.object(
+  Object.fromEntries(
+    Object.entries(ProjectSetupSettingsSchema.shape).map(([key, field]) => [
+      key,
+      (field instanceof z.ZodDefault ? field.unwrap() : field).optional(),
+    ]),
+  ) as unknown as { [K in keyof typeof ProjectSetupSettingsSchema.shape]: z.ZodOptional<z.ZodType<z.output<(typeof ProjectSetupSettingsSchema.shape)[K]>>> },
+);
+
 export const UpdateProjectRequestSchema = z.object({
   title: z.string().min(1).max(255).optional(),
   editionId: z.string().min(1).max(64).optional(),
@@ -342,7 +357,7 @@ export const UpdateProjectRequestSchema = z.object({
   templateId: z.string().max(64).nullable().optional(),
   backgroundMediaId: z.string().max(36).nullable().optional(),
   targetDurationSec: z.number().int().min(30).max(180).optional(),
-  settings: ProjectSetupSettingsSchema.partial().optional(),
+  settings: ProjectSetupSettingsPatchSchema.optional(),
   verses: z
     .array(
       z.object({

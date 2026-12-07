@@ -28,7 +28,9 @@ import type {
 } from '@quran-reels/shared-types';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
-export const AUTH_STORAGE_KEY = 'quran_reels_auth';
+/** Legacy key (tokens used to live in localStorage). Only read once to migrate, then removed. */
+const LEGACY_AUTH_STORAGE_KEY = 'quran_reels_auth';
+const AUTH_HEADERS = { 'X-Auth-Transport': 'cookie' };
 
 export class ApiError extends Error {
   constructor(
@@ -52,33 +54,54 @@ export function setAuthSessionHandlers(handlers: AuthSessionHandlers): void {
   sessionHandlers = handlers;
 }
 
+/**
+ * Session model: the refresh token lives in an HttpOnly, SameSite=Strict cookie that page
+ * scripts cannot read, and the short-lived access token is only held in memory. An XSS bug
+ * therefore cannot steal a long-lived session.
+ */
+async function callRefreshEndpoint(legacyRefreshToken?: string): Promise<Response> {
+  return fetch(`${API_BASE}/auth/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...AUTH_HEADERS },
+    body: JSON.stringify(legacyRefreshToken ? { refreshToken: legacyRefreshToken } : {}),
+  });
+}
+
+async function refreshOnce(): Promise<AuthResponse | null> {
+  let legacy: string | undefined;
+  try {
+    const saved = localStorage.getItem(LEGACY_AUTH_STORAGE_KEY);
+    if (saved) legacy = (JSON.parse(saved) as { refreshToken?: string }).refreshToken;
+  } catch {
+    legacy = undefined;
+  }
+  localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
+
+  let res = await callRefreshEndpoint(legacy);
+  if (res.status === 401) {
+    // Another tab may have just rotated the cookie; retry once with the fresh cookie.
+    await new Promise((r) => setTimeout(r, 350));
+    res = await callRefreshEndpoint();
+  }
+  if (!res.ok) return null;
+  return (await res.json()) as AuthResponse;
+}
+
 async function performTokenRefresh(): Promise<AuthResponse | null> {
   if (refreshInFlight) return refreshInFlight;
 
   refreshInFlight = (async () => {
     try {
-      const saved = localStorage.getItem(AUTH_STORAGE_KEY);
-      if (!saved) return null;
-      const parsed = JSON.parse(saved) as { refreshToken?: string };
-      if (!parsed.refreshToken) return null;
-
-      const res = await fetch(`${API_BASE}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: parsed.refreshToken }),
-      });
-
-      if (!res.ok) {
-        localStorage.removeItem(AUTH_STORAGE_KEY);
+      // Serialize refreshes across tabs so they don't race on the rotating cookie.
+      const locks = (navigator as Navigator & { locks?: LockManager }).locks;
+      const auth = locks
+        ? await locks.request('quran-reels-auth-refresh', () => refreshOnce())
+        : await refreshOnce();
+      if (!auth) {
         sessionHandlers.onExpired?.();
         return null;
       }
-
-      const auth = (await res.json()) as AuthResponse;
-      localStorage.setItem(
-        AUTH_STORAGE_KEY,
-        JSON.stringify({ accessToken: auth.accessToken, refreshToken: auth.refreshToken }),
-      );
       sessionHandlers.onRefreshed?.(auth);
       return auth;
     } catch {
@@ -89,6 +112,11 @@ async function performTokenRefresh(): Promise<AuthResponse | null> {
   })();
 
   return refreshInFlight;
+}
+
+/** Restores the session from the HttpOnly cookie on page load. Resolves null when signed out. */
+export function restoreSession(): Promise<AuthResponse | null> {
+  return performTokenRefresh();
 }
 
 async function request<T>(path: string, options?: RequestInit, allowRetry = true): Promise<T> {
@@ -107,9 +135,7 @@ async function request<T>(path: string, options?: RequestInit, allowRetry = true
     res.status === 401 &&
     allowRetry &&
     hasAuthHeader &&
-    path !== '/auth/refresh' &&
-    path !== '/auth/login' &&
-    path !== '/auth/register'
+    !path.startsWith('/auth/')
   ) {
     const refreshed = await performTokenRefresh();
     if (refreshed?.accessToken) {
@@ -146,21 +172,60 @@ export const api = {
   getHealth: () => request<HealthCheckResponse>('/health'),
 
   register: (payload: { email: string; password: string; displayName: string }) =>
-    request<AuthResponse>('/auth/register', {
+    request<AuthResponse | { verificationRequired: true; message: string }>('/auth/register', {
       method: 'POST',
+      credentials: 'include',
+      headers: AUTH_HEADERS,
       body: JSON.stringify(payload),
     }),
 
   login: (payload: { email: string; password: string }) =>
     request<AuthResponse>('/auth/login', {
       method: 'POST',
+      credentials: 'include',
+      headers: AUTH_HEADERS,
       body: JSON.stringify(payload),
     }),
 
-  logout: (refreshToken: string) =>
+  logout: () =>
     request<{ loggedOut: boolean }>('/auth/logout', {
       method: 'POST',
-      body: JSON.stringify({ refreshToken }),
+      credentials: 'include',
+      headers: AUTH_HEADERS,
+      body: '{}',
+    }),
+
+  forgotPassword: (email: string) =>
+    request<{ sent: boolean; message: string }>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (token: string, password: string) =>
+    request<{ reset: boolean; message: string }>('/auth/reset-password', {
+      method: 'POST',
+      credentials: 'include',
+      body: JSON.stringify({ token, password }),
+    }),
+
+  verifyEmail: (token: string) =>
+    request<{ verified: boolean; message: string }>('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
+
+  resendVerification: (email: string) =>
+    request<{ sent: boolean; message: string }>('/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  changePassword: (accessToken: string, currentPassword: string, newPassword: string) =>
+    request<{ changed: boolean; message: string }>('/auth/change-password', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ currentPassword, newPassword }),
     }),
 
   getMe: (accessToken: string) =>

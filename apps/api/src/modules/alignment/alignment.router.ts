@@ -10,7 +10,7 @@ import {
 } from '@quran-reels/shared-types';
 import { env } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireAuth, requirePermission } from '../../middleware/auth.js';
 import { isLocalStorageDriver, resolveLocalObjectPath } from '../../providers/object-storage/r2.js';
 
 export const alignmentRouter = Router();
@@ -96,7 +96,7 @@ export function validateTimingSequence(
   return { valid: true };
 }
 
-alignmentRouter.post('/projects/:projectId/alignment', requireAuth, async (req, res, next) => {
+alignmentRouter.post('/projects/:projectId/alignment', requireAuth, requirePermission('use_ai_alignment'), async (req, res, next) => {
   try {
     const pool = getMysqlPool();
     if (!pool) {
@@ -644,7 +644,7 @@ alignmentRouter.get('/projects/:projectId/alignment/latest', requireAuth, async 
   }
 });
 
-alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, async (req, res, next) => {
+alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, requirePermission('use_ai_alignment'), async (req, res, next) => {
   try {
     const pool = getMysqlPool();
     if (!pool) {
@@ -835,7 +835,7 @@ alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, async 
   }
 });
 
-alignmentRouter.post('/alignment/:jobId/retry-ayah', requireAuth, async (req, res, next) => {
+alignmentRouter.post('/alignment/:jobId/retry-ayah', requireAuth, requirePermission('use_ai_alignment'), async (req, res, next) => {
   try {
     const pool = getMysqlPool();
     if (!pool) {
