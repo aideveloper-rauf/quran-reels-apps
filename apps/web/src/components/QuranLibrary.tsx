@@ -126,6 +126,25 @@ const CURATED_THEMES = [
   },
 ];
 
+function getIstiadhaTranslation(languageCode?: string): string {
+  switch ((languageCode ?? 'en').toLowerCase()) {
+    case 'ta':
+      return 'விரட்டப்பட்ட ஷைத்தானின் (தீங்கிலிருந்து) அல்லாஹ்விடம் நான் காவல் தேடுகிறேன்.';
+    case 'ur':
+      return 'میں اللہ کی پناہ مانگتا ہوں شیطان مردود سے۔';
+    case 'id':
+      return 'Aku berlindung kepada Allah dari godaan setan yang terkutuk.';
+    case 'ms':
+      return 'Aku berlindung kepada Allah daripada syaitan yang direjam.';
+    case 'fr':
+      return "Je cherche protection auprès d'Allah contre Satan le banni.";
+    case 'tr':
+      return "Kovulmuş şeytandan Allah'a sığınırım.";
+    default:
+      return 'I seek refuge in Allah from the accursed Shaytan (Satan).';
+  }
+}
+
 function estimateAyahDurationSec(ayah: QuranAyah): number {
   const words = ayah.words?.length || ayah.textCanonical.split(/\s+/).length;
   return Math.max(3, Math.round(words * 0.75));
@@ -283,21 +302,28 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
   const ayahTimeRanges = useMemo(() => {
     if (ayahs.length === 0 || audioDurationSec <= 0) return [];
     const hasIstiadha = selectedSurah === 1;
-    const segments: Array<{ ayahNumber: number; weight: number }> = [
-      ...(hasIstiadha ? [{ ayahNumber: 0, weight: 5 }] : []),
-      ...ayahs.map((a) => ({
-        ayahNumber: a.ayahNumber,
-        weight: Math.max(1, a.words?.length || a.textCanonical.split(/\s+/).length),
-      })),
-    ];
-    const totalWeight = segments.reduce((sum, s) => sum + s.weight, 0);
+    const istiadhaSec = hasIstiadha ? Math.min(6.15, audioDurationSec * 0.25) : 0;
+    const remainingSec = Math.max(0.1, audioDurationSec - istiadhaSec);
+
+    const weights = ayahs.map((a) =>
+      Math.max(1, a.words?.length || a.textCanonical.split(/\s+/).length),
+    );
+    const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+
+    const ranges: Array<{ ayahNumber: number; startSec: number; endSec: number }> = [];
+    if (hasIstiadha) {
+      ranges.push({ ayahNumber: 0, startSec: 0, endSec: istiadhaSec });
+    }
+
     let cursor = 0;
-    return segments.map((s) => {
-      const startSec = (cursor / totalWeight) * audioDurationSec;
-      cursor += s.weight;
-      const endSec = (cursor / totalWeight) * audioDurationSec;
-      return { ayahNumber: s.ayahNumber, startSec, endSec };
+    ayahs.forEach((a, idx) => {
+      const startSec = istiadhaSec + (cursor / totalWeight) * remainingSec;
+      cursor += weights[idx];
+      const endSec = istiadhaSec + (cursor / totalWeight) * remainingSec;
+      ranges.push({ ayahNumber: a.ayahNumber, startSec, endSec });
     });
+
+    return ranges;
   }, [ayahs, audioDurationSec, selectedSurah]);
 
   useEffect(() => {
@@ -337,8 +363,9 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
   function handlePlayAyahToggle(ayahNumber: number) {
     const audio = audioRef.current;
     if (!audio) return;
-    if (playingAyahNum === ayahNumber && !playingSurah) {
+    if (playingAyahNum === ayahNumber && playingSurah) {
       audio.pause();
+      setPlayingSurah(false);
       setPlayingAyahNum(null);
       ayahStopSecRef.current = null;
       return;
@@ -346,11 +373,10 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
     const range = ayahTimeRanges.find((r) => r.ayahNumber === ayahNumber);
     if (range) {
       audio.currentTime = range.startSec;
-      ayahStopSecRef.current = range.endSec;
-    } else {
-      ayahStopSecRef.current = null;
     }
-    setPlayingSurah(false);
+    // Auto-play next Ayahs continuously from the selected Ayah
+    ayahStopSecRef.current = null;
+    setPlayingSurah(true);
     setPlayingAyahNum(ayahNumber);
     void audio.play().catch(() => {
       setError('Unable to play Ayah audio.');
@@ -1187,9 +1213,11 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                           Isti&apos;adha
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-medium text-[#CBD5E1]">
-                            I seek refuge in Allah from the accursed Shaytan (Satan)
-                          </p>
+                          {selectedTranslationId && (
+                            <p className="text-xs font-medium text-[#CBD5E1]">
+                              {getIstiadhaTranslation(activeTranslation?.languageCode)}
+                            </p>
+                          )}
                           <p className="text-[10px] text-[#8FA0B5]">
                             A&apos;udhu Billahi Min ash-Shaytan ir-Rajim
                           </p>
@@ -1220,7 +1248,12 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                               <Play className="h-3 w-3 fill-current" />
                             )}
                           </button>
-                          <span className="w-9 text-right text-[11px] text-[#8FA0B5]">00:04</span>
+                          <span className="w-9 text-right text-[11px] text-[#8FA0B5]">
+                            {(() => {
+                              const r = ayahTimeRanges.find((item) => item.ayahNumber === 0);
+                              return formatSec(r ? Math.max(1, Math.round(r.endSec - r.startSec)) : 6);
+                            })()}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -1228,6 +1261,12 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                   {ayahs.map((ayah) => {
                     const isChecked = selectedAyahNumbers.includes(ayah.ayahNumber);
                     const isPlaying = playingAyahNum === ayah.ayahNumber;
+                    const mappedRange = ayahTimeRanges.find(
+                      (item) => item.ayahNumber === ayah.ayahNumber,
+                    );
+                    const displaySec = mappedRange
+                      ? Math.max(1, Math.round(mappedRange.endSec - mappedRange.startSec))
+                      : estimateAyahDurationSec(ayah);
                     return (
                       <div
                         key={ayah.id}
@@ -1292,7 +1331,7 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                               )}
                             </button>
                             <span className="w-9 text-right text-[11px] text-[#8FA0B5]">
-                              {formatSec(estimateAyahDurationSec(ayah))}
+                              {formatSec(displaySec)}
                             </span>
                           </div>
                         </div>
