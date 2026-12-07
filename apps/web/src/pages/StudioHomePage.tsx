@@ -254,7 +254,7 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
           )}
 
           {section === 'projects' && <MyProjectsView accessToken={accessToken} />}
-          {section === 'quran' && <QuranLibrary />}
+          {section === 'quran' && <QuranLibrary accessToken={accessToken} />}
           {section === 'recitations' && <AlignmentStudio accessToken={accessToken} />}
           {section === 'templates' && (
             <ReelWizard
