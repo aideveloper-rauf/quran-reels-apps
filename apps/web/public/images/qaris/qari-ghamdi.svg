@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#13382c"/>
+      <stop offset="100%" stop-color="#07111f"/>
+    </radialGradient>
+  </defs>
+  <rect width="120" height="120" fill="url(#bg)"/>
+  <path d="M18 120 C20 92 38 84 60 84 C82 84 100 92 102 120 Z" fill="#f8fafc"/>
+  <rect x="52" y="72" width="16" height="16" rx="6" fill="#cfa074"/>
+  <!-- Red-White Shemagh -->
+  <path d="M24 108 C22 72 28 32 60 22 C92 32 98 72 96 108 C88 94 82 86 78 78 L78 52 C78 40 42 40 42 52 L42 78 C38 86 32 94 24 108 Z" fill="#fff1f2"/>
+  <path d="M28 56 L42 56 M78 56 L92 56 M26 72 L42 72 M78 72 L94 72" stroke="#991b1b" stroke-width="2" opacity="0.6"/>
+  <ellipse cx="60" cy="56" rx="17" ry="21" fill="#dba97d"/>
+  <path d="M43 59 C44 75 52 81 60 81 C68 81 76 75 77 59 C72 64 67 66 60 66 C53 66 48 64 43 59 Z" fill="#0f172a"/>
+  <circle cx="53" cy="53" r="1.8" fill="#0f172a"/>
+  <circle cx="67" cy="53" r="1.8" fill="#0f172a"/>
+  <ellipse cx="60" cy="30" rx="22" ry="6" fill="none" stroke="#0f172a" stroke-width="5"/>
+</svg>

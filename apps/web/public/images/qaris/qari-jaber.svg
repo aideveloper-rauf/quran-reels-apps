@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#17332c"/>
+      <stop offset="100%" stop-color="#07111f"/>
+    </radialGradient>
+  </defs>
+  <rect width="120" height="120" fill="url(#bg)"/>
+  <path d="M18 120 C20 92 38 84 60 84 C82 84 100 92 102 120 Z" fill="#f8fafc"/>
+  <rect x="52" y="72" width="16" height="16" rx="6" fill="#d4a373"/>
+  <path d="M24 108 C22 72 28 32 60 22 C92 32 98 72 96 108 C88 94 82 86 78 78 L78 52 C78 40 42 40 42 52 L42 78 C38 86 32 94 24 108 Z" fill="#ffffff"/>
+  <ellipse cx="60" cy="56" rx="17" ry="21" fill="#deb089"/>
+  <path d="M44 59 C45 73 52 79 60 79 C68 79 75 73 76 59 C71 64 66 65 60 65 C54 65 49 64 44 59 Z" fill="#475569"/>
+  <!-- Glasses -->
+  <rect x="46" y="49" width="11" height="8" rx="2" fill="none" stroke="#d4af6a" stroke-width="1.5"/>
+  <rect x="63" y="49" width="11" height="8" rx="2" fill="none" stroke="#d4af6a" stroke-width="1.5"/>
+  <line x1="57" y1="53" x2="63" y2="53" stroke="#d4af6a" stroke-width="1.5"/>
+  <circle cx="51.5" cy="53" r="1.5" fill="#1e293b"/>
+  <circle cx="68.5" cy="53" r="1.5" fill="#1e293b"/>
+  <ellipse cx="60" cy="30" rx="22" ry="6" fill="none" stroke="#0f172a" stroke-width="5"/>
+</svg>

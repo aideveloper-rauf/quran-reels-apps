@@ -46,13 +46,8 @@ const SECTION_TITLES: Record<StudioSectionKey, string> = {
 export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePageProps) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialSection = (searchParams.get('section') as StudioSectionKey) || 'home';
-  const [section, setSection] = useState<StudioSectionKey>(initialSection);
-
-  useEffect(() => {
-    const sec = (searchParams.get('section') as StudioSectionKey) || 'home';
-    setSection(sec);
-  }, [searchParams]);
+  const section: StudioSectionKey =
+    (searchParams.get('section') as StudioSectionKey) || 'home';
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [stats, setStats] = useState<StudioSummaryStats | null>(null);
@@ -110,7 +105,6 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
   }, [loadDashboard, projectsPage]);
 
   function navigateSection(next: StudioSectionKey) {
-    setSection(next);
     setSearchParams(next === 'home' ? {} : { section: next });
   }
 

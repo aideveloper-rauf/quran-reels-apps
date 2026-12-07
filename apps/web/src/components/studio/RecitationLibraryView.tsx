@@ -105,6 +105,16 @@ function formatDuration(sec: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+function getQariPhotoUrl(name: string): string {
+  const n = name.toLowerCase();
+  if (n.includes('sudais')) return '/images/qaris/qari-sudais.svg';
+  if (n.includes('ghamdi')) return '/images/qaris/qari-ghamdi.svg';
+  if (n.includes('dosari')) return '/images/qaris/qari-dosari.svg';
+  if (n.includes('muaiqly')) return '/images/qaris/qari-muaiqly.svg';
+  if (n.includes('jaber')) return '/images/qaris/qari-jaber.svg';
+  return '/images/qaris/qari-alafasy.svg';
+}
+
 function estimateSurahDurationSec(ayahCount: number): number {
   return Math.max(25, ayahCount * 9);
 }
@@ -198,15 +208,13 @@ export function RecitationLibraryView({ accessToken }: RecitationLibraryViewProp
       setRecitations(recitationRes.recitations);
       setSurahs(surahRes.surahs);
 
-      if (!selectedReciterId && mergedReciters[0]) {
-        setSelectedReciterId(mergedReciters[0].id);
-      }
+      setSelectedReciterId((prev) => prev || mergedReciters[0]?.id || '');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load Recitation Library.');
     } finally {
       setLoading(false);
     }
-  }, [selectedReciterId]);
+  }, []);
 
   useEffect(() => {
     void loadData();
@@ -676,12 +684,6 @@ export function RecitationLibraryView({ accessToken }: RecitationLibraryViewProp
                 pagedReciters.map((r) => {
                   const isSelected = activeReciter?.id === r.id;
                   const isFav = favReciters.includes(r.id);
-                  const initials = r.name
-                    .split(' ')
-                    .slice(0, 2)
-                    .map((w) => w[0])
-                    .join('')
-                    .toUpperCase();
                   return (
                     <div
                       key={r.id}
@@ -698,9 +700,11 @@ export function RecitationLibraryView({ accessToken }: RecitationLibraryViewProp
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#D4AF6A]/60 bg-gradient-to-br from-[#13263E] to-[#07111F] text-xs font-bold text-[#D4AF6A]">
-                          {initials}
-                        </div>
+                        <img
+                          src={getQariPhotoUrl(r.name)}
+                          alt={r.name}
+                          className="h-11 w-11 shrink-0 rounded-full border-2 border-[#D4AF6A]/60 bg-[#07111F] object-cover"
+                        />
                         <div className="min-w-0">
                           <p className="truncate text-xs font-bold text-[#F5F1E8]">{r.name}</p>
                           {r.nameArabic && (
@@ -777,13 +781,11 @@ export function RecitationLibraryView({ accessToken }: RecitationLibraryViewProp
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#07111F]/95 via-[#07111F]/80 to-[#07111F]/90" />
 
               <div className="relative flex flex-wrap items-center gap-4">
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-[#D4AF6A] bg-[#0B1726] text-xl font-bold text-[#D4AF6A] shadow-[0_0_20px_rgba(212,175,106,0.25)]">
-                  {activeReciter?.name
-                    .split(' ')
-                    .slice(0, 2)
-                    .map((w) => w[0])
-                    .join('') ?? 'QR'}
-                </div>
+                <img
+                  src={getQariPhotoUrl(activeReciter?.name ?? 'Mishary Rashid Alafasy')}
+                  alt={activeReciter?.name ?? 'Qari'}
+                  className="h-16 w-16 shrink-0 rounded-2xl border-2 border-[#D4AF6A] bg-[#0B1726] object-cover shadow-[0_0_20px_rgba(212,175,106,0.25)]"
+                />
 
                 <div className="min-w-0 flex-1">
                   <h2 className="text-xl font-bold text-[#F5F1E8]">
