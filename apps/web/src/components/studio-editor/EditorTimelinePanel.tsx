@@ -54,6 +54,9 @@ function formatTimecode(ms: number): string {
   return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}.${String(frac).padStart(3, '0')}`;
 }
 
+const TRACK_HEADER_W = 184;
+const MAX_ZOOM = 8;
+
 const TRACK_COLORS: Record<string, string> = {
   arabic_text: 'border-[#0D806A] bg-[#0D806A]/35 text-[#F5F1E8]',
   translation_text: 'border-indigo-400/60 bg-indigo-950/60 text-indigo-100',
@@ -205,16 +208,57 @@ export function EditorTimelinePanel({
     selectedClipTrack?.trackType === 'arabic_text' ||
     selectedClipTrack?.trackType === 'word_highlight_sync';
 
-  const rulerTicks = 8;
+  // More ruler labels as you zoom in (one every ~1/8 of the visible width).
+  const rulerTicks = Math.max(8, Math.round(8 * zoom));
+
+  // Keep the playhead in view while playing/seeking (like Premiere/CapCut page-scroll follow).
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || dragStateRef.current || wordDragStateRef.current || scrubRef.current) return;
+    const laneWidth = el.scrollWidth - TRACK_HEADER_W;
+    const x = TRACK_HEADER_W + (playheadPct / 100) * laneWidth;
+    const viewLeft = el.scrollLeft + TRACK_HEADER_W;
+    const viewRight = el.scrollLeft + el.clientWidth;
+    if (x < viewLeft + 8 || x > viewRight - 24) {
+      el.scrollLeft = Math.max(0, x - TRACK_HEADER_W - (el.clientWidth - TRACK_HEADER_W) * 0.15);
+    }
+  }, [playheadPct, zoom]);
+
+  // Ctrl/Cmd + wheel zooms the timeline around the pointer; plain wheel scrolls tracks.
+  const zoomRef = useRef({ zoom, onZoomChange });
+  zoomRef.current = { zoom, onZoomChange };
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return; // plain wheel / shift+wheel: native scrolling
+      e.preventDefault();
+      const { zoom: z, onZoomChange: setZ } = zoomRef.current;
+      const next = Math.min(MAX_ZOOM, Math.max(1, Math.round((z + (e.deltaY < 0 ? 0.5 : -0.5)) * 2) / 2));
+      if (next === z) return;
+      const rect = el.getBoundingClientRect();
+      const pointerX = e.clientX - rect.left;
+      const laneBefore = el.scrollWidth - TRACK_HEADER_W;
+      const ratio = (el.scrollLeft + pointerX - TRACK_HEADER_W) / Math.max(1, laneBefore);
+      setZ(next);
+      requestAnimationFrame(() => {
+        const laneAfter = el.scrollWidth - TRACK_HEADER_W;
+        el.scrollLeft = Math.max(0, ratio * laneAfter + TRACK_HEADER_W - pointerX);
+      });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   return (
     <section
       aria-label="Multi-Track Timeline"
-      className="rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3"
+      className="flex flex-col rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3 lg:h-full lg:min-h-0 lg:p-2"
     >
-      {/* Timeline Toolbar */}
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#D4AF6A]/20 pb-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Timeline Toolbar (fixed; never scrolls with the tracks) */}
+      <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#D4AF6A]/20 pb-2 lg:flex-nowrap">
+        <div className="flex flex-wrap items-center gap-1.5 lg:min-w-0 lg:flex-nowrap lg:overflow-x-auto [scrollbar-width:none] lg:[&>button]:shrink-0 lg:[&>button]:whitespace-nowrap">
           <button
             type="button"
             aria-label="Undo"
@@ -312,7 +356,7 @@ export function EditorTimelinePanel({
                   key={kind}
                   type="button"
                   onClick={() => onQuickAddTrackAction(kind)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#07111F] px-2 py-1 text-[10px] font-medium text-[#AAB5C3] hover:border-[#D4AF6A]/50 hover:text-[#F5F1E8]"
+                  className="inline-flex lg:hidden 2xl:inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#07111F] px-2 py-1 text-[10px] font-medium text-[#AAB5C3] hover:border-[#D4AF6A]/50 hover:text-[#F5F1E8]"
                 >
                   <Plus className="h-2.5 w-2.5 text-[#D4AF6A]" />
                   {label}
@@ -321,12 +365,12 @@ export function EditorTimelinePanel({
             </>
           )}
 
-          <span className="ml-2 rounded-full bg-[#D4AF6A] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#07111F]">
+          <span className="ml-2 shrink-0 rounded-full bg-[#D4AF6A] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#07111F]">
             {formatTimecode(currentTimeMs)}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2" title="Ctrl + mouse wheel over the tracks also zooms">
           <button
             type="button"
             aria-label="Zoom out timeline"
@@ -339,7 +383,7 @@ export function EditorTimelinePanel({
             type="range"
             aria-label="Timeline zoom"
             min={1}
-            max={4}
+            max={MAX_ZOOM}
             step={0.5}
             value={zoom}
             onChange={(e) => onZoomChange(Number(e.target.value))}
@@ -348,7 +392,7 @@ export function EditorTimelinePanel({
           <button
             type="button"
             aria-label="Zoom in timeline"
-            onClick={() => onZoomChange(Math.min(4, zoom + 0.5))}
+            onClick={() => onZoomChange(Math.min(MAX_ZOOM, zoom + 0.5))}
             className="rounded p-1 text-[#AAB5C3] hover:text-[#F5F1E8]"
           >
             <ZoomIn className="h-3.5 w-3.5" />
@@ -356,12 +400,15 @@ export function EditorTimelinePanel({
         </div>
       </div>
 
-      {/* Scrollable 8-Track Grid */}
-      <div className="overflow-x-auto">
+      {/* Track grid: scrolls on both axes inside the docked panel; ruler and track headers stay pinned */}
+      <div ref={scrollRef} className="relative overflow-x-auto lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         <div className="min-w-[760px]" style={{ width: `${zoom * 100}%` }}>
-          {/* Time Ruler */}
-          <div className="mb-1 flex">
-            <div className="w-48 shrink-0 pr-2 text-[10px] font-medium text-[#AAB5C3]">
+          {/* Time Ruler (sticky top) */}
+          <div className="sticky top-0 z-40 mb-1 flex bg-[#101C2C] pt-0.5">
+            <div
+              className="sticky left-0 z-10 flex shrink-0 items-end bg-[#101C2C] pr-2 pb-1 text-[10px] font-medium text-[#AAB5C3]"
+              style={{ width: TRACK_HEADER_W }}
+            >
               Tracks ({tracks.length})
             </div>
             <div
@@ -389,9 +436,11 @@ export function EditorTimelinePanel({
               {Array.from({ length: rulerTicks + 1 }).map((_, idx) => {
                 const ms = Math.round((idx / rulerTicks) * safeDuration);
                 const s = Math.floor(ms / 1000);
+                const fine = safeDuration / rulerTicks < 1000; // sub-second spacing: show tenths
                 return (
                   <span key={idx}>
                     {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}
+                    {fine ? `.${Math.floor((ms % 1000) / 100)}` : ''}
                   </span>
                 );
               })}
@@ -406,13 +455,14 @@ export function EditorTimelinePanel({
 
               return (
                 <div key={track.id} className="flex items-center">
-                  {/* Track Header */}
+                  {/* Track Header (sticky left: stays put while scrolling through time) */}
                   <div
                     onClick={() => onSelectTrack(track.id)}
-                    className={`flex w-48 shrink-0 cursor-pointer items-center justify-between gap-1 rounded-l-lg border px-2 py-1.5 text-[11px] ${
+                    style={{ width: TRACK_HEADER_W }}
+                    className={`sticky left-0 z-30 flex h-8 shrink-0 cursor-pointer items-center justify-between gap-1 rounded-l-lg border px-2 text-[11px] shadow-[4px_0_6px_-4px_rgba(0,0,0,0.6)] ${
                       isSelected
                         ? 'border-[#D4AF6A]/60 bg-[#07111F] text-[#F5F1E8]'
-                        : 'border-[#D4AF6A]/15 bg-[#07111F]/75 text-[#AAB5C3]'
+                        : 'border-[#D4AF6A]/15 bg-[#0a1524] text-[#AAB5C3]'
                     }`}
                   >
                     <div className="flex items-center gap-1">
@@ -475,7 +525,7 @@ export function EditorTimelinePanel({
                       const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                       onSeek(Math.round(ratio * safeDuration));
                     }}
-                    className="relative h-7 flex-1 cursor-pointer overflow-hidden rounded-r-lg border border-l-0 border-[#D4AF6A]/15 bg-[#07111F]/60"
+                    className="relative h-8 flex-1 cursor-pointer overflow-hidden rounded-r-lg border border-l-0 border-[#D4AF6A]/15 bg-[#07111F]/60"
                   >
                     {/* Word highlight sync sub-blocks */}
                     {track.trackType === 'word_highlight_sync' &&

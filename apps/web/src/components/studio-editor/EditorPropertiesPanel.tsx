@@ -111,7 +111,7 @@ export function EditorPropertiesPanel({
   return (
     <aside
       aria-label="Properties Panel"
-      className="flex flex-col rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3 lg:max-h-[calc(100vh-220px)] lg:overflow-y-auto"
+      className="flex flex-col rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
     >
       {/* Top 4 Tabs */}
       <div className="mb-2.5 grid grid-cols-4 gap-0.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1">

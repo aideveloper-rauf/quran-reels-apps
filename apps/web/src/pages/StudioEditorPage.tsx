@@ -96,6 +96,19 @@ function formatClock(ms: number): string {
   return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
+const TIMELINE_H_KEY = 'qr.editor.timelineHeight';
+const TIMELINE_MIN_H = 170;
+const TIMELINE_MAX_H = 560;
+/** Default dock height: ~30% of the window (230px on a 768px laptop, 300px on 1000px). */
+function defaultTimelineHeight(): number {
+  return typeof window === 'undefined' ? 290 : clampTimelineHeight(Math.round(window.innerHeight * 0.3));
+}
+function clampTimelineHeight(h: number): number {
+  // Always leave room for the canvas: the timeline never takes more than half the window.
+  const viewportCap = typeof window !== 'undefined' ? Math.max(TIMELINE_MIN_H, Math.round(window.innerHeight * 0.5)) : TIMELINE_MAX_H;
+  return Math.round(Math.min(TIMELINE_MAX_H, viewportCap, Math.max(TIMELINE_MIN_H, h)));
+}
+
 export function StudioEditorPage({
   user,
   accessToken,
@@ -668,6 +681,31 @@ export function StudioEditorPage({
     });
   }, [ayahs, tracks, design, timings, clips, arabicTrackVisible, transTrackVisible, ayahBadgeVisible, elementsVisible, totalDurationMs, reciterName]);
 
+  // Docked timeline height (desktop), persisted like an NLE panel layout.
+  const [timelineHeight, setTimelineHeight] = useState<number>(() => {
+    const saved = Number(typeof window !== 'undefined' ? window.localStorage.getItem(TIMELINE_H_KEY) : NaN);
+    return Number.isFinite(saved) && saved > 0 ? clampTimelineHeight(saved) : defaultTimelineHeight();
+  });
+  useEffect(() => {
+    window.localStorage.setItem(TIMELINE_H_KEY, String(timelineHeight));
+  }, [timelineHeight]);
+  function startTimelineResize(e: React.PointerEvent<HTMLDivElement>) {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = timelineHeight;
+    const onMove = (ev: PointerEvent) => setTimelineHeight(clampTimelineHeight(startH + (startY - ev.clientY)));
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+    document.body.style.cursor = 'row-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
   // Canvas size follows the available space (bigger, sharper preview than a fixed 248px phone).
   const stageAreaRef = useRef<HTMLDivElement | null>(null);
   const [stageArea, setStageArea] = useState({ w: 360, h: 560 });
@@ -680,7 +718,7 @@ export function StudioEditorPage({
     });
     ro.observe(el);
     return () => ro.disconnect();
-  });
+  }, []);
   const canvasSize = useMemo(() => {
     const ratio = aspectRatio === '9:16' ? 9 / 16 : aspectRatio === '1:1' ? 1 : 16 / 9;
     const pad = 28;
@@ -1138,16 +1176,23 @@ export function StudioEditorPage({
           onLogout={onLogout}
         />
 
-        <main className="w-full flex-1 space-y-3 overflow-y-auto px-3.5 py-3 pb-28 sm:px-5 md:pb-5">
-          <CreationProgressStepper
-            currentStep={6}
-            title="Video Editor"
-            subtitle="Edit and finalize your Quran video with synchronized audio, visuals and effects."
-          />
+        {/*
+          Desktop (lg+) is a fixed NLE workspace like Premiere Pro / CapCut: the page itself never
+          scrolls; the asset, canvas and inspector panels scroll inside themselves and the timeline
+          is docked at the bottom with a draggable splitter.
+        */}
+        <main className="w-full flex-1 space-y-3 overflow-y-auto px-3.5 py-3 pb-28 sm:px-5 md:pb-5 lg:flex lg:min-h-0 lg:flex-col lg:gap-2 lg:space-y-0 lg:overflow-hidden lg:pb-2">
+          <div className="lg:hidden">
+            <CreationProgressStepper
+              currentStep={6}
+              title="Video Editor"
+              subtitle="Edit and finalize your Quran video with synchronized audio, visuals and effects."
+            />
+          </div>
 
           {/* Project Context Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D4AF6A]/25 bg-[#101C2C]/85 px-3.5 py-1.5 text-xs">
-            <span className="flex items-center gap-1.5 text-[#AAB5C3]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D4AF6A]/25 bg-[#101C2C]/85 px-3.5 py-1.5 text-xs lg:shrink-0 lg:flex-nowrap lg:overflow-x-auto [scrollbar-width:none] lg:[&>span]:shrink-0 lg:[&>span]:whitespace-nowrap">
+            <span className="flex items-center gap-1.5 text-[#AAB5C3] lg:hidden 2xl:flex">
               <Film className="h-3.5 w-3.5 text-[#D4AF6A]" />
               Project: <strong className="text-[#F5F1E8]">{projectTitle}</strong>
             </span>
@@ -1158,7 +1203,7 @@ export function StudioEditorPage({
                 {firstSurah ? `${firstSurah.surahNameTransliteration} (${firstSurah.surahNumber})` : '--'}
               </strong>
             </span>
-            <span className="flex items-center gap-1.5 text-[#AAB5C3]">
+            <span className="flex items-center gap-1.5 text-[#AAB5C3] lg:hidden 2xl:flex">
               <Mic className="h-3.5 w-3.5 text-[#D4AF6A]" />
               Reciter: <strong className="text-[#F5F1E8]">{reciterName ?? 'Not selected'}</strong>
             </span>
@@ -1180,17 +1225,45 @@ export function StudioEditorPage({
             >
               {saveState === 'saving' ? 'Saving...' : 'Draft Saved'}
             </span>
+            {/* Desktop: project actions live in the top bar so the timeline can own the bottom. */}
+            <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
+              <button
+                type="button"
+                onClick={() => navigate(`/app/studio/design?projectId=${encodeURIComponent(projectId ?? '')}`)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4AF6A]/30 bg-[#07111F] px-2.5 py-1 text-[11px] font-semibold text-[#F5F1E8] hover:border-[#D4AF6A]"
+              >
+                <ArrowLeft className="h-3 w-3" />
+                Design
+              </button>
+              <button
+                type="button"
+                onClick={() => void saveEditor('Manual Save Draft')}
+                disabled={saveState === 'saving'}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4AF6A]/40 bg-[#07111F] px-2.5 py-1 text-[11px] font-semibold text-[#F5F1E8] hover:border-[#D4AF6A] disabled:opacity-50"
+              >
+                <Save className="h-3 w-3 text-[#D4AF6A]" />
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={() => void saveEditor('Pre-render save').then(() => setExportModalOpen(true))}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#D4AF6A] to-[#c29749] px-3 py-1 text-[11px] font-bold text-[#07111F] hover:opacity-95"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                Render &amp; Export
+              </button>
+            </div>
           </div>
 
           {pageError && (
-            <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-2.5 text-xs text-rose-200">
+            <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-2.5 text-xs text-rose-200 lg:shrink-0">
               {pageError}
             </div>
           )}
 
           {/* Top 3-Column Editor Workspace */}
-          <div className="grid gap-3 lg:grid-cols-12">
-            <div className="lg:col-span-3">
+          <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-2">
+            <div className="lg:col-span-3 lg:min-h-0">
               <EditorLeftAssetsPanel
                 onAddLibraryElement={(key, label) => handleAddLibraryElement(key, label)}
                 onAddTextPreset={(preset) => handleAddTextPreset(preset)}
@@ -1225,7 +1298,7 @@ export function StudioEditorPage({
             </div>
 
             {/* Central Video Composition Preview */}
-            <div className="flex flex-col justify-between rounded-2xl border border-[#D4AF6A]/30 bg-[#0b1626] p-3 lg:col-span-6 lg:min-h-[640px]">
+            <div className="flex flex-col justify-between rounded-2xl border border-[#D4AF6A]/30 bg-[#0b1626] p-3 lg:col-span-6 lg:min-h-0 lg:p-2">
               {streamUrl && (
                 <audio
                   ref={audioRef}
@@ -1250,9 +1323,9 @@ export function StudioEditorPage({
                 />
               )}
 
-              <div className="flex flex-1 items-center justify-between gap-2 overflow-hidden">
+              <div className="flex flex-1 items-center justify-between gap-2 overflow-hidden lg:min-h-0">
                 {/* Left Vertical Canvas Tool Rail */}
-                <div className="hidden flex-col gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/90 p-1.5 sm:flex">
+                <div className="hidden shrink-0 flex-col gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/90 p-1.5 sm:flex lg:max-h-full lg:overflow-y-auto [scrollbar-width:none]">
                   {(
                     [
                       ['select', 'Select', MousePointer, () => { setActiveTool('select'); setRightTab('properties'); }],
@@ -1394,7 +1467,7 @@ export function StudioEditorPage({
                   ))}
                 </div>
 
-                <div ref={stageAreaRef} className="flex h-[62vh] min-h-[520px] max-h-[860px] flex-1 items-center justify-center overflow-hidden">
+                <div ref={stageAreaRef} className="flex h-[62vh] min-h-[520px] max-h-[860px] flex-1 items-center justify-center overflow-hidden lg:h-full lg:min-h-0 lg:max-h-none">
                 <div
                   className={`relative overflow-hidden bg-[#040a14] shadow-2xl ring-1 ring-[#D4AF6A]/50 ${
                     aspectRatio === '9:16' ? 'rounded-[18px]' : 'rounded-[12px]'
@@ -1469,7 +1542,7 @@ export function StudioEditorPage({
                 </div>
 
                 {/* Right Vertical Canvas Tool Rail */}
-                <div className="hidden flex-col gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/90 p-1.5 sm:flex">
+                <div className="hidden shrink-0 flex-col gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/90 p-1.5 sm:flex lg:max-h-full lg:overflow-y-auto [scrollbar-width:none]">
                   {(
                     [
                       ['transform', 'Transform', Sliders, () => { setActiveTool('transform'); setSelectedCanvasTarget('arabic'); setRightTab('properties'); }],
@@ -1563,7 +1636,7 @@ export function StudioEditorPage({
               </div>
             </div>
 
-            <div className="space-y-2 lg:col-span-3">
+            <div className="space-y-2 lg:col-span-3 lg:flex lg:min-h-0 lg:flex-col lg:gap-2 lg:space-y-0">
               <div role="tablist" aria-label="Inspector mode" className="grid grid-cols-2 gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1">
                 {(
                   [
@@ -1584,7 +1657,7 @@ export function StudioEditorPage({
                 ))}
               </div>
               {rightPanelMode === 'layer' ? (
-                <div className="max-h-[calc(100vh-220px)] overflow-y-auto rounded-2xl border border-[#D4AF6A]/20 bg-[#0B1626] p-3">
+                <div className="max-h-[calc(100vh-220px)] overflow-y-auto rounded-2xl border border-[#D4AF6A]/20 bg-[#0B1626] p-3 lg:max-h-none lg:min-h-0 lg:flex-1">
                   {selectedCanvasTarget && scene && (
                     selectedCanvasTarget === 'arabic' ||
                     selectedCanvasTarget === 'translation' ||
@@ -1697,7 +1770,32 @@ export function StudioEditorPage({
             </div>
           </div>
 
-          {/* 8-Track Multi-track Timeline */}
+          {/* Splitter: drag to resize the docked timeline (desktop) */}
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize timeline"
+            aria-valuemin={TIMELINE_MIN_H}
+            aria-valuemax={TIMELINE_MAX_H}
+            aria-valuenow={timelineHeight}
+            tabIndex={0}
+            onPointerDown={startTimelineResize}
+            onDoubleClick={() => setTimelineHeight(defaultTimelineHeight())}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowUp') setTimelineHeight((h) => clampTimelineHeight(h + 24));
+              if (e.key === 'ArrowDown') setTimelineHeight((h) => clampTimelineHeight(h - 24));
+            }}
+            title="Drag to resize the timeline (double-click to reset)"
+            className="group hidden h-2 shrink-0 cursor-row-resize items-center justify-center lg:flex"
+          >
+            <span className="h-1 w-16 rounded-full bg-[#D4AF6A]/25 transition group-hover:bg-[#D4AF6A]/70 group-focus-visible:bg-[#D4AF6A]" />
+          </div>
+
+          {/* 8-Track Multi-track Timeline, docked */}
+          <div
+            className="lg:h-[var(--tl-h)] lg:shrink-0"
+            style={{ '--tl-h': `${timelineHeight}px` } as React.CSSProperties}
+          >
           <EditorTimelinePanel
             tracks={tracks}
             clips={clips}
@@ -1819,9 +1917,10 @@ export function StudioEditorPage({
               else if (kind === 'transition') setLeftTab('transitions');
             }}
           />
+          </div>
 
-          {/* Bottom Action Bar */}
-          <div className="fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-[#D4AF6A]/25 bg-[#07111F]/95 px-4 py-3 backdrop-blur md:static md:rounded-2xl md:border md:bg-[#101C2C] md:px-5">
+          {/* Bottom Action Bar (mobile/tablet; on desktop these actions are in the top bar) */}
+          <div className="fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-[#D4AF6A]/25 bg-[#07111F]/95 px-4 py-3 backdrop-blur md:static md:rounded-2xl md:border md:bg-[#101C2C] md:px-5 lg:hidden">
             <button
               type="button"
               onClick={() => navigate(`/app/studio/design?projectId=${encodeURIComponent(projectId ?? '')}`)}

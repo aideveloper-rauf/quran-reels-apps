@@ -108,10 +108,10 @@ export function EditorLeftAssetsPanel({
   return (
     <aside
       aria-label="Editor Assets"
-      className="flex flex-col rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3 lg:h-full lg:max-h-[980px]"
+      className="flex flex-col rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pt-0"
     >
       {/* Top 5 Tabs */}
-      <div className="mb-2.5 grid grid-cols-5 gap-0.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1">
+      <div className="mb-2.5 grid grid-cols-5 gap-0.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1 lg:sticky lg:top-0 lg:z-10 lg:mt-3 lg:shadow-[0_-12px_0_#101C2C]">
         {(
           [
             ['media', 'Media', Film],
