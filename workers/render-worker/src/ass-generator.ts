@@ -29,6 +29,15 @@ export interface AssTemplateStyle {
   arabicXPct?: number;
   arabicYPct?: number;
   arabicBold?: boolean;
+  karaokeMode?: 'kf' | 'word-by-word';
+  frameBorder?: string;
+  frameColorAss?: string;
+  ayahBadge?: {
+    xPct: number;
+    yPct: number;
+    colorAss: string;
+    ayahNumber: number;
+  };
   overlays?: AssOverlayItem[];
 }
 
@@ -84,28 +93,97 @@ export function generateQuranAssScript(
   }
 
   const events: string[] = [];
+  const totalStartMs = words.length > 0 ? words[0].startMs : 0;
+  const totalEndMs = words.length > 0 ? words[words.length - 1].endMs : 10000;
+
+  // Draw Frame Border using ASS vector drawing (\p1) if enabled
+  if (style.frameBorder && style.frameBorder !== 'none') {
+    const pad = Math.round(36 * (playResX / 1080));
+    const x1 = pad;
+    const y1 = pad;
+    const x2 = playResX - pad;
+    const y2 = playResY - pad;
+    const borderCol = style.frameColorAss ?? style.highlightColorAss;
+    const isArch =
+      style.frameBorder === 'islamic-arch' ||
+      style.frameBorder === 'mihrab-dome' ||
+      style.frameBorder === 'royal-double' ||
+      style.frameBorder === 'calligraphy-arch';
+    const archH = Math.round((x2 - x1) * 0.42);
+    const midX = Math.round((x1 + x2) / 2);
+    const drawCmd = isArch
+      ? `m ${x1} ${y1 + archH} b ${x1} ${y1} ${midX - 120} ${y1} ${midX} ${y1} b ${midX + 120} ${y1} ${x2} ${y1} ${x2} ${y1 + archH} l ${x2} ${y2} l ${x1} ${y2} l ${x1} ${y1 + archH}`
+      : `m ${x1} ${y1} l ${x2} ${y1} l ${x2} ${y2} l ${x1} ${y2} l ${x1} ${y1}`;
+    events.push(
+      `Dialogue: 0,${formatAssTime(totalStartMs)},${formatAssTime(totalEndMs)},QuranOverlay,,0,0,0,,{\\an7\\pos(0,0)\\1a&HFF&\\3a&H60&\\bord3\\shad0\\3c${borderCol}\\p1}${drawCmd}{\\p0}`,
+    );
+  }
+
+  // Draw Diamond Ayah Badge if enabled
+  if (style.ayahBadge) {
+    const bx = Math.round((style.ayahBadge.xPct / 100) * playResX);
+    const by = Math.round((style.ayahBadge.yPct / 100) * playResY);
+    const r = Math.round(44 * (playResX / 1080));
+    const badgeCol = style.ayahBadge.colorAss;
+    const diamond = `m ${bx} ${by - r} l ${bx + r} ${by} l ${bx} ${by + r} l ${bx - r} ${by} l ${bx} ${by - r}`;
+    events.push(
+      `Dialogue: 2,${formatAssTime(totalStartMs)},${formatAssTime(totalEndMs)},QuranOverlay,,0,0,0,,{\\an7\\pos(0,0)\\1c&H1F1107&\\1a&H30&\\3c${badgeCol}\\bord3\\shad0\\p1}${diamond}{\\p0}`,
+    );
+    events.push(
+      `Dialogue: 3,${formatAssTime(totalStartMs)},${formatAssTime(totalEndMs)},QuranOverlay,,0,0,0,,{\\an5\\pos(${bx},${by})\\fs${Math.round(40 * (playResX / 1080))}\\b1\\c${badgeCol}}${style.ayahBadge.ayahNumber}`,
+    );
+  }
+
+  const mode = style.karaokeMode ?? 'kf';
   for (const [, ayahWords] of byAyah) {
     if (ayahWords.length === 0) continue;
     const lineStart = ayahWords[0].startMs;
     const lineEnd = ayahWords[ayahWords.length - 1].endMs;
 
-    // Insert balanced line breaks (\N) every 4 words when Ayah has > 4 words
-    const parts: string[] = [];
-    ayahWords.forEach((w, idx) => {
-      const durCs = Math.max(1, Math.round((w.endMs - w.startMs) / 10));
-      const seg = `{\\kf${durCs}}${w.tokenCanonical}`;
-      if (idx > 0 && idx % 4 === 0 && ayahWords.length > 4) {
-        parts.push(`\\N\u200F${seg}`);
-      } else if (idx > 0) {
-        parts.push(` ${seg}`);
-      } else {
-        parts.push(seg);
-      }
-    });
+    if (mode === 'word-by-word') {
+      // Emit per-word time slices so Arabic highlights strictly Right-to-Left without LTR \kf wipe
+      for (let activeIdx = 0; activeIdx < ayahWords.length; activeIdx += 1) {
+        const wActive = ayahWords[activeIdx];
+        const sliceStart = activeIdx === 0 ? lineStart : wActive.startMs;
+        const sliceEnd = activeIdx === ayahWords.length - 1 ? lineEnd : ayahWords[activeIdx + 1].startMs;
+        if (sliceEnd <= sliceStart) continue;
 
-    events.push(
-      `Dialogue: 1,${formatAssTime(lineStart)},${formatAssTime(lineEnd)},QuranArabic,,0,0,0,,{\\an5\\pos(${arabicX},${arabicY})}\u202B${parts.join('')}\u202C`,
-    );
+        const parts: string[] = [];
+        ayahWords.forEach((w, idx) => {
+          const col = idx === activeIdx ? style.highlightColorAss : style.arabicColorAss;
+          const seg = `{\\c${col}}${w.tokenCanonical}`;
+          if (idx > 0 && idx % 4 === 0 && ayahWords.length > 4) {
+            parts.push(`\\N\u200F${seg}`);
+          } else if (idx > 0) {
+            parts.push(` ${seg}`);
+          } else {
+            parts.push(seg);
+          }
+        });
+
+        events.push(
+          `Dialogue: 1,${formatAssTime(sliceStart)},${formatAssTime(sliceEnd)},QuranArabic,,0,0,0,,{\\an5\\pos(${arabicX},${arabicY})}\u202B${parts.join('')}\u202C`,
+        );
+      }
+    } else {
+      // Default \kf karaoke mode (used by unit test assertions)
+      const parts: string[] = [];
+      ayahWords.forEach((w, idx) => {
+        const durCs = Math.max(1, Math.round((w.endMs - w.startMs) / 10));
+        const seg = `{\\kf${durCs}}${w.tokenCanonical}`;
+        if (idx > 0 && idx % 4 === 0 && ayahWords.length > 4) {
+          parts.push(`\\N\u200F${seg}`);
+        } else if (idx > 0) {
+          parts.push(` ${seg}`);
+        } else {
+          parts.push(seg);
+        }
+      });
+
+      events.push(
+        `Dialogue: 1,${formatAssTime(lineStart)},${formatAssTime(lineEnd)},QuranArabic,,0,0,0,,{\\an5\\pos(${arabicX},${arabicY})}\u202B${parts.join('')}\u202C`,
+      );
+    }
   }
 
   for (const ov of style.overlays ?? []) {

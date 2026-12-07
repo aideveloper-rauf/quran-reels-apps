@@ -31,6 +31,7 @@ interface EditorExportModalProps {
   initialResolution: '720p' | '1080p';
   initialFps: 24 | 30 | 60;
   previewBgUrl?: string | null;
+  previewIsVideo?: boolean;
   durationMs?: number;
   watermarkText?: string;
 }
@@ -57,6 +58,7 @@ export function EditorExportModal({
   initialResolution,
   initialFps,
   previewBgUrl,
+  previewIsVideo = false,
   durationMs = 21000,
   watermarkText: initialWatermark = '',
 }: EditorExportModalProps) {
@@ -531,7 +533,18 @@ export function EditorExportModal({
               <p className="mb-2 text-[11px] font-semibold text-[#D4AF6A]">Video Preview</p>
               <div className="relative mx-auto flex aspect-[9/16] max-h-44 items-center justify-center overflow-hidden rounded-xl border border-[#D4AF6A]/35 bg-[#07111F]">
                 {previewBgUrl ? (
-                  <img src={previewBgUrl} alt="Export preview" className="h-full w-full object-cover opacity-80" />
+                  previewIsVideo ? (
+                    <video
+                      src={previewBgUrl}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className="h-full w-full object-cover opacity-85"
+                    />
+                  ) : (
+                    <img src={previewBgUrl} alt="Export preview" className="h-full w-full object-cover opacity-85" />
+                  )
                 ) : (
                   <Film className="h-8 w-8 text-[#D4AF6A]/50" />
                 )}

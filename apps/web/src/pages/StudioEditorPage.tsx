@@ -1698,6 +1698,7 @@ export function StudioEditorPage({
           initialResolution={resolution}
           initialFps={fps}
           previewBgUrl={previewBg}
+          previewIsVideo={Boolean(backgroundMediaUrl && selectedMediaAsset?.assetType === 'video')}
           durationMs={totalDurationMs}
           watermarkText={design.branding?.watermarkText ?? ''}
         />

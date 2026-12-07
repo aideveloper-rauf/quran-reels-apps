@@ -291,6 +291,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         ayahBadgeY?: number;
         backgroundBlur?: number;
         vignetteIntensity?: number;
+        frameBorder?: string;
       };
       elements?: Array<{
         type: string;
@@ -315,7 +316,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     const scaleFactor = height / 1920;
     const widthScale = width / 1080;
     const rawFontSize = typeof typo.arabicFontSize === 'number' ? typo.arabicFontSize : 28;
-    const assFontSize = Math.max(48, Math.round(rawFontSize * 3.75 * widthScale));
+    const assFontSize = Math.max(64, Math.round(rawFontSize * 5.2 * widthScale));
 
     const lastWordEndMs = wordRows.reduce((max, w) => Math.max(max, Number(w.end_ms) || 0), 0);
     const recDurationMs = Number(job.recitation_duration_ms ?? 0);
@@ -353,7 +354,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       }
     }
 
-    for (const [aNum, info] of ayahBounds) {
+    for (const [, info] of ayahBounds) {
       if (transVisible && info.trans) {
         overlays.push({
           startMs: info.startMs,
@@ -361,20 +362,8 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
           text: info.trans,
           xPct: layoutCfg.translationX ?? 50,
           yPct: layoutCfg.translationY ?? 70,
-          fontSizePx: Math.max(24, Math.round((typo.translationFontSize ?? 13) * 2.3 * scaleFactor)),
+          fontSizePx: Math.max(30, Math.round((typo.translationFontSize ?? 13) * 3.6 * widthScale)),
           colorAss: hexToAssColor(typo.translationColor, '&H00E6DCD5'),
-        });
-      }
-      if (ayahBadgeVisible) {
-        overlays.push({
-          startMs: info.startMs,
-          endMs: info.endMs,
-          text: `﴿ ${aNum} ﴾`,
-          xPct: layoutCfg.ayahBadgeX ?? 50,
-          yPct: layoutCfg.ayahBadgeY ?? 20,
-          fontSizePx: Math.max(30, Math.round(42 * scaleFactor)),
-          colorAss: hexToAssColor(typo.highlightColor, '&H006AAFD4'),
-          isArabic: true,
         });
       }
     }
@@ -452,6 +441,17 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         arabicXPct: layoutCfg.arabicX ?? 50,
         arabicYPct: layoutCfg.arabicY ?? 46,
         arabicBold: design.quranTextStyle === 'uthmani-bold',
+        karaokeMode: 'word-by-word',
+        frameBorder: layoutCfg.frameBorder ?? 'gold-thin',
+        frameColorAss: hexToAssColor(typo.highlightColor, '&H006AAFD4'),
+        ayahBadge: ayahBadgeVisible
+          ? {
+              xPct: layoutCfg.ayahBadgeX ?? 50,
+              yPct: layoutCfg.ayahBadgeY ?? 20,
+              colorAss: hexToAssColor(typo.highlightColor, '&H006AAFD4'),
+              ayahNumber: Number(wordRows[0]?.ayah_number ?? 1),
+            }
+          : undefined,
         overlays,
       },
     );
