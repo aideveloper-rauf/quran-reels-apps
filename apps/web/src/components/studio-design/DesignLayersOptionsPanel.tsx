@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -45,6 +45,12 @@ interface DesignLayersOptionsPanelProps {
   onChangeDesign: (patch: Partial<ProjectDesignConfig>) => void;
   onQuickAction?: (action: DesignQuickActionId) => void;
   onGenerateWithAi?: () => void;
+  /** Real layer stack (shared LayersPanel). Replaces the legacy list when provided. */
+  layersContent?: ReactNode;
+  /** Inspector for the selected canvas layer, shown above the project toggles. */
+  propertiesContent?: ReactNode;
+  tab?: 'layers' | 'properties';
+  onTabChange?: (tab: 'layers' | 'properties') => void;
 }
 
 export function DesignLayersOptionsPanel({
@@ -54,8 +60,17 @@ export function DesignLayersOptionsPanel({
   onChangeDesign,
   onQuickAction,
   onGenerateWithAi,
+  layersContent,
+  propertiesContent,
+  tab,
+  onTabChange,
 }: DesignLayersOptionsPanelProps) {
-  const [rightTab, setRightTab] = useState<'layers' | 'properties'>('layers');
+  const [localTab, setLocalTab] = useState<'layers' | 'properties'>('layers');
+  const rightTab = tab ?? localTab;
+  const setRightTab = (t: 'layers' | 'properties') => {
+    setLocalTab(t);
+    onTabChange?.(t);
+  };
   const layers = design.layers && design.layers.length > 0 ? design.layers : DEFAULT_DESIGN_LAYERS;
 
   function toggleLayer(id: string) {
@@ -73,7 +88,7 @@ export function DesignLayersOptionsPanel({
   }
 
   return (
-    <aside aria-label="Layers, Properties and Quick Actions" className="flex flex-col gap-2.5 lg:h-[560px]">
+    <aside aria-label="Layers, Properties and Quick Actions" className="flex flex-col gap-2.5 lg:h-[640px]">
       {/* Layers / Properties Tabbed Panel */}
       <section className="flex min-h-0 flex-1 flex-col rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3">
         <div className="mb-2.5 grid grid-cols-2 gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1">
@@ -99,7 +114,9 @@ export function DesignLayersOptionsPanel({
           </button>
         </div>
 
-        {rightTab === 'layers' ? (
+        {rightTab === 'layers' && layersContent ? (
+          <div className="flex min-h-0 flex-1 flex-col">{layersContent}</div>
+        ) : rightTab === 'layers' ? (
           <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-0.5">
             {layers.map((layer, idx) => (
               <li
@@ -151,6 +168,8 @@ export function DesignLayersOptionsPanel({
           </ul>
         ) : (
           <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5 text-xs">
+            {propertiesContent && <div className="border-b border-[#D4AF6A]/15 pb-3">{propertiesContent}</div>}
+            {propertiesContent && <p className="text-[10px] font-semibold uppercase tracking-wide text-[#D4AF6A]">Project options</p>}
             {(
               [
                 ['Auto Word Highlight (from Sync)', design.autoWordHighlight, () => onChangeDesign({ autoWordHighlight: !design.autoWordHighlight })],

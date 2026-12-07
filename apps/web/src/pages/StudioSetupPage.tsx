@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -14,7 +12,6 @@ import {
   Monitor,
   Plus,
   Ratio,
-  Save,
   Settings2,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -29,6 +26,7 @@ import type {
 import { StudioHeader } from '../components/studio/StudioHeader.tsx';
 import { StudioSelect } from '../components/studio/StudioSelect.tsx';
 import { StudioSidebar } from '../components/studio/StudioSidebar.tsx';
+import { StepActionBar } from '../components/studio-setup/StepActionBar.tsx';
 import { CreationProgressStepper } from '../components/studio-setup/CreationProgressStepper.tsx';
 import {
   getOutputDimensions,
@@ -256,8 +254,10 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
           onLogout={onLogout}
         />
 
-        <main className="w-full flex-1 space-y-5 overflow-y-auto px-3.5 py-3.5 pb-28 sm:px-5 md:pb-6">
-          <CreationProgressStepper currentStep={1} />
+        <main className="w-full flex-1 space-y-5 overflow-y-auto px-3.5 py-3.5 pb-6 sm:px-5">
+          <CreationProgressStepper currentStep={1} 
+                projectId={projectId}
+              />
 
           {error && (
             <div
@@ -709,40 +709,19 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
             </div>
           )}
 
-          {/* Bottom Action Bar (Sticky on mobile, inline on desktop) */}
-          <div className="fixed bottom-0 left-0 right-0 z-30 flex flex-wrap items-center justify-between gap-3 border-t border-[#D4AF6A]/25 bg-[#07111F]/95 px-4 py-3 backdrop-blur-md md:static md:rounded-2xl md:border md:bg-[#101C2C]/80 md:px-5">
-            <button
-              type="button"
-              onClick={() => navigate('/app/studio')}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/35 bg-[#07111F] px-4 py-2 text-xs font-semibold text-[#F5F1E8] hover:border-[#D4AF6A] sm:text-sm"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to Studio
-            </button>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                disabled={!isFormValid || saveState === 'saving'}
-                onClick={() => void persistProject()}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/45 bg-[#07111F] px-4 py-2 text-xs font-semibold text-[#F5F1E8] hover:border-[#D4AF6A] disabled:opacity-45 sm:text-sm"
-              >
-                <Save className="h-4 w-4 text-[#D4AF6A]" aria-hidden="true" />
-                Save Draft
-              </button>
-
-              <button
-                type="button"
-                disabled={!isFormValid || saveState === 'saving'}
-                onClick={() => void handleContinue()}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#E5C17B] to-[#C99B49] px-5 py-2 text-xs font-bold text-[#07111F] shadow-lg hover:brightness-105 disabled:opacity-45 sm:text-sm"
-              >
-                Continue to Quran Selection
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
         </main>
+        <StepActionBar
+          step={1}
+          backLabel="Back to Studio"
+          onBack={() => navigate('/app/studio')}
+          onSave={() => void persistProject()}
+          saving={saveState === 'saving'}
+          saveDisabled={!isFormValid}
+          continueLabel="Continue to Quran Selection"
+          onContinue={() => void handleContinue()}
+          continueDisabled={!isFormValid}
+          hint={'Enter a project name and a valid duration.'}
+        />
       </div>
     </div>
   );

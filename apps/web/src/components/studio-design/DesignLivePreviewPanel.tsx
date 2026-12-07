@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildScene, filterCss, unitPx } from '@quran-reels/scene';
-import { SceneCanvas, type GesturePhase, type LayerTransformPatch } from '../scene/SceneCanvas.tsx';
+import { SceneCanvas, type GesturePhase, type LayerAction, type LayerTransformPatch } from '../scene/SceneCanvas.tsx';
+import { applyDesignTransform, gestureStartFor, type GestureStart } from '../scene/designLayers.ts';
+import type { Scene } from '@quran-reels/scene';
 import { Maximize2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import type {
   ProjectDesignConfig,
@@ -25,6 +27,15 @@ interface DesignLivePreviewPanelProps {
   onOpenFullscreen: () => void;
   onChangeDesign?: (patch: Partial<ProjectDesignConfig>) => void;
   isFullscreenModal?: boolean;
+  /** Controlled selection (lets the page show the Properties inspector for it). */
+  selectedId?: string | null;
+  onSelect?: (id: string | null) => void;
+  /** Delete / duplicate / restack from the canvas toolbar and keyboard. */
+  onLayerAction?: (action: LayerAction, id: string) => void;
+  /** Called with every new scene so the page inspector edits exactly what is shown. */
+  onScene?: (scene: Scene) => void;
+  /** Called once when a canvas gesture starts (for undo history). */
+  onGestureStart?: () => void;
 }
 
 const THEME_ACCENTS: Record<ProjectDesignConfig['themeColor'], string> = {
@@ -35,6 +46,19 @@ const THEME_ACCENTS: Record<ProjectDesignConfig['themeColor'], string> = {
   ruby: '#E11D48',
   amethyst: '#8B5CF6',
 };
+
+/**
+ * Word timings for the preview. Before Auto Sync has run, the canonical words are spread evenly
+ * over the duration so the real Quran text is visible and stylable.
+ */
+export function previewWords(ayahs: SyncCanonicalAyah[], timings: WordTimingEntry[], durationMs: number) {
+  if (timings.length > 0) {
+    return timings.map((w) => ({ wordId: w.wordId, ayahNumber: w.ayahNumber, token: w.tokenCanonical, startMs: w.startMs, endMs: w.endMs }));
+  }
+  const all = ayahs.flatMap((a) => a.words.map((w) => ({ wordId: w.wordId, ayahNumber: a.ayahNumber, token: w.tokenCanonical })));
+  const step = all.length ? Math.max(1, durationMs) / all.length : 0;
+  return all.map((w, i) => ({ ...w, startMs: Math.round(i * step), endMs: Math.round((i + 1) * step) }));
+}
 
 function formatClock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -57,6 +81,11 @@ export function DesignLivePreviewPanel({
   onOpenFullscreen,
   onChangeDesign,
   isFullscreenModal,
+  selectedId,
+  onSelect,
+  onLayerAction,
+  onScene,
+  onGestureStart,
 }: DesignLivePreviewPanelProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -164,7 +193,7 @@ export function DesignLivePreviewPanel({
       : { ...design, layout: { ...(design.layout ?? layout), vignetteIntensity: 0 } };
     return buildScene({
       design: visualDesign as unknown as Record<string, unknown>,
-      words: timings.map((w) => ({ wordId: w.wordId, ayahNumber: w.ayahNumber, token: w.tokenCanonical, startMs: w.startMs, endMs: w.endMs })),
+      words: previewWords(ayahs, timings, Math.max(1000, audioDurationMs || durationMs)),
       translations,
       visibility: {
         arabic: isLayerVisible('arabic'),
@@ -191,61 +220,27 @@ export function DesignLivePreviewPanel({
   }, []);
   const bgFilter = filterCss(scene.filter, scene.backgroundBlur * unitPx(screen.w, screen.h));
 
-  const [selectedLayer, setSelectedLayer] = useState<string | null>(null);
-  const gestureStart = useRef<{ fontSize?: number; scale?: number } | null>(null);
+  useEffect(() => {
+    onScene?.(scene);
+  }, [scene, onScene]);
+
+  const [localSelected, setLocalSelected] = useState<string | null>(null);
+  const selectedLayer = selectedId !== undefined ? selectedId : localSelected;
+  const setSelectedLayer = (id: string | null) => {
+    setLocalSelected(id);
+    onSelect?.(id);
+  };
+  const gestureStart = useRef<GestureStart | null>(null);
 
   function handleTransform(id: string, patch: LayerTransformPatch, phase: GesturePhase) {
     if (!onChangeDesign) return;
     if (phase === 'start') {
-      gestureStart.current =
-        id === 'arabic'
-          ? { fontSize: scene.arabic.style.fontSize }
-          : id === 'translation'
-            ? { fontSize: scene.translation.style.fontSize }
-            : id === 'ayahBadge'
-              ? { scale: scene.ayahBadge.scale }
-              : { scale: scene.elements.find((e) => `el:${e.id}` === id)?.scale ?? 1 };
+      gestureStart.current = gestureStartFor(scene, id);
+      onGestureStart?.();
       return;
     }
     if (phase === 'end') return;
-    const start = gestureStart.current ?? {};
-    const pos = (v: number) => Math.max(-20, Math.min(120, v));
-    const fac = patch.scaleFactor ?? 1;
-    const curLayout = (design.layout ?? layout) as NonNullable<ProjectDesignConfig['layout']>;
-    const curTypo = (design.typography ?? typo) as NonNullable<ProjectDesignConfig['typography']>;
-    if (id === 'arabic' || id === 'translation' || id === 'ayahBadge') {
-      const key = id === 'ayahBadge' ? 'ayahBadge' : id;
-      const nextLayout = { ...curLayout } as Record<string, unknown>;
-      if (patch.x !== undefined) nextLayout[`${key}X`] = pos(patch.x);
-      if (patch.y !== undefined) nextLayout[`${key}Y`] = pos(patch.y);
-      const nextTypo = { ...curTypo } as Record<string, unknown>;
-      if (patch.scaleFactor !== undefined) {
-        if (id === 'arabic') nextTypo.arabicFontSize = Math.max(8, Math.min(160, Math.round((start.fontSize ?? 28) * fac * 2) / 2));
-        if (id === 'translation') nextTypo.translationFontSize = Math.max(6, Math.min(90, Math.round((start.fontSize ?? 13) * fac * 2) / 2));
-        if (id === 'ayahBadge') nextLayout.ayahBadgeScale = Math.max(0.2, Math.min(6, Number(((start.scale ?? 1) * fac).toFixed(2))));
-      }
-      if (patch.rotation !== undefined && id !== 'ayahBadge') nextTypo[`${id}Rotation`] = patch.rotation;
-      if (patch.widthPct !== undefined && id !== 'ayahBadge') nextTypo[`${id}WidthPct`] = patch.widthPct;
-      onChangeDesign({
-        layout: nextLayout as ProjectDesignConfig['layout'],
-        typography: nextTypo as ProjectDesignConfig['typography'],
-      });
-    } else if (id.startsWith('el:')) {
-      const elId = id.slice(3);
-      onChangeDesign({
-        elements: (design.elements ?? []).map((el) =>
-          el.id !== elId
-            ? el
-            : {
-                ...el,
-                ...(patch.x !== undefined ? { xPct: pos(patch.x) } : {}),
-                ...(patch.y !== undefined ? { yPct: pos(patch.y) } : {}),
-                ...(patch.scaleFactor !== undefined ? { scale: Math.max(0.05, Math.min(12, Number(((start.scale ?? 1) * fac).toFixed(2)))) } : {}),
-                ...(patch.rotation !== undefined ? { rotation: patch.rotation } : {}),
-              },
-        ),
-      });
-    }
+    onChangeDesign(applyDesignTransform(design, id, patch, gestureStart.current ?? {}));
   }
   const specBg =
     typeof template?.spec?.backgroundColor === 'string'
@@ -265,15 +260,40 @@ export function DesignLivePreviewPanel({
         ? 'w-[300px] sm:w-[340px] aspect-square'
         : 'w-full max-w-[440px] aspect-video';
 
+  // Plays with the recitation when there is one, otherwise on a wall clock (visual preview).
+  const clockRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (clockRef.current !== null) cancelAnimationFrame(clockRef.current);
+  }, []);
   function togglePlay() {
     const el = audioRef.current;
-    if (!el || !streamUrl) return;
     if (playing) {
-      el.pause();
+      el?.pause();
+      if (clockRef.current !== null) cancelAnimationFrame(clockRef.current);
+      clockRef.current = null;
       setPlaying(false);
-    } else {
-      void el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+      return;
     }
+    const total = Math.max(1000, audioDurationMs || durationMs);
+    if (el && streamUrl) {
+      void el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+      return;
+    }
+    const startT = currentTimeMs >= total - 50 ? 0 : currentTimeMs;
+    const startNow = performance.now();
+    setPlaying(true);
+    const tick = () => {
+      const t = startT + (performance.now() - startNow);
+      if (t >= total) {
+        setCurrentTimeMs(total);
+        setPlaying(false);
+        clockRef.current = null;
+        return;
+      }
+      setCurrentTimeMs(Math.round(t));
+      clockRef.current = requestAnimationFrame(tick);
+    };
+    clockRef.current = requestAnimationFrame(tick);
   }
 
   return (
@@ -369,6 +389,7 @@ export function DesignLivePreviewPanel({
               selectedId={selectedLayer}
               onSelect={setSelectedLayer}
               onTransform={handleTransform}
+              onAction={onLayerAction}
               showSafeZone={Boolean(layout.safeZoneGuides)}
             />
           </div>
@@ -379,7 +400,6 @@ export function DesignLivePreviewPanel({
               <button
                 type="button"
                 aria-label={playing ? 'Pause preview' : 'Play preview'}
-                disabled={!streamUrl}
                 onClick={togglePlay}
                 className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F5F1E8] text-[#07111F] disabled:opacity-40"
               >

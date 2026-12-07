@@ -77,3 +77,55 @@ test('frame 0 (the social thumbnail) shows the first Ayah fully, even with a tra
   const mid = renderSceneFrame(scene, 2100, { width: 1080, height: 1920 });
   assert.doesNotMatch(mid, /data-layer="arabic"[^>]*opacity:1\.000/);
 });
+
+test('long Ayahs are auto-fitted so they never overlap the translation / badge', () => {
+  const longWords = Array.from({ length: 50 }, (_, i) => ({
+    wordId: 100 + i,
+    ayahNumber: 255,
+    token: 'ٱلْقَيُّومُ',
+    startMs: i * 100,
+    endMs: (i + 1) * 100,
+  }));
+  const input = {
+    design: { typography: { arabicFontSize: 30 } },
+    words: longWords,
+    translations: { 255: 'Allah – there is no deity except Him, the Ever-Living, the Sustainer of existence.' },
+    durationMs: 6000,
+  };
+  const size = { width: 1080, height: 1920 };
+  const fontPx = (html: string) => Number(/data-layer="arabic"[^>]*font-size:([\d.]+)px/.exec(html)?.[1]);
+  const fitted = fontPx(renderSceneFrame(buildScene(input), 50, size));
+  const unfitted = fontPx(renderSceneFrame(buildScene({ ...input, design: { ...input.design, layout: { autoFitText: false } } }), 50, size));
+  assert.ok(unfitted > 0 && fitted < unfitted, `expected fitted ${fitted} < ${unfitted}`);
+  // short Ayahs keep the size the user chose
+  const short = fontPx(renderSceneFrame(buildScene({ ...input, words: longWords.slice(0, 3) }), 50, size));
+  assert.equal(short, unfitted);
+});
+
+test('layer order drives z-index; new layers land on top', () => {
+  const scene = buildScene({
+    ...base,
+    design: {
+      elements: [{ id: 'e1', type: 'library', assetKey: 'circle', enabled: true }],
+      layout: { layerOrder: ['arabic', 'el:e1'] },
+    },
+  });
+  // stored order first, then unknown layers (badge, translation) appended on top
+  assert.deepEqual(scene.layerStack.slice(0, 2), ['arabic', 'el:e1']);
+  const html = renderSceneFrame(scene, 100, { width: 1080, height: 1920 });
+  const z = (id: string) => Number(new RegExp(`data-layer="${id}"[^>]*z-index:([0-9]+)`).exec(html)?.[1]);
+  assert.ok(z('el:e1') > z('arabic'), 'element moved above the Arabic text');
+});
+
+test('locked layers are marked and element stretch is applied', () => {
+  const scene = buildScene({
+    ...base,
+    design: {
+      elements: [{ id: 'e1', type: 'library', assetKey: 'circle', enabled: true, stretchX: 2, stretchY: 0.5, locked: true }],
+      layout: { lockedLayers: ['arabic'] },
+    },
+  });
+  const html = renderSceneFrame(scene, 100, { width: 1080, height: 1920 });
+  assert.match(html, /data-layer="el:e1" data-locked="1"[^>]*scale\(2\.0000,0\.5000\)/);
+  assert.match(html, /data-layer="arabic" data-locked="1"/);
+});

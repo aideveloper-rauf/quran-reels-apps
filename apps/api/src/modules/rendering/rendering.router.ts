@@ -1,8 +1,10 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import type mysql from 'mysql2/promise';
+import { z } from 'zod';
 import type {
   ExportItem,
+  RenderHistoryItem,
   RenderJobStatusResponse,
   RendererCapabilities,
 } from '@quran-reels/shared-types';
@@ -285,6 +287,112 @@ renderingRouter.get('/exports/:exportId/download', requireAuth, async (req, res,
   }
 });
 
+/**
+ * My Exports: every render job of the user's projects (queued → completed / failed) with its
+ * project context (Surah range, reciter, format) and the export file when there is one.
+ */
+renderingRouter.get('/render-jobs', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({ error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' } });
+      return;
+    }
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT rj.id AS job_id, rj.project_id, rj.status, rj.progress_pct, rj.error_message,
+              rj.created_at, rj.updated_at,
+              p.title AS project_title, p.template_id, p.settings_json,
+              rc.name AS reciter_name,
+              (SELECT MIN(pv.surah_number) FROM project_verses pv WHERE pv.project_id = p.id) AS surah_number,
+              (SELECT MIN(pv.ayah_number) FROM project_verses pv WHERE pv.project_id = p.id) AS ayah_start,
+              (SELECT MAX(pv.ayah_number) FROM project_verses pv WHERE pv.project_id = p.id) AS ayah_end,
+              e.id AS export_id, e.size_bytes, e.duration_ms, e.expires_at AS export_expires_at, e.is_favorite
+       FROM render_jobs rj
+       INNER JOIN projects p ON p.id = rj.project_id AND p.user_id = ?
+       LEFT JOIN recitations r ON r.id = p.recitation_id
+       LEFT JOIN reciters rc ON rc.id = r.reciter_id
+       LEFT JOIN exports e ON e.render_job_id = rj.id
+       ORDER BY rj.created_at DESC
+       LIMIT 500`,
+      [req.authUser!.userId],
+    );
+    const surahNumbers = [...new Set(rows.map((r) => Number(r.surah_number)).filter((n) => n > 0))];
+    const surahNames = new Map<number, string>();
+    if (surahNumbers.length) {
+      const [srows] = await pool.query<mysql.RowDataPacket[]>(
+        'SELECT surah_number, name_transliteration FROM quran_surahs WHERE surah_number IN (?)',
+        [surahNumbers],
+      );
+      for (const s of srows) surahNames.set(Number(s.surah_number), String(s.name_transliteration));
+    }
+    const items: RenderHistoryItem[] = rows.map((r) => {
+      let settings: Record<string, unknown> = {};
+      try {
+        settings = typeof r.settings_json === 'string' ? JSON.parse(r.settings_json) : (r.settings_json ?? {});
+      } catch {
+        settings = {};
+      }
+      const surah = r.surah_number ? Number(r.surah_number) : null;
+      return {
+        jobId: String(r.job_id),
+        projectId: String(r.project_id),
+        projectTitle: String(r.project_title),
+        status: r.status as RenderHistoryItem['status'],
+        progressPct: Number(r.progress_pct),
+        errorMessage: r.error_message ? String(r.error_message).slice(0, 300) : null,
+        surahNumber: surah,
+        surahName: surah ? surahNames.get(surah) ?? null : null,
+        ayahStart: r.ayah_start ? Number(r.ayah_start) : null,
+        ayahEnd: r.ayah_end ? Number(r.ayah_end) : null,
+        reciterName: r.reciter_name ? String(r.reciter_name) : null,
+        aspectRatio: typeof settings.aspectRatio === 'string' ? settings.aspectRatio : '9:16',
+        resolution: typeof settings.resolution === 'string' ? settings.resolution : '1080p',
+        fps: typeof settings.fps === 'number' ? settings.fps : 30,
+        templateId: r.template_id ? String(r.template_id) : null,
+        exportId: r.export_id ? String(r.export_id) : null,
+        sizeBytes: r.size_bytes === null || r.size_bytes === undefined ? null : Number(r.size_bytes),
+        durationMs: r.duration_ms === null || r.duration_ms === undefined ? null : Number(r.duration_ms),
+        exportExpiresAt: r.export_expires_at ? new Date(r.export_expires_at).toISOString() : null,
+        isFavorite: Boolean(r.is_favorite),
+        createdAt: new Date(r.created_at).toISOString(),
+        updatedAt: new Date(r.updated_at).toISOString(),
+      };
+    });
+    res.json({ renders: items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const ExportPatchSchema = z.object({ isFavorite: z.boolean() }).strict();
+
+renderingRouter.patch('/exports/:exportId', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({ error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' } });
+      return;
+    }
+    const parsed = ExportPatchSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid export update.' } });
+      return;
+    }
+    const [result] = await pool.query<mysql.ResultSetHeader>(
+      `UPDATE exports e INNER JOIN projects p ON p.id = e.project_id AND p.user_id = ?
+       SET e.is_favorite = ? WHERE e.id = ?`,
+      [req.authUser!.userId, parsed.data.isFavorite, req.params.exportId],
+    );
+    if (result.affectedRows === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Export not found.' } });
+      return;
+    }
+    res.json({ updated: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 renderingRouter.get('/exports', requireAuth, async (req, res, next) => {
   try {
     const pool = getMysqlPool();
@@ -297,7 +405,7 @@ renderingRouter.get('/exports', requireAuth, async (req, res, next) => {
 
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
       `SELECT e.id, e.project_id, p.title AS project_title, e.size_bytes, e.duration_ms,
-              vr.passed AS verification_passed, e.expires_at, e.created_at
+              vr.passed AS verification_passed, e.expires_at, e.created_at, e.is_favorite
        FROM exports e
        INNER JOIN projects p ON p.id = e.project_id AND p.user_id = ?
        INNER JOIN verification_reports vr ON vr.id = e.verification_report_id
@@ -314,6 +422,7 @@ renderingRouter.get('/exports', requireAuth, async (req, res, next) => {
       verificationPassed: Boolean(r.verification_passed),
       expiresAt: new Date(r.expires_at).toISOString(),
       createdAt: new Date(r.created_at).toISOString(),
+      isFavorite: Boolean(r.is_favorite),
     }));
 
     res.json({ exports: exportsList });

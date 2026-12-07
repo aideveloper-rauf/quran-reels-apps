@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import express, { Router } from 'express';
 import type mysql from 'mysql2/promise';
+import { z } from 'zod';
 import { UploadIntentRequestSchema, type MediaAssetItem } from '@quran-reels/shared-types';
 import { isObjectStorageConfigured } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
@@ -92,7 +93,8 @@ mediaRouter.get('/', async (req, res, next) => {
     }
 
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT id, asset_type, mime_type, size_bytes, status, expires_at, created_at
+      `SELECT id, asset_type, mime_type, size_bytes, status, expires_at, created_at,
+              original_name, duration_ms, width, height, is_favorite
        FROM media_assets
        WHERE user_id = ? AND status NOT IN ('deleted')
        ORDER BY created_at DESC`,
@@ -107,6 +109,11 @@ mediaRouter.get('/', async (req, res, next) => {
       status: String(r.status),
       expiresAt: new Date(r.expires_at).toISOString(),
       createdAt: new Date(r.created_at).toISOString(),
+      fileName: r.original_name ? String(r.original_name) : null,
+      durationMs: r.duration_ms === null ? null : Number(r.duration_ms),
+      width: r.width === null ? null : Number(r.width),
+      height: r.height === null ? null : Number(r.height),
+      isFavorite: Boolean(r.is_favorite),
     }));
 
     res.json({ media });
@@ -157,13 +164,14 @@ mediaRouter.post('/upload-intent', async (req, res, next) => {
 
     const retentionExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await pool.query(
-      `INSERT INTO media_assets (id, user_id, asset_type, object_key, mime_type, size_bytes, status, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending_upload', ?)`,
+      `INSERT INTO media_assets (id, user_id, asset_type, object_key, original_name, mime_type, size_bytes, status, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending_upload', ?)`,
       [
         mediaId,
         req.authUser!.userId,
         parsed.data.assetType,
         objectKey,
+        displayFileName(parsed.data.fileName),
         parsed.data.mimeType,
         parsed.data.sizeBytes,
         retentionExpiresAt,
@@ -233,6 +241,58 @@ mediaRouter.post('/:mediaId/complete', async (req, res, next) => {
       sizeBytes: verification.contentLength,
       mimeType: verification.contentType,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Display-only file name: basename, no control / path characters, max 200 chars. */
+function displayFileName(raw: string): string {
+  const base = String(raw).split(/[\\/]/).pop() ?? '';
+  // eslint-disable-next-line no-control-regex
+  const clean = base.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '').trim();
+  return (clean || 'file').slice(0, 200);
+}
+
+const MediaPatchSchema = z
+  .object({
+    isFavorite: z.boolean().optional(),
+    fileName: z.string().min(1).max(200).optional(),
+  })
+  .strict();
+
+/** Rename / favourite a media asset (owner only). */
+mediaRouter.patch('/:mediaId', async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({ error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' } });
+      return;
+    }
+    const parsed = MediaPatchSchema.safeParse(req.body);
+    if (!parsed.success || Object.keys(parsed.data).length === 0) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Nothing valid to update.' } });
+      return;
+    }
+    const sets: string[] = [];
+    const vals: unknown[] = [];
+    if (parsed.data.isFavorite !== undefined) {
+      sets.push('is_favorite = ?');
+      vals.push(parsed.data.isFavorite);
+    }
+    if (parsed.data.fileName !== undefined) {
+      sets.push('original_name = ?');
+      vals.push(displayFileName(parsed.data.fileName));
+    }
+    const [result] = await pool.query<mysql.ResultSetHeader>(
+      `UPDATE media_assets SET ${sets.join(', ')} WHERE id = ? AND user_id = ? AND status <> 'deleted'`,
+      [...vals, req.params.mediaId, req.authUser!.userId],
+    );
+    if (result.affectedRows === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Media asset not found.' } });
+      return;
+    }
+    res.json({ updated: true });
   } catch (err) {
     next(err);
   }

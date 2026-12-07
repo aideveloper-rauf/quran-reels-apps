@@ -80,6 +80,32 @@ On the **UI/UX** side, the main defect was that **refreshing any Studio page log
 - ⚠️ **Speed:** about 0.6 s per changed frame at 1080p and 1.1 s at 4K. A typical 60 s reel takes about 3 min at 1080p and 6 min at 4K, as a background job; parallel tabs can speed this up later.
 - ⚠️ **Background parity:** the background video/image is composited by FFmpeg, so its blur and colour filter are a close match to the editor's CSS rather than pixel-identical. Text, elements, frames, vignette and particles are pixel-identical.
 
+## 1c. Round 4: Step navigation, editor bugs, Layers, Design step, library pages
+
+| # | Reported problem | Root cause | Fix |
+|---|---|---|---|
+| R9 | Back / Continue buttons move around between steps 1–6 | Each step rendered its own bar at the end of a scrolling page | One shared `StepActionBar` pinned to the bottom of the screen on all six steps (Back · step progress · Save Draft · Continue); completed steps in the stepper are clickable and save first |
+| R10 | "Previous" buttons lose work | Back from Quran / Audio / Design / Editor navigated without saving | Back now saves the current step first (Editor, Design, Quran, Audio) |
+| R11 | Editor "full view" opened the Render dialog | The Maximize button was wired to the export modal | Real full-screen preview (browser Fullscreen API) with play / seek; Esc exits |
+| R12 | Quran Ayah text overlapping | Text is centred at a fixed point, so long Ayahs grew into the badge / translation | Deterministic auto-fit in the shared scene engine (same result in editor and MP4); can be turned off per project (`layout.autoFitText`) |
+| R13 | Added elements "hidden", cannot find delete | Elements were always drawn *below* the Quran text, and the toolbar was clipped at the canvas edge | One layer stack for every layer (`layout.layerOrder`); new elements go on top; selection UI is no longer clipped; Delete in the Properties panel and in Layers |
+| R14 | Delete key does nothing | Shortcuts only worked while the canvas had keyboard focus | Global editor shortcuts: Delete/Backspace, Ctrl+D, Ctrl+Z/Y, Esc, arrows |
+| R15 | Space does not always play; arrows do not move the playhead | No Space handler (Space "clicked" the last focused button); playback required an audio file | Space toggles play anywhere; ←/→ = 1 frame (Shift = 1 s), ↑/↓ = previous / next Ayah, Home/End; smooth playback clock that also works before audio is attached |
+| R16 | No canvas zoom | — | Zoom out / Fit / 50–300 % / zoom in, plus Ctrl + wheel |
+| R17 | Shapes have only 4 resize handles | Only corner (uniform) scaling existed | 8 handles on shapes: corners scale, sides stretch width / height (`stretchX/Y`), rotate handle |
+| R18 | No layer organisation | — | Layers panel (Editor and Design step): drag-and-drop restacking, front / back, show / hide, lock (click-through), duplicate, delete |
+| R19 | Tool-rail buttons "not working" | They switched a tab that was hidden behind the Layer inspector | Each tool opens the panel it controls; Shape / Sticker add a new element every click |
+| R20 | Canvas empty before sync | No word timings until Auto Sync | Preview spreads the canonical words over the duration so the real text is visible and stylable |
+| R21 | 2K / 4K lost when reopening a project | Editor only accepted 720p / 1080p from saved settings | Accepts 1440p / 2160p |
+| R22 | Templates, Media Library, My Exports pages | Legacy wizard / workspace screens | New pages built from the reference designs, on real data (see below) |
+
+**New pages (real data, no placeholder numbers):**
+- **Templates:** category tiles with counts, search, aspect filter, sort, grid / list, favourites, custom templates saved from the Design step, a live animated preview drawn by the scene engine, and "Use This Template".
+- **Media Library:** uploads (multi-file, drag-and-drop, progress), built-in backgrounds, category tiles, search / sort, grid / list, preview panel (image / video / audio), rename, favourite, download, delete, and "Use in Project".
+- **My Exports:** stat cards, status tabs, project / Surah / reciter / time filters, a table or grid, live progress polling, an inline player, download, share (native share sheet or copied private link), retry / cancel, favourites and bulk actions.
+
+**API / DB:** migration `010_media_library_and_exports.sql` (media original name + favourite, export favourite); `GET /render-jobs` (render history with Surah range, reciter, format and export); `PATCH /media/:id` (rename / favourite, owner only); `PATCH /exports/:id` (favourite, owner only).
+
 ## 2. Architecture reviewed
 
 - **API**: Express 4 modular monolith at `/api/v1` with 14 routers, MySQL 8 (`mysql2`), Cloudflare R2 (S3 presigned URLs), and a local-disk driver for development only.
@@ -192,7 +218,7 @@ All routes were read and checked for auth, ownership, validation and error handl
 
 **Verification performed**
 - `npm run typecheck`: passes (shared-types, api, web).
-- `npm test`: **39/39 pass** (31 API + 8 scene-engine tests for size parity, determinism, verbatim Quran tokens, injection safety, frame timing, elements, thumbnail frame), including:
+- `npm test`: **42/42 pass** (31 API + 11 scene-engine tests for size parity, determinism, verbatim Quran tokens, injection safety, frame timing, elements, thumbnail frame, Ayah auto-fit, layer order, lock / stretch), including:
   - `security.test.ts`: guards, path traversal, forged and `alg=none` JWTs, a DB-revoked identity, malformed JSON.
   - `account-flows.test.ts` (DB-backed): HttpOnly cookie, rotation and multi-tab grace, settings PATCH preservation, no enumeration, single-use reset that revokes sessions, email verification, change password.
 - Cookie session verified end to end through the Vite proxy.

@@ -17,6 +17,9 @@ export interface LayerTransformPatch {
   scaleFactor?: number;
   rotation?: number;
   widthPct?: number;
+  /** Side-handle stretch of elements, relative to the value at the start of the gesture. */
+  stretchXFactor?: number;
+  stretchYFactor?: number;
 }
 
 export type LayerAction = 'delete' | 'duplicate' | 'forward' | 'backward';
@@ -48,21 +51,34 @@ interface LayerGeom {
   /** Elements and custom text can be duplicated / deleted / re-ordered. */
   removable: boolean;
   widthPct: number;
+  /** Elements can be stretched non-uniformly with the side handles. */
+  stretchable: boolean;
+  sx: number;
+  sy: number;
 }
 
-function layerGeom(scene: Scene, id: string): LayerGeom | null {
-  if (id === 'arabic') return { x: scene.arabic.x, y: scene.arabic.y, rotation: scene.arabic.style.rotation, hasWidth: true, removable: false, widthPct: scene.arabic.style.widthPct };
-  if (id === 'translation') return { x: scene.translation.x, y: scene.translation.y, rotation: scene.translation.style.rotation, hasWidth: true, removable: false, widthPct: scene.translation.style.widthPct };
-  if (id === 'ayahBadge') return { x: scene.ayahBadge.x, y: scene.ayahBadge.y, rotation: 0, hasWidth: false, removable: false, widthPct: 0 };
+const TEXT_GEOM = { stretchable: false, sx: 1, sy: 1 };
+export function layerGeom(scene: Scene, id: string): LayerGeom | null {
+  if (id === 'arabic') return { x: scene.arabic.x, y: scene.arabic.y, rotation: scene.arabic.style.rotation, hasWidth: true, removable: false, widthPct: scene.arabic.style.widthPct, ...TEXT_GEOM };
+  if (id === 'translation') return { x: scene.translation.x, y: scene.translation.y, rotation: scene.translation.style.rotation, hasWidth: true, removable: false, widthPct: scene.translation.style.widthPct, ...TEXT_GEOM };
+  if (id === 'ayahBadge') return { x: scene.ayahBadge.x, y: scene.ayahBadge.y, rotation: 0, hasWidth: false, removable: false, widthPct: 0, ...TEXT_GEOM };
   if (id.startsWith('el:')) {
     const e = scene.elements.find((el) => el.id === id.slice(3));
-    return e ? { x: e.x, y: e.y, rotation: e.rotation, hasWidth: false, removable: true, widthPct: 0 } : null;
+    return e ? { x: e.x, y: e.y, rotation: e.rotation, hasWidth: false, removable: true, widthPct: 0, stretchable: true, sx: e.stretchX, sy: e.stretchY } : null;
   }
   if (id.startsWith('clip:')) {
     const c = scene.customTexts.find((ct) => ct.id === id.slice(5));
-    return c ? { x: c.x, y: c.y, rotation: c.style.rotation, hasWidth: true, removable: true, widthPct: c.style.widthPct } : null;
+    return c ? { x: c.x, y: c.y, rotation: c.style.rotation, hasWidth: true, removable: true, widthPct: c.style.widthPct, ...TEXT_GEOM } : null;
   }
   return null;
+}
+
+/** Projects a client point onto the layer's rotated local axis; returns |distance| from centre. */
+function axisDistance(px: number, py: number, cx: number, cy: number, rotationDeg: number, axis: 'x' | 'y'): number {
+  const r = (rotationDeg * Math.PI) / 180;
+  const dx = px - cx;
+  const dy = py - cy;
+  return Math.abs(axis === 'x' ? dx * Math.cos(r) + dy * Math.sin(r) : -dx * Math.sin(r) + dy * Math.cos(r));
 }
 
 const SNAP_PCT = 1.2;
@@ -70,7 +86,8 @@ type Gesture =
   | { kind: 'move'; id: string; startX: number; startY: number; x0: number; y0: number }
   | { kind: 'scale'; id: string; cx: number; cy: number; d0: number }
   | { kind: 'rotate'; id: string; cx: number; cy: number }
-  | { kind: 'width'; id: string; cx: number };
+  | { kind: 'width'; id: string; cx: number }
+  | { kind: 'stretch'; id: string; axis: 'x' | 'y'; cx: number; cy: number; rot: number; d0: number };
 
 export function SceneCanvas({
   scene,
@@ -133,8 +150,12 @@ export function SceneCanvas({
   function handlePointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     if (!interactive || e.button !== 0) return;
     rootRef.current?.focus({ preventScroll: true });
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-layer]');
-    const id = target?.dataset.layer ?? null;
+    // Topmost UNLOCKED layer under the pointer (locked layers are click-through, like Canva/Figma).
+    const hit = document
+      .elementsFromPoint(e.clientX, e.clientY)
+      .map((el) => (el as HTMLElement).closest<HTMLElement>('[data-layer]'))
+      .find((el): el is HTMLElement => Boolean(el && sceneRef.current?.contains(el) && !el.dataset.locked));
+    const id = hit?.dataset.layer ?? null;
     if (!id) {
       onSelect(null);
       return;
@@ -169,6 +190,10 @@ export function SceneCanvas({
       if (!e.altKey && Math.abs(deg - snapTo) < 4) deg = snapTo;
       if (e.shiftKey) deg = Math.round(deg / 15) * 15;
       onTransform(g.id, { rotation: Math.round(deg) }, 'move');
+    } else if (g.kind === 'stretch') {
+      const d = axisDistance(e.clientX, e.clientY, g.cx, g.cy, g.rot, g.axis);
+      const factor = Math.max(0.05, Math.min(20, d / Math.max(1, g.d0)));
+      onTransform(g.id, g.axis === 'x' ? { stretchXFactor: Number(factor.toFixed(3)) } : { stretchYFactor: Number(factor.toFixed(3)) }, 'move');
     } else if (g.kind === 'width') {
       const wPx = Math.abs(e.clientX - g.cx) * 2;
       const pct = Math.max(10, Math.min(100, (wPx / rect.width) * 100));
@@ -203,11 +228,13 @@ export function SceneCanvas({
       onTransform(selectedId, {}, 'end');
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && geom.removable) {
       e.preventDefault();
+      e.stopPropagation();
       onAction?.('delete', selectedId);
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && geom.removable) {
       e.preventDefault();
       onAction?.('duplicate', selectedId);
     } else if (e.key === 'Escape') {
+      e.preventDefault();
       onSelect(null);
     }
   }
@@ -218,13 +245,15 @@ export function SceneCanvas({
 
   const handleSize = 10;
   const showBox = interactive && geom && box;
+  // Keep the floating toolbar inside the canvas: below the layer, or above it near the bottom edge.
+  const toolbarAbove = geom ? geom.y > 72 : false;
 
   return (
     <div
       ref={rootRef}
       tabIndex={interactive ? 0 : -1}
       role={interactive ? 'application' : undefined}
-      aria-label="Video canvas. Click a layer to select it; drag to move, use corner handles to resize."
+      aria-label="Video canvas. Click a layer to select it; drag to move, use the handles to resize."
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={endGesture}
@@ -253,34 +282,37 @@ export function SceneCanvas({
           // ignore malformed drag payloads
         }
       }}
-      className="qr-editable relative select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]/60"
+      className="qr-editable relative select-none outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]/60"
       style={{ width, height, touchAction: 'none' }}
     >
       {interactive && (
-        <style>{`.qr-editable [data-layer]{pointer-events:auto;cursor:move}`}</style>
+        <style>{`.qr-editable [data-layer]{pointer-events:auto;cursor:move}.qr-editable [data-layer][data-locked]{pointer-events:none;cursor:default}`}</style>
       )}
-      <div className="absolute inset-0">{background}</div>
-      <div ref={sceneRef} className="absolute inset-0" dangerouslySetInnerHTML={{ __html: html }} />
+      {/* Clipped stage: background + scene (exactly the rendered frame) */}
+      <div className="absolute inset-0 overflow-hidden rounded-[inherit]">
+        <div className="absolute inset-0">{background}</div>
+        <div ref={sceneRef} className="absolute inset-0" dangerouslySetInnerHTML={{ __html: html }} />
+        {dropHover && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-50 border-2 border-dashed border-[#34D399] bg-[#34D399]/10" />}
+        {showSafeZone && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute border border-dashed border-sky-300/50"
+            style={{ left: '6%', right: '6%', top: '10%', bottom: '14%' }}
+          />
+        )}
+        {guides.v && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-fuchsia-400" />}
+        {guides.h && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-fuchsia-400" />}
+      </div>
 
-      {dropHover && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-50 border-2 border-dashed border-[#34D399] bg-[#34D399]/10" />}
-      {showSafeZone && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute border border-dashed border-sky-300/50"
-          style={{ left: '6%', right: '6%', top: '10%', bottom: '14%' }}
-        />
-      )}
-      {guides.v && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-fuchsia-400" />}
-      {guides.h && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-fuchsia-400" />}
-
+      {/* Selection UI is NOT clipped, so handles and the toolbar stay reachable at the edges */}
       {showBox && selectedId && (
         <div
-          className="pointer-events-none absolute"
+          className="pointer-events-none absolute z-[60]"
           style={{
             left: `${geom.x}%`,
             top: `${geom.y}%`,
-            width: box.w,
-            height: box.h,
+            width: box.w * geom.sx,
+            height: box.h * geom.sy,
             transform: `translate(-50%, -50%) rotate(${geom.rotation}deg)`,
           }}
         >
@@ -289,6 +321,7 @@ export function SceneCanvas({
             <span
               key={corner}
               role="presentation"
+              title="Resize"
               onPointerDown={(e) => {
                 const { cx, cy } = toClientCenter(geom);
                 beginGesture(e, { kind: 'scale', id: selectedId, cx, cy, d0: Math.hypot(e.clientX - cx, e.clientY - cy) });
@@ -305,22 +338,42 @@ export function SceneCanvas({
               }}
             />
           ))}
-          {geom.hasWidth &&
+          {/* Side handles: text = wrap width; shapes/elements = stretch width / height */}
+          {(geom.hasWidth || geom.stretchable) &&
             (['w', 'e'] as const).map((side) => (
               <span
                 key={side}
                 role="presentation"
+                title={geom.stretchable ? 'Stretch width' : 'Text box width'}
                 onPointerDown={(e) => {
-                  const { cx } = toClientCenter(geom);
-                  beginGesture(e, { kind: 'width', id: selectedId, cx });
+                  const { cx, cy } = toClientCenter(geom);
+                  if (geom.stretchable) {
+                    beginGesture(e, { kind: 'stretch', id: selectedId, axis: 'x', cx, cy, rot: geom.rotation, d0: axisDistance(e.clientX, e.clientY, cx, cy, geom.rotation, 'x') });
+                  } else {
+                    beginGesture(e, { kind: 'width', id: selectedId, cx });
+                  }
                 }}
                 className="pointer-events-auto absolute top-1/2 -translate-y-1/2 rounded-full border-2 border-[#07111F] bg-[#F7E3A3]"
-                style={{ width: 6, height: 18, [side === 'w' ? 'left' : 'right']: -3, cursor: 'ew-resize' }}
+                style={{ width: 7, height: 18, [side === 'w' ? 'left' : 'right']: -3.5, cursor: 'ew-resize' }}
+              />
+            ))}
+          {geom.stretchable &&
+            (['n', 's'] as const).map((side) => (
+              <span
+                key={side}
+                role="presentation"
+                title="Stretch height"
+                onPointerDown={(e) => {
+                  const { cx, cy } = toClientCenter(geom);
+                  beginGesture(e, { kind: 'stretch', id: selectedId, axis: 'y', cx, cy, rot: geom.rotation, d0: axisDistance(e.clientX, e.clientY, cx, cy, geom.rotation, 'y') });
+                }}
+                className="pointer-events-auto absolute left-1/2 -translate-x-1/2 rounded-full border-2 border-[#07111F] bg-[#F7E3A3]"
+                style={{ width: 18, height: 7, [side === 'n' ? 'top' : 'bottom']: -3.5, cursor: 'ns-resize' }}
               />
             ))}
           {selectedId !== 'ayahBadge' && (
             <>
-              <span className="absolute left-1/2 h-4 w-px -translate-x-1/2 bg-[#D4AF6A]" style={{ top: -16 }} />
+              <span className="absolute left-1/2 h-4 w-px -translate-x-1/2 bg-[#D4AF6A]" style={{ top: -18 }} />
               <span
                 role="presentation"
                 title="Rotate (Shift = 15° steps)"
@@ -329,7 +382,7 @@ export function SceneCanvas({
                   beginGesture(e, { kind: 'rotate', id: selectedId, cx, cy });
                 }}
                 className="pointer-events-auto absolute left-1/2 flex h-5 w-5 -translate-x-1/2 cursor-grab items-center justify-center rounded-full border-2 border-[#07111F] bg-[#F7E3A3] text-[#07111F]"
-                style={{ top: -28 }}
+                style={{ top: -30 }}
               >
                 <RotateCw className="h-3 w-3" />
               </span>
@@ -337,8 +390,11 @@ export function SceneCanvas({
           )}
           {geom.removable && onAction && (
             <div
-              className="pointer-events-auto absolute left-1/2 flex -translate-x-1/2 gap-0.5 rounded-lg border border-[#D4AF6A]/40 bg-[#07111F]/95 p-0.5 shadow-lg"
-              style={{ bottom: -34, transform: `translateX(-50%) rotate(${-geom.rotation}deg)` }}
+              className="pointer-events-auto absolute left-1/2 flex gap-0.5 rounded-lg border border-[#D4AF6A]/40 bg-[#07111F]/95 p-0.5 shadow-lg"
+              style={{
+                [toolbarAbove ? 'top' : 'bottom']: -40,
+                transform: `translateX(-50%) rotate(${-geom.rotation}deg)`,
+              }}
               onPointerDown={(e) => e.stopPropagation()}
             >
               {(
@@ -355,7 +411,7 @@ export function SceneCanvas({
                   title={label}
                   aria-label={label}
                   onClick={() => onAction(action, selectedId)}
-                  className={`rounded-md p-1 ${action === 'delete' ? 'text-rose-300 hover:bg-rose-500/20' : 'text-[#D5DCE6] hover:bg-[#101C2C]'}`}
+                  className={`rounded-md p-1.5 ${action === 'delete' ? 'text-rose-300 hover:bg-rose-500/20' : 'text-[#D5DCE6] hover:bg-[#101C2C]'}`}
                 >
                   <Icon className="h-3.5 w-3.5" />
                 </button>

@@ -6,6 +6,7 @@ import type {
   EditorRevisionItem,
   EditorTrack,
   ExportItem,
+  RenderHistoryItem,
   ExportValidationResult,
   HealthCheckResponse,
   MediaAssetItem,
@@ -1075,6 +1076,25 @@ export const api = {
   listMedia: (accessToken: string) =>
     request<{ media: MediaAssetItem[] }>('/media', {
       headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  updateMedia: (accessToken: string, mediaId: string, patch: { isFavorite?: boolean; fileName?: string }) =>
+    request<{ updated: boolean }>(`/media/${mediaId}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(patch),
+    }),
+
+  listRenderHistory: (accessToken: string) =>
+    request<{ renders: RenderHistoryItem[] }>('/render-jobs', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  updateExport: (accessToken: string, exportId: string, patch: { isFavorite: boolean }) =>
+    request<{ updated: boolean }>(`/exports/${exportId}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(patch),
     }),
 
   deleteMedia: (accessToken: string, mediaId: string) =>

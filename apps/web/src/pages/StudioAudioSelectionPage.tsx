@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Film, Save } from 'lucide-react';
+import { Film } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type {
   ProjectSummary,
@@ -19,6 +19,7 @@ import {
   SelectedRecitationPanel,
   type RecitationCompatibilityResult,
 } from '../components/studio-audio/SelectedRecitationPanel.tsx';
+import { StepActionBar } from '../components/studio-setup/StepActionBar.tsx';
 import { CreationProgressStepper } from '../components/studio-setup/CreationProgressStepper.tsx';
 import { api, ApiError } from '../services/api.ts';
 
@@ -490,13 +491,16 @@ export function StudioAudioSelectionPage({
           onLogout={onLogout}
         />
 
-        <main className="w-full flex-1 space-y-4 overflow-y-auto px-3.5 py-3.5 pb-28 sm:px-5 md:pb-6">
+        <main className="w-full flex-1 space-y-4 overflow-y-auto px-3.5 py-3.5 pb-6 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex-1">
               <CreationProgressStepper
                 currentStep={3}
                 title="Recitation Selection"
                 subtitle="Select a verified Quran recitation or upload your own audio recording."
+              
+                projectId={projectId}
+                onBeforeNavigate={handleSaveDraft}
               />
             </div>
             {saveState === 'saved' && (
@@ -599,40 +603,19 @@ export function StudioAudioSelectionPage({
             </div>
           </div>
 
-          {/* Bottom Action Bar */}
-          <div className="fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-[#D4AF6A]/25 bg-[#07111F]/95 px-4 py-3 backdrop-blur md:static md:rounded-2xl md:border md:bg-[#101C2C] md:px-5">
-            <button
-              type="button"
-              onClick={() => navigate(`/app/studio/quran?projectId=${encodeURIComponent(projectId ?? '')}`)}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/30 bg-[#07111F] px-4 py-2 text-xs font-semibold text-[#F5F1E8] hover:border-[#D4AF6A]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Back to Quran
-            </button>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => void handleSaveDraft()}
-                disabled={saveState === 'saving'}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/40 bg-[#07111F] px-4 py-2 text-xs font-semibold text-[#F5F1E8] hover:border-[#D4AF6A] disabled:opacity-50"
-              >
-                <Save className="h-3.5 w-3.5 text-[#D4AF6A]" aria-hidden="true" />
-                {saveState === 'saving' ? 'Saving...' : 'Save Draft'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void handleContinue()}
-                disabled={!selectedRecitationId || !compatibility?.compatible}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#D4AF6A] to-[#c29749] px-5 py-2 text-xs font-bold text-[#07111F] shadow-lg transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                Continue to Audio Synchronization
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
         </main>
+        <StepActionBar
+          step={3}
+          backLabel="Back to Quran"
+          onBack={() => void handleSaveDraft().finally(() => navigate(`/app/studio/quran?projectId=${encodeURIComponent(projectId ?? '')}`))}
+          onSave={() => void handleSaveDraft()}
+          saving={saveState === 'saving'}
+          saveDisabled={false}
+          continueLabel="Continue to Synchronization"
+          onContinue={() => void handleContinue()}
+          continueDisabled={!selectedRecitationId || !compatibility?.compatible}
+          hint={!selectedRecitationId ? 'Select a recitation to continue.' : 'The selected recitation does not cover your verses.'}
+        />
       </div>
     </div>
   );

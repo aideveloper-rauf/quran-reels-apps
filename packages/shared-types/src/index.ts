@@ -200,6 +200,11 @@ export const DesignElementSchema = z.object({
   startMs: z.number().min(0).nullable().optional(),
   endMs: z.number().min(0).nullable().optional(),
   animIn: z.string().max(32).optional(),
+  /** Non-uniform resize from the side handles (multiplies the base width / height). */
+  stretchX: z.number().min(0.1).max(10).optional(),
+  stretchY: z.number().min(0.1).max(10).optional(),
+  /** Locked layers cannot be selected / moved on the canvas (Layers panel). */
+  locked: z.boolean().optional(),
 });
 export type DesignElementItem = z.infer<typeof DesignElementSchema>;
 
@@ -211,6 +216,12 @@ export const DesignLayoutSchema = z.object({
   ayahBadgeX: z.number().min(-20).max(120).default(50),
   ayahBadgeY: z.number().min(-20).max(120).default(20),
   ayahBadgeScale: z.number().min(0.2).max(6).optional(),
+  /** Shrink long Ayahs / translations so they never overlap the badge or each other (default on). */
+  autoFitText: z.boolean().optional(),
+  /** Built-in layers locked in the Layers panel ('arabic' | 'translation' | 'ayahBadge'). */
+  lockedLayers: z.array(z.string().max(80)).max(200).optional(),
+  /** Layer stacking order, bottom → top ('arabic', 'translation', 'ayahBadge', 'el:<id>', 'clip:<id>'). */
+  layerOrder: z.array(z.string().max(80)).max(300).optional(),
   safeZoneGuides: z.boolean().default(false),
   vignetteIntensity: z.number().min(0).max(100).default(45),
   backgroundBlur: z.number().min(0).max(40).default(0),
@@ -649,6 +660,12 @@ export interface MediaAssetItem {
   status: string;
   expiresAt: string;
   createdAt: string;
+  /** Original upload name (display only). */
+  fileName?: string | null;
+  durationMs?: number | null;
+  width?: number | null;
+  height?: number | null;
+  isFavorite?: boolean;
 }
 
 export interface ExportItem {
@@ -660,4 +677,31 @@ export interface ExportItem {
   verificationPassed: boolean;
   expiresAt: string;
   createdAt: string;
+  isFavorite?: boolean;
+}
+
+/** One row of My Exports: a render job with its project context and (when done) its export. */
+export interface RenderHistoryItem {
+  jobId: string;
+  projectId: string;
+  projectTitle: string;
+  status: RenderJobStatus;
+  progressPct: number;
+  errorMessage: string | null;
+  surahNumber: number | null;
+  surahName: string | null;
+  ayahStart: number | null;
+  ayahEnd: number | null;
+  reciterName: string | null;
+  aspectRatio: string;
+  resolution: string;
+  fps: number;
+  templateId: string | null;
+  exportId: string | null;
+  sizeBytes: number | null;
+  durationMs: number | null;
+  exportExpiresAt: string | null;
+  isFavorite: boolean;
+  createdAt: string;
+  updatedAt: string;
 }

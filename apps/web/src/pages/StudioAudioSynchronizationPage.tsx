@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Film, Mic, Save, Timer } from 'lucide-react';
+import { BookOpen, Film, Mic, Timer } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type {
   AlignmentJobDetail,
@@ -13,6 +13,7 @@ import type {
 } from '@quran-reels/shared-types';
 import { StudioHeader } from '../components/studio/StudioHeader.tsx';
 import { StudioSidebar } from '../components/studio/StudioSidebar.tsx';
+import { StepActionBar } from '../components/studio-setup/StepActionBar.tsx';
 import { CreationProgressStepper } from '../components/studio-setup/CreationProgressStepper.tsx';
 import { SyncAyahNavPanel } from '../components/studio-sync/SyncAyahNavPanel.tsx';
 import { SyncStatusSidebar } from '../components/studio-sync/SyncStatusSidebar.tsx';
@@ -458,13 +459,15 @@ export function StudioAudioSynchronizationPage({
           onLogout={onLogout}
         />
 
-        <main className="w-full flex-1 space-y-3.5 overflow-y-auto px-3.5 py-3.5 pb-28 sm:px-5 md:pb-6">
+        <main className="w-full flex-1 space-y-3.5 overflow-y-auto px-3.5 py-3.5 pb-6 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex-1">
               <CreationProgressStepper
                 currentStep={4}
                 title="Audio Synchronization"
                 subtitle="Synchronize the Quran text with the selected recitation (word by word)."
+              
+                projectId={projectId}
               />
             </div>
             {saveState === 'saved' && (
@@ -576,40 +579,19 @@ export function StudioAudioSynchronizationPage({
             </div>
           </div>
 
-          {/* Bottom Navigation Bar */}
-          <div className="fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-[#D4AF6A]/25 bg-[#07111F]/95 px-4 py-3 backdrop-blur md:static md:rounded-2xl md:border md:bg-[#101C2C] md:px-5">
-            <button
-              type="button"
-              onClick={() => navigate(`/app/studio/audio?projectId=${encodeURIComponent(projectId ?? '')}`)}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/30 bg-[#07111F] px-4 py-2 text-xs font-semibold text-[#F5F1E8] hover:border-[#D4AF6A]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Audio Selection
-            </button>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => void saveCorrections(false)}
-                disabled={saveState === 'saving' || !alignmentJob || timings.length === 0}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/40 bg-[#07111F] px-4 py-2 text-xs font-semibold text-[#F5F1E8] hover:border-[#D4AF6A] disabled:opacity-45"
-              >
-                <Save className="h-3.5 w-3.5 text-[#D4AF6A]" />
-                {saveState === 'saving' ? 'Saving...' : 'Save Draft'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void handleContinue()}
-                disabled={!alignmentJob || timings.length === 0 || syncing}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#D4AF6A] to-[#c29749] px-5 py-2 text-xs font-bold text-[#07111F] shadow-lg transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                Continue to Design
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
         </main>
+        <StepActionBar
+          step={4}
+          backLabel="Back to Audio"
+          onBack={() => navigate(`/app/studio/audio?projectId=${encodeURIComponent(projectId ?? '')}`)}
+          onSave={() => void saveCorrections(false)}
+          saving={saveState === 'saving'}
+          saveDisabled={!alignmentJob || timings.length === 0}
+          continueLabel="Continue to Design"
+          onContinue={() => void handleContinue()}
+          continueDisabled={!alignmentJob || timings.length === 0 || syncing}
+          hint={syncing ? 'Auto Sync is running…' : 'Run Auto Sync (AI) first.'}
+        />
       </div>
     </div>
   );

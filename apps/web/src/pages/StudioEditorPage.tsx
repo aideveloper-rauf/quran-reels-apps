@@ -5,20 +5,20 @@ import { ScenePropertiesPanel, type TextLayerPatch } from '../components/scene/S
 import type { TextPreset } from '../components/scene/CreativeAssetSections.tsx';
 import { TEXT_STYLE_PRESETS, type LookPreset } from '@quran-reels/scene';
 import {
-  ArrowLeft,
   BookOpen,
+  Download,
   Crop,
   Film,
   Frame,
   Gauge,
   Image as ImageIcon,
+  Layers as LayersIcon,
   Maximize2,
   Mic,
   MousePointer,
   Palette,
   Pause,
   Play,
-  Save,
   Shapes,
   Sliders,
   Sparkles,
@@ -29,6 +29,8 @@ import {
   Volume2,
   VolumeX,
   Wand2,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type {
@@ -47,8 +49,22 @@ import { StudioHeader } from '../components/studio/StudioHeader.tsx';
 import { StudioSidebar } from '../components/studio/StudioSidebar.tsx';
 import { ELEMENT_PRESETS } from '../components/studio-design/DesignTabPanels.tsx';
 import { getTemplatePreviewImage } from '../components/studio-design/templateVisuals.ts';
-import { getFrameBorderClass } from '../components/studio-design/frameBorders.ts';
+import { LayersPanel } from '../components/scene/LayersPanel.tsx';
+import {
+  applyDesignTransform,
+  deleteElement,
+  duplicateElement,
+  fullLayerOrder,
+  gestureStartFor,
+  listLayers,
+  moveLayer,
+  setElementVisible,
+  setLayerLocked,
+  type GestureStart,
+  type LayerRow,
+} from '../components/scene/designLayers.ts';
 import { EditorExportModal } from '../components/studio-editor/EditorExportModal.tsx';
+import { FullscreenPreview } from '../components/studio-editor/FullscreenPreview.tsx';
 import {
   EditorLeftAssetsPanel,
   type EditorLeftTab,
@@ -58,6 +74,7 @@ import {
   type EditorRightTab,
 } from '../components/studio-editor/EditorPropertiesPanel.tsx';
 import { EditorTimelinePanel } from '../components/studio-editor/EditorTimelinePanel.tsx';
+import { StepActionBar } from '../components/studio-setup/StepActionBar.tsx';
 import { CreationProgressStepper } from '../components/studio-setup/CreationProgressStepper.tsx';
 import { api, ApiError } from '../services/api.ts';
 
@@ -94,6 +111,11 @@ function formatClock(ms: number): string {
   const m = Math.floor(s / 60);
   const rem = s % 60;
   return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+function clampZoom(z: number): number {
+  return Math.round(Math.max(0.25, Math.min(4, z)) * 100) / 100;
 }
 
 const TIMELINE_H_KEY = 'qr.editor.timelineHeight';
@@ -141,8 +163,6 @@ export function StudioEditorPage({
   const [resolution, setResolution] = useState<'720p' | '1080p' | '1440p' | '2160p'>('1080p');
   const [fps, setFps] = useState<24 | 30 | 60>(30);
   const [design, setDesign] = useState<ProjectDesignConfig>(DEFAULT_DESIGN);
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const dragTargetRef = useRef<string | null>(null);
 
   // Layer Style Properties
   const [fontSize, setFontSize] = useState(28);
@@ -174,7 +194,9 @@ export function StudioEditorPage({
   const [rightTab, setRightTab] = useState<EditorRightTab>('properties');
   const [activeTool, setActiveTool] = useState<string>('select');
   const [selectedCanvasTarget, setSelectedCanvasTarget] = useState<string | null>('arabic');
-  const [rightPanelMode, setRightPanelMode] = useState<'layer' | 'project'>('layer');
+  const [rightPanelMode, setRightPanelMode] = useState<'layers' | 'layer' | 'project'>('layer');
+  const [canvasZoom, setCanvasZoom] = useState<number | 'fit'>('fit');
+  const [previewOpen, setPreviewOpen] = useState(false);
   useEffect(() => {
     if (selectedCanvasTarget) setRightPanelMode('layer');
   }, [selectedCanvasTarget]);
@@ -229,7 +251,7 @@ export function StudioEditorPage({
         if (s.aspectRatio === '9:16' || s.aspectRatio === '1:1' || s.aspectRatio === '16:9') {
           setAspectRatio(s.aspectRatio);
         }
-        if (s.resolution === '720p' || s.resolution === '1080p') {
+        if (s.resolution === '720p' || s.resolution === '1080p' || s.resolution === '1440p' || s.resolution === '2160p') {
           setResolution(s.resolution);
         }
         if (s.fps === 24 || s.fps === 30 || s.fps === 60) {
@@ -471,28 +493,175 @@ export function StudioEditorPage({
     setDesign(next.design);
   }
 
-  // Keyboard shortcuts: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo (outside text inputs).
+  // Global editor shortcuts (CapCut / Premiere style). Ignored while typing in a field.
+  //   Space play/pause · ←/→ 1 frame (Shift = 1 s) · ↑/↓ previous/next Ayah · Home/End
+  //   Delete/Backspace delete selection · Ctrl+D duplicate · Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y · Esc
+  //   With a canvas layer selected, arrows nudge the layer instead of moving the playhead.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (!(e.ctrlKey || e.metaKey)) return;
+      if (e.defaultPrevented) return; // already handled by the focused canvas
+      const t = e.target as HTMLElement | null;
+      const tag = t?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable) return;
+      if (previewOpen || exportModalOpen) return;
+      const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
-      if (k === 'z' && !e.shiftKey) {
+      if (mod && k === 'z' && !e.shiftKey) {
         e.preventDefault();
         handleUndo();
-      } else if ((k === 'z' && e.shiftKey) || k === 'y') {
+        return;
+      }
+      if (mod && ((k === 'z' && e.shiftKey) || k === 'y')) {
         e.preventDefault();
         handleRedo();
+        return;
+      }
+      const sel = selectedCanvasTarget;
+      const selRemovable = Boolean(sel && (sel.startsWith('el:') || sel.startsWith('clip:')));
+      if (mod && k === 'd') {
+        if (selRemovable && sel) {
+          e.preventDefault();
+          handleLayerAction('duplicate', sel);
+        } else if (selectedClipId) {
+          e.preventDefault();
+          handleDuplicateSelectedClip();
+        }
+        return;
+      }
+      if (mod) return;
+      if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        togglePlay();
+        return;
+      }
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selRemovable && sel) {
+          e.preventDefault();
+          handleLayerAction('delete', sel);
+        } else if (selectedClipId && !isClipProtected(selectedClipId)) {
+          e.preventDefault();
+          handleDeleteSelectedClip();
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        setSelectedCanvasTarget(null);
+        return;
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (sel && !isLayerLocked(sel)) {
+          const st = e.shiftKey ? 2 : 0.5;
+          const dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0;
+          const dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
+          const g = layerPosition(sel);
+          if (g) {
+            handleLayerTransform(sel, {}, 'start');
+            handleLayerTransform(sel, { x: g.x + dx, y: g.y + dy }, 'move');
+            handleLayerTransform(sel, {}, 'end');
+          }
+          return;
+        }
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          const frame = 1000 / (fps || 30);
+          const delta = (e.shiftKey ? 1000 : frame) * (e.key === 'ArrowLeft' ? -1 : 1);
+          handleSeek(currentTimeRef.current + delta);
+        } else {
+          const starts = [...scene.ayahStartMs.values()].sort((x, y) => x - y);
+          const now = currentTimeRef.current;
+          const next =
+            e.key === 'ArrowDown'
+              ? starts.find((v) => v > now + 30)
+              : [...starts].reverse().find((v) => v < now - 250) ?? 0;
+          if (next !== undefined) handleSeek(next);
+        }
+        return;
+      }
+      if (e.key === 'Home') {
+        e.preventDefault();
+        handleSeek(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        handleSeek(totalDurationMs);
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  function isClipProtected(clipId: string): boolean {
+    const clip = clips.find((c) => c.id === clipId);
+    const track = clip ? tracks.find((t) => t.id === clip.trackId) : null;
+    return !clip || Boolean(track?.isLocked) || track?.trackType === 'arabic_text' || track?.trackType === 'word_highlight_sync';
+  }
+
+  function isLayerLocked(id: string): boolean {
+    if (id.startsWith('el:')) return Boolean((design.elements ?? []).find((e) => `el:${e.id}` === id)?.locked);
+    if (id.startsWith('clip:')) return Boolean(clips.find((c) => `clip:${c.id}` === id)?.properties?.locked);
+    return (design.layout?.lockedLayers ?? []).includes(id);
+  }
+
+  function layerPosition(id: string): { x: number; y: number } | null {
+    if (id === 'arabic') return { x: scene.arabic.x, y: scene.arabic.y };
+    if (id === 'translation') return { x: scene.translation.x, y: scene.translation.y };
+    if (id === 'ayahBadge') return { x: scene.ayahBadge.x, y: scene.ayahBadge.y };
+    if (id.startsWith('el:')) {
+      const e = scene.elements.find((el) => `el:${el.id}` === id);
+      return e ? { x: e.x, y: e.y } : null;
+    }
+    const c = scene.customTexts.find((ct) => `clip:${ct.id}` === id);
+    return c ? { x: c.x, y: c.y } : null;
+  }
+
+  // Playback clock. With audio the audio element is the master clock; without an audio file
+  // (e.g. before a recitation is attached) a wall clock drives the preview so Play always works.
+  const currentTimeRef = useRef(0);
+  currentTimeRef.current = currentTimeMs;
+  const clockRef = useRef<{ startT: number; startNow: number } | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  function stopClock() {
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+    clockRef.current = null;
+  }
+
+  function runClock(useAudio: boolean) {
+    stopClock();
+    clockRef.current = { startT: currentTimeRef.current, startNow: performance.now() };
+    const tick = () => {
+      const el = audioRef.current;
+      let t: number;
+      if (useAudio) {
+        if (!el || el.paused) {
+          stopClock();
+          setPlaying(false);
+          return;
+        }
+        t = el.currentTime * 1000;
+      } else if (clockRef.current) t = clockRef.current.startT + (performance.now() - clockRef.current.startNow) * speed;
+      else return;
+      if (t >= totalDurationMs) {
+        setCurrentTimeMs(totalDurationMs);
+        setPlaying(false);
+        stopClock();
+        el?.pause();
+        return;
+      }
+      setCurrentTimeMs(Math.round(t));
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+  }
+
+  useEffect(() => () => stopClock(), []);
+
   function handleSeek(ms: number) {
-    const clamped = Math.max(0, Math.min(totalDurationMs, ms));
+    const clamped = Math.max(0, Math.min(totalDurationMs, Math.round(ms)));
     setCurrentTimeMs(clamped);
+    currentTimeRef.current = clamped;
+    if (clockRef.current) clockRef.current = { startT: clamped, startNow: performance.now() };
     if (audioRef.current) {
       audioRef.current.currentTime = clamped / 1000;
     }
@@ -500,12 +669,21 @@ export function StudioEditorPage({
 
   function togglePlay() {
     const el = audioRef.current;
-    if (!el || !streamUrl) return;
     if (playing) {
-      el.pause();
+      el?.pause();
+      stopClock();
       setPlaying(false);
+      return;
+    }
+    if (currentTimeRef.current >= totalDurationMs - 50) handleSeek(0);
+    setPlaying(true);
+    if (el && streamUrl) {
+      void el
+        .play()
+        .then(() => runClock(true))
+        .catch(() => runClock(false)); // audio blocked/unavailable: still preview visually
     } else {
-      void el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+      runClock(false);
     }
   }
 
@@ -584,23 +762,6 @@ export function StudioEditorPage({
     }
   }
 
-  const activeTiming = useMemo(
-    () => timings.find((t) => currentTimeMs >= t.startMs && currentTimeMs < t.endMs) ?? null,
-    [currentTimeMs, timings],
-  );
-
-  const activeAyah = useMemo(() => {
-    if (activeTiming) {
-      const found = ayahs.find(
-        (a) =>
-          a.surahNumber === activeTiming.surahNumber &&
-          a.ayahNumber === activeTiming.ayahNumber,
-      );
-      if (found) return found;
-    }
-    return ayahs[0] ?? null;
-  }, [activeTiming, ayahs]);
-
   const activeTemplate = useMemo(
     () => templates.find((t) => t.id === selectedTemplateId) ?? null,
     [selectedTemplateId, templates],
@@ -653,9 +814,25 @@ export function StudioEditorPage({
     const translations: Record<number, string> = {};
     for (const a of ayahs) if (a.translationText) translations[a.ayahNumber] = a.translationText;
     const trackVisible = new Map(tracks.map((t) => [t.id, t.isVisible]));
+    // Before Auto Sync has run there are no word timings yet: spread the canonical words evenly
+    // over the duration so the canvas still shows (and lets you style) the real Quran text.
+    const sourceWords =
+      timings.length > 0
+        ? timings
+        : (() => {
+            const all = ayahs.flatMap((a) => a.words.map((w) => ({ ...w, ayahNumber: a.ayahNumber })));
+            const step = all.length ? Math.max(1, totalDurationMs) / all.length : 0;
+            return all.map((w, i) => ({
+              wordId: w.wordId,
+              ayahNumber: w.ayahNumber,
+              tokenCanonical: w.tokenCanonical,
+              startMs: Math.round(i * step),
+              endMs: Math.round((i + 1) * step),
+            }));
+          })();
     return buildScene({
       design: design as unknown as Record<string, unknown>,
-      words: timings.map((w) => ({
+      words: sourceWords.map((w) => ({
         wordId: w.wordId,
         ayahNumber: w.ayahNumber,
         token: w.tokenCanonical,
@@ -730,10 +907,16 @@ export function StudioEditorPage({
     }
     return { width: Math.max(120, Math.round(w)), height: Math.max(120, Math.round(h)) };
   }, [aspectRatio, stageArea]);
+  // Canvas zoom: 'fit' fills the stage; numbers are relative to the fit size (1 = 100%).
+  const zoomFactor = canvasZoom === 'fit' ? 1 : canvasZoom;
+  const stageCanvas = {
+    width: Math.round(canvasSize.width * zoomFactor),
+    height: Math.round(canvasSize.height * zoomFactor),
+  };
   const bgFilterCss = filterCss(scene.filter, scene.backgroundBlur * unitPx(canvasSize.width, canvasSize.height));
 
   // Snapshot of the selected layer when a gesture starts; resize is relative to it.
-  const gestureStartRef = useRef<{ fontSize?: number; scale?: number } | null>(null);
+  const gestureStartRef = useRef<GestureStart | null>(null);
 
   function updateTypography(patch: Record<string, unknown>) {
     setDesign((prev) => ({
@@ -752,13 +935,9 @@ export function StudioEditorPage({
   function handleLayerTransform(id: string, patch: LayerTransformPatch, phase: GesturePhase) {
     if (phase === 'start') {
       pushHistory();
-      if (id === 'arabic') gestureStartRef.current = { fontSize: scene.arabic.style.fontSize };
-      else if (id === 'translation') gestureStartRef.current = { fontSize: scene.translation.style.fontSize };
-      else if (id === 'ayahBadge') gestureStartRef.current = { scale: scene.ayahBadge.scale };
-      else if (id.startsWith('el:')) gestureStartRef.current = { scale: scene.elements.find((e) => e.id === id.slice(3))?.scale ?? 1 };
-      else if (id.startsWith('clip:')) gestureStartRef.current = { fontSize: scene.customTexts.find((c) => c.id === id.slice(5))?.style.fontSize ?? 16 };
+      gestureStartRef.current = gestureStartFor(scene, id);
       setSelectedCanvasTarget(id);
-      setRightTab('properties');
+      if (id.startsWith('clip:')) setSelectedClipId(id.slice(5));
       return;
     }
     if (phase === 'end') {
@@ -766,51 +945,9 @@ export function StudioEditorPage({
       return;
     }
     const start = gestureStartRef.current ?? {};
-    const clampPos = (v: number) => Math.max(-20, Math.min(120, v));
-    const scaled = (base: number | undefined, min: number, max: number) =>
-      Math.max(min, Math.min(max, Number(((base ?? 1) * (patch.scaleFactor ?? 1)).toFixed(2))));
-
-    if (id === 'arabic' || id === 'translation') {
-      const key = id === 'arabic' ? 'arabic' : 'translation';
-      if (patch.x !== undefined || patch.y !== undefined) {
-        updateLayout({
-          ...(patch.x !== undefined ? { [`${key}X`]: clampPos(patch.x) } : {}),
-          ...(patch.y !== undefined ? { [`${key}Y`]: clampPos(patch.y) } : {}),
-        });
-      }
-      const typoPatch: Record<string, unknown> = {};
-      if (patch.scaleFactor !== undefined) {
-        const next = id === 'arabic' ? scaled(start.fontSize, 8, 160) : scaled(start.fontSize, 6, 90);
-        typoPatch[id === 'arabic' ? 'arabicFontSize' : 'translationFontSize'] = Math.round(next * 2) / 2;
-        if (id === 'arabic') setFontSize(Math.round(next));
-      }
-      if (patch.rotation !== undefined) typoPatch[`${key}Rotation`] = patch.rotation;
-      if (patch.widthPct !== undefined) typoPatch[`${key}WidthPct`] = patch.widthPct;
-      if (Object.keys(typoPatch).length) updateTypography(typoPatch);
-    } else if (id === 'ayahBadge') {
-      updateLayout({
-        ...(patch.x !== undefined ? { ayahBadgeX: clampPos(patch.x) } : {}),
-        ...(patch.y !== undefined ? { ayahBadgeY: clampPos(patch.y) } : {}),
-        ...(patch.scaleFactor !== undefined ? { ayahBadgeScale: scaled(start.scale, 0.2, 6) } : {}),
-      });
-    } else if (id.startsWith('el:')) {
-      const elId = id.slice(3);
-      setDesign((prev) => ({
-        ...prev,
-        elements: (prev.elements ?? []).map((el) =>
-          el.id !== elId
-            ? el
-            : {
-                ...el,
-                ...(patch.x !== undefined ? { xPct: clampPos(patch.x) } : {}),
-                ...(patch.y !== undefined ? { yPct: clampPos(patch.y) } : {}),
-                ...(patch.scaleFactor !== undefined ? { scale: scaled(start.scale, 0.05, 12) } : {}),
-                ...(patch.rotation !== undefined ? { rotation: patch.rotation } : {}),
-              },
-        ),
-      }));
-    } else if (id.startsWith('clip:')) {
+    if (id.startsWith('clip:')) {
       const clipId = id.slice(5);
+      const clampPos = (v: number) => Math.max(-20, Math.min(120, v));
       setClips((prev) =>
         prev.map((c) =>
           c.id !== clipId
@@ -821,55 +958,115 @@ export function StudioEditorPage({
                   ...c.properties,
                   ...(patch.x !== undefined ? { xPct: clampPos(patch.x) } : {}),
                   ...(patch.y !== undefined ? { yPct: clampPos(patch.y) } : {}),
-                  ...(patch.scaleFactor !== undefined ? { fontSize: scaled(start.fontSize, 4, 200) } : {}),
+                  ...(patch.scaleFactor !== undefined
+                    ? { fontSize: Math.max(4, Math.min(200, Number(((start.fontSize ?? 16) * patch.scaleFactor).toFixed(2)))) }
+                    : {}),
                   ...(patch.rotation !== undefined ? { rotation: patch.rotation } : {}),
                   ...(patch.widthPct !== undefined ? { widthPct: patch.widthPct } : {}),
                 },
               },
         ),
       );
+      return;
     }
+    setDesign((prev) => {
+      const next = { ...prev, ...applyDesignTransform(prev, id, patch, start) };
+      if (id === 'arabic' && patch.scaleFactor !== undefined && next.typography?.arabicFontSize) {
+        setFontSize(Math.round(next.typography.arabicFontSize));
+      }
+      return next;
+    });
   }
 
-  function handleLayerAction(action: LayerAction, id: string) {
+  const customClipIds = clips.filter((c) => typeof c.properties?.customText === 'string').map((c) => c.id);
+
+  function handleLayerAction(action: LayerAction | 'front' | 'back', id: string) {
     pushHistory();
+    if (action === 'forward' || action === 'backward' || action === 'front' || action === 'back') {
+      setDesign((prev) => ({ ...prev, ...moveLayer(prev, customClipIds, id, action) }));
+      return;
+    }
     if (id.startsWith('el:')) {
-      const elId = id.slice(3);
-      setDesign((prev) => {
-        const list = [...(prev.elements ?? [])];
-        const idx = list.findIndex((el) => el.id === elId);
-        if (idx === -1) return prev;
-        if (action === 'delete') list.splice(idx, 1);
-        else if (action === 'duplicate') {
-          const copy = { ...list[idx], id: `el-${Date.now().toString(36)}`, xPct: list[idx].xPct + 4, yPct: list[idx].yPct + 4 };
-          list.splice(idx + 1, 0, copy);
-          setSelectedCanvasTarget(`el:${copy.id}`);
-        } else {
-          const z = (list[idx].z ?? idx) + (action === 'forward' ? 1 : -1);
-          list[idx] = { ...list[idx], z };
-        }
-        return { ...prev, elements: list };
-      });
-      if (action === 'delete') setSelectedCanvasTarget(null);
+      if (action === 'delete') {
+        setDesign((prev) => ({ ...prev, ...deleteElement(prev, id) }));
+        setSelectedCanvasTarget(null);
+      } else if (action === 'duplicate') {
+        const { patch, newId } = duplicateElement(design, id);
+        setDesign((prev) => ({ ...prev, ...patch }));
+        if (newId) setSelectedCanvasTarget(newId);
+      }
     } else if (id.startsWith('clip:')) {
       const clipId = id.slice(5);
       if (action === 'delete') {
         setClips((prev) => prev.filter((c) => c.id !== clipId));
+        if (selectedClipId === clipId) setSelectedClipId(null);
         setSelectedCanvasTarget(null);
       } else if (action === 'duplicate') {
-        setClips((prev) => {
-          const src = prev.find((c) => c.id === clipId);
-          if (!src) return prev;
-          const copy = {
-            ...src,
-            id: `clip-${Date.now().toString(36)}`,
-            properties: { ...src.properties, yPct: Number(src.properties.yPct ?? 82) - 6 },
-          };
-          setSelectedCanvasTarget(`clip:${copy.id}`);
-          return [...prev, copy];
-        });
+        const src = clips.find((c) => c.id === clipId);
+        if (!src) return;
+        const copy = {
+          ...src,
+          id: `clip-${Date.now().toString(36)}`,
+          properties: { ...src.properties, yPct: Number(src.properties.yPct ?? 82) - 6, locked: false },
+        };
+        setClips((prev) => [...prev, copy]);
+        setSelectedCanvasTarget(`clip:${copy.id}`);
+        setSelectedClipId(copy.id);
       }
     }
+  }
+
+  // ---- Layers panel -------------------------------------------------------------------
+  const layerRows: LayerRow[] = listLayers(
+    design,
+    clips
+      .filter((c) => typeof c.properties?.customText === 'string')
+      .map((c) => ({ id: c.id, label: String(c.properties.customText || c.label).slice(0, 40), hidden: c.properties.hidden === true, locked: c.properties.locked === true })),
+    (id) => (id === 'arabic' ? arabicTrackVisible : id === 'translation' ? transTrackVisible : ayahBadgeVisible),
+  );
+
+  function handleLayerToggleVisible(row: LayerRow) {
+    pushHistory();
+    if (row.kind === 'element') setDesign((prev) => ({ ...prev, ...setElementVisible(prev, row.id, !row.visible) }));
+    else if (row.kind === 'clip') {
+      const clipId = row.id.slice(5);
+      setClips((prev) => prev.map((c) => (c.id === clipId ? { ...c, properties: { ...c.properties, hidden: row.visible } } : c)));
+    } else {
+      const trackType = row.kind === 'arabic' ? 'arabic_text' : row.kind === 'translation' ? 'translation_text' : 'ayah_numbers';
+      setTracks((prev) => prev.map((t) => (t.trackType === trackType ? { ...t, isVisible: !row.visible } : t)));
+    }
+    if (row.visible && selectedCanvasTarget === row.id) setSelectedCanvasTarget(null);
+  }
+
+  function handleLayerToggleLock(row: LayerRow) {
+    pushHistory();
+    if (row.kind === 'clip') {
+      const clipId = row.id.slice(5);
+      setClips((prev) => prev.map((c) => (c.id === clipId ? { ...c, properties: { ...c.properties, locked: !row.locked } } : c)));
+    } else {
+      setDesign((prev) => ({ ...prev, ...setLayerLocked(prev, row.id, !row.locked) }));
+    }
+    if (!row.locked && selectedCanvasTarget === row.id) setSelectedCanvasTarget(null);
+  }
+
+  /** Adds a design element and puts it on TOP of every layer, so it is never hidden behind the Ayah. */
+  function addElementOnTop(el: DesignElementItem) {
+    pushHistory();
+    setDesign((prev) => {
+      const withEl = { ...prev, elements: [...(prev.elements ?? []), el] };
+      const order = fullLayerOrder(withEl, customClipIds).filter((x) => x !== `el:${el.id}`);
+      return { ...withEl, layout: { ...(prev.layout ?? layout), layerOrder: [...order, `el:${el.id}`] } as ProjectDesignConfig['layout'] };
+    });
+    setSelectedCanvasTarget(`el:${el.id}`);
+    setRightPanelMode('layer');
+  }
+
+  const closePreview = useCallback(() => setPreviewOpen(false), []);
+
+  /** Opens a tab of the Project & Timeline inspector (and shows that inspector). */
+  function openProjectTab(tab: EditorRightTab) {
+    setRightTab(tab);
+    setRightPanelMode('project');
   }
 
   // Continuous controls (sliders, colour pickers) record one undo step per burst of edits.
@@ -1022,29 +1219,18 @@ export function StudioEditorPage({
 
   /** Adds a vector element from the shared library at the canvas centre and selects it. */
   function handleAddLibraryElement(assetKey: string, label: string, at?: { x: number; y: number }) {
-    pushHistory();
-    const id = `el-${assetKey}-${Date.now().toString(36)}`;
-    setDesign((prev) => ({
-      ...prev,
-      elements: [
-        ...(prev.elements ?? []),
-        {
-          id,
-          type: 'library',
-          assetKey,
-          label: label.slice(0, 80),
-          enabled: true,
-          xPct: at?.x ?? 50,
-          yPct: at?.y ?? 50,
-          scale: 1,
-          opacity: 1,
-          color: accentHex,
-          z: (prev.elements ?? []).length + 1,
-        },
-      ],
-    }));
-    setSelectedCanvasTarget(`el:${id}`);
-    setRightTab('properties');
+    addElementOnTop({
+      id: `el-${assetKey}-${Date.now().toString(36)}`,
+      type: 'library',
+      assetKey,
+      label: label.slice(0, 80),
+      enabled: true,
+      xPct: at?.x ?? 50,
+      yPct: at?.y ?? 50,
+      scale: 1,
+      opacity: 1,
+      color: accentHex,
+    });
   }
 
   function handleSelectBackgroundMedia(mediaId: string | null) {
@@ -1114,41 +1300,62 @@ export function StudioEditorPage({
         opacity: 1,
         color: accentHex,
       };
-      nextElements = [...(design.elements ?? []), created];
+      addElementOnTop(created);
+      return;
     }
     setDesign((prev) => ({ ...prev, elements: nextElements }));
     const elTrack = tracks.find((t) => t.trackType === 'decorative_elements');
     if (elTrack) setSelectedTrackId(elTrack.id);
   }
 
-  function handleStagePointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (!dragTargetRef.current || !stageRef.current) return;
-    const rect = stageRef.current.getBoundingClientRect();
-    const xPct = Math.min(92, Math.max(8, ((e.clientX - rect.left) / rect.width) * 100));
-    const yPct = Math.min(92, Math.max(8, ((e.clientY - rect.top) / rect.height) * 100));
-    const target = dragTargetRef.current;
 
-    if (target === 'arabic') {
-      setDesign((prev) => ({ ...prev, layout: { ...layout, arabicX: xPct, arabicY: yPct } }));
-    } else if (target === 'translation') {
-      setDesign((prev) => ({ ...prev, layout: { ...layout, translationX: xPct, translationY: yPct } }));
-    } else if (target === 'ayahBadge') {
-      setDesign((prev) => ({ ...prev, layout: { ...layout, ayahBadgeX: xPct, ayahBadgeY: yPct } }));
-    } else if (target.startsWith('el:')) {
-      const elId = target.slice(3);
-      setDesign((prev) => ({
-        ...prev,
-        elements: (prev.elements ?? []).map((el) => (el.id === elId ? { ...el, xPct, yPct } : el)),
-      }));
-    } else if (target.startsWith('clip:')) {
-      const clipId = target.slice(5);
-      setClips((prev) =>
-        prev.map((c) =>
-          c.id === clipId ? { ...c, properties: { ...c.properties, xPct, yPct } } : c,
-        ),
-      );
-    }
-  }
+
+  const backgroundNode = (
+                      <div className="absolute inset-0 bg-[#07111F]">
+                    {/* Background Video or Image / Gradient */}
+                    {backgroundMediaUrl && selectedMediaAsset?.assetType === 'video' ? (
+                      bgVideoVisible && (
+                        <video
+                          src={backgroundMediaUrl}
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                          className="absolute inset-0 h-full w-full object-cover"
+                          style={{
+                            filter: bgFilterCss,
+                          }}
+                        />
+                      )
+                    ) : (
+                      bgImageVisible &&
+                      (previewBg.includes('gradient(') ? (
+                        <div
+                          className="absolute inset-0"
+                          style={{
+                            background: previewBg,
+                            filter: bgFilterCss,
+                          }}
+                        />
+                      ) : (
+                        <img
+                          src={previewBg}
+                          alt="Composition background"
+                          onError={(e) => {
+                            e.currentTarget.src = getTemplatePreviewImage(
+                              activeTemplate?.id,
+                              activeTemplate?.category,
+                            );
+                          }}
+                          className="absolute inset-0 h-full w-full object-cover"
+                          style={{
+                            filter: bgFilterCss,
+                          }}
+                        />
+                      ))
+                    )}
+                      </div>
+  );
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#07111F] text-[#F5F1E8]">
@@ -1181,13 +1388,16 @@ export function StudioEditorPage({
           scrolls; the asset, canvas and inspector panels scroll inside themselves and the timeline
           is docked at the bottom with a draggable splitter.
         */}
-        <main className="w-full flex-1 space-y-3 overflow-y-auto px-3.5 py-3 pb-28 sm:px-5 md:pb-5 lg:flex lg:min-h-0 lg:flex-col lg:gap-2 lg:space-y-0 lg:overflow-hidden lg:pb-2">
+        <main className="w-full flex-1 space-y-3 overflow-y-auto px-3.5 py-3 pb-6 sm:px-5 lg:flex lg:min-h-0 lg:flex-col lg:gap-2 lg:space-y-0 lg:overflow-hidden lg:pb-2">
           <div className="lg:hidden">
             <CreationProgressStepper
               currentStep={6}
               title="Video Editor"
               subtitle="Edit and finalize your Quran video with synchronized audio, visuals and effects."
-            />
+            
+                projectId={projectId}
+                onBeforeNavigate={() => saveEditor('Auto-save before leaving')}
+              />
           </div>
 
           {/* Project Context Bar */}
@@ -1225,34 +1435,6 @@ export function StudioEditorPage({
             >
               {saveState === 'saving' ? 'Saving...' : 'Draft Saved'}
             </span>
-            {/* Desktop: project actions live in the top bar so the timeline can own the bottom. */}
-            <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
-              <button
-                type="button"
-                onClick={() => navigate(`/app/studio/design?projectId=${encodeURIComponent(projectId ?? '')}`)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4AF6A]/30 bg-[#07111F] px-2.5 py-1 text-[11px] font-semibold text-[#F5F1E8] hover:border-[#D4AF6A]"
-              >
-                <ArrowLeft className="h-3 w-3" />
-                Design
-              </button>
-              <button
-                type="button"
-                onClick={() => void saveEditor('Manual Save Draft')}
-                disabled={saveState === 'saving'}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4AF6A]/40 bg-[#07111F] px-2.5 py-1 text-[11px] font-semibold text-[#F5F1E8] hover:border-[#D4AF6A] disabled:opacity-50"
-              >
-                <Save className="h-3 w-3 text-[#D4AF6A]" />
-                Save
-              </button>
-              <button
-                type="button"
-                onClick={() => void saveEditor('Pre-render save').then(() => setExportModalOpen(true))}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#D4AF6A] to-[#c29749] px-3 py-1 text-[11px] font-bold text-[#07111F] hover:opacity-95"
-              >
-                <Play className="h-3 w-3 fill-current" />
-                Render &amp; Export
-              </button>
-            </div>
           </div>
 
           {pageError && (
@@ -1328,126 +1510,22 @@ export function StudioEditorPage({
                 <div className="hidden shrink-0 flex-col gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/90 p-1.5 sm:flex lg:max-h-full lg:overflow-y-auto [scrollbar-width:none]">
                   {(
                     [
-                      ['select', 'Select', MousePointer, () => { setActiveTool('select'); setRightTab('properties'); }],
+                      ['select', 'Select', MousePointer, () => { setActiveTool('select'); setRightPanelMode('layer'); }],
                       [
                         'text',
                         'Text',
                         Type,
                         () => {
                           setActiveTool('text');
-                          const elTrack = tracks.find((t) => t.trackType === 'decorative_elements' && !t.isLocked);
-                          if (!elTrack) return;
-                          pushHistory();
-                          const startMs = Math.min(Math.max(0, totalDurationMs - 1000), Math.max(0, currentTimeMs));
-                          const endMs = Math.min(totalDurationMs, startMs + 5000);
-                          const newClip: EditorClip = {
-                            id: `clip-txt-${Date.now().toString(36)}`,
-                            projectId: projectId ?? '',
-                            trackId: elTrack.id,
-                            label: 'Custom Text',
-                            startMs,
-                            endMs,
-                            sourceStartMs: 0,
-                            sourceEndMs: endMs - startMs,
-                            assetId: null,
-                            properties: {
-                              customText: 'Custom Text',
-                              xPct: 50,
-                              yPct: 82,
-                              fontSize: 16,
-                              color: '#F5F1E8',
-                            },
-                          };
-                          setClips((prev) => [...prev, newClip]);
-                          setSelectedTrackId(elTrack.id);
-                          setSelectedClipId(newClip.id);
-                          setSelectedCanvasTarget(`clip:${newClip.id}`);
-                          setRightTab('properties');
+                          handleAddTextPreset({ id: 'plain', label: 'Custom Text', text: 'Custom Text', fontFamily: 'Inter', fontSize: 16, yPct: 82 } as TextPreset);
                         },
                       ],
-                      ['image', 'Image', ImageIcon, () => { setActiveTool('image'); setLeftTab('media'); setMediaFilter('image'); setRightTab('properties'); }],
-                      ['video', 'Video', Video, () => { setActiveTool('video'); setLeftTab('media'); setMediaFilter('video'); setRightTab('properties'); }],
-                      [
-                        'shape',
-                        'Shape',
-                        Shapes,
-                        () => {
-                          setActiveTool('shape');
-                          setLeftTab('elements');
-                          const preset = ELEMENT_PRESETS[2];
-                          const existing = (design.elements ?? []).find((el) => el.type === preset.type);
-                          const elId = existing?.id ?? `el-${preset.type}-${Date.now().toString(36)}`;
-                          if (!existing) {
-                            setDesign((prev) => ({
-                              ...prev,
-                              elements: [
-                                ...(prev.elements ?? []),
-                                {
-                                  id: elId,
-                                  type: preset.type,
-                                  label: preset.label,
-                                  enabled: true,
-                                  xPct: 50,
-                                  yPct: preset.defaultY,
-                                  scale: 1,
-                                  opacity: 1,
-                                  color: accentHex,
-                                },
-                              ],
-                            }));
-                          } else if (!existing.enabled) {
-                            setDesign((prev) => ({
-                              ...prev,
-                              elements: (prev.elements ?? []).map((el) =>
-                                el.id === elId ? { ...el, enabled: true } : el,
-                              ),
-                            }));
-                          }
-                          setSelectedCanvasTarget(`el:${elId}`);
-                          setRightTab('properties');
-                        },
-                      ],
-                      [
-                        'sticker',
-                        'Sticker',
-                        Star,
-                        () => {
-                          setActiveTool('sticker');
-                          setLeftTab('elements');
-                          const preset = ELEMENT_PRESETS[6];
-                          const existing = (design.elements ?? []).find((el) => el.type === preset.type);
-                          const elId = existing?.id ?? `el-${preset.type}-${Date.now().toString(36)}`;
-                          if (!existing) {
-                            setDesign((prev) => ({
-                              ...prev,
-                              elements: [
-                                ...(prev.elements ?? []),
-                                {
-                                  id: elId,
-                                  type: preset.type,
-                                  label: preset.label,
-                                  enabled: true,
-                                  xPct: 50,
-                                  yPct: preset.defaultY,
-                                  scale: 1,
-                                  opacity: 1,
-                                  color: accentHex,
-                                },
-                              ],
-                            }));
-                          } else if (!existing.enabled) {
-                            setDesign((prev) => ({
-                              ...prev,
-                              elements: (prev.elements ?? []).map((el) =>
-                                el.id === elId ? { ...el, enabled: true } : el,
-                              ),
-                            }));
-                          }
-                          setSelectedCanvasTarget(`el:${elId}`);
-                          setRightTab('properties');
-                        },
-                      ],
-                      ['frame', 'Frame', Frame, () => { setActiveTool('frame'); setRightTab('effects'); }],
+                      ['image', 'Image', ImageIcon, () => { setActiveTool('image'); setLeftTab('media'); setMediaFilter('image'); }],
+                      ['video', 'Video', Video, () => { setActiveTool('video'); setLeftTab('media'); setMediaFilter('video'); }],
+                      ['shape', 'Shape', Shapes, () => { setActiveTool('shape'); setLeftTab('elements'); handleAddLibraryElement('rounded-rect', 'Rounded Box'); }],
+                      ['sticker', 'Sticker', Star, () => { setActiveTool('sticker'); setLeftTab('elements'); handleAddLibraryElement('star-8', '8-Point Star'); }],
+                      ['frame', 'Frame', Frame, () => { setActiveTool('frame'); openProjectTab('effects'); }],
+                      ['layers', 'Layers', LayersIcon, () => { setActiveTool('layers'); setRightPanelMode('layers'); }],
                     ] as const
                   ).map(([id, lbl, Icon, action]) => (
                     <button
@@ -1467,23 +1545,31 @@ export function StudioEditorPage({
                   ))}
                 </div>
 
-                <div ref={stageAreaRef} className="flex h-[62vh] min-h-[520px] max-h-[860px] flex-1 items-center justify-center overflow-hidden lg:h-full lg:min-h-0 lg:max-h-none">
                 <div
-                  className={`relative overflow-hidden bg-[#040a14] shadow-2xl ring-1 ring-[#D4AF6A]/50 ${
+                  ref={stageAreaRef}
+                  onWheel={(e) => {
+                    if (!(e.ctrlKey || e.metaKey)) return;
+                    e.preventDefault();
+                    setCanvasZoom((z) => clampZoom((z === 'fit' ? 1 : z) * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+                  }}
+                  className={`relative flex h-[62vh] min-h-[520px] max-h-[860px] flex-1 lg:h-full lg:min-h-0 lg:max-h-none ${zoomFactor > 1 ? 'overflow-auto' : 'overflow-hidden'}`}
+                >
+                <div
+                  className={`relative m-auto shrink-0 bg-[#040a14] shadow-2xl ring-1 ring-[#D4AF6A]/50 ${
                     aspectRatio === '9:16' ? 'rounded-[18px]' : 'rounded-[12px]'
                   }`}
-                  style={{ width: canvasSize.width, height: canvasSize.height }}
+                  style={{ width: stageCanvas.width, height: stageCanvas.height, margin: zoomFactor > 1 ? 40 : undefined }}
                 >
                   <SceneCanvas
                     scene={scene}
                     timeMs={currentTimeMs}
-                    width={canvasSize.width}
-                    height={canvasSize.height}
+                    width={stageCanvas.width}
+                    height={stageCanvas.height}
                     selectedId={selectedCanvasTarget}
                     onSelect={(id) => {
                       setSelectedCanvasTarget(id);
                       if (id?.startsWith('clip:')) setSelectedClipId(id.slice(5));
-                      if (id) setRightTab('properties');
+                      if (id) setRightPanelMode((m) => (m === 'layers' ? m : 'layer'));
                     }}
                     onTransform={handleLayerTransform}
                     onAction={handleLayerAction}
@@ -1491,52 +1577,7 @@ export function StudioEditorPage({
                       if (payload.kind === 'element') handleAddLibraryElement(payload.key, payload.label, at);
                     }}
                     showSafeZone={Boolean(layout.safeZoneGuides)}
-                    background={
-                      <div className="absolute inset-0 bg-[#07111F]">
-                    {/* Background Video or Image / Gradient */}
-                    {backgroundMediaUrl && selectedMediaAsset?.assetType === 'video' ? (
-                      bgVideoVisible && (
-                        <video
-                          src={backgroundMediaUrl}
-                          autoPlay
-                          loop
-                          muted
-                          playsInline
-                          className="absolute inset-0 h-full w-full object-cover"
-                          style={{
-                            filter: bgFilterCss,
-                          }}
-                        />
-                      )
-                    ) : (
-                      bgImageVisible &&
-                      (previewBg.includes('gradient(') ? (
-                        <div
-                          className="absolute inset-0"
-                          style={{
-                            background: previewBg,
-                            filter: bgFilterCss,
-                          }}
-                        />
-                      ) : (
-                        <img
-                          src={previewBg}
-                          alt="Composition background"
-                          onError={(e) => {
-                            e.currentTarget.src = getTemplatePreviewImage(
-                              activeTemplate?.id,
-                              activeTemplate?.category,
-                            );
-                          }}
-                          className="absolute inset-0 h-full w-full object-cover"
-                          style={{
-                            filter: bgFilterCss,
-                          }}
-                        />
-                      ))
-                    )}
-                      </div>
-                    }
+                    background={backgroundNode}
                   />
                 </div>
                 </div>
@@ -1545,22 +1586,19 @@ export function StudioEditorPage({
                 <div className="hidden shrink-0 flex-col gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F]/90 p-1.5 sm:flex lg:max-h-full lg:overflow-y-auto [scrollbar-width:none]">
                   {(
                     [
-                      ['transform', 'Transform', Sliders, () => { setActiveTool('transform'); setSelectedCanvasTarget('arabic'); setRightTab('properties'); }],
-                      ['animate', 'Animate', Sparkles, () => { setActiveTool('animate'); setRightTab('animation'); }],
-                      ['effect', 'Effect', Wand2, () => { setActiveTool('effect'); setRightTab('effects'); }],
-                      ['filter', 'Filter', Palette, () => { setActiveTool('filter'); setLeftTab('effects'); setRightTab('effects'); }],
-                      ['color', 'Color', Palette, () => { setActiveTool('color'); setRightTab('properties'); }],
-                      ['speed', 'Speed', Gauge, () => { setActiveTool('speed'); setRightTab('properties'); }],
+                      ['transform', 'Transform', Sliders, () => { setActiveTool('transform'); if (!selectedCanvasTarget) setSelectedCanvasTarget('arabic'); setRightPanelMode('layer'); }],
+                      ['animate', 'Animate', Sparkles, () => { setActiveTool('animate'); openProjectTab('animation'); }],
+                      ['effect', 'Effect', Wand2, () => { setActiveTool('effect'); openProjectTab('effects'); }],
+                      ['filter', 'Filter', Palette, () => { setActiveTool('filter'); setLeftTab('effects'); openProjectTab('effects'); }],
+                      ['color', 'Color', Palette, () => { setActiveTool('color'); if (!selectedCanvasTarget) setSelectedCanvasTarget('arabic'); setRightPanelMode('layer'); }],
+                      ['speed', 'Speed', Gauge, () => { setActiveTool('speed'); openProjectTab('properties'); }],
                       [
                         'crop',
-                        'Crop',
+                        'Ratio',
                         Crop,
                         () => {
                           setActiveTool('crop');
-                          setRightTab('properties');
-                          setAspectRatio((r) =>
-                            r === '9:16' ? '1:1' : r === '1:1' ? '16:9' : '9:16',
-                          );
+                          setAspectRatio((r) => (r === '9:16' ? '1:1' : r === '1:1' ? '16:9' : '9:16'));
                         },
                       ],
                     ] as const
@@ -1587,8 +1625,8 @@ export function StudioEditorPage({
               <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] px-3 py-1.5">
                 <button
                   type="button"
-                  aria-label={playing ? 'Pause' : 'Play'}
-                  disabled={!streamUrl}
+                  aria-label={playing ? 'Pause (Space)' : 'Play (Space)'}
+                  title={playing ? 'Pause (Space)' : 'Play (Space)'}
                   onClick={togglePlay}
                   className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0D806A] text-[#F5F1E8] disabled:opacity-40"
                 >
@@ -1625,11 +1663,49 @@ export function StudioEditorPage({
                   <option value={1.25}>1.25x</option>
                   <option value={1.5}>1.5x</option>
                 </select>
+                <span className="mx-0.5 h-4 w-px bg-[#D4AF6A]/20" aria-hidden="true" />
+                <div className="flex items-center gap-0.5" role="group" aria-label="Canvas zoom">
+                  <button
+                    type="button"
+                    aria-label="Zoom out canvas"
+                    title="Zoom out (Ctrl + wheel)"
+                    onClick={() => setCanvasZoom((z) => clampZoom((z === 'fit' ? 1 : z) / 1.25))}
+                    className="rounded p-1 text-[#AAB5C3] hover:text-[#F5F1E8]"
+                  >
+                    <ZoomOut className="h-3.5 w-3.5" />
+                  </button>
+                  <select
+                    aria-label="Canvas zoom level"
+                    value={canvasZoom === 'fit' ? 'fit' : String(canvasZoom)}
+                    onChange={(e) => setCanvasZoom(e.target.value === 'fit' ? 'fit' : Number(e.target.value))}
+                    className="w-[62px] rounded border border-[#D4AF6A]/25 bg-[#101C2C] px-1 py-0.5 text-[10px]"
+                  >
+                    <option value="fit">Fit</option>
+                    {canvasZoom !== 'fit' && !ZOOM_STEPS.includes(canvasZoom) && (
+                      <option value={String(canvasZoom)}>{Math.round(canvasZoom * 100)}%</option>
+                    )}
+                    {ZOOM_STEPS.map((z) => (
+                      <option key={z} value={String(z)}>
+                        {Math.round(z * 100)}%
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    aria-label="Zoom in canvas"
+                    title="Zoom in (Ctrl + wheel)"
+                    onClick={() => setCanvasZoom((z) => clampZoom((z === 'fit' ? 1 : z) * 1.25))}
+                    className="rounded p-1 text-[#AAB5C3] hover:text-[#F5F1E8]"
+                  >
+                    <ZoomIn className="h-3.5 w-3.5" />
+                  </button>
+                </div>
                 <button
                   type="button"
-                  aria-label="Open export preview"
-                  onClick={() => setExportModalOpen(true)}
-                  className="text-[#AAB5C3] hover:text-[#F5F1E8]"
+                  aria-label="Full screen preview"
+                  title="Full screen preview"
+                  onClick={() => setPreviewOpen(true)}
+                  className="rounded p-1 text-[#AAB5C3] hover:text-[#F5F1E8]"
                 >
                   <Maximize2 className="h-3.5 w-3.5" />
                 </button>
@@ -1637,11 +1713,12 @@ export function StudioEditorPage({
             </div>
 
             <div className="space-y-2 lg:col-span-3 lg:flex lg:min-h-0 lg:flex-col lg:gap-2 lg:space-y-0">
-              <div role="tablist" aria-label="Inspector mode" className="grid grid-cols-2 gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1">
+              <div role="tablist" aria-label="Inspector mode" className="grid shrink-0 grid-cols-3 gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1">
                 {(
                   [
-                    ['layer', 'Layer'],
-                    ['project', 'Project & Timeline'],
+                    ['layers', 'Layers'],
+                    ['layer', 'Properties'],
+                    ['project', 'Project'],
                   ] as const
                 ).map(([mode, label]) => (
                   <button
@@ -1656,8 +1733,58 @@ export function StudioEditorPage({
                   </button>
                 ))}
               </div>
-              {rightPanelMode === 'layer' ? (
+              {rightPanelMode === 'layers' && (
+                <div className="flex max-h-[70vh] min-h-[320px] flex-col rounded-2xl border border-[#D4AF6A]/20 bg-[#0B1626] p-3 lg:max-h-none lg:min-h-0 lg:flex-1">
+                  <LayersPanel
+                    className="flex-1"
+                    layers={layerRows}
+                    selectedId={selectedCanvasTarget}
+                    onSelect={(id) => {
+                      setSelectedCanvasTarget(id);
+                      if (id.startsWith('clip:')) setSelectedClipId(id.slice(5));
+                    }}
+                    onToggleVisible={handleLayerToggleVisible}
+                    onToggleLock={handleLayerToggleLock}
+                    onDelete={(row) => handleLayerAction('delete', row.id)}
+                    onDuplicate={(row) => handleLayerAction('duplicate', row.id)}
+                    onMove={(row, to) => {
+                      pushHistory();
+                      setDesign((prev) => ({ ...prev, ...moveLayer(prev, customClipIds, row.id, to) }));
+                    }}
+                  />
+                </div>
+              )}
+              {rightPanelMode === 'layer' && (
                 <div className="max-h-[calc(100vh-220px)] overflow-y-auto rounded-2xl border border-[#D4AF6A]/20 bg-[#0B1626] p-3 lg:max-h-none lg:min-h-0 lg:flex-1">
+                  {selectedCanvasTarget && (selectedCanvasTarget.startsWith('el:') || selectedCanvasTarget.startsWith('clip:')) && (
+                    <div className="mb-2 flex items-center gap-1.5 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1.5">
+                      {(
+                        [
+                          ['duplicate', 'Duplicate', 'Ctrl+D'],
+                          ['front', 'To front', ''],
+                          ['back', 'To back', ''],
+                        ] as const
+                      ).map(([act, label, key]) => (
+                        <button
+                          key={act}
+                          type="button"
+                          title={key ? `${label} (${key})` : label}
+                          onClick={() => handleLayerAction(act, selectedCanvasTarget)}
+                          className="flex-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-[#D5DCE6] hover:bg-[#101C2C]"
+                        >
+                          {label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        title="Delete (Del)"
+                        onClick={() => handleLayerAction('delete', selectedCanvasTarget)}
+                        className="flex-1 rounded-lg bg-rose-500/15 px-2 py-1 text-[10px] font-semibold text-rose-200 hover:bg-rose-500/25"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  )}
                   {selectedCanvasTarget && scene && (
                     selectedCanvasTarget === 'arabic' ||
                     selectedCanvasTarget === 'translation' ||
@@ -1691,7 +1818,8 @@ export function StudioEditorPage({
                     </div>
                   )}
                 </div>
-              ) : (
+              )}
+              {rightPanelMode === 'project' && (
               <EditorPropertiesPanel
                 selectedTrack={selectedTrack}
                 selectedClip={selectedClip}
@@ -1919,40 +2047,35 @@ export function StudioEditorPage({
           />
           </div>
 
-          {/* Bottom Action Bar (mobile/tablet; on desktop these actions are in the top bar) */}
-          <div className="fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-[#D4AF6A]/25 bg-[#07111F]/95 px-4 py-3 backdrop-blur md:static md:rounded-2xl md:border md:bg-[#101C2C] md:px-5 lg:hidden">
-            <button
-              type="button"
-              onClick={() => navigate(`/app/studio/design?projectId=${encodeURIComponent(projectId ?? '')}`)}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/30 bg-[#07111F] px-4 py-2 text-xs font-semibold text-[#F5F1E8] hover:border-[#D4AF6A]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Design
-            </button>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => void saveEditor('Manual Save Draft')}
-                disabled={saveState === 'saving'}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/40 bg-[#07111F] px-4 py-2 text-xs font-semibold text-[#F5F1E8] hover:border-[#D4AF6A] disabled:opacity-50"
-              >
-                <Save className="h-3.5 w-3.5 text-[#D4AF6A]" />
-                {saveState === 'saving' ? 'Saving...' : 'Save Draft'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void saveEditor('Pre-render save').then(() => setExportModalOpen(true))}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#D4AF6A] to-[#c29749] px-5 py-2 text-xs font-bold text-[#07111F] shadow-lg transition-opacity hover:opacity-95"
-              >
-                <Play className="h-3.5 w-3.5 fill-current" />
-                Render &amp; Export
-              </button>
-            </div>
-          </div>
         </main>
+        <StepActionBar
+          step={6}
+          backLabel="Back to Design"
+          onBack={() => void saveEditor('Auto-save before leaving').finally(() => navigate(`/app/studio/design?projectId=${encodeURIComponent(projectId ?? '')}`))}
+          onSave={() => void saveEditor('Manual Save Draft')}
+          saving={saveState === 'saving'}
+          saveDisabled={false}
+          continueLabel="Render & Export"
+          onContinue={() => void saveEditor('Pre-render save').then(() => setExportModalOpen(true))}
+          continueDisabled={false}
+          continueIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
+          hint={null}
+        />
       </div>
+
+      {previewOpen && (
+        <FullscreenPreview
+          scene={scene}
+          timeMs={currentTimeMs}
+          durationMs={totalDurationMs}
+          aspectRatio={aspectRatio}
+          background={backgroundNode}
+          playing={playing}
+          onTogglePlay={togglePlay}
+          onSeek={handleSeek}
+          onClose={closePreview}
+        />
+      )}
 
       {projectId && (
         <EditorExportModal

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Save } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type {
   ProjectSummary,
@@ -19,6 +18,7 @@ import {
 } from '../components/studio-quran/AyahBrowserPanel.tsx';
 import { SelectedVersesPanel } from '../components/studio-quran/SelectedVersesPanel.tsx';
 import { SurahExplorerPanel } from '../components/studio-quran/SurahExplorerPanel.tsx';
+import { StepActionBar } from '../components/studio-setup/StepActionBar.tsx';
 import { CreationProgressStepper } from '../components/studio-setup/CreationProgressStepper.tsx';
 import { api, ApiError } from '../services/api.ts';
 
@@ -354,13 +354,16 @@ export function StudioQuranSelectionPage({
           onLogout={onLogout}
         />
 
-        <main className="w-full flex-1 space-y-4 overflow-y-auto px-3.5 py-3.5 pb-28 sm:px-5 md:pb-6">
+        <main className="w-full flex-1 space-y-4 overflow-y-auto px-3.5 py-3.5 pb-6 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex-1">
               <CreationProgressStepper
                 currentStep={2}
                 title="Quran Verse Selection"
                 subtitle="Choose the Surah and Ayahs you want to include in your video."
+              
+                projectId={projectId}
+                onBeforeNavigate={handleSaveDraft}
               />
             </div>
             {saveState === 'saved' && (
@@ -437,40 +440,19 @@ export function StudioQuranSelectionPage({
             </div>
           </div>
 
-          {/* Bottom Action Bar */}
-          <div className="fixed bottom-0 left-0 right-0 z-30 flex flex-wrap items-center justify-between gap-3 border-t border-[#D4AF6A]/25 bg-[#07111F]/95 px-4 py-3 backdrop-blur-md md:static md:rounded-2xl md:border md:bg-[#101C2C]/80 md:px-5">
-            <button
-              type="button"
-              onClick={() => navigate(`/app/studio/new?projectId=${encodeURIComponent(projectId ?? '')}`)}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/35 bg-[#07111F] px-4 py-2 text-xs font-semibold text-[#F5F1E8] hover:border-[#D4AF6A] sm:text-sm"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to Setup
-            </button>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                disabled={saveState === 'saving'}
-                onClick={() => void handleSaveDraft()}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/45 bg-[#07111F] px-4 py-2 text-xs font-semibold text-[#F5F1E8] hover:border-[#D4AF6A] disabled:opacity-45 sm:text-sm"
-              >
-                <Save className="h-4 w-4 text-[#D4AF6A]" aria-hidden="true" />
-                {saveState === 'saving' ? 'Saving...' : 'Save Draft'}
-              </button>
-
-              <button
-                type="button"
-                disabled={saveState === 'saving' || selectedVerses.length === 0}
-                onClick={() => void handleContinue()}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#E5C17B] to-[#C99B49] px-5 py-2 text-xs font-bold text-[#07111F] shadow-lg hover:brightness-105 disabled:opacity-45 sm:text-sm"
-              >
-                Continue to Recitation Selection
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
         </main>
+        <StepActionBar
+          step={2}
+          backLabel="Back to Setup"
+          onBack={() => void handleSaveDraft().finally(() => navigate(`/app/studio/new?projectId=${encodeURIComponent(projectId ?? '')}`))}
+          onSave={() => void handleSaveDraft()}
+          saving={saveState === 'saving'}
+          saveDisabled={false}
+          continueLabel="Continue to Recitation"
+          onContinue={() => void handleContinue()}
+          continueDisabled={selectedVerses.length === 0}
+          hint={'Select at least one Ayah to continue.'}
+        />
       </div>
     </div>
   );

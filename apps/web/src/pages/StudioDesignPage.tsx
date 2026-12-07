@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
   Award,
   BookOpen,
   Film,
@@ -50,6 +48,21 @@ import {
 import { DesignStudioPanel, type DesignConfigSection } from '../components/studio-design/DesignStudioPanel.tsx';
 import { getTemplatePreviewImage } from '../components/studio-design/templateVisuals.ts';
 import { TemplateLibraryPanel } from '../components/studio-design/TemplateLibraryPanel.tsx';
+import { StepActionBar } from '../components/studio-setup/StepActionBar.tsx';
+import { LayersPanel } from '../components/scene/LayersPanel.tsx';
+import { ScenePropertiesPanel, type TextLayerPatch } from '../components/scene/ScenePropertiesPanel.tsx';
+import type { LayerAction } from '../components/scene/SceneCanvas.tsx';
+import {
+  deleteElement,
+  duplicateElement,
+  fullLayerOrder,
+  listLayers,
+  moveLayer,
+  setElementVisible,
+  setLayerLocked,
+  type LayerRow,
+} from '../components/scene/designLayers.ts';
+import type { Scene } from '@quran-reels/scene';
 import { CreationProgressStepper } from '../components/studio-setup/CreationProgressStepper.tsx';
 import { api, ApiError } from '../services/api.ts';
 
@@ -130,6 +143,15 @@ export function StudioDesignPage({
     });
   }, []);
 
+  /** One undo step for the current design (used before canvas gestures and layer edits). */
+  const pushDesignHistory = useCallback(() => {
+    setDesign((prev) => {
+      setDesignUndo((u) => [...u.slice(-29), prev]);
+      setDesignRedo([]);
+      return prev;
+    });
+  }, []);
+
   function handleDesignUndo() {
     if (designUndo.length === 0) return;
     const prev = designUndo[designUndo.length - 1];
@@ -176,6 +198,22 @@ export function StudioDesignPage({
       const presetIdx =
         action === 'add_dua' ? 0 : action === 'add_timer' ? 4 : action === 'add_icon' ? 6 : 2;
       const preset = ELEMENT_PRESETS[presetIdx];
+      if (action === 'add_shape' || action === 'add_icon') {
+        const key = action === 'add_shape' ? 'rounded-rect' : 'star-8';
+        addElementOnTop({
+          id: `el-${key}-${Date.now().toString(36)}`,
+          type: 'library',
+          assetKey: key,
+          label: action === 'add_shape' ? 'Rounded Box' : '8-Point Star',
+          enabled: true,
+          xPct: 50,
+          yPct: 50,
+          scale: 1,
+          opacity: 1,
+          color: '#D4AF6A',
+        });
+        return;
+      }
       const existing = (design.elements ?? []).find((el) => el.type === preset.type);
       if (existing) {
         updateDesignWithHistory({
@@ -183,22 +221,18 @@ export function StudioDesignPage({
             el.id === existing.id ? { ...el, enabled: true } : el,
           ),
         });
+        setSelectedLayer(`el:${existing.id}`);
       } else {
-        updateDesignWithHistory({
-          elements: [
-            ...(design.elements ?? []),
-            {
-              id: `el-${preset.type}-${Date.now().toString(36)}`,
-              type: preset.type,
-              label: preset.label,
-              enabled: true,
-              xPct: 50,
-              yPct: preset.defaultY,
-              scale: 1,
-              opacity: 1,
-              color: '#D4AF6A',
-            },
-          ],
+        addElementOnTop({
+          id: `el-${preset.type}-${Date.now().toString(36)}`,
+          type: preset.type,
+          label: preset.label,
+          enabled: true,
+          xPct: 50,
+          yPct: preset.defaultY,
+          scale: 1,
+          opacity: 1,
+          color: '#D4AF6A',
         });
       }
     }
@@ -231,6 +265,101 @@ export function StudioDesignPage({
   const [aspectRatio, setAspectRatio] = useState<'9:16' | '1:1' | '16:9'>('9:16');
   const [showTranslation, setShowTranslation] = useState(true);
   const [design, setDesign] = useState<ProjectDesignConfig>(DEFAULT_DESIGN);
+
+  // ---- Layers & Properties (same engine as the Video Editor) ------------------------------
+  const [selectedLayer, setSelectedLayer] = useState<string | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<'layers' | 'properties'>('layers');
+  const [previewScene, setPreviewScene] = useState<Scene | null>(null);
+  const layerVisibleMap = new Map((design.layers ?? []).map((l) => [l.id, l.visible]));
+  const builtinVisible = (id: 'arabic' | 'translation' | 'ayahBadge') =>
+    id === 'ayahBadge'
+      ? (layerVisibleMap.get('ayah_number') ?? true) && design.showAyahNumber !== false
+      : id === 'translation'
+        ? showTranslation && (layerVisibleMap.get('translation') ?? true)
+        : (layerVisibleMap.get('arabic') ?? true);
+  const layerRows: LayerRow[] = listLayers(design, [], builtinVisible);
+
+  function setBuiltinVisible(id: string, visible: boolean) {
+    const key = id === 'ayahBadge' ? 'ayah_number' : id;
+    const base = design.layers && design.layers.length ? design.layers : DEFAULT_DESIGN_LAYERS;
+    const has = base.some((l) => l.id === key);
+    const layers = has ? base.map((l) => (l.id === key ? { ...l, visible } : l)) : [...base, { id: key, label: key, visible }];
+    updateDesignWithHistory({ layers, ...(id === 'ayahBadge' && visible ? { showAyahNumber: true } : {}) });
+    if (id === 'translation' && visible) setShowTranslation(true);
+  }
+
+  function handleLayerRowVisible(row: LayerRow) {
+    if (row.kind === 'element') updateDesignWithHistory(setElementVisible(design, row.id, !row.visible));
+    else setBuiltinVisible(row.id, !row.visible);
+    if (row.visible && selectedLayer === row.id) setSelectedLayer(null);
+  }
+
+  function handleDesignLayerAction(action: LayerAction | 'front' | 'back', id: string) {
+    if (action === 'delete') {
+      if (!id.startsWith('el:')) return;
+      updateDesignWithHistory(deleteElement(design, id));
+      setSelectedLayer(null);
+    } else if (action === 'duplicate') {
+      if (!id.startsWith('el:')) return;
+      const { patch, newId } = duplicateElement(design, id);
+      updateDesignWithHistory(patch);
+      if (newId) setSelectedLayer(newId);
+    } else {
+      updateDesignWithHistory(moveLayer(design, [], id, action));
+    }
+  }
+
+  /** New elements always go on top so they are never hidden behind the Ayah. */
+  function addElementOnTop(el: NonNullable<ProjectDesignConfig['elements']>[number]) {
+    const withEl = { ...design, elements: [...(design.elements ?? []), el] };
+    const order = fullLayerOrder(withEl).filter((x) => x !== `el:${el.id}`);
+    updateDesignWithHistory({
+      elements: withEl.elements,
+      layout: { ...(design.layout ?? DEFAULT_DESIGN.layout), layerOrder: [...order, `el:${el.id}`] } as ProjectDesignConfig['layout'],
+    });
+    setSelectedLayer(`el:${el.id}`);
+    setInspectorTab('properties');
+  }
+
+  function handleTextChange(id: string, patch: TextLayerPatch) {
+    if (id !== 'arabic' && id !== 'translation') return;
+    const typoPatch: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) continue;
+      if (id === 'arabic' && (k === 'italic' || k === 'align')) continue;
+      typoPatch[`${id}${k.charAt(0).toUpperCase()}${k.slice(1)}`] = v;
+    }
+    updateDesignWithHistory({ typography: { ...(design.typography ?? {}), ...typoPatch } as ProjectDesignConfig['typography'] });
+  }
+
+  // Keyboard on the Design step: Ctrl+Z / Ctrl+Y, Delete selected element, Esc deselect.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      if (mod && k === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleDesignUndo();
+      } else if (mod && ((k === 'z' && e.shiftKey) || k === 'y')) {
+        e.preventDefault();
+        handleDesignRedo();
+      } else if (mod && k === 'd' && selectedLayer?.startsWith('el:')) {
+        e.preventDefault();
+        handleDesignLayerAction('duplicate', selectedLayer);
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedLayer?.startsWith('el:')) {
+        e.preventDefault();
+        handleDesignLayerAction('delete', selectedLayer);
+      } else if (e.key === 'Escape') {
+        setSelectedLayer(null);
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
 
   // UI States
   const [uploadingMedia, setUploadingMedia] = useState(false);
@@ -281,6 +410,19 @@ export function StudioDesignPage({
         }
         if (s.design && typeof s.design === 'object') {
           setDesign({ ...DEFAULT_DESIGN, ...(s.design as Partial<ProjectDesignConfig>) });
+        } else {
+          // A custom template chosen in the Template Library is applied to the new project once.
+          try {
+            const pending = window.sessionStorage.getItem('qr.pendingDesign');
+            if (pending) {
+              window.sessionStorage.removeItem('qr.pendingDesign');
+              const parsed = JSON.parse(pending) as { design?: Partial<ProjectDesignConfig>; aspectRatio?: string };
+              if (parsed.design && typeof parsed.design === 'object') setDesign({ ...DEFAULT_DESIGN, ...parsed.design });
+              if (parsed.aspectRatio === '9:16' || parsed.aspectRatio === '1:1' || parsed.aspectRatio === '16:9') setAspectRatio(parsed.aspectRatio);
+            }
+          } catch {
+            // ignore malformed session data
+          }
         }
 
         if (latestSync.project.recitationId) {
@@ -472,12 +614,15 @@ export function StudioDesignPage({
           onLogout={onLogout}
         />
 
-        <main className="w-full flex-1 space-y-3.5 overflow-y-auto px-3.5 py-3.5 pb-28 sm:px-5 md:pb-6">
+        <main className="w-full flex-1 space-y-3.5 overflow-y-auto px-3.5 py-3.5 pb-6 sm:px-5">
           <CreationProgressStepper
             currentStep={5}
             title="Template & Design"
             subtitle="Choose a template and customize the visual design for your Quran video."
-          />
+          
+                projectId={projectId}
+                onBeforeNavigate={persistDesign}
+              />
 
           {/* Project Context Strip */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4AF6A]/25 bg-[#101C2C]/85 px-3.5 py-2 text-xs">
@@ -604,9 +749,11 @@ export function StudioDesignPage({
 
           {/* 4-Panel STU-006 Grid */}
           <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-12">
+            {/* Left: configuration for the active tab (always the same width, so nothing jumps) */}
+            <div className="min-w-0 space-y-3.5 md:col-span-2 xl:col-span-5">
             {activeTab === 'templates' && (
-              <>
-                <div className="xl:col-span-3">
+              <div className="grid gap-3.5 lg:grid-cols-2">
+                <div>
                   <TemplateLibraryPanel
                     mode="templates"
                     templates={templates}
@@ -633,15 +780,15 @@ export function StudioDesignPage({
                   />
                 </div>
 
-                <div className="xl:col-span-3">
+                <div>
                   <DesignCustomizationPanel
                     aspectRatio={aspectRatio}
                     onChangeAspectRatio={setAspectRatio}
                     design={design}
-                    onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
+                    onChangeDesign={updateDesignWithHistory}
                   />
                 </div>
-              </>
+              </div>
             )}
 
             {(activeTab === 'design' ||
@@ -651,7 +798,7 @@ export function StudioDesignPage({
               activeTab === 'filters' ||
               activeTab === 'branding' ||
               activeTab === 'ai_tools') && (
-              <div className="xl:col-span-6">
+              <div>
                 <DesignStudioPanel
                   aspectRatio={aspectRatio}
                   showTranslation={showTranslation}
@@ -681,10 +828,7 @@ export function StudioDesignPage({
             )}
 
             {activeTab === 'elements' && (
-              <DesignElementsTabPanel
-                design={design}
-                onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
-              />
+              <DesignElementsTabPanel design={design} onChangeDesign={updateDesignWithHistory} />
             )}
 
             {activeTab === 'background' && (
@@ -693,21 +837,17 @@ export function StudioDesignPage({
                 mediaAssets={mediaAssets}
                 selectedBackgroundMediaId={selectedBackgroundMediaId}
                 uploadingMedia={uploadingMedia}
-                onSelectPresetBackground={(url) =>
-                  setDesign((prev) => ({ ...prev, presetBackgroundUrl: url }))
-                }
+                onSelectPresetBackground={(url) => updateDesignWithHistory({ presetBackgroundUrl: url })}
                 onSelectBackgroundMedia={setSelectedBackgroundMediaId}
                 onUploadBackground={(f) => void handleUploadBackground(f)}
-                onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
+                onChangeDesign={updateDesignWithHistory}
               />
             )}
 
             {activeTab === 'text' && (
-              <DesignTextStyleTabPanel
-                design={design}
-                onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
-              />
+              <DesignTextStyleTabPanel design={design} onChangeDesign={updateDesignWithHistory} />
             )}
+            </div>
 
             <div className="xl:col-span-3">
               <DesignLivePreviewPanel
@@ -723,11 +863,87 @@ export function StudioDesignPage({
                 durationMs={recitationDurationMs}
                 onOpenFullscreen={() => setFullscreenOpen(true)}
                 onChangeDesign={(patch) => setDesign((prev) => ({ ...prev, ...patch }))}
+                selectedId={selectedLayer}
+                onSelect={(id) => {
+                  setSelectedLayer(id);
+                  if (id) setInspectorTab('properties');
+                }}
+                onLayerAction={handleDesignLayerAction}
+                onScene={setPreviewScene}
+                onGestureStart={pushDesignHistory}
               />
             </div>
 
-            <div className="xl:col-span-3">
+            <div className="md:col-span-2 xl:col-span-4">
               <DesignLayersOptionsPanel
+                tab={inspectorTab}
+                onTabChange={setInspectorTab}
+                layersContent={
+                  <LayersPanel
+                    className="flex-1"
+                    layers={layerRows}
+                    selectedId={selectedLayer}
+                    onSelect={(id) => setSelectedLayer(id)}
+                    onToggleVisible={handleLayerRowVisible}
+                    onToggleLock={(row) => updateDesignWithHistory(setLayerLocked(design, row.id, !row.locked))}
+                    onDelete={(row) => handleDesignLayerAction('delete', row.id)}
+                    onDuplicate={(row) => handleDesignLayerAction('duplicate', row.id)}
+                    onMove={(row, to) => updateDesignWithHistory(moveLayer(design, [], row.id, to))}
+                  />
+                }
+                propertiesContent={
+                  selectedLayer && previewScene && layerRows.some((r) => r.id === selectedLayer) ? (
+                    <div>
+                      {selectedLayer.startsWith('el:') && (
+                        <div className="mb-2 flex gap-1.5">
+                          <button type="button" onClick={() => handleDesignLayerAction('duplicate', selectedLayer)} className="flex-1 rounded-lg border border-[#D4AF6A]/25 px-2 py-1 text-[10px] font-semibold text-[#D5DCE6] hover:border-[#D4AF6A]">Duplicate</button>
+                          <button type="button" onClick={() => handleDesignLayerAction('front', selectedLayer)} className="flex-1 rounded-lg border border-[#D4AF6A]/25 px-2 py-1 text-[10px] font-semibold text-[#D5DCE6] hover:border-[#D4AF6A]">To front</button>
+                          <button type="button" onClick={() => handleDesignLayerAction('delete', selectedLayer)} className="flex-1 rounded-lg bg-rose-500/15 px-2 py-1 text-[10px] font-semibold text-rose-200 hover:bg-rose-500/25">Delete</button>
+                        </div>
+                      )}
+                      {previewScene.elements.some((e) => `el:${e.id}` === selectedLayer) || ['arabic', 'translation', 'ayahBadge'].includes(selectedLayer) ? (
+                        <ScenePropertiesPanel
+                          scene={previewScene}
+                          selectedId={selectedLayer}
+                          onTextChange={handleTextChange}
+                          onHighlightChange={(patch) =>
+                            updateDesignWithHistory({
+                              ...(patch.highlightEffect ? { highlightEffect: patch.highlightEffect as ProjectDesignConfig['highlightEffect'] } : {}),
+                              ...(patch.autoWordHighlight !== undefined ? { autoWordHighlight: patch.autoWordHighlight } : {}),
+                              ...(patch.highlightColor ? { typography: { ...(design.typography ?? {}), highlightColor: patch.highlightColor } as ProjectDesignConfig['typography'] } : {}),
+                            })
+                          }
+                          onElementChange={(elementId, patch) =>
+                            updateDesignWithHistory({
+                              elements: (design.elements ?? []).map((el) => (el.id === elementId ? ({ ...el, ...patch } as typeof el) : el)),
+                            })
+                          }
+                          onBadgeChange={(patch) =>
+                            updateDesignWithHistory({
+                              ...(patch.scale !== undefined ? { layout: { ...(design.layout ?? DEFAULT_DESIGN.layout), ayahBadgeScale: patch.scale } as ProjectDesignConfig['layout'] } : {}),
+                              ...(patch.color !== undefined || patch.textColor !== undefined
+                                ? {
+                                    typography: {
+                                      ...(design.typography ?? {}),
+                                      ...(patch.color !== undefined ? { ayahBadgeColor: patch.color } : {}),
+                                      ...(patch.textColor !== undefined ? { ayahBadgeTextColor: patch.textColor } : {}),
+                                    } as ProjectDesignConfig['typography'],
+                                  }
+                                : {}),
+                            })
+                          }
+                          onClipChange={() => undefined}
+                        />
+                      ) : (
+                        <p className="text-[11px] text-[#AAB5C3]">This layer is hidden. Show it in Layers to edit it.</p>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] leading-relaxed text-[#AAB5C3]">
+                      Click the Arabic text, translation, Ayah badge or an element in the preview (or a row in Layers) to edit its font, size, colour and effects.
+                    </p>
+                  )
+                }
                 design={design}
                 showTranslation={showTranslation}
                 onToggleShowTranslation={setShowTranslation}
@@ -786,49 +1002,29 @@ export function StudioDesignPage({
             </section>
           )}
 
-          {/* Bottom Action Bar */}
-          <div className="fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-[#D4AF6A]/25 bg-[#07111F]/95 px-4 py-3 backdrop-blur md:static md:rounded-2xl md:border md:bg-[#101C2C] md:px-5">
-            <button
-              type="button"
-              onClick={() => navigate(`/app/studio/sync?projectId=${encodeURIComponent(projectId ?? '')}`)}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/30 bg-[#07111F] px-4 py-2 text-xs font-semibold text-[#F5F1E8] hover:border-[#D4AF6A]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Synchronization
-            </button>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => void persistDesign()}
-                disabled={saveState === 'saving'}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/40 bg-[#07111F] px-4 py-2 text-xs font-semibold text-[#F5F1E8] hover:border-[#D4AF6A] disabled:opacity-50"
-              >
-                <Save className="h-3.5 w-3.5 text-[#D4AF6A]" />
-                {saveState === 'saving' ? 'Saving...' : 'Save Draft'}
-              </button>
-
+        </main>
+        <StepActionBar
+          step={5}
+          backLabel="Back to Synchronization"
+          onBack={() => void persistDesign().finally(() => navigate(`/app/studio/sync?projectId=${encodeURIComponent(projectId ?? '')}`))}
+          onSave={() => void persistDesign()}
+          saving={saveState === 'saving'}
+          saveDisabled={false}
+          extra={(
               <button
                 type="button"
                 onClick={() => setFullscreenOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF6A]/40 bg-[#101C2C] px-4 py-2 text-xs font-semibold text-[#D4AF6A] hover:border-[#D4AF6A]"
+                className="hidden items-center gap-2 rounded-xl border border-[#D4AF6A]/40 bg-[#101C2C] px-4 py-2 text-xs font-semibold text-[#D4AF6A] hover:border-[#D4AF6A] sm:inline-flex"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
                 Preview Full Video
               </button>
-
-              <button
-                type="button"
-                onClick={() => void handleContinue()}
-                disabled={!selectedTemplateId}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#D4AF6A] to-[#c29749] px-5 py-2 text-xs font-bold text-[#07111F] shadow-lg transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                Continue to Editor
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        </main>
+            )}
+          continueLabel="Continue to Editor"
+          onContinue={() => void handleContinue()}
+          continueDisabled={!selectedTemplateId}
+          hint={'Choose a template to continue.'}
+        />
       </div>
 
       {/* Real Aspect-Ratio Fullscreen Preview Modal */}

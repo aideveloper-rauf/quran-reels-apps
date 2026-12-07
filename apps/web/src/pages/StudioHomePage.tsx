@@ -9,15 +9,15 @@ import type {
   UserProfile,
 } from '@quran-reels/shared-types';
 import { AuthPanel } from '../components/AuthPanel.tsx';
-import { MyWorkspace } from '../components/MyWorkspace.tsx';
 import { QuranLibrary } from '../components/QuranLibrary.tsx';
-import { RenderStudio } from '../components/RenderStudio.tsx';
 import { DemoAndPreviewModal } from '../components/home/DemoAndPreviewModal.tsx';
 import { TEMPLATE_CARDS, type TemplateCardSpec } from '../components/home/homeData.ts';
+import { MediaLibraryView } from '../components/studio/library/MediaLibraryView.tsx';
+import { MyExportsView } from '../components/studio/library/MyExportsView.tsx';
 import { MyProjectsView } from '../components/studio/MyProjectsView.tsx';
 import { RecitationLibraryView } from '../components/studio/RecitationLibraryView.tsx';
 import { RecentProjectsSection } from '../components/studio/RecentProjectsSection.tsx';
-import { TemplateLibraryView } from '../components/studio/TemplateLibraryView.tsx';
+import { TemplateLibraryView } from '../components/studio/library/TemplateLibraryView.tsx';
 import { RecommendedTemplatesSection } from '../components/studio/RecommendedTemplatesSection.tsx';
 import { StartCreatingSection } from '../components/studio/StartCreatingSection.tsx';
 import { StudioHeader } from '../components/studio/StudioHeader.tsx';
@@ -37,7 +37,7 @@ const SECTION_TITLES: Record<StudioSectionKey, string> = {
   projects: 'My Projects',
   quran: 'Quran Explorer',
   recitations: 'Recitation Library & Alignment',
-  templates: 'Templates & Reel Wizard',
+  templates: 'Templates',
   media: 'Media Library',
   exports: 'My Exports',
   settings: 'Account & Settings',
@@ -252,9 +252,9 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
           {section === 'projects' && <MyProjectsView accessToken={accessToken} />}
           {section === 'quran' && <QuranLibrary accessToken={accessToken} />}
           {section === 'recitations' && <RecitationLibraryView accessToken={accessToken} />}
-          {section === 'templates' && <TemplateLibraryView accessToken={accessToken} />}
-          {section === 'media' && <MyWorkspace accessToken={accessToken} />}
-          {section === 'exports' && <RenderStudio accessToken={accessToken} />}
+          {section === 'templates' && <TemplateLibraryView />}
+          {section === 'media' && <MediaLibraryView accessToken={accessToken} />}
+          {section === 'exports' && <MyExportsView accessToken={accessToken} />}
           {section === 'settings' && (
             <div className="space-y-6">
               <AuthPanel

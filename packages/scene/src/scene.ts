@@ -132,6 +132,9 @@ export interface SceneElement {
   color: string;
   flipX: boolean;
   z: number;
+  stretchX: number;
+  stretchY: number;
+  locked: boolean;
   startMs: number | null;
   endMs: number | null;
   animIn: AnimationId;
@@ -162,6 +165,12 @@ export interface Scene {
   elements: SceneElement[];
   elementsVisible: boolean;
   customTexts: SceneCustomText[];
+  /** Shrink long Ayahs / translations so they never overlap each other or the badge. */
+  autoFitText: boolean;
+  /** Built-in layer ids locked in the Layers panel. */
+  lockedLayers: string[];
+  /** Every layer id, bottom → top. Drives z-index so the Layers panel order is what renders. */
+  layerStack: string[];
   frameBorder: string;
   particles: boolean;
   accent: string;
@@ -346,6 +355,9 @@ export function buildScene(input: SceneInput): Scene {
       color: safeColor(e.color, accent),
       flipX: Boolean(e.flipX),
       z: num(e.z, idx, -100, 1000),
+      stretchX: num(e.stretchX, 1, 0.1, 10),
+      stretchY: num(e.stretchY, 1, 0.1, 10),
+      locked: e.locked === true,
       startMs: e.startMs === undefined || e.startMs === null ? null : num(e.startMs, 0, 0, 1e8),
       endMs: e.endMs === undefined || e.endMs === null ? null : num(e.endMs, 0, 0, 1e8),
       animIn: anim(e.animIn, 'none'),
@@ -354,7 +366,7 @@ export function buildScene(input: SceneInput): Scene {
 
   const customTexts: SceneCustomText[] = (input.customTextClips ?? [])
     .map((c) => ({ c, p: obj(c.properties) }))
-    .filter(({ p }) => typeof p.customText === 'string' && String(p.customText).trim())
+    .filter(({ p }) => typeof p.customText === 'string' && String(p.customText).trim() && p.hidden !== true)
     .map(({ c, p }) => ({
       id: String(c.id),
       text: String(p.customText).slice(0, 500),
@@ -373,6 +385,21 @@ export function buildScene(input: SceneInput): Scene {
       animIn: anim(p.animIn, 'fade'),
       animOut: anim(p.animOut, 'fade'),
     }));
+
+  // Layer stack: stored order first, then any layer not in it yet (new layers land on top).
+  const defaultStack = [
+    ...elements.map((e) => `el:${e.id}`),
+    'ayahBadge',
+    'translation',
+    'arabic',
+    ...customTexts.map((c) => `clip:${c.id}`),
+  ];
+  const known = new Set(defaultStack);
+  const stored = Array.isArray(layout.layerOrder)
+    ? layout.layerOrder.filter((x): x is string => typeof x === 'string' && known.has(x))
+    : [];
+  const storedSet = new Set(stored);
+  const layerStack = [...new Set([...stored, ...defaultStack.filter((id) => !storedSet.has(id))])];
 
   return {
     durationMs: Math.max(1, num(input.durationMs, 60000, 1, 1e8)),
@@ -407,6 +434,9 @@ export function buildScene(input: SceneInput): Scene {
     elements,
     elementsVisible: vis.elements !== false,
     customTexts,
+    autoFitText: layout.autoFitText !== false,
+    layerStack,
+    lockedLayers: Array.isArray(layout.lockedLayers) ? layout.lockedLayers.filter((x): x is string => typeof x === 'string').slice(0, 200) : [],
     frameBorder: typeof layout.frameBorder === 'string' ? layout.frameBorder : 'gold-thin',
     particles: design.particlesEnabled === true,
     accent,
@@ -635,13 +665,14 @@ function gradientCss(s: TextStyle): string {
   return `background-image:linear-gradient(180deg,${s.gradient[0]},${s.gradient[1]});-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent`;
 }
 
-function placeCss(x: number, y: number, rotation: number, a: AnimState, u: number, z: number): string {
+function placeCss(x: number, y: number, rotation: number, a: AnimState, u: number, z: number, sx = 1, sy = 1): string {
+  const scale = sx === 1 && sy === 1 ? a.scale.toFixed(4) : `${(a.scale * sx).toFixed(4)},${(a.scale * sy).toFixed(4)}`;
   return [
     'position:absolute',
     `left:${x}%`,
     `top:${y}%`,
     `z-index:${z}`,
-    `transform:translate(-50%,-50%) translate(${(a.tx * u).toFixed(2)}px,${(a.ty * u).toFixed(2)}px) rotate(${rotation}deg) scale(${a.scale.toFixed(4)})`,
+    `transform:translate(-50%,-50%) translate(${(a.tx * u).toFixed(2)}px,${(a.ty * u).toFixed(2)}px) rotate(${rotation}deg) scale(${scale})`,
     'transform-origin:50% 50%',
   ].join(';');
 }
@@ -764,6 +795,110 @@ function highlightCss(effect: string, color: string, u: number): string {
   }
 }
 
+/** z-index of a layer from the shared stack (10 = bottom). Unknown ids fall back to `fallback`. */
+function zOf(scene: Scene, id: string, fallback: number): number {
+  const i = scene.layerStack.indexOf(id);
+  return i === -1 ? fallback : 10 + i;
+}
+
+function lockAttr(scene: Scene, id: string): string {
+  return scene.lockedLayers.includes(id) ? ' data-locked="1"' : '';
+}
+
+// ---------------------------------------------------------------------------
+// Auto-fit: keep long Ayahs from overlapping the translation / Ayah badge.
+// Pure estimate from the text and style (no DOM), so the editor and the renderer agree exactly.
+// ---------------------------------------------------------------------------
+
+const ARABIC_MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]/g;
+
+/** Estimated rendered height (px) of a wrapped text block. */
+function estimateTextHeight(words: string[], s: TextStyle, boxPx: number, u: number, arabic: boolean): number {
+  const fontPx = s.fontSize * u;
+  const charEm = arabic ? 0.5 : 0.52;
+  const wordExtraEm = arabic ? 0.44 + 0.3 : 0.28;
+  const usable = Math.max(fontPx * 2, boxPx - (s.panel ? s.panel.padding * 2.8 * u : 0));
+  let lines = 1;
+  let cur = 0;
+  for (const w of words) {
+    const len = arabic ? w.replace(ARABIC_MARKS, '').length : w.length;
+    const wpx = (len * charEm + wordExtraEm) * fontPx + Math.max(0, s.letterSpacing) * u * len;
+    if (cur > 0 && cur + wpx > usable) {
+      lines += 1;
+      cur = wpx;
+    } else {
+      cur += wpx;
+    }
+  }
+  const lineH = fontPx * s.lineHeight + (arabic ? fontPx * 0.12 : 0);
+  return lines * lineH + (s.panel ? s.panel.padding * 2 * u : 0);
+}
+
+interface Extent {
+  top: number;
+  bottom: number;
+}
+
+/** Largest font scale (0.45..1) whose block fits between the obstacles above and below its centre. */
+function fitScale(words: string[], s: TextStyle, cyPx: number, boxPx: number, u: number, arabic: boolean, obstacles: Extent[], H: number): number {
+  const gap = 4 * u;
+  let top = H * 0.03;
+  let bottom = H * 0.97;
+  for (const o of obstacles) {
+    if (o.bottom <= cyPx) top = Math.max(top, o.bottom + gap);
+    else if (o.top >= cyPx) bottom = Math.min(bottom, o.top - gap);
+  }
+  const half = Math.max(0, Math.min(cyPx - top, bottom - cyPx));
+  let scale = 1;
+  for (let i = 0; i < 14; i += 1) {
+    const h = estimateTextHeight(words, { ...s, fontSize: s.fontSize * scale }, boxPx, u, arabic);
+    if (h / 2 <= half || scale <= 0.45) break;
+    scale *= 0.94;
+  }
+  return Math.max(0.45, scale);
+}
+
+function fitTextLayers(scene: Scene, ayah: number, size: RenderSize, u: number): { arabic: TextStyle; translation: TextStyle } {
+  const ar = scene.arabic.style;
+  const tr = scene.translation.style;
+  if (!scene.autoFitText) return { arabic: ar, translation: tr };
+  const H = size.height;
+  const W = size.width;
+  const arWords = scene.words.filter((w) => w.ayahNumber === ayah).map((w) => w.token);
+  const trText = scene.translations.get(ayah) ?? '';
+  const trWords = trText.split(/\s+/).filter(Boolean);
+  const arCy = (scene.arabic.y / 100) * H;
+  const trCy = (scene.translation.y / 100) * H;
+  const arBox = (ar.widthPct / 100) * W;
+  const trBox = (tr.widthPct / 100) * W;
+
+  const badge: Extent[] = [];
+  if (scene.ayahBadge.visible) {
+    const half = (34 * scene.ayahBadge.scale * u) / 2;
+    const by = (scene.ayahBadge.y / 100) * H;
+    badge.push({ top: by - half, bottom: by + half });
+  }
+  const showTr = scene.translation.visible && trWords.length > 0;
+
+  // 1) translation at its own size (it is usually short) is an obstacle for the Arabic.
+  const trH0 = showTr ? estimateTextHeight(trWords, tr, trBox, u, false) : 0;
+  const trExtent0: Extent[] = showTr ? [{ top: trCy - trH0 / 2, bottom: trCy + trH0 / 2 }] : [];
+  const arScale = scene.arabic.visible && arWords.length
+    ? fitScale(arWords, ar, arCy, arBox, u, true, [...badge, ...trExtent0], H)
+    : 1;
+  const arabic = arScale < 1 ? { ...ar, fontSize: ar.fontSize * arScale } : ar;
+
+  // 2) then the translation fits around the (fitted) Arabic block.
+  let translation = tr;
+  if (showTr) {
+    const arH = scene.arabic.visible && arWords.length ? estimateTextHeight(arWords, arabic, arBox, u, true) : 0;
+    const arExtent: Extent[] = arH ? [{ top: arCy - arH / 2, bottom: arCy + arH / 2 }] : [];
+    const trScale = fitScale(trWords, tr, trCy, trBox, u, false, [...badge, ...arExtent], H);
+    if (trScale < 1) translation = { ...tr, fontSize: tr.fontSize * trScale };
+  }
+  return { arabic, translation };
+}
+
 /** Ids used in `data-layer` attributes (the editor uses them for selection and transforms). */
 export const LAYER_IDS = { arabic: 'arabic', translation: 'translation', ayahBadge: 'ayahBadge' } as const;
 
@@ -807,7 +942,7 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
       const inner = elementInner(scene, e, u, t);
       if (!inner) continue;
       out.push(
-        `<div data-layer="el:${escapeHtml(e.id)}" style="${placeCss(e.x, e.y, e.rotation, a, u, 10 + Math.round(e.z))};opacity:${(e.opacity * a.opacity).toFixed(3)}">${inner}</div>`,
+        `<div data-layer="el:${escapeHtml(e.id)}"${e.locked ? ' data-locked="1"' : ''} style="${placeCss(e.x, e.y, e.rotation, a, u, zOf(scene, `el:${e.id}`, 10), e.stretchX, e.stretchY)};opacity:${(e.opacity * a.opacity).toFixed(3)}">${inner}</div>`,
       );
     }
   }
@@ -823,15 +958,17 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
       const b = scene.ayahBadge;
       const sz = 34 * b.scale * u;
       out.push(
-        `<div data-layer="ayahBadge" style="${placeCss(b.x, b.y, 0, a, u, 60)};opacity:${a.opacity.toFixed(3)};width:${sz.toFixed(2)}px;height:${sz.toFixed(2)}px">` +
+        `<div data-layer="ayahBadge"${lockAttr(scene, 'ayahBadge')} style="${placeCss(b.x, b.y, 0, a, u, zOf(scene, 'ayahBadge', 60))};opacity:${a.opacity.toFixed(3)};width:${sz.toFixed(2)}px;height:${sz.toFixed(2)}px">` +
           svgMarkup('medallion', b.color, sz, false) +
           `<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Amiri',serif;font-weight:700;font-size:${(13 * b.scale * u).toFixed(2)}px;color:${b.textColor}">${active.ayah}</span></div>`,
       );
     }
 
+    const fitted = fitTextLayers(scene, active.ayah, size, u);
+
     // Arabic Quran text: canonical tokens verbatim, one span per word
     if (scene.arabic.visible) {
-      const s = scene.arabic.style;
+      const s = fitted.arabic;
       const hlId = scene.arabic.autoWordHighlight ? activeWordId(scene, active.ayah, t) : null;
       const effect = scene.arabic.highlightEffect;
       const words = scene.words
@@ -845,7 +982,7 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
         })
         .join(' ');
       out.push(
-        `<div data-layer="arabic" dir="rtl" lang="ar" style="${placeCss(scene.arabic.x, scene.arabic.y, s.rotation, a, u, 70)};width:${s.widthPct}%;${textCss(s, u, a)}">` +
+        `<div data-layer="arabic"${lockAttr(scene, 'arabic')} dir="rtl" lang="ar" style="${placeCss(scene.arabic.x, scene.arabic.y, s.rotation, a, u, zOf(scene, 'arabic', 70))};width:${s.widthPct}%;${textCss(s, u, a)}">` +
           `<div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0.1em 0.05em">${words}</div></div>`,
       );
     }
@@ -853,9 +990,9 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
     // Translation
     const trText = scene.translations.get(active.ayah);
     if (scene.translation.visible && trText) {
-      const s = scene.translation.style;
+      const s = fitted.translation;
       out.push(
-        `<div data-layer="translation" dir="auto" style="${placeCss(scene.translation.x, scene.translation.y, s.rotation, a, u, 65)};width:${s.widthPct}%;${textCss(s, u, a)}"><span style="${gradientCss(s)}">${escapeHtml(trText)}</span></div>`,
+        `<div data-layer="translation"${lockAttr(scene, 'translation')} dir="auto" style="${placeCss(scene.translation.x, scene.translation.y, s.rotation, a, u, zOf(scene, 'translation', 65))};width:${s.widthPct}%;${textCss(s, u, a)}"><span style="${gradientCss(s)}">${escapeHtml(trText)}</span></div>`,
       );
     }
   }
@@ -866,7 +1003,7 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
     const a = windowAnim(t, c.startMs, c.endMs, c.startMs === 0 ? 'none' : c.animIn, c.animOut, 400);
     const s = c.style;
     out.push(
-      `<div data-layer="clip:${escapeHtml(c.id)}" dir="auto" style="${placeCss(c.x, c.y, s.rotation, a, u, 80)};width:${s.widthPct}%;${textCss(s, u, a)};white-space:pre-wrap"><span style="${gradientCss(s)}">${escapeHtml(c.text)}</span></div>`,
+      `<div data-layer="clip:${escapeHtml(c.id)}"${lockAttr(scene, `clip:${c.id}`)} dir="auto" style="${placeCss(c.x, c.y, s.rotation, a, u, zOf(scene, `clip:${c.id}`, 80))};width:${s.widthPct}%;${textCss(s, u, a)};white-space:pre-wrap"><span style="${gradientCss(s)}">${escapeHtml(c.text)}</span></div>`,
     );
   }
 
@@ -880,7 +1017,7 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
         ? `right:${(14 * u).toFixed(2)}px`
         : 'left:50%;transform:translateX(-50%)';
     out.push(
-      `<div style="position:absolute;${vert};${horiz};z-index:90;display:flex;align-items:center;gap:${(5 * u).toFixed(2)}px;background:rgba(0,0,0,0.45);border-radius:${(5 * u).toFixed(2)}px;padding:${(2 * u).toFixed(2)}px ${(7 * u).toFixed(2)}px;font-family:'Inter',sans-serif;font-weight:600;font-size:${(8 * u).toFixed(2)}px;color:rgba(245,241,232,0.92)">` +
+      `<div style="position:absolute;${vert};${horiz};z-index:5000;display:flex;align-items:center;gap:${(5 * u).toFixed(2)}px;background:rgba(0,0,0,0.45);border-radius:${(5 * u).toFixed(2)}px;padding:${(2 * u).toFixed(2)}px ${(7 * u).toFixed(2)}px;font-family:'Inter',sans-serif;font-weight:600;font-size:${(8 * u).toFixed(2)}px;color:rgba(245,241,232,0.92)">` +
         (scene.branding.logoUrl
           ? `<img src="${scene.branding.logoUrl}" style="width:${(13 * u).toFixed(2)}px;height:${(13 * u).toFixed(2)}px;border-radius:999px;object-fit:cover" />`
           : '') +
