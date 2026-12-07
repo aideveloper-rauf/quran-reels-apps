@@ -11,13 +11,13 @@ import type {
 import { AuthPanel } from '../components/AuthPanel.tsx';
 import { MyWorkspace } from '../components/MyWorkspace.tsx';
 import { QuranLibrary } from '../components/QuranLibrary.tsx';
-import { ReelWizard } from '../components/ReelWizard.tsx';
 import { RenderStudio } from '../components/RenderStudio.tsx';
 import { DemoAndPreviewModal } from '../components/home/DemoAndPreviewModal.tsx';
 import { TEMPLATE_CARDS, type TemplateCardSpec } from '../components/home/homeData.ts';
 import { MyProjectsView } from '../components/studio/MyProjectsView.tsx';
 import { RecitationLibraryView } from '../components/studio/RecitationLibraryView.tsx';
 import { RecentProjectsSection } from '../components/studio/RecentProjectsSection.tsx';
+import { TemplateLibraryView } from '../components/studio/TemplateLibraryView.tsx';
 import { RecommendedTemplatesSection } from '../components/studio/RecommendedTemplatesSection.tsx';
 import { StartCreatingSection } from '../components/studio/StartCreatingSection.tsx';
 import { StudioHeader } from '../components/studio/StudioHeader.tsx';
@@ -252,16 +252,7 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
           {section === 'projects' && <MyProjectsView accessToken={accessToken} />}
           {section === 'quran' && <QuranLibrary accessToken={accessToken} />}
           {section === 'recitations' && <RecitationLibraryView accessToken={accessToken} />}
-          {section === 'templates' && (
-            <ReelWizard
-              accessToken={accessToken}
-              onNavigateTab={(tab) =>
-                navigateSection(
-                  tab === 'alignment' ? 'recitations' : tab === 'render' ? 'exports' : 'projects',
-                )
-              }
-            />
-          )}
+          {section === 'templates' && <TemplateLibraryView accessToken={accessToken} />}
           {section === 'media' && <MyWorkspace accessToken={accessToken} />}
           {section === 'exports' && <RenderStudio accessToken={accessToken} />}
           {section === 'settings' && (
