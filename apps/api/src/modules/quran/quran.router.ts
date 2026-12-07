@@ -1,8 +1,12 @@
+import fs from 'node:fs';
+import fsPromises from 'node:fs/promises';
+import path from 'node:path';
 import { Router } from 'express';
 import type mysql from 'mysql2/promise';
 import type { QuranAyah, QuranEdition, QuranSurah } from '@quran-reels/shared-types';
 import { getMysqlPool } from '../../database/mysql.js';
 import { normalizeArabicForSearch } from '../../database/seed.js';
+import { LOCAL_STORAGE_ROOT, resolveLocalObjectPath } from '../../providers/object-storage/r2.js';
 
 export const quranRouter = Router();
 
@@ -215,6 +219,69 @@ quranRouter.get('/search', async (req, res, next) => {
         textCanonical: String(r.text_canonical),
       })),
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+quranRouter.get('/surahs/:surahNumber/audio', async (req, res, next) => {
+  try {
+    const surahNumber = Number(req.params.surahNumber);
+    if (!Number.isInteger(surahNumber) || surahNumber < 1 || surahNumber > 114) {
+      res.status(400).json({
+        error: { code: 'INVALID_SURAH', message: 'Surah number must be between 1 and 114.' },
+      });
+      return;
+    }
+
+    const fileName = `${String(surahNumber).padStart(3, '0')}.mp3`;
+    const bucketPath = resolveLocalObjectPath(`quran/full-quran/${fileName}`);
+
+    try {
+      await fsPromises.access(bucketPath);
+    } catch {
+      const sourcePath = path.resolve(LOCAL_STORAGE_ROOT, '../../.doc/quran/full-quran', fileName);
+      try {
+        await fsPromises.access(sourcePath);
+        await fsPromises.mkdir(path.dirname(bucketPath), { recursive: true });
+        await fsPromises.copyFile(sourcePath, bucketPath);
+      } catch {
+        res.status(404).json({
+          error: { code: 'AUDIO_NOT_FOUND', message: `Audio for Surah ${surahNumber} not found.` },
+        });
+        return;
+      }
+    }
+
+    const stat = await fsPromises.stat(bucketPath);
+    const totalSize = stat.size;
+    const range = req.headers.range;
+
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+
+    if (range) {
+      const match = /bytes=(\d+)-(\d*)/.exec(range);
+      if (!match) {
+        res.status(416).setHeader('Content-Range', `bytes */${totalSize}`).end();
+        return;
+      }
+      const start = Number(match[1]);
+      const end = match[2] ? Math.min(Number(match[2]), totalSize - 1) : totalSize - 1;
+      if (start >= totalSize || end < start) {
+        res.status(416).setHeader('Content-Range', `bytes */${totalSize}`).end();
+        return;
+      }
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${totalSize}`);
+      res.setHeader('Content-Length', end - start + 1);
+      fs.createReadStream(bucketPath, { start, end }).pipe(res);
+      return;
+    }
+
+    res.setHeader('Content-Length', totalSize);
+    fs.createReadStream(bucketPath).pipe(res);
   } catch (err) {
     next(err);
   }

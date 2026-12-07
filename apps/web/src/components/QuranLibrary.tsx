@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -169,6 +169,10 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
   const [selectedAyahNumbers, setSelectedAyahNumbers] = useState<number[]>([1, 2, 3, 4]);
   const [playingAyahNum, setPlayingAyahNum] = useState<number | null>(null);
   const [playingSurah, setPlayingSurah] = useState(false);
+  const [audioDurationSec, setAudioDurationSec] = useState<number>(0);
+  const [audioCurrentSec, setAudioCurrentSec] = useState<number>(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const ayahStopSecRef = useRef<number | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<
@@ -274,21 +278,77 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
     setSurahPage(1);
   }, [revFilter, surahSearch]);
 
+  const surahAudioUrl = `/api/v1/quran/surahs/${selectedSurah}/audio`;
+
+  const ayahTimeRanges = useMemo(() => {
+    if (ayahs.length === 0 || audioDurationSec <= 0) return [];
+    const weights = ayahs.map((a) => Math.max(1, a.words?.length || a.textCanonical.split(/\s+/).length));
+    const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+    let cursor = 0;
+    return ayahs.map((a, idx) => {
+      const startSec = (cursor / totalWeight) * audioDurationSec;
+      cursor += weights[idx];
+      const endSec = (cursor / totalWeight) * audioDurationSec;
+      return { ayahNumber: a.ayahNumber, startSec, endSec };
+    });
+  }, [ayahs, audioDurationSec]);
+
   useEffect(() => {
-    if (!playingSurah && playingAyahNum === null) return;
-    const timer = window.setInterval(() => {
-      setPlayingAyahNum((prev) => {
-        if (prev === null) return null;
-        const idx = ayahs.findIndex((a) => a.ayahNumber === prev);
-        if (playingSurah && idx >= 0 && idx + 1 < ayahs.length) {
-          return ayahs[idx + 1].ayahNumber;
-        }
-        setPlayingSurah(false);
-        return null;
-      });
-    }, 3500);
-    return () => window.clearInterval(timer);
-  }, [playingSurah, playingAyahNum, ayahs]);
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+    ayahStopSecRef.current = null;
+    setAudioCurrentSec(0);
+    setAudioDurationSec(0);
+    setPlayingSurah(false);
+    setPlayingAyahNum(null);
+  }, [selectedSurah]);
+
+  function handlePlaySurahToggle() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (playingSurah) {
+      audio.pause();
+      setPlayingSurah(false);
+      setPlayingAyahNum(null);
+      ayahStopSecRef.current = null;
+      return;
+    }
+    ayahStopSecRef.current = null;
+    if (audio.ended || audio.currentTime >= (audio.duration || 0) - 0.25) {
+      audio.currentTime = 0;
+    }
+    void audio.play().then(() => {
+      setPlayingSurah(true);
+    }).catch(() => {
+      setError('Unable to play Surah audio.');
+    });
+  }
+
+  function handlePlayAyahToggle(ayahNumber: number) {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (playingAyahNum === ayahNumber && !playingSurah) {
+      audio.pause();
+      setPlayingAyahNum(null);
+      ayahStopSecRef.current = null;
+      return;
+    }
+    const range = ayahTimeRanges.find((r) => r.ayahNumber === ayahNumber);
+    if (range) {
+      audio.currentTime = range.startSec;
+      ayahStopSecRef.current = range.endSec;
+    } else {
+      ayahStopSecRef.current = null;
+    }
+    setPlayingSurah(false);
+    setPlayingAyahNum(ayahNumber);
+    void audio.play().catch(() => {
+      setError('Unable to play Ayah audio.');
+    });
+  }
 
   function selectSurah(surahNumber: number) {
     setSelectedSurah(surahNumber);
@@ -963,19 +1023,38 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                   </div>
 
                   <div className="flex flex-col items-end gap-2">
-                    <button
-                      type="button"
-                      disabled={ayahs.length === 0}
-                      onClick={() => {
-                        if (playingSurah) {
-                          setPlayingSurah(false);
+                    <audio
+                      ref={audioRef}
+                      src={surahAudioUrl}
+                      preload="metadata"
+                      onLoadedMetadata={(e) => {
+                        const dur = e.currentTarget.duration;
+                        if (Number.isFinite(dur) && dur > 0) setAudioDurationSec(dur);
+                      }}
+                      onTimeUpdate={(e) => {
+                        const t = e.currentTarget.currentTime;
+                        setAudioCurrentSec(t);
+                        if (ayahStopSecRef.current !== null && t >= ayahStopSecRef.current) {
+                          e.currentTarget.pause();
+                          ayahStopSecRef.current = null;
                           setPlayingAyahNum(null);
-                        } else if (ayahs[0]) {
-                          setPlayingSurah(true);
-                          setPlayingAyahNum(ayahs[0].ayahNumber);
+                          return;
+                        }
+                        if (playingSurah && ayahTimeRanges.length > 0) {
+                          const active = ayahTimeRanges.find((r) => t >= r.startSec && t < r.endSec);
+                          if (active) setPlayingAyahNum(active.ayahNumber);
                         }
                       }}
-                      className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_16px_rgba(16,185,129,0.28)] transition hover:bg-emerald-500 disabled:opacity-50"
+                      onEnded={() => {
+                        setPlayingSurah(false);
+                        setPlayingAyahNum(null);
+                        ayahStopSecRef.current = null;
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={handlePlaySurahToggle}
+                      className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_16px_rgba(16,185,129,0.28)] transition hover:bg-emerald-500"
                     >
                       {playingSurah ? (
                         <>
@@ -991,7 +1070,12 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                     </button>
 
                     <div className="flex items-center gap-2 text-[11px]">
-                      <span className="text-[#AAB5C3]">{formatSec(totalSurahDurationSec)}</span>
+                      <span className="text-[#AAB5C3]">
+                        {playingSurah || audioCurrentSec > 0
+                          ? `${formatSec(Math.floor(audioCurrentSec))} / `
+                          : ''}
+                        {formatSec(Math.round(audioDurationSec || totalSurahDurationSec))}
+                      </span>
                       <span className="rounded-full border border-slate-600 bg-[#0B1726]/90 px-2.5 py-0.5 text-[#F5F1E8]">
                         {currentSurah?.ayahCount ?? ayahs.length} Ayahs
                       </span>
@@ -1001,6 +1085,16 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                     </div>
                   </div>
                 </div>
+                {audioDurationSec > 0 && (
+                  <div className="relative mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-800/90">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#D4AF6A] to-emerald-400 transition-all"
+                      style={{
+                        width: `${Math.min(100, (audioCurrentSec / audioDurationSec) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Center Sub-Tabs & Select All/None */}
@@ -1126,10 +1220,7 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                             <button
                               type="button"
                               aria-label={isPlaying ? 'Pause Ayah' : 'Preview Ayah'}
-                              onClick={() => {
-                                setPlayingSurah(false);
-                                setPlayingAyahNum(isPlaying ? null : ayah.ayahNumber);
-                              }}
+                              onClick={() => handlePlayAyahToggle(ayah.ayahNumber)}
                               className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
                                 isPlaying
                                   ? 'border-[#D4AF6A] bg-[#D4AF6A] text-[#07111F]'
