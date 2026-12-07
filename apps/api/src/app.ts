@@ -2,6 +2,7 @@ import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import { ZodError } from 'zod';
 import { env } from './config/env.js';
 import { adminRouter } from './modules/admin/admin.router.js';
 import { alignmentRouter } from './modules/alignment/alignment.router.js';
@@ -175,6 +176,23 @@ export function createApp() {
     }
     if (status === 400 && (err as { type?: string }).type === 'entity.parse.failed') {
       res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Request body is not valid JSON.' } });
+      return;
+    }
+    const sqlCode = (err as { code?: string })?.code;
+    if (sqlCode === 'ER_NO_REFERENCED_ROW_2' || sqlCode === 'ER_NO_REFERENCED_ROW') {
+      res.status(400).json({
+        error: { code: 'INVALID_REFERENCE', message: 'A referenced item (translation, template, media or recitation) does not exist.' },
+      });
+      return;
+    }
+    if (err instanceof ZodError) {
+      const issue = err.issues[0];
+      res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: issue ? `Invalid value for "${issue.path.join('.') || 'input'}": ${issue.message}` : 'Invalid input.',
+        },
+      });
       return;
     }
     console.error('[API Error]', err);

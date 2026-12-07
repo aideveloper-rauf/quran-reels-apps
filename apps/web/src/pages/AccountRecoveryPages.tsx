@@ -12,8 +12,8 @@ function Shell({ title, subtitle, children }: { title: string; subtitle: string;
     document.title = `${title} — AI Quran Reels Creator`;
   }, [title]);
   return (
-    <div className="min-h-screen bg-[#07111F] px-4 py-12 text-[#F5F1E8]">
-      <div className="mx-auto max-w-md space-y-6">
+    <div className="flex min-h-screen items-center justify-center bg-[#07111F] px-4 py-10 text-[#F5F1E8]">
+      <div className="w-full max-w-md space-y-5">
         <Link to="/login" className="text-sm font-medium text-[#D4AF6A] hover:underline">
           &larr; Back to sign in
         </Link>

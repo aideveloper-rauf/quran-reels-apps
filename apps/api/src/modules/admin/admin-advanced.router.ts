@@ -20,6 +20,7 @@ import {
   putStoredObjectBuffer,
   resolveLocalObjectPath,
 } from '../../providers/object-storage/r2.js';
+import { resolveAyahRange } from '../../lib/ayah-range.js';
 import { DEFAULT_ROLE_PERMISSIONS, invalidateUserAccessCache } from '../../middleware/auth.js';
 import { alignAudioWithWhisper } from '../alignment/whisper-aligner.js';
 import { hasValidAudioSignature } from '../reciters/reciters.router.js';
@@ -890,7 +891,8 @@ const AdminRecitationUploadSchema = z.object({
   style: z.string().max(64).default('Murattal'),
   surahNumber: z.number().int().min(1).max(114),
   ayahStart: z.number().int().min(1).max(286),
-  ayahEnd: z.number().int().min(1).max(286),
+  ayahEnd: z.number().int().min(0).max(286),
+  fullSurah: z.boolean().optional(),
   fileName: z.string().min(3).max(255),
   mimeType: z.string().min(3).max(128).default('audio/mpeg'),
   fileBase64: z.string().min(16),
@@ -908,6 +910,12 @@ adminAdvancedRouter.post('/recitations/upload', async (req, res, next) => {
     const parsed = AdminRecitationUploadSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid Qari audio upload payload.' } });
+      return;
+    }
+
+    const range = await resolveAyahRange(pool, parsed.data);
+    if ('error' in range) {
+      res.status(400).json({ error: { code: 'INVALID_AYAH_RANGE', message: range.error } });
       return;
     }
 
@@ -951,8 +959,8 @@ adminAdvancedRouter.post('/recitations/upload', async (req, res, next) => {
         recitationId,
         reciterId,
         parsed.data.surahNumber,
-        parsed.data.ayahStart,
-        parsed.data.ayahEnd,
+        range.ayahStart,
+        range.ayahEnd,
         parsed.data.reading,
         objectKey,
         durationMs,

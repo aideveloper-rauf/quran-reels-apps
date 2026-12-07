@@ -183,27 +183,37 @@ export const DesignElementSchema = z.object({
     'reciter_badge',
     'crescent_stars',
     'waveform_viz',
+    'library',
   ]),
   label: z.string().min(1).max(80),
   enabled: z.boolean().default(true),
-  xPct: z.number().min(0).max(100).default(50),
-  yPct: z.number().min(0).max(100).default(20),
-  scale: z.number().min(0.4).max(2.5).default(1),
+  xPct: z.number().min(-20).max(120).default(50),
+  yPct: z.number().min(-20).max(120).default(20),
+  scale: z.number().min(0.05).max(12).default(1),
   opacity: z.number().min(0).max(1).default(0.95),
   color: z.string().max(32).default('#D4AF6A'),
+  /** Key into the shared ELEMENT_LIBRARY when type = 'library'. */
+  assetKey: z.string().max(64).optional(),
+  rotation: z.number().min(-360).max(360).optional(),
+  flipX: z.boolean().optional(),
+  z: z.number().min(-100).max(1000).optional(),
+  startMs: z.number().min(0).nullable().optional(),
+  endMs: z.number().min(0).nullable().optional(),
+  animIn: z.string().max(32).optional(),
 });
 export type DesignElementItem = z.infer<typeof DesignElementSchema>;
 
 export const DesignLayoutSchema = z.object({
-  arabicX: z.number().min(5).max(95).default(50),
-  arabicY: z.number().min(10).max(90).default(46),
-  translationX: z.number().min(5).max(95).default(50),
-  translationY: z.number().min(15).max(95).default(70),
-  ayahBadgeX: z.number().min(5).max(95).default(50),
-  ayahBadgeY: z.number().min(8).max(85).default(20),
+  arabicX: z.number().min(-20).max(120).default(50),
+  arabicY: z.number().min(-20).max(120).default(46),
+  translationX: z.number().min(-20).max(120).default(50),
+  translationY: z.number().min(-20).max(120).default(70),
+  ayahBadgeX: z.number().min(-20).max(120).default(50),
+  ayahBadgeY: z.number().min(-20).max(120).default(20),
+  ayahBadgeScale: z.number().min(0.2).max(6).optional(),
   safeZoneGuides: z.boolean().default(false),
   vignetteIntensity: z.number().min(0).max(100).default(45),
-  backgroundBlur: z.number().min(0).max(20).default(0),
+  backgroundBlur: z.number().min(0).max(40).default(0),
   kenBurnsZoom: z.boolean().default(true),
   frameBorder: z
     .enum([
@@ -233,19 +243,55 @@ export const DesignLayoutSchema = z.object({
     .default('gold-thin'),
 });
 
+const TextPanelSchema = z.object({
+  color: z.string().max(32),
+  opacity: z.number().min(0).max(1),
+  radius: z.number().min(0).max(80),
+  padding: z.number().min(0).max(60),
+});
+
 export const DesignTypographySchema = z.object({
-  arabicFontFamily: z
-    .enum(['Amiri', 'Scheherazade New', 'Noto Naskh Arabic', 'Lateef', 'Aref Ruqaa', 'Reem Kufi'])
-    .default('Amiri'),
-  arabicFontSize: z.number().min(16).max(56).default(28),
+  // Any family from the shared scene FONT_CATALOG (validated again by the scene engine).
+  arabicFontFamily: z.string().max(64).default('Amiri'),
+  arabicFontSize: z.number().min(8).max(160).default(28),
   arabicLineHeight: z.number().min(1.2).max(2.8).default(1.85),
   arabicLetterSpacing: z.number().min(-2).max(8).default(0),
   arabicColor: z.string().max(32).default('#F5F1E8'),
-  arabicStrokeWidth: z.number().min(0).max(3).default(0),
+  arabicStrokeWidth: z.number().min(0).max(6).default(0),
   arabicShadow: z.boolean().default(true),
-  translationFontSize: z.number().min(10).max(24).default(13),
+  translationFontSize: z.number().min(6).max(90).default(13),
   translationColor: z.string().max(32).default('#D5DCE6'),
   highlightColor: z.string().max(32).default('#D4AF6A'),
+  // Extended text styling (all optional; the scene engine supplies defaults)
+  arabicFontWeight: z.number().min(100).max(900).optional(),
+  arabicStrokeColor: z.string().max(32).optional(),
+  arabicGlow: z.number().min(0).max(60).optional(),
+  arabicGlowColor: z.string().max(32).optional(),
+  arabicOpacity: z.number().min(0).max(1).optional(),
+  arabicRotation: z.number().min(-360).max(360).optional(),
+  arabicWidthPct: z.number().min(10).max(100).optional(),
+  arabicStylePreset: z.string().max(32).optional(),
+  arabicGradient: z.array(z.string().max(32)).length(2).nullable().optional(),
+  arabicPanel: TextPanelSchema.nullable().optional(),
+  translationFontFamily: z.string().max(64).optional(),
+  translationFontWeight: z.number().min(100).max(900).optional(),
+  translationItalic: z.boolean().optional(),
+  translationLineHeight: z.number().min(0.8).max(4).optional(),
+  translationLetterSpacing: z.number().min(-5).max(20).optional(),
+  translationStrokeWidth: z.number().min(0).max(6).optional(),
+  translationStrokeColor: z.string().max(32).optional(),
+  translationShadow: z.boolean().optional(),
+  translationGlow: z.number().min(0).max(60).optional(),
+  translationGlowColor: z.string().max(32).optional(),
+  translationOpacity: z.number().min(0).max(1).optional(),
+  translationRotation: z.number().min(-360).max(360).optional(),
+  translationWidthPct: z.number().min(10).max(100).optional(),
+  translationAlign: z.enum(['left', 'center', 'right']).optional(),
+  translationStylePreset: z.string().max(32).optional(),
+  translationGradient: z.array(z.string().max(32)).length(2).nullable().optional(),
+  translationPanel: TextPanelSchema.nullable().optional(),
+  ayahBadgeColor: z.string().max(32).optional(),
+  ayahBadgeTextColor: z.string().max(32).optional(),
 });
 
 export const ProjectDesignConfigSchema = z.object({
@@ -256,13 +302,19 @@ export const ProjectDesignConfigSchema = z.object({
   translationStyle: z
     .enum(['clean-modern', 'italic-serif', 'minimal-subtle'])
     .default('clean-modern'),
-  highlightEffect: z.enum(['glow', 'fill', 'underline', 'box', 'fade']).default('glow'),
+  highlightEffect: z.enum(['glow', 'fill', 'underline', 'box', 'fade', 'scale']).default('glow'),
   animation: z.enum(['smooth-fade', 'gentle-slide', 'subtle-scale', 'none']).default('smooth-fade'),
   backgroundAudioEnabled: z.boolean().default(false),
   autoWordHighlight: z.boolean().default(true),
   showAyahNumber: z.boolean().default(true),
   useArabicCalligraphy: z.boolean().default(false),
   cinematicEffects: z.boolean().default(true),
+  /** Ayah-to-Ayah transition (scene TRANSITION_PRESETS id) and its duration. */
+  transition: z.string().max(32).optional(),
+  transitionMs: z.number().min(0).max(3000).optional(),
+  /** Background colour grade (scene FILTER_PRESETS id). */
+  filter: z.string().max(32).optional(),
+  lookPreset: z.string().max(32).optional(),
   layers: z.array(DesignLayerSchema).optional(),
   elements: z.array(DesignElementSchema).optional(),
   layout: DesignLayoutSchema.optional(),
@@ -288,7 +340,7 @@ export const ProjectSetupSettingsSchema = z.object({
   creationMethod: z.enum(['scratch', 'template', 'recitation', 'quran']).default('scratch'),
   projectLanguage: z.string().min(2).max(16).default('en'),
   aspectRatio: z.enum(['9:16', '1:1', '16:9']).default('9:16'),
-  resolution: z.enum(['720p', '1080p']).default('1080p'),
+  resolution: z.enum(['720p', '1080p', '1440p', '2160p']).default('1080p'),
   fps: z.union([z.literal(24), z.literal(30), z.literal(60)]).default(30),
   outputFormat: z.literal('mp4').default('mp4'),
   videoCodec: z.literal('h264').default('h264'),
@@ -305,14 +357,14 @@ export type ProjectSetupSettings = z.infer<typeof ProjectSetupSettingsSchema>;
 
 export interface RendererCapabilities {
   aspectRatios: Array<'9:16' | '1:1' | '16:9'>;
-  resolutions: Array<'720p' | '1080p'>;
+  resolutions: Array<'720p' | '1080p' | '1440p' | '2160p'>;
   frameRates: Array<24 | 30 | 60>;
   minDurationSec: number;
   maxDurationSec: number;
   outputFormats: Array<'mp4'>;
   videoCodecs: Array<'h264'>;
   audioCodecs: Array<'aac'>;
-  arabicFonts: Array<'Amiri'>;
+  arabicFonts: string[];
 }
 
 export const CreateProjectRequestSchema = z.object({

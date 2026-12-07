@@ -11,6 +11,7 @@ import { StudioHeader } from '../components/studio/StudioHeader.tsx';
 import { StudioSidebar } from '../components/studio/StudioSidebar.tsx';
 import { AudioFiltersPanel } from '../components/studio-audio/AudioFiltersPanel.tsx';
 import {
+  getRecitationCoverage,
   RecitationListPanel,
   type AudioLibraryTab,
 } from '../components/studio-audio/RecitationListPanel.tsx';
@@ -198,14 +199,19 @@ export function StudioAudioSelectionPage({
     }
 
     if (activeTab !== 'recent') {
-      items.sort((a, b) =>
-        sortBy === 'duration'
+      // Recordings that fully cover the project's verses come first, then partial, then the rest.
+      const rank = { full: 0, partial: 1, none: 2, no_audio: 3 } as const;
+      items.sort((a, b) => {
+        const byCoverage =
+          rank[getRecitationCoverage(a, projectVerses)] - rank[getRecitationCoverage(b, projectVerses)];
+        if (byCoverage !== 0) return byCoverage;
+        return sortBy === 'duration'
           ? a.durationMs - b.durationMs
-          : (a.reciterName ?? '').localeCompare(b.reciterName ?? ''),
-      );
+          : (a.reciterName ?? '').localeCompare(b.reciterName ?? '');
+      });
     }
     return items;
-  }, [activeTab, favoriteIds, recentIds, recitations, sortBy]);
+  }, [activeTab, favoriteIds, projectVerses, recentIds, recitations, sortBy]);
 
   const selectedRecitation = useMemo(
     () => recitations.find((r) => r.id === selectedRecitationId) ?? null,
@@ -558,6 +564,7 @@ export function StudioAudioSelectionPage({
                 sortBy={sortBy}
                 onSortChange={setSortBy}
                 recitations={visibleRecitations}
+                projectVerses={projectVerses}
                 loading={loadingList}
                 selectedRecitationId={selectedRecitationId}
                 favoriteIds={favoriteIds}

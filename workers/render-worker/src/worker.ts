@@ -9,7 +9,8 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 import { generateQuranAssScript, type AssOverlayItem } from './ass-generator.js';
-import { renderOverlaySlicesWithBrowser } from './overlay-renderer.js';
+import { buildScene, filterFfmpeg, outputSize, unitPx } from '@quran-reels/scene';
+import { renderSceneOverlayWithBrowser } from './overlay-renderer.js';
 
 const CATEGORY_IMAGE_MAP: Record<string, string> = {
   dark_luxury: '/images/tpl-night-moon.jpg',
@@ -136,14 +137,7 @@ function getDimensions(
   aspectRatio: string | undefined,
   resolution: string | undefined,
 ): { width: number; height: number } {
-  const is720 = resolution === '720p';
-  if (aspectRatio === '1:1') {
-    return is720 ? { width: 720, height: 720 } : { width: 1080, height: 1080 };
-  }
-  if (aspectRatio === '16:9') {
-    return is720 ? { width: 1280, height: 720 } : { width: 1920, height: 1080 };
-  }
-  return is720 ? { width: 720, height: 1280 } : { width: 1080, height: 1920 };
+  return outputSize(aspectRatio ?? '9:16', resolution ?? '1080p');
 }
 
 async function resolveFfmpegBin(): Promise<string | null> {
@@ -253,7 +247,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
 
     // Load custom text/element clips from timeline
     const [clipRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT c.label, c.start_ms, c.end_ms, c.properties_json, t.track_type, t.is_visible
+      `SELECT c.id, c.label, c.start_ms, c.end_ms, c.properties_json, t.track_type, t.is_visible
        FROM video_timeline_clips c
        INNER JOIN video_timeline_tracks t ON t.id = c.track_id
        WHERE c.project_id = ?`,
@@ -517,18 +511,18 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     const escapedFontsDir = fontsDir.replace(/\\/g, '/').replace(/:/g, '\\:');
 
     const blurPx = Math.max(0, Math.min(16, Number(design.layout?.backgroundBlur ?? 0)));
-    const vignettePct = Math.max(0, Math.min(90, Number(design.layout?.vignetteIntensity ?? 45)));
     const arabicVisible = trackMap.get('arabic_text')?.visible ?? true;
 
+    // Background: cover-crop, then the same blur and colour grade the editor previews with CSS.
+    // (Vignette, frame, text and elements are drawn by the scene overlay, identical to the editor.)
+    const sceneUnit = unitPx(width, height);
     const baseVfParts: string[] = [
-      `scale=${width}:${height}:force_original_aspect_ratio=increase`,
+      `scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos`,
       `crop=${width}:${height}`,
+      'setsar=1',
     ];
     if (blurPx > 0) {
-      baseVfParts.push(`boxblur=${blurPx}:1`);
-    }
-    if (vignettePct > 0) {
-      baseVfParts.push(`eq=brightness=${(-0.18 * (vignettePct / 100)).toFixed(2)}`);
+      baseVfParts.push(`gblur=sigma=${(blurPx * sceneUnit).toFixed(2)}`);
     }
 
     // Try pixel-perfect Chromium/Edge HTML+CSS overlay rendering first
@@ -570,31 +564,65 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       }
     }
 
-    let browserSlices = null;
+    // Shared scene: exactly what the Studio editor renders, at output resolution.
+    const firstSurah = Number(wordRows[0]?.surah_number ?? 0);
+    const [surahMetaRows] = await pool.query<mysql.RowDataPacket[]>(
+      'SELECT name_transliteration FROM quran_surahs WHERE surah_number = ?',
+      [firstSurah],
+    );
+    const [reciterMetaRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT rc.name FROM recitations r LEFT JOIN reciters rc ON rc.id = r.reciter_id WHERE r.id = ?`,
+      [job.recitation_id ?? ''],
+    );
+    const scene = buildScene({
+      design: design as Record<string, unknown>,
+      words: wordRows.map((w) => ({
+        wordId: Number(w.word_id),
+        ayahNumber: Number(w.ayah_number),
+        token: String(w.token_canonical),
+        startMs: Number(w.start_ms),
+        endMs: Number(w.end_ms),
+      })),
+      translations: translationsByAyah,
+      customTextClips: clipRows
+        .filter((c) => c.is_visible)
+        .map((c) => {
+          let props: Record<string, unknown> = {};
+          if (typeof c.properties_json === 'string') {
+            try {
+              props = JSON.parse(c.properties_json) as Record<string, unknown>;
+            } catch {
+              props = {};
+            }
+          } else if (c.properties_json && typeof c.properties_json === 'object') {
+            props = c.properties_json as Record<string, unknown>;
+          }
+          return { id: String(c.id), startMs: Number(c.start_ms) || 0, endMs: Number(c.end_ms) || durationMs, properties: props };
+        }),
+      visibility: {
+        arabic: arabicVisible,
+        translation: transVisible,
+        ayahBadge: ayahBadgeVisible,
+        elements: elementsVisible,
+      },
+      durationMs,
+      meta: {
+        surahName: surahMetaRows[0]?.name_transliteration ? String(surahMetaRows[0].name_transliteration) : '',
+        surahNumber: firstSurah,
+        reciterName: reciterMetaRows[0]?.name ? String(reciterMetaRows[0].name) : '',
+      },
+    });
+    baseVfParts.push(...filterFfmpeg(scene.filter));
+
+    let sceneOverlay: Awaited<ReturnType<typeof renderSceneOverlayWithBrowser>> = null;
     try {
-      browserSlices = await renderOverlaySlicesWithBrowser(workDir, {
-        width,
-        height,
-        fontsDir,
-        words: wordRows.map((w) => ({
-          wordId: Number(w.word_id),
-          ayahNumber: Number(w.ayah_number),
-          tokenCanonical: String(w.token_canonical),
-          startMs: Number(w.start_ms),
-          endMs: Number(w.end_ms),
-        })),
-        translationsByAyah,
-        design: design as Parameters<typeof renderOverlaySlicesWithBrowser>[1]['design'],
-        customTextClips,
-        showArabic: arabicVisible,
-        showTranslation: transVisible,
-        showAyahBadge: ayahBadgeVisible,
-        showElements: elementsVisible,
-        durationMs,
-      });
+      sceneOverlay = await renderSceneOverlayWithBrowser(workDir, { scene, width, height, fps });
     } catch (browserErr) {
-      console.warn('Browser overlay renderer failed, falling back to ASS:', browserErr);
-      browserSlices = null;
+      console.warn('Scene overlay renderer failed, falling back to ASS subtitles:', browserErr);
+      sceneOverlay = null;
+    }
+    if (!sceneOverlay && process.env.NODE_ENV === 'production') {
+      console.warn('[render] No headless Chrome found (set CHROME_PATH). Output will use the simplified ASS fallback.');
     }
 
     const ffmpegArgs: string[] = ['-y'];
@@ -612,23 +640,11 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       ffmpegArgs.push('-f', 'lavfi', '-i', `anullsrc=r=44100:cl=stereo:d=${durationSec}`);
     }
 
-    if (browserSlices && browserSlices.length > 0) {
-      for (const sl of browserSlices) {
-        ffmpegArgs.push('-i', sl.pngPath);
-      }
-      const filterSteps: string[] = [`[0:v]${baseVfParts.join(',')}[v0]`];
-      for (let i = 0; i < browserSlices.length; i += 1) {
-        const sl = browserSlices[i];
-        const inIdx = i + 2;
-        const prevLabel = `v${i}`;
-        const nextLabel = i === browserSlices.length - 1 ? 'vout' : `v${i + 1}`;
-        filterSteps.push(
-          `[${prevLabel}][${inIdx}:v]overlay=0:0:enable='between(t,${sl.startSec},${sl.endSec})'[${nextLabel}]`,
-        );
-      }
+    if (sceneOverlay) {
+      ffmpegArgs.push('-f', 'concat', '-safe', '0', '-i', sceneOverlay.concatPath);
       ffmpegArgs.push(
         '-filter_complex',
-        filterSteps.join(';'),
+        `[0:v]${baseVfParts.join(',')}[bg];[2:v]format=rgba[ov];[bg][ov]overlay=0:0:format=auto:eof_action=repeat,format=yuv420p[vout]`,
         '-map',
         '[vout]',
         '-map',
@@ -656,8 +672,16 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       String(fps),
       '-c:v',
       'libx264',
+      '-preset',
+      width * height > 1920 * 1080 ? 'fast' : 'medium',
+      '-crf',
+      width * height > 1920 * 1080 ? '18' : '19',
+      '-profile:v',
+      'high',
       '-pix_fmt',
       'yuv420p',
+      '-movflags',
+      '+faststart',
       '-c:a',
       'aac',
       '-b:a',

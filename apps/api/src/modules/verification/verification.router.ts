@@ -473,7 +473,8 @@ verificationRouter.post('/projects/:projectId/validate-recitation', requireAuth,
     }
 
     const [recRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT id, uploaded_by_user_id, surah_number, ayah_start, ayah_end, reading, duration_ms, license_type
+      `SELECT id, uploaded_by_user_id, surah_number, ayah_start, ayah_end, reading, duration_ms, license_type,
+              object_key, external_stream_url
        FROM recitations WHERE id = ?`,
       [recitationId],
     );
@@ -543,6 +544,17 @@ verificationRouter.post('/projects/:projectId/validate-recitation', requireAuth,
         : 'Audio duration metadata is missing or invalid.',
     });
 
+    // 3b. An actual audio file must exist (metadata-only catalogue entries cannot be synchronized)
+    const hasAudioFile = Boolean(rec.object_key || rec.external_stream_url);
+    checks.push({
+      code: 'AUDIO_FILE_AVAILABLE',
+      label: 'Audio File Available',
+      passed: hasAudioFile,
+      detail: hasAudioFile
+        ? 'Audio file is available for playback and synchronization.'
+        : 'This catalogue entry has no audio file yet. Choose another recitation or upload your own audio.',
+    });
+
     // 4. Licensing & permitted usage
     const licenseOk = Boolean(rec.license_type && String(rec.license_type).trim().length > 0);
     checks.push({
@@ -555,14 +567,22 @@ verificationRouter.post('/projects/:projectId/validate-recitation', requireAuth,
     });
 
     const compatible = checks.every((c) => c.passed);
-    res.json({
-      compatible,
-      missingVerses,
-      checks,
-      summaryMessage: compatible
-        ? 'Compatible with selected verses. Ready for Audio Synchronization (STU-005).'
-        : 'Incompatible or incomplete coverage for your selected verses.',
-    });
+    const recRange = `Surah ${rec.surah_number}:${rec.ayah_start}–${rec.ayah_end}`;
+    const needed = verseRows.length
+      ? `${Number(verseRows[0].surah_number)}:${Math.min(...verseRows.map((v) => Number(v.ayah_number)))}–${Math.max(
+          ...verseRows.map((v) => Number(v.ayah_number)),
+        )}`
+      : '';
+    let summaryMessage = 'Compatible with your selected verses. Ready for Audio Synchronization.';
+    if (!compatible) {
+      if (!readingOk) summaryMessage = `This recording uses a different Qira'at (${rec.reading}) than your Quran edition (${proj.edition_reading}).`;
+      else if (verseRows.length === 0) summaryMessage = 'Select verses in the Quran step first.';
+      else if (!coverageOk) summaryMessage = `This recording covers ${recRange}, but your project needs Surah ${needed}. Choose a recitation that covers these Ayahs, or upload your own audio.`;
+      else if (!hasAudioFile) summaryMessage = 'This catalogue entry has no audio file yet. Choose another recitation or upload your own audio.';
+      else if (!audioOk) summaryMessage = 'The audio duration of this recording is missing or invalid.';
+      else summaryMessage = 'The license metadata for this recording is missing.';
+    }
+    res.json({ compatible, missingVerses, checks, summaryMessage });
   } catch (err) {
     next(err);
   }

@@ -8,19 +8,23 @@ import type {
 } from '@quran-reels/shared-types';
 import { isObjectStorageConfigured } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
+import { ARABIC_FONTS } from '@quran-reels/scene';
 import { requireAuth } from '../../middleware/auth.js';
 import { createPresignedDownloadUrl } from '../../providers/object-storage/r2.js';
 
+/** Resolutions above Full HD require the `export_4k` permission. */
+export const HIGH_RES_RESOLUTIONS = new Set(['1440p', '2160p']);
+
 export const RENDERER_CAPABILITIES: RendererCapabilities = {
   aspectRatios: ['9:16', '1:1', '16:9'],
-  resolutions: ['720p', '1080p'],
+  resolutions: ['720p', '1080p', '1440p', '2160p'],
   frameRates: [24, 30, 60],
   minDurationSec: 30,
   maxDurationSec: 180,
   outputFormats: ['mp4'],
   videoCodecs: ['h264'],
   audioCodecs: ['aac'],
-  arabicFonts: ['Amiri'],
+  arabicFonts: ARABIC_FONTS.map((f) => f.family),
 };
 
 export const renderingRouter = Router();
@@ -67,11 +71,35 @@ renderingRouter.post('/projects/:projectId/render', requireAuth, async (req, res
     }
 
     const [projRows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, template_id FROM projects WHERE id = ? AND user_id = ?',
+      'SELECT id, template_id, settings_json FROM projects WHERE id = ? AND user_id = ?',
       [projectId, userId],
     );
     if (projRows.length === 0) {
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Project not found.' } });
+      return;
+    }
+
+    let projSettings: Record<string, unknown> = {};
+    try {
+      projSettings =
+        typeof projRows[0].settings_json === 'string'
+          ? (JSON.parse(projRows[0].settings_json) as Record<string, unknown>)
+          : ((projRows[0].settings_json ?? {}) as Record<string, unknown>);
+    } catch {
+      projSettings = {};
+    }
+    const requestedResolution = String(projSettings.resolution ?? '1080p');
+    if (
+      HIGH_RES_RESOLUTIONS.has(requestedResolution) &&
+      !req.authUser!.roles.includes('admin') &&
+      !req.authUser!.permissions.includes('export_4k')
+    ) {
+      res.status(403).json({
+        error: {
+          code: 'PERMISSION_DENIED',
+          message: `${requestedResolution === '2160p' ? '4K' : '2K'} export is not enabled for your account. Choose 1080p or ask an administrator for 4K access.`,
+        },
+      });
       return;
     }
 

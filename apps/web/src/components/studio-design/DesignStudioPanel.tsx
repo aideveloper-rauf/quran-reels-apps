@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ARABIC_FONTS } from '@quran-reels/scene';
 import {
   Activity,
   Award,
@@ -514,16 +515,7 @@ export function DesignStudioPanel({
             <div className="space-y-3">
               <p className="text-xs font-bold text-[#F5F1E8]">Advanced Arabic Typography</p>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                {(
-                  [
-                    'Amiri',
-                    'Scheherazade New',
-                    'Noto Naskh Arabic',
-                    'Lateef',
-                    'Aref Ruqaa',
-                    'Reem Kufi',
-                  ] as const
-                ).map((font) => (
+                {ARABIC_FONTS.map((f) => f.family).map((font) => (
                   <button
                     key={font}
                     type="button"

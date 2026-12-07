@@ -426,7 +426,7 @@ editorRouter.post('/projects/:projectId/export/validate', requireAuth, async (re
     // 4. Design & Video Settings
     const videoOk =
       ['9:16', '1:1', '16:9'].includes(aspectRatio) &&
-      ['720p', '1080p'].includes(resolution) &&
+      ['720p', '1080p', '1440p', '2160p'].includes(resolution) &&
       [24, 30, 60].includes(fps) &&
       Boolean(proj.template_id);
     if (!videoOk) blocked = true;

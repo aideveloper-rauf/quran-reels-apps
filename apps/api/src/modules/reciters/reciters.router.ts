@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { Recitation, Reciter } from '@quran-reels/shared-types';
 import { env, isObjectStorageConfigured } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
+import { resolveAyahRange } from '../../lib/ayah-range.js';
 import { requireAuth, requirePermission } from '../../middleware/auth.js';
 import {
   createPresignedDownloadUrl,
@@ -202,7 +203,8 @@ const RecitationUploadIntentSchema = z.object({
   sizeBytes: z.number().int().positive().max(100 * 1024 * 1024),
   surahNumber: z.number().int().min(1).max(114),
   ayahStart: z.number().int().min(1).max(286),
-  ayahEnd: z.number().int().min(1).max(286),
+  ayahEnd: z.number().int().min(0).max(286),
+  fullSurah: z.boolean().optional(),
   reading: z.string().min(1).max(64).default('hafs_an_asim'),
   durationMs: z.number().int().min(1000).max(600000).default(30000),
 });
@@ -239,6 +241,12 @@ recitersRouter.post('/recitations/upload-intent', requireAuth, requirePermission
       return;
     }
 
+    const range = await resolveAyahRange(pool, parsed.data);
+    if ('error' in range) {
+      res.status(400).json({ error: { code: 'INVALID_AYAH_RANGE', message: range.error } });
+      return;
+    }
+
     const recitationId = crypto.randomUUID();
     const objectKey = generateSafeObjectKey('audio', parsed.data.fileName);
     const { url, expiresAt } = await createPresignedUploadUrl({
@@ -255,8 +263,8 @@ recitersRouter.post('/recitations/upload-intent', requireAuth, requirePermission
         recitationId,
         req.authUser!.userId,
         parsed.data.surahNumber,
-        parsed.data.ayahStart,
-        parsed.data.ayahEnd,
+        range.ayahStart,
+        range.ayahEnd,
         parsed.data.reading,
         objectKey,
         parsed.data.durationMs,
@@ -452,14 +460,27 @@ recitersRouter.post('/recitations/extract-from-video', requireAuth, requirePermi
     const mediaId = typeof req.body?.mediaId === 'string' ? req.body.mediaId : '';
     const format = req.body?.format === 'wav' ? 'wav' : 'mp3';
     const surahNumber = Number(req.body?.surahNumber ?? 1);
-    const ayahStart = Number(req.body?.ayahStart ?? 1);
-    const ayahEnd = Number(req.body?.ayahEnd ?? 1);
-    const reading = typeof req.body?.reading === 'string' ? req.body.reading : 'hafs_an_asim';
+    const reading = typeof req.body?.reading === 'string' ? req.body.reading.slice(0, 64) : 'hafs_an_asim';
 
     if (!mediaId) {
       res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'mediaId is required.' } });
       return;
     }
+    if (!Number.isInteger(surahNumber) || surahNumber < 1 || surahNumber > 114) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'surahNumber must be 1–114.' } });
+      return;
+    }
+    const range = await resolveAyahRange(pool, {
+      surahNumber,
+      ayahStart: Number(req.body?.ayahStart ?? 1),
+      ayahEnd: Number(req.body?.ayahEnd ?? 1),
+      fullSurah: req.body?.fullSurah === true,
+    });
+    if ('error' in range) {
+      res.status(400).json({ error: { code: 'INVALID_AYAH_RANGE', message: range.error } });
+      return;
+    }
+    const { ayahStart, ayahEnd } = range;
 
     const [mediaRows] = await pool.query<mysql.RowDataPacket[]>(
       `SELECT id, object_key, asset_type FROM media_assets WHERE id = ? AND user_id = ? AND status != 'deleted'`,

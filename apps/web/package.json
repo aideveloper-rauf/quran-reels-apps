@@ -10,6 +10,8 @@
     "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "@quran-reels/scene": "*",
     "@quran-reels/shared-types": "*",
     "lucide-react": "^1.84.0",
     "react": "^19.0.0",

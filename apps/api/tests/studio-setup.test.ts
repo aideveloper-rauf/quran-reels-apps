@@ -24,7 +24,7 @@ test('GET /api/v1/rendering/capabilities returns authoritative renderer config',
       };
     };
     assert.deepEqual(body.capabilities.aspectRatios, ['9:16', '1:1', '16:9']);
-    assert.deepEqual(body.capabilities.resolutions, ['720p', '1080p']);
+    assert.deepEqual(body.capabilities.resolutions, ['720p', '1080p', '1440p', '2160p']);
     assert.deepEqual(body.capabilities.frameRates, [24, 30, 60]);
     assert.equal(body.capabilities.minDurationSec, 30);
     assert.equal(body.capabilities.maxDurationSec, 180);

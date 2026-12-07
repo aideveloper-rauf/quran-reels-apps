@@ -36,6 +36,50 @@ On the **UI/UX** side, the main defect was that **refreshing any Studio page log
 
 ---
 
+## 1b. Round 3: Studio bugs, WYSIWYG editor and 4K rendering
+
+| # | Area | Problem found | Fix |
+|---|------|---------------|-----|
+| R1 | Recitation step | Selecting a library recording always failed with "Incompatible or incomplete coverage". **Root cause:** full-Surah library files were stored with the Ayah range 1–1. The upload forms take a manual range, and neither the forms nor the API checked it against the Surah's real Ayah count. 11 seeded catalogue entries also have **no audio file** at all. | Migration `009` repairs the stored ranges (for example 112 → 1–4, 1 → 1–7, 114 → 1–6). All 3 upload paths now validate the range against `quran_surahs.ayah_count` and accept `fullSurah`. The admin upload has a "Full Surah recording" toggle (on by default). The list shows a coverage badge on every recording ("Covers your verses" / "Partial" / "Different verses" / "No audio file") and sorts matches first. A new `AUDIO_FILE_AVAILABLE` check was added, and the message now names the problem, e.g. *"This recording covers Surah 1:1–7, but your project needs Surah 112:1–4…"* |
+| R2 | Render ≠ editor | The editor preview was 248 px wide and scaled fonts by hand-tuned factors (×0.88, ×0.8, ×0.75). The renderer used `width/288` and forced a 24 px minimum on translations. Text sizes and positions therefore never matched. | New shared package **`@quran-reels/scene`**: one deterministic HTML/CSS renderer used by the editor, the Design preview and the render worker. All geometry is in canvas-relative units, so 248 px, 1080p and 4K are exact proportional copies (tested). |
+| R3 | Missing in MP4 | Decorative elements (Bismillah banner, Surah header, dividers, progress bar, reciter badge, arch, waveform) and particles showed in the editor but were **never drawn** by the browser renderer. | Rendered by the shared scene engine. |
+| R4 | Fonts | The editor loaded fonts from Google; the renderer embedded 6 TTFs, so the two used different font files. | 24 families are self-hosted via `@fontsource` (Arabic, Urdu, Hindi, Tamil, Latin), and editor and renderer load **the same files**. The Google Fonts request is gone, and the CSP is updated. |
+| R5 | Undo | Undo/redo restored only timeline tracks/clips, never design changes. | History now includes the design (50 steps), with Ctrl/Cmd+Z and Shift+Z/Y. Slider bursts are coalesced into one undo step. |
+| R6 | API | Creating or patching a project with an unknown translation or template → 500 (foreign-key error). Invalid design JSON on save → 500. | Translation and template IDs are validated (400). Foreign-key and zod errors are mapped to 400 responses globally. |
+| R7 | Login | The form was top-aligned. | Centred horizontally and vertically (also the recovery pages). |
+| R8 | `.env` | Concern that secrets could reach the browser. | Vite is pinned to `envDir=apps/web` and the `VITE_` prefix only. The production bundle was scanned for every root `.env` value: **none present**. |
+
+**New editor capabilities (CapCut/Canva-style):**
+- **Canvas editing:**
+  - Select a layer by clicking it, then drag to move.
+  - **Corner handles** resize text and elements; for Arabic and translation they change the real font size.
+  - **Side handles** set the text-box width, and the **rotate handle** snaps to 45° (Shift = 15°).
+  - The layer snaps to the centre lines, with guides shown.
+  - **Shortcuts:** arrow keys nudge, Delete, Ctrl+D duplicate.
+  - A floating toolbar offers duplicate, forward, backward and delete.
+  - You can drag-and-drop elements from the library onto the canvas.
+  - The canvas resizes to fill the available space.
+- **Layer inspector:**
+  - Font family (24 fonts), size (with "≈px @1080" hint), bold, italic and alignment.
+  - Line height, letter spacing and text-box width.
+  - Colour, gradient fill, outline, shadow, glow and background panel.
+  - 10 text-style presets, rotation and opacity.
+  - Word-highlight effect (6 effects) and its colour.
+  - Badge size and colours; element colour, size, rotation, flip, entrance animation and appear/disappear times.
+  - Custom text content plus in/out animations.
+  - The Quran text itself stays locked.
+- **Asset library:** 22 vector shapes, Islamic ornaments, frames, dividers and stickers (all recolourable); 6 text presets; 7 one-click looks; 7 Ayah transitions with adjustable duration; 8 colour filters (previewed on your background); vignette, blur, particles and safe-zone guides.
+- **Animations and transitions** are computed from the timestamp, so the MP4 matches the preview frame-for-frame. Frame 0 always shows the first Ayah fully, because it is the social thumbnail.
+
+**Renderer: HD → 4K.**
+- **Output sizes:** 720p, 1080p, 1440p (2K) and **2160p (4K, 2160×3840)**. 2K/4K requires the `export_4k` permission (the default `creator` role has it; enforced in the API).
+- **How it works:** the overlay is one PNG per changed frame (animation windows sampled at the output fps). FFmpeg composites it as a single concat stream instead of N chained overlays.
+- **Encoding:** x264 CRF 18–19, High profile, `+faststart`, Lanczos scaling; background blur and colour grade match the editor.
+- **Verified:** real 1080×1920 and 2160×3840 MP4s rendered locally. A sample 4K frame (calligraphy, word highlight, elements, frame) checked visually.
+- **Linux:** Chrome/Chromium paths added for servers.
+- ⚠️ **Speed:** about 0.6 s per changed frame at 1080p and 1.1 s at 4K. A typical 60 s reel takes about 3 min at 1080p and 6 min at 4K, as a background job; parallel tabs can speed this up later.
+- ⚠️ **Background parity:** the background video/image is composited by FFmpeg, so its blur and colour filter are a close match to the editor's CSS rather than pixel-identical. Text, elements, frames, vignette and particles are pixel-identical.
+
 ## 2. Architecture reviewed
 
 - **API**: Express 4 modular monolith at `/api/v1` with 14 routers, MySQL 8 (`mysql2`), Cloudflare R2 (S3 presigned URLs), and a local-disk driver for development only.
@@ -148,7 +192,7 @@ All routes were read and checked for auth, ownership, validation and error handl
 
 **Verification performed**
 - `npm run typecheck`: passes (shared-types, api, web).
-- `npm test`: **31/31 pass**, including:
+- `npm test`: **39/39 pass** (31 API + 8 scene-engine tests for size parity, determinism, verbatim Quran tokens, injection safety, frame timing, elements, thumbnail frame), including:
   - `security.test.ts`: guards, path traversal, forged and `alg=none` JWTs, a DB-revoked identity, malformed JSON.
   - `account-flows.test.ts` (DB-backed): HttpOnly cookie, rotation and multi-tab grace, settings PATCH preservation, no enumeration, single-use reset that revokes sessions, email verification, change password.
 - Cookie session verified end to end through the Vite proxy.

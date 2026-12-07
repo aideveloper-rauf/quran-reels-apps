@@ -44,7 +44,31 @@ interface RecitationListPanelProps {
     error: string | null;
   };
   onRetryUpload: () => void;
+  /** The project's selected verses, used to show whether each recording covers them. */
+  projectVerses?: Array<{ surahNumber: number; ayahNumber: number }>;
 }
+
+export type RecitationCoverage = 'full' | 'partial' | 'none' | 'no_audio';
+
+export function getRecitationCoverage(
+  rec: Recitation,
+  verses: Array<{ surahNumber: number; ayahNumber: number }>,
+): RecitationCoverage {
+  if (!rec.hasAudioStream) return 'no_audio';
+  if (verses.length === 0) return 'full';
+  const covered = verses.filter(
+    (v) => v.surahNumber === rec.surahNumber && v.ayahNumber >= rec.ayahStart && v.ayahNumber <= rec.ayahEnd,
+  ).length;
+  if (covered === verses.length) return 'full';
+  return covered > 0 ? 'partial' : 'none';
+}
+
+const COVERAGE_BADGE: Record<RecitationCoverage, { label: string; className: string }> = {
+  full: { label: 'Covers your verses', className: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300' },
+  partial: { label: 'Partial coverage', className: 'border-amber-400/45 bg-amber-500/15 text-amber-200' },
+  none: { label: 'Different verses', className: 'border-slate-500/40 bg-slate-500/10 text-slate-300' },
+  no_audio: { label: 'No audio file', className: 'border-rose-500/40 bg-rose-500/10 text-rose-200' },
+};
 
 function formatDuration(ms: number): string {
   if (!ms || ms <= 0) return '--:--';
@@ -79,6 +103,7 @@ export function RecitationListPanel({
   onExtractFromVideo,
   uploadState,
   onRetryUpload,
+  projectVerses = [],
 }: RecitationListPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
@@ -334,6 +359,7 @@ export function RecitationListPanel({
           recitations.map((rec) => {
             const isSelected = rec.id === selectedRecitationId;
             const isFav = favoriteIds.has(rec.id);
+            const coverage = getRecitationCoverage(rec, projectVerses);
             const displayName = rec.reciterName ?? 'User Recitation';
             const initials = displayName
               .split(/\s+/)
@@ -411,6 +437,11 @@ export function RecitationListPanel({
                       <span>•</span>
                       <span>
                         Surah {rec.surahNumber} ({rec.ayahStart}–{rec.ayahEnd})
+                      </span>
+                      <span
+                        className={`rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${COVERAGE_BADGE[coverage].className}`}
+                      >
+                        {COVERAGE_BADGE[coverage].label}
                       </span>
                       <span>•</span>
                       <span>{rec.licenseType}</span>

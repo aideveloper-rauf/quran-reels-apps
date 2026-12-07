@@ -38,8 +38,19 @@ function sendQuotaError(res: import('express').Response, limit: number): void {
 async function checkReferencedResourceAccess(
   pool: mysql.Pool,
   userId: string,
-  refs: { recitationId?: string | null; backgroundMediaId?: string | null },
+  refs: { recitationId?: string | null; backgroundMediaId?: string | null; translationId?: string | null; templateId?: string | null },
 ): Promise<string | null> {
+  if (refs.translationId) {
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      'SELECT id FROM translations WHERE id = ? AND is_approved = TRUE',
+      [refs.translationId],
+    );
+    if (rows.length === 0) return 'Selected translation was not found or is not approved.';
+  }
+  if (refs.templateId) {
+    const [rows] = await pool.query<mysql.RowDataPacket[]>('SELECT id FROM templates WHERE id = ?', [refs.templateId]);
+    if (rows.length === 0) return 'Selected template was not found.';
+  }
   if (refs.recitationId) {
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
       'SELECT id FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',

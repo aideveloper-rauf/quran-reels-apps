@@ -83,9 +83,13 @@ function AuthRoutePage({
   }
 
   return (
-    <div className="min-h-screen bg-[#07111F] text-[#F5F1E8] px-4 py-12">
-      <div className="mx-auto max-w-md space-y-6">
-        <div className="flex items-center justify-between">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#07111F] px-4 py-10 text-[#F5F1E8]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(212,175,106,0.14),transparent_55%),radial-gradient(ellipse_at_bottom,rgba(13,128,106,0.16),transparent_55%)]"
+      />
+      <div className="relative w-full max-w-md space-y-5">
+        <div className="flex items-center justify-center">
           <Link to="/" className="text-sm font-medium text-[#D4AF6A] hover:underline">
             &larr; Back to Home
           </Link>

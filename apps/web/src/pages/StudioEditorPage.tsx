@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { buildScene, filterCss, unitPx } from '@quran-reels/scene';
+import { SceneCanvas, type GesturePhase, type LayerAction, type LayerTransformPatch } from '../components/scene/SceneCanvas.tsx';
+import { ScenePropertiesPanel, type TextLayerPatch } from '../components/scene/ScenePropertiesPanel.tsx';
+import type { TextPreset } from '../components/scene/CreativeAssetSections.tsx';
+import { TEXT_STYLE_PRESETS, type LookPreset } from '@quran-reels/scene';
 import {
   ArrowLeft,
   BookOpen,
@@ -120,7 +125,7 @@ export function StudioEditorPage({
   const [backgroundMediaUrl, setBackgroundMediaUrl] = useState<string | null>(null);
   const [mediaPreviewUrls, setMediaPreviewUrls] = useState<Record<string, string>>({});
   const [aspectRatio, setAspectRatio] = useState<'9:16' | '1:1' | '16:9'>('9:16');
-  const [resolution, setResolution] = useState<'720p' | '1080p'>('1080p');
+  const [resolution, setResolution] = useState<'720p' | '1080p' | '1440p' | '2160p'>('1080p');
   const [fps, setFps] = useState<24 | 30 | 60>(30);
   const [design, setDesign] = useState<ProjectDesignConfig>(DEFAULT_DESIGN);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -131,14 +136,14 @@ export function StudioEditorPage({
   const [textColor, setTextColor] = useState('#F5F1E8');
   const [highlightColor, setHighlightColor] = useState('#D4AF6A');
   const [alignment, setAlignment] = useState<'left' | 'center' | 'right'>('center');
-  const [lineSpacing, setLineSpacing] = useState(1.5);
+  const [lineSpacing, setLineSpacing] = useState(1.85);
   const [audioVolume, setAudioVolume] = useState(0.9);
 
   // Multi-track Timeline & Undo/Redo
   const [tracks, setTracks] = useState<EditorTrack[]>([]);
   const [clips, setClips] = useState<EditorClip[]>([]);
-  const [undoStack, setUndoStack] = useState<Array<{ tracks: EditorTrack[]; clips: EditorClip[] }>>([]);
-  const [redoStack, setRedoStack] = useState<Array<{ tracks: EditorTrack[]; clips: EditorClip[] }>>([]);
+  const [undoStack, setUndoStack] = useState<Array<{ tracks: EditorTrack[]; clips: EditorClip[]; design: ProjectDesignConfig }>>([]);
+  const [redoStack, setRedoStack] = useState<Array<{ tracks: EditorTrack[]; clips: EditorClip[]; design: ProjectDesignConfig }>>([]);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [timelineZoom, setTimelineZoom] = useState(1);
@@ -156,6 +161,10 @@ export function StudioEditorPage({
   const [rightTab, setRightTab] = useState<EditorRightTab>('properties');
   const [activeTool, setActiveTool] = useState<string>('select');
   const [selectedCanvasTarget, setSelectedCanvasTarget] = useState<string | null>('arabic');
+  const [rightPanelMode, setRightPanelMode] = useState<'layer' | 'project'>('layer');
+  useEffect(() => {
+    if (selectedCanvasTarget) setRightPanelMode('layer');
+  }, [selectedCanvasTarget]);
   const resizeRef = useRef<{
     target: string;
     startX: number;
@@ -423,28 +432,50 @@ export function StudioEditorPage({
     };
   }, [clips, design, hydrated, saveEditor, tracks]);
 
+  // Undo/redo covers the timeline AND every canvas/design change (move, resize, styles...).
   function pushHistory() {
-    setUndoStack((u) => [...u.slice(-19), { tracks, clips }]);
+    setUndoStack((u) => [...u.slice(-49), { tracks, clips, design }]);
     setRedoStack([]);
   }
 
   function handleUndo() {
     if (undoStack.length === 0) return;
     const prev = undoStack[undoStack.length - 1];
-    setRedoStack((r) => [...r, { tracks, clips }]);
+    setRedoStack((r) => [...r, { tracks, clips, design }]);
     setUndoStack((u) => u.slice(0, -1));
     setTracks(prev.tracks);
     setClips(prev.clips);
+    setDesign(prev.design);
   }
 
   function handleRedo() {
     if (redoStack.length === 0) return;
     const next = redoStack[redoStack.length - 1];
-    setUndoStack((u) => [...u, { tracks, clips }]);
+    setUndoStack((u) => [...u, { tracks, clips, design }]);
     setRedoStack((r) => r.slice(0, -1));
     setTracks(next.tracks);
     setClips(next.clips);
+    setDesign(next.design);
   }
+
+  // Keyboard shortcuts: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo (outside text inputs).
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if ((k === 'z' && e.shiftKey) || k === 'y') {
+        e.preventDefault();
+        handleRedo();
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   function handleSeek(ms: number) {
     const clamped = Math.max(0, Math.min(totalDurationMs, ms));
@@ -603,6 +634,380 @@ export function StudioEditorPage({
     highlightColor,
   };
   const accentHex = THEME_ACCENTS[design.themeColor] ?? '#D4AF6A';
+
+  // ---- Shared scene (identical to the MP4 renderer) -----------------------------------
+  const scene = useMemo(() => {
+    const translations: Record<number, string> = {};
+    for (const a of ayahs) if (a.translationText) translations[a.ayahNumber] = a.translationText;
+    const trackVisible = new Map(tracks.map((t) => [t.id, t.isVisible]));
+    return buildScene({
+      design: design as unknown as Record<string, unknown>,
+      words: timings.map((w) => ({
+        wordId: w.wordId,
+        ayahNumber: w.ayahNumber,
+        token: w.tokenCanonical,
+        startMs: w.startMs,
+        endMs: w.endMs,
+      })),
+      translations,
+      customTextClips: clips
+        .filter((c) => typeof c.properties?.customText === 'string' && trackVisible.get(c.trackId) !== false)
+        .map((c) => ({ id: c.id, startMs: c.startMs, endMs: c.endMs, properties: c.properties })),
+      visibility: {
+        arabic: arabicTrackVisible,
+        translation: transTrackVisible,
+        ayahBadge: ayahBadgeVisible,
+        elements: elementsVisible,
+      },
+      durationMs: totalDurationMs,
+      meta: {
+        surahName: ayahs[0]?.surahNameTransliteration ?? '',
+        surahNumber: ayahs[0]?.surahNumber ?? 0,
+        reciterName: reciterName ?? '',
+      },
+    });
+  }, [ayahs, tracks, design, timings, clips, arabicTrackVisible, transTrackVisible, ayahBadgeVisible, elementsVisible, totalDurationMs, reciterName]);
+
+  // Canvas size follows the available space (bigger, sharper preview than a fixed 248px phone).
+  const stageAreaRef = useRef<HTMLDivElement | null>(null);
+  const [stageArea, setStageArea] = useState({ w: 360, h: 560 });
+  useEffect(() => {
+    const el = stageAreaRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setStageArea({ w: Math.max(160, width), h: Math.max(200, height) });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  const canvasSize = useMemo(() => {
+    const ratio = aspectRatio === '9:16' ? 9 / 16 : aspectRatio === '1:1' ? 1 : 16 / 9;
+    const pad = 28;
+    let h = stageArea.h - pad;
+    let w = h * ratio;
+    if (w > stageArea.w - pad) {
+      w = stageArea.w - pad;
+      h = w / ratio;
+    }
+    return { width: Math.max(120, Math.round(w)), height: Math.max(120, Math.round(h)) };
+  }, [aspectRatio, stageArea]);
+  const bgFilterCss = filterCss(scene.filter, scene.backgroundBlur * unitPx(canvasSize.width, canvasSize.height));
+
+  // Snapshot of the selected layer when a gesture starts; resize is relative to it.
+  const gestureStartRef = useRef<{ fontSize?: number; scale?: number } | null>(null);
+
+  function updateTypography(patch: Record<string, unknown>) {
+    setDesign((prev) => ({
+      ...prev,
+      typography: { ...(prev.typography ?? typo), ...patch } as ProjectDesignConfig['typography'],
+    }));
+  }
+
+  function updateLayout(patch: Record<string, unknown>) {
+    setDesign((prev) => ({
+      ...prev,
+      layout: { ...(prev.layout ?? layout), ...patch } as ProjectDesignConfig['layout'],
+    }));
+  }
+
+  function handleLayerTransform(id: string, patch: LayerTransformPatch, phase: GesturePhase) {
+    if (phase === 'start') {
+      pushHistory();
+      if (id === 'arabic') gestureStartRef.current = { fontSize: scene.arabic.style.fontSize };
+      else if (id === 'translation') gestureStartRef.current = { fontSize: scene.translation.style.fontSize };
+      else if (id === 'ayahBadge') gestureStartRef.current = { scale: scene.ayahBadge.scale };
+      else if (id.startsWith('el:')) gestureStartRef.current = { scale: scene.elements.find((e) => e.id === id.slice(3))?.scale ?? 1 };
+      else if (id.startsWith('clip:')) gestureStartRef.current = { fontSize: scene.customTexts.find((c) => c.id === id.slice(5))?.style.fontSize ?? 16 };
+      setSelectedCanvasTarget(id);
+      setRightTab('properties');
+      return;
+    }
+    if (phase === 'end') {
+      gestureStartRef.current = null;
+      return;
+    }
+    const start = gestureStartRef.current ?? {};
+    const clampPos = (v: number) => Math.max(-20, Math.min(120, v));
+    const scaled = (base: number | undefined, min: number, max: number) =>
+      Math.max(min, Math.min(max, Number(((base ?? 1) * (patch.scaleFactor ?? 1)).toFixed(2))));
+
+    if (id === 'arabic' || id === 'translation') {
+      const key = id === 'arabic' ? 'arabic' : 'translation';
+      if (patch.x !== undefined || patch.y !== undefined) {
+        updateLayout({
+          ...(patch.x !== undefined ? { [`${key}X`]: clampPos(patch.x) } : {}),
+          ...(patch.y !== undefined ? { [`${key}Y`]: clampPos(patch.y) } : {}),
+        });
+      }
+      const typoPatch: Record<string, unknown> = {};
+      if (patch.scaleFactor !== undefined) {
+        const next = id === 'arabic' ? scaled(start.fontSize, 8, 160) : scaled(start.fontSize, 6, 90);
+        typoPatch[id === 'arabic' ? 'arabicFontSize' : 'translationFontSize'] = Math.round(next * 2) / 2;
+        if (id === 'arabic') setFontSize(Math.round(next));
+      }
+      if (patch.rotation !== undefined) typoPatch[`${key}Rotation`] = patch.rotation;
+      if (patch.widthPct !== undefined) typoPatch[`${key}WidthPct`] = patch.widthPct;
+      if (Object.keys(typoPatch).length) updateTypography(typoPatch);
+    } else if (id === 'ayahBadge') {
+      updateLayout({
+        ...(patch.x !== undefined ? { ayahBadgeX: clampPos(patch.x) } : {}),
+        ...(patch.y !== undefined ? { ayahBadgeY: clampPos(patch.y) } : {}),
+        ...(patch.scaleFactor !== undefined ? { ayahBadgeScale: scaled(start.scale, 0.2, 6) } : {}),
+      });
+    } else if (id.startsWith('el:')) {
+      const elId = id.slice(3);
+      setDesign((prev) => ({
+        ...prev,
+        elements: (prev.elements ?? []).map((el) =>
+          el.id !== elId
+            ? el
+            : {
+                ...el,
+                ...(patch.x !== undefined ? { xPct: clampPos(patch.x) } : {}),
+                ...(patch.y !== undefined ? { yPct: clampPos(patch.y) } : {}),
+                ...(patch.scaleFactor !== undefined ? { scale: scaled(start.scale, 0.05, 12) } : {}),
+                ...(patch.rotation !== undefined ? { rotation: patch.rotation } : {}),
+              },
+        ),
+      }));
+    } else if (id.startsWith('clip:')) {
+      const clipId = id.slice(5);
+      setClips((prev) =>
+        prev.map((c) =>
+          c.id !== clipId
+            ? c
+            : {
+                ...c,
+                properties: {
+                  ...c.properties,
+                  ...(patch.x !== undefined ? { xPct: clampPos(patch.x) } : {}),
+                  ...(patch.y !== undefined ? { yPct: clampPos(patch.y) } : {}),
+                  ...(patch.scaleFactor !== undefined ? { fontSize: scaled(start.fontSize, 4, 200) } : {}),
+                  ...(patch.rotation !== undefined ? { rotation: patch.rotation } : {}),
+                  ...(patch.widthPct !== undefined ? { widthPct: patch.widthPct } : {}),
+                },
+              },
+        ),
+      );
+    }
+  }
+
+  function handleLayerAction(action: LayerAction, id: string) {
+    pushHistory();
+    if (id.startsWith('el:')) {
+      const elId = id.slice(3);
+      setDesign((prev) => {
+        const list = [...(prev.elements ?? [])];
+        const idx = list.findIndex((el) => el.id === elId);
+        if (idx === -1) return prev;
+        if (action === 'delete') list.splice(idx, 1);
+        else if (action === 'duplicate') {
+          const copy = { ...list[idx], id: `el-${Date.now().toString(36)}`, xPct: list[idx].xPct + 4, yPct: list[idx].yPct + 4 };
+          list.splice(idx + 1, 0, copy);
+          setSelectedCanvasTarget(`el:${copy.id}`);
+        } else {
+          const z = (list[idx].z ?? idx) + (action === 'forward' ? 1 : -1);
+          list[idx] = { ...list[idx], z };
+        }
+        return { ...prev, elements: list };
+      });
+      if (action === 'delete') setSelectedCanvasTarget(null);
+    } else if (id.startsWith('clip:')) {
+      const clipId = id.slice(5);
+      if (action === 'delete') {
+        setClips((prev) => prev.filter((c) => c.id !== clipId));
+        setSelectedCanvasTarget(null);
+      } else if (action === 'duplicate') {
+        setClips((prev) => {
+          const src = prev.find((c) => c.id === clipId);
+          if (!src) return prev;
+          const copy = {
+            ...src,
+            id: `clip-${Date.now().toString(36)}`,
+            properties: { ...src.properties, yPct: Number(src.properties.yPct ?? 82) - 6 },
+          };
+          setSelectedCanvasTarget(`clip:${copy.id}`);
+          return [...prev, copy];
+        });
+      }
+    }
+  }
+
+  // Continuous controls (sliders, colour pickers) record one undo step per burst of edits.
+  const lastHistoryPushRef = useRef(0);
+  function pushHistoryThrottled() {
+    const now = Date.now();
+    if (now - lastHistoryPushRef.current > 700) pushHistory();
+    lastHistoryPushRef.current = now;
+  }
+
+  function handleTextLayerChange(id: string, patch: TextLayerPatch) {
+    pushHistoryThrottled();
+    if (id === 'arabic' || id === 'translation') {
+      const prefix = id;
+      const typoPatch: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(patch)) {
+        if (v === undefined) continue;
+        if (id === 'arabic' && (k === 'italic' || k === 'align')) continue; // Arabic is always centred RTL
+        typoPatch[`${prefix}${k.charAt(0).toUpperCase()}${k.slice(1)}`] = v;
+      }
+      if (id === 'arabic' && typeof patch.fontSize === 'number') setFontSize(Math.round(patch.fontSize));
+      if (id === 'arabic' && typeof patch.color === 'string') setTextColor(patch.color);
+      updateTypography(typoPatch);
+    } else if (id.startsWith('clip:')) {
+      const clipId = id.slice(5);
+      const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+      setClips((prev) => prev.map((c) => (c.id === clipId ? { ...c, properties: { ...c.properties, ...clean } } : c)));
+    }
+  }
+
+  function handleHighlightChange(patch: { highlightEffect?: string; highlightColor?: string; autoWordHighlight?: boolean }) {
+    pushHistoryThrottled();
+    if (patch.highlightColor) {
+      setHighlightColor(patch.highlightColor);
+      updateTypography({ highlightColor: patch.highlightColor });
+    }
+    if (patch.highlightEffect !== undefined || patch.autoWordHighlight !== undefined) {
+      setDesign((prev) => ({
+        ...prev,
+        ...(patch.highlightEffect ? { highlightEffect: patch.highlightEffect as ProjectDesignConfig['highlightEffect'] } : {}),
+        ...(patch.autoWordHighlight !== undefined ? { autoWordHighlight: patch.autoWordHighlight } : {}),
+      }));
+    }
+  }
+
+  function handleElementChange(elementId: string, patch: Record<string, unknown>) {
+    pushHistoryThrottled();
+    setDesign((prev) => ({
+      ...prev,
+      elements: (prev.elements ?? []).map((el) => (el.id === elementId ? ({ ...el, ...patch } as DesignElementItem) : el)),
+    }));
+  }
+
+  function handleBadgeChange(patch: { scale?: number; color?: string; textColor?: string }) {
+    pushHistoryThrottled();
+    if (patch.scale !== undefined) updateLayout({ ayahBadgeScale: patch.scale });
+    if (patch.color !== undefined) updateTypography({ ayahBadgeColor: patch.color });
+    if (patch.textColor !== undefined) updateTypography({ ayahBadgeTextColor: patch.textColor });
+  }
+
+  function handleClipPropsChange(clipId: string, patch: Record<string, unknown>) {
+    pushHistoryThrottled();
+    setClips((prev) =>
+      prev.map((c) =>
+        c.id === clipId
+          ? {
+              ...c,
+              label: typeof patch.customText === 'string' ? patch.customText.slice(0, 60) || 'Text' : c.label,
+              properties: { ...c.properties, ...patch },
+            }
+          : c,
+      ),
+    );
+  }
+
+  function handleApplyLook(look: LookPreset) {
+    pushHistory();
+    const style = TEXT_STYLE_PRESETS.find((p) => p.id === look.textStyle);
+    setHighlightColor(look.highlightColor);
+    setDesign((prev) => ({
+      ...prev,
+      lookPreset: look.id,
+      transition: look.transition,
+      filter: look.filter,
+      highlightEffect: look.highlightEffect as ProjectDesignConfig['highlightEffect'],
+      layout: { ...(prev.layout ?? layout), frameBorder: look.frameBorder } as ProjectDesignConfig['layout'],
+      typography: {
+        ...(prev.typography ?? typo),
+        arabicFontFamily: look.arabicFont,
+        translationFontFamily: look.translationFont,
+        highlightColor: look.highlightColor,
+        arabicStylePreset: look.textStyle,
+        ...(style
+          ? {
+              arabicColor: style.color ?? prev.typography?.arabicColor ?? '#F5F1E8',
+              arabicStrokeWidth: style.strokeWidth ?? 0,
+              arabicStrokeColor: style.strokeColor,
+              arabicShadow: style.shadow ?? true,
+              arabicGlow: style.glow ?? 0,
+              arabicGlowColor: style.glowColor,
+              arabicGradient: style.gradient ?? null,
+              arabicPanel: style.panel ?? null,
+            }
+          : {}),
+      } as ProjectDesignConfig['typography'],
+    }));
+  }
+
+  function handleAddTextPreset(preset: TextPreset, at?: { x: number; y: number }) {
+    const elTrack = tracks.find((t) => t.trackType === 'decorative_elements' && !t.isLocked);
+    if (!elTrack) {
+      setPageError('Unlock the Decorative Elements track to add text.');
+      return;
+    }
+    pushHistory();
+    const style = TEXT_STYLE_PRESETS.find((p) => p.id === preset.stylePreset);
+    const startMs = Math.min(Math.max(0, totalDurationMs - 1000), Math.max(0, currentTimeMs));
+    const endMs = Math.min(totalDurationMs, startMs + 5000);
+    const newClip: EditorClip = {
+      id: `clip-txt-${Date.now().toString(36)}`,
+      projectId: projectId ?? '',
+      trackId: elTrack.id,
+      label: preset.label,
+      startMs,
+      endMs,
+      sourceStartMs: 0,
+      sourceEndMs: endMs - startMs,
+      assetId: null,
+      properties: {
+        customText: preset.text,
+        xPct: at?.x ?? 50,
+        yPct: at?.y ?? preset.yPct,
+        fontSize: preset.fontSize,
+        fontFamily: preset.fontFamily,
+        fontWeight: preset.fontWeight ?? 400,
+        stylePreset: preset.stylePreset,
+        ...(style
+          ? { color: style.color, strokeWidth: style.strokeWidth, strokeColor: style.strokeColor, shadow: style.shadow, glow: style.glow, glowColor: style.glowColor, gradient: style.gradient ?? null, panel: style.panel ?? null }
+          : {}),
+        animIn: 'fade',
+        animOut: 'fade',
+      },
+    };
+    setClips((prev) => [...prev, newClip]);
+    setSelectedTrackId(elTrack.id);
+    setSelectedClipId(newClip.id);
+    setSelectedCanvasTarget(`clip:${newClip.id}`);
+    setRightTab('properties');
+  }
+
+  /** Adds a vector element from the shared library at the canvas centre and selects it. */
+  function handleAddLibraryElement(assetKey: string, label: string, at?: { x: number; y: number }) {
+    pushHistory();
+    const id = `el-${assetKey}-${Date.now().toString(36)}`;
+    setDesign((prev) => ({
+      ...prev,
+      elements: [
+        ...(prev.elements ?? []),
+        {
+          id,
+          type: 'library',
+          assetKey,
+          label: label.slice(0, 80),
+          enabled: true,
+          xPct: at?.x ?? 50,
+          yPct: at?.y ?? 50,
+          scale: 1,
+          opacity: 1,
+          color: accentHex,
+          z: (prev.elements ?? []).length + 1,
+        },
+      ],
+    }));
+    setSelectedCanvasTarget(`el:${id}`);
+    setRightTab('properties');
+  }
 
   function handleSelectBackgroundMedia(mediaId: string | null) {
     setSelectedBackgroundMediaId(mediaId);
@@ -787,6 +1192,11 @@ export function StudioEditorPage({
           <div className="grid gap-3 lg:grid-cols-12">
             <div className="lg:col-span-3">
               <EditorLeftAssetsPanel
+                onAddLibraryElement={(key, label) => handleAddLibraryElement(key, label)}
+                onAddTextPreset={(preset) => handleAddTextPreset(preset)}
+                onApplyLook={handleApplyLook}
+                previewImage={previewBg}
+                accent={accentHex}
                 activeTab={leftTab}
                 onChangeTab={setLeftTab}
                 mediaFilter={mediaFilter}
@@ -815,7 +1225,7 @@ export function StudioEditorPage({
             </div>
 
             {/* Central Video Composition Preview */}
-            <div className="flex flex-col justify-between rounded-2xl border border-[#D4AF6A]/30 bg-[#0b1626] p-3 lg:col-span-6 lg:h-[520px]">
+            <div className="flex flex-col justify-between rounded-2xl border border-[#D4AF6A]/30 bg-[#0b1626] p-3 lg:col-span-6 lg:min-h-[640px]">
               {streamUrl && (
                 <audio
                   ref={audioRef}
@@ -984,30 +1394,32 @@ export function StudioEditorPage({
                   ))}
                 </div>
 
-                <div className="flex flex-1 items-center justify-center overflow-hidden">
+                <div ref={stageAreaRef} className="flex h-[62vh] min-h-[520px] max-h-[860px] flex-1 items-center justify-center overflow-hidden">
                 <div
-                  className={`relative flex flex-col overflow-hidden bg-[#040a14] shadow-2xl ${
-                    aspectRatio === '9:16'
-                      ? 'w-[248px] aspect-[9/16] rounded-[34px] border-[3px] border-[#2f3b4d] p-1.5 ring-1 ring-[#D4AF6A]/60'
-                      : aspectRatio === '1:1'
-                        ? 'w-[340px] aspect-square rounded-[18px] border-[3px] border-[#2f3b4d] p-1.5 ring-1 ring-[#D4AF6A]/50'
-                        : 'w-full max-w-[460px] aspect-video rounded-[16px] border-[3px] border-[#2f3b4d] p-1.5 ring-1 ring-[#D4AF6A]/50'
+                  className={`relative overflow-hidden bg-[#040a14] shadow-2xl ring-1 ring-[#D4AF6A]/50 ${
+                    aspectRatio === '9:16' ? 'rounded-[18px]' : 'rounded-[12px]'
                   }`}
+                  style={{ width: canvasSize.width, height: canvasSize.height }}
                 >
-                  <div
-                    className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-[#07111F] ${
-                      aspectRatio === '9:16' ? 'rounded-[22px]' : 'rounded-[12px]'
-                    }`}
-                  >
-                    {aspectRatio === '9:16' && (
-                      <div
-                        aria-hidden="true"
-                        className="absolute top-2 z-20 flex h-3 w-14 items-center justify-center rounded-full bg-[#050a12] ring-1 ring-white/10"
-                      >
-                        <span className="h-1 w-6 rounded-full bg-[#1a2433]" />
-                      </div>
-                    )}
-
+                  <SceneCanvas
+                    scene={scene}
+                    timeMs={currentTimeMs}
+                    width={canvasSize.width}
+                    height={canvasSize.height}
+                    selectedId={selectedCanvasTarget}
+                    onSelect={(id) => {
+                      setSelectedCanvasTarget(id);
+                      if (id?.startsWith('clip:')) setSelectedClipId(id.slice(5));
+                      if (id) setRightTab('properties');
+                    }}
+                    onTransform={handleLayerTransform}
+                    onAction={handleLayerAction}
+                    onDropAsset={(payload, at) => {
+                      if (payload.kind === 'element') handleAddLibraryElement(payload.key, payload.label, at);
+                    }}
+                    showSafeZone={Boolean(layout.safeZoneGuides)}
+                    background={
+                      <div className="absolute inset-0 bg-[#07111F]">
                     {/* Background Video or Image / Gradient */}
                     {backgroundMediaUrl && selectedMediaAsset?.assetType === 'video' ? (
                       bgVideoVisible && (
@@ -1019,7 +1431,7 @@ export function StudioEditorPage({
                           playsInline
                           className="absolute inset-0 h-full w-full object-cover"
                           style={{
-                            filter: layout.backgroundBlur ? `blur(${layout.backgroundBlur}px)` : undefined,
+                            filter: bgFilterCss,
                           }}
                         />
                       )
@@ -1030,7 +1442,7 @@ export function StudioEditorPage({
                           className="absolute inset-0"
                           style={{
                             background: previewBg,
-                            filter: layout.backgroundBlur ? `blur(${layout.backgroundBlur}px)` : undefined,
+                            filter: bgFilterCss,
                           }}
                         />
                       ) : (
@@ -1045,315 +1457,14 @@ export function StudioEditorPage({
                           }}
                           className="absolute inset-0 h-full w-full object-cover"
                           style={{
-                            filter: layout.backgroundBlur ? `blur(${layout.backgroundBlur}px)` : undefined,
+                            filter: bgFilterCss,
                           }}
                         />
                       ))
                     )}
-
-                    {/* Vignette */}
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0"
-                      style={{
-                        background: `radial-gradient(circle, rgba(7,17,31,${Math.max(0.15, layout.vignetteIntensity / 140)}) 20%, rgba(7,17,31,${Math.min(0.92, layout.vignetteIntensity / 100 + 0.25)}) 100%)`,
-                      }}
-                    />
-
-                    {/* Frame Border (22 styles) */}
-                    {layout.frameBorder !== 'none' && (
-                      <div
-                        aria-hidden="true"
-                        className={`pointer-events-none absolute inset-x-2 top-2 bottom-2 ${getFrameBorderClass(
-                          layout.frameBorder,
-                        )}`}
-                      />
-                    )}
-
-                    {/* Particles & Branding */}
-                    {design.particlesEnabled && (
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 z-10 opacity-45"
-                        style={{
-                          backgroundImage:
-                            'radial-gradient(circle at 20% 25%, rgba(212,175,106,0.45) 1px, transparent 1px), radial-gradient(circle at 75% 40%, rgba(255,255,255,0.4) 1px, transparent 1px)',
-                          backgroundSize: '120px 120px',
-                        }}
-                      />
-                    )}
-                    {(design.branding?.watermarkText || design.branding?.logoUrl) && (
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded bg-black/45 px-2 py-0.5 text-[9px] font-semibold text-[#F5F1E8]/90"
-                      >
-                        {design.branding.logoUrl && (
-                          <img
-                            src={design.branding.logoUrl}
-                            alt="Brand logo"
-                            className="h-3.5 w-3.5 rounded-full object-cover"
-                          />
-                        )}
-                        {design.branding.watermarkText && <span>{design.branding.watermarkText}</span>}
                       </div>
-                    )}
-
-                    {/* Draggable Stage */}
-                    <div
-                      ref={stageRef}
-                      onPointerMove={handleStagePointerMove}
-                      onPointerUp={() => {
-                        dragTargetRef.current = null;
-                      }}
-                      onPointerLeave={() => {
-                        dragTargetRef.current = null;
-                      }}
-                      className="relative z-10 h-full w-full select-none"
-                    >
-                      {/* Decorative Elements */}
-                      {elementsVisible &&
-                        (design.elements ?? [])
-                          .filter((el) => el.enabled)
-                          .map((el) => {
-                            const isElSelected = selectedCanvasTarget === `el:${el.id}`;
-                            return (
-                              <div
-                                key={el.id}
-                                onPointerDown={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedCanvasTarget(`el:${el.id}`);
-                                  setRightTab('properties');
-                                  dragTargetRef.current = `el:${el.id}`;
-                                }}
-                                style={{
-                                  left: `${el.xPct}%`,
-                                  top: `${el.yPct}%`,
-                                  transform: `translate(-50%, -50%) scale(${el.scale})`,
-                                  opacity: el.opacity,
-                                  color: el.color,
-                                }}
-                                className={`absolute z-20 cursor-grab active:cursor-grabbing ${
-                                  isElSelected ? 'rounded border border-dashed border-[#D4AF6A] p-0.5' : ''
-                                }`}
-                              >
-                                {isElSelected && (
-                                  <span
-                                    title="Drag to resize"
-                                    onPointerDown={(e) => {
-                                      e.stopPropagation();
-                                      resizeRef.current = {
-                                        target: `el:${el.id}`,
-                                        startX: e.clientX,
-                                        startVal: el.scale,
-                                      };
-                                    }}
-                                    className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-full border border-[#07111F] bg-[#D4AF6A]"
-                                  />
-                                )}
-                              {el.type === 'bismillah_banner' && (
-                                <span dir="rtl" className="font-arabic text-xs drop-shadow">
-                                  بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
-                                </span>
-                              )}
-                              {el.type === 'surah_header' && (
-                                <span className="rounded-full border border-current/40 bg-[#07111F]/70 px-2.5 py-0.5 text-[9px] font-semibold">
-                                  {activeAyah?.surahNameTransliteration ?? 'Surah'} • {activeAyah?.surahNumber ?? 1}
-                                </span>
-                              )}
-                              {el.type === 'gold_divider' && (
-                                <div className="h-px w-24 bg-gradient-to-r from-transparent via-current to-transparent" />
-                              )}
-                              {el.type === 'progress_bar' && (
-                                <div className="h-1 w-28 overflow-hidden rounded-full bg-white/20">
-                                  <div
-                                    className="h-full bg-current"
-                                    style={{
-                                      width: `${Math.min(100, Math.round((currentTimeMs / Math.max(1, totalDurationMs)) * 100))}%`,
-                                    }}
-                                  />
-                                </div>
-                              )}
-                              {el.type === 'reciter_badge' && (
-                                <span className="rounded-md bg-black/50 px-2 py-0.5 text-[8px] tracking-wide">
-                                  Verified Quran Recitation
-                                </span>
-                              )}
-                              {el.type === 'crescent_stars' && <span className="text-sm">☪ ✦</span>}
-                              {el.type === 'waveform_viz' && (
-                                <div className="flex items-end gap-0.5">
-                                  {[8, 14, 10, 16, 11, 14, 7].map((h, idx) => (
-                                    <span
-                                      key={idx}
-                                      className="w-0.5 rounded-full bg-current"
-                                      style={{ height: `${h}px` }}
-                                    />
-                                  ))}
-                                </div>
-                              )}
-                              {el.type === 'arch_frame' && (
-                                <div className="h-32 w-24 rounded-t-full border border-current/40" />
-                              )}
-                              </div>
-                            );
-                          })}
-
-                      {/* Ayah Badge */}
-                      {design.showAyahNumber && ayahBadgeVisible && activeAyah && (
-                        <div
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            dragTargetRef.current = 'ayahBadge';
-                          }}
-                          style={{
-                            left: `${layout.ayahBadgeX}%`,
-                            top: `${layout.ayahBadgeY}%`,
-                            transform: 'translate(-50%, -50%)',
-                          }}
-                          className="absolute z-10 cursor-grab active:cursor-grabbing"
-                        >
-                          <span
-                            className="flex h-6 w-6 rotate-45 items-center justify-center rounded border text-[10px] font-bold shadow"
-                            style={{
-                              borderColor: typo.highlightColor || accentHex,
-                              color: typo.highlightColor || accentHex,
-                              backgroundColor: 'rgba(7,17,31,0.8)',
-                            }}
-                          >
-                            <span className="-rotate-45">{activeAyah.ayahNumber}</span>
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Canonical Arabic Text */}
-                      {arabicTrackVisible && activeAyah && (
-                        <div
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            setSelectedCanvasTarget('arabic');
-                            setRightTab('properties');
-                            dragTargetRef.current = 'arabic';
-                          }}
-                          style={{
-                            left: `${layout.arabicX}%`,
-                            top: `${layout.arabicY}%`,
-                            transform: 'translate(-50%, -50%)',
-                          }}
-                          className={`absolute z-10 w-[90%] cursor-grab px-2 active:cursor-grabbing ${
-                            selectedCanvasTarget === 'arabic'
-                              ? 'rounded-lg border border-dashed border-[#D4AF6A]/70 py-1'
-                              : ''
-                          }`}
-                        >
-                          {selectedCanvasTarget === 'arabic' && (
-                            <span
-                              title="Drag to resize Arabic text"
-                              onPointerDown={(e) => {
-                                e.stopPropagation();
-                                resizeRef.current = {
-                                  target: 'arabic',
-                                  startX: e.clientX,
-                                  startVal: fontSize,
-                                };
-                              }}
-                              className="absolute -bottom-1.5 -right-1.5 z-30 h-3 w-3 cursor-nwse-resize rounded-full border border-[#07111F] bg-[#D4AF6A]"
-                            />
-                          )}
-                          <div
-                            dir="rtl"
-                            className={`flex flex-wrap gap-x-1.5 gap-y-0.5 ${
-                              alignment === 'left'
-                                ? 'justify-start text-left'
-                                : alignment === 'right'
-                                  ? 'justify-end text-right'
-                                  : 'justify-center text-center'
-                            } ${design.quranTextStyle === 'uthmani-bold' ? 'font-bold' : ''}`}
-                            style={{
-                              fontFamily: `'${typo.arabicFontFamily}', serif`,
-                              fontSize: `${Math.round(fontSize * 0.88)}px`,
-                              lineHeight: lineSpacing,
-                              color: textColor,
-                              textShadow: typo.arabicShadow ? '0 2px 8px rgba(0,0,0,0.85)' : 'none',
-                            }}
-                          >
-                            {activeAyah.words.map((w) => {
-                              const hlHex = highlightColor || typo.highlightColor || accentHex;
-                              const isActive = design.autoWordHighlight && activeTiming?.wordId === w.wordId;
-                              const hlStyle: React.CSSProperties = isActive
-                                ? design.highlightEffect === 'fill'
-                                  ? { backgroundColor: hlHex, color: '#07111F' }
-                                  : design.highlightEffect === 'underline'
-                                    ? { borderBottom: `2px solid ${hlHex}`, color: hlHex }
-                                    : design.highlightEffect === 'box'
-                                      ? { border: `1px solid ${hlHex}`, backgroundColor: 'rgba(7,17,31,0.65)', color: hlHex }
-                                      : design.highlightEffect === 'fade'
-                                        ? { opacity: 1, color: hlHex }
-                                        : { color: hlHex, textShadow: `0 0 12px ${hlHex}` }
-                                : {};
-                              return (
-                                <span
-                                  key={w.wordId}
-                                  className="rounded px-0.5 transition-colors"
-                                  style={hlStyle}
-                                >
-                                  {w.tokenCanonical}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Translation Text */}
-                      {transTrackVisible && activeAyah?.translationText && (
-                        <p
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            dragTargetRef.current = 'translation';
-                          }}
-                          style={{
-                            left: `${layout.translationX}%`,
-                            top: `${layout.translationY}%`,
-                            transform: 'translate(-50%, -50%)',
-                            color: typo.translationColor,
-                            fontSize: `${Math.max(9, Math.round(typo.translationFontSize * 0.8))}px`,
-                          }}
-                          className="absolute z-10 w-[88%] cursor-grab text-center leading-snug drop-shadow active:cursor-grabbing"
-                        >
-                          {activeAyah.translationText}
-                        </p>
-                      )}
-
-                      {/* Custom Text Overlay Clips */}
-                      {elementsVisible &&
-                        clips
-                          .filter(
-                            (c) =>
-                              typeof c.properties?.customText === 'string' &&
-                              currentTimeMs >= c.startMs &&
-                              currentTimeMs <= c.endMs,
-                          )
-                          .map((c) => (
-                            <div
-                              key={c.id}
-                              onPointerDown={(e) => {
-                                e.stopPropagation();
-                                setSelectedClipId(c.id);
-                                dragTargetRef.current = `clip:${c.id}`;
-                              }}
-                              style={{
-                                left: `${Number(c.properties.xPct ?? 50)}%`,
-                                top: `${Number(c.properties.yPct ?? 82)}%`,
-                                transform: 'translate(-50%, -50%)',
-                                color: String(c.properties.color ?? '#F5F1E8'),
-                                fontSize: `${Math.max(9, Math.round(Number(c.properties.fontSize ?? 16) * 0.75))}px`,
-                              }}
-                              className="absolute z-20 cursor-grab px-2 text-center font-semibold drop-shadow active:cursor-grabbing"
-                            >
-                              {String(c.properties.customText)}
-                            </div>
-                          ))}
-                    </div>
-                  </div>
+                    }
+                  />
                 </div>
                 </div>
 
@@ -1452,7 +1563,62 @@ export function StudioEditorPage({
               </div>
             </div>
 
-            <div className="lg:col-span-3">
+            <div className="space-y-2 lg:col-span-3">
+              <div role="tablist" aria-label="Inspector mode" className="grid grid-cols-2 gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1">
+                {(
+                  [
+                    ['layer', 'Layer'],
+                    ['project', 'Project & Timeline'],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="tab"
+                    aria-selected={rightPanelMode === mode}
+                    onClick={() => setRightPanelMode(mode)}
+                    className={`rounded-lg py-1.5 text-[11px] font-semibold ${rightPanelMode === mode ? 'bg-[#0D806A] text-white' : 'text-[#AAB5C3] hover:text-[#F5F1E8]'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {rightPanelMode === 'layer' ? (
+                <div className="max-h-[calc(100vh-220px)] overflow-y-auto rounded-2xl border border-[#D4AF6A]/20 bg-[#0B1626] p-3">
+                  {selectedCanvasTarget && scene && (
+                    selectedCanvasTarget === 'arabic' ||
+                    selectedCanvasTarget === 'translation' ||
+                    selectedCanvasTarget === 'ayahBadge' ||
+                    scene.elements.some((e) => `el:${e.id}` === selectedCanvasTarget) ||
+                    scene.customTexts.some((c) => `clip:${c.id}` === selectedCanvasTarget)
+                  ) ? (
+                    <ScenePropertiesPanel
+                      scene={scene}
+                      selectedId={selectedCanvasTarget}
+                      onTextChange={handleTextLayerChange}
+                      onHighlightChange={handleHighlightChange}
+                      onElementChange={handleElementChange}
+                      onBadgeChange={handleBadgeChange}
+                      onClipChange={handleClipPropsChange}
+                    />
+                  ) : (
+                    <div className="space-y-2 py-6 text-center">
+                      <p className="text-sm font-semibold text-[#F5F1E8]">Nothing selected</p>
+                      <p className="text-xs text-[#AAB5C3]">
+                        Click the Arabic text, translation, Ayah badge, a text layer or an element on the canvas to edit it.
+                        Drag to move, pull the corner handles to resize, use the top handle to rotate.
+                      </p>
+                      <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+                        {(['arabic', 'translation', 'ayahBadge'] as const).map((id) => (
+                          <button key={id} type="button" onClick={() => setSelectedCanvasTarget(id)} className="rounded-lg border border-[#D4AF6A]/30 px-2 py-1 text-[11px] text-[#D5DCE6] hover:border-[#D4AF6A]">
+                            {id === 'arabic' ? 'Arabic text' : id === 'translation' ? 'Translation' : 'Ayah badge'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
               <EditorPropertiesPanel
                 selectedTrack={selectedTrack}
                 selectedClip={selectedClip}
@@ -1527,6 +1693,7 @@ export function StudioEditorPage({
                   );
                 }}
               />
+              )}
             </div>
           </div>
 

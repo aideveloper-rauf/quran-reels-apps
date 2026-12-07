@@ -1,83 +1,22 @@
+/**
+ * Headless-browser overlay renderer.
+ *
+ * Renders the SAME scene HTML the Studio editor shows (via @quran-reels/scene) at the exact
+ * output resolution, one transparent PNG per key time, and writes an FFmpeg concat list so the
+ * whole overlay is a single timed image stream (one overlay filter, any number of frames).
+ */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { renderSceneFrame, sceneKeyTimes, type Scene } from '@quran-reels/scene';
 
-export interface OverlayRenderWord {
-  wordId: number;
-  ayahNumber: number;
-  tokenCanonical: string;
-  startMs: number;
-  endMs: number;
-}
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const FONTSOURCE_DIR = path.join(REPO_ROOT, 'node_modules', '@fontsource');
 
-export interface OverlayRenderInput {
-  width: number;
-  height: number;
-  fontsDir: string;
-  words: OverlayRenderWord[];
-  translationsByAyah: Map<number, string>;
-  design: {
-    themeColor?: string;
-    quranTextStyle?: string;
-    translationStyle?: string;
-    highlightEffect?: string;
-    showAyahNumber?: boolean;
-    autoWordHighlight?: boolean;
-    typography?: {
-      arabicFontFamily?: string;
-      arabicFontSize?: number;
-      arabicLineHeight?: number;
-      arabicColor?: string;
-      highlightColor?: string;
-      arabicShadow?: boolean;
-      translationFontSize?: number;
-      translationColor?: string;
-    };
-    layout?: {
-      arabicX?: number;
-      arabicY?: number;
-      translationX?: number;
-      translationY?: number;
-      ayahBadgeX?: number;
-      ayahBadgeY?: number;
-      frameBorder?: string;
-    };
-    elements?: Array<{
-      type: string;
-      label: string;
-      enabled: boolean;
-      xPct: number;
-      yPct: number;
-      scale?: number;
-      opacity?: number;
-      color?: string;
-    }>;
-    branding?: {
-      watermarkText?: string;
-      logoUrl?: string;
-      watermarkPosition?: string;
-    };
-  };
-  customTextClips: Array<{
-    startMs: number;
-    endMs: number;
-    text: string;
-    xPct: number;
-    yPct: number;
-    fontSize: number;
-    color: string;
-  }>;
-  showArabic: boolean;
-  showTranslation: boolean;
-  showAyahBadge: boolean;
-  showElements: boolean;
-  durationMs: number;
-}
-
-export interface RenderedOverlaySlice {
-  pngPath: string;
-  startSec: number;
-  endSec: number;
+export interface SceneOverlayResult {
+  concatPath: string;
+  frameCount: number;
 }
 
 async function findBrowserBinary(): Promise<string | null> {
@@ -86,6 +25,11 @@ async function findBrowserBinary(): Promise<string | null> {
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   ].filter((x): x is string => Boolean(x));
 
   for (const bin of candidates) {
@@ -99,77 +43,51 @@ async function findBrowserBinary(): Promise<string | null> {
   return null;
 }
 
-const FONT_FILE_MAP: Record<string, string> = {
-  Amiri: 'Amiri-Regular.ttf',
-  'Aref Ruqaa': 'ArefRuqaa-Regular.ttf',
-  'Scheherazade New': 'ScheherazadeNew-Regular.ttf',
-  'Noto Naskh Arabic': 'NotoNaskhArabic-Regular.ttf',
-  Lateef: 'Lateef-Regular.ttf',
-  'Reem Kufi': 'ReemKufi-Regular.ttf',
-};
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+/** Families referenced by the scene (text layers, custom texts and built-in element text). */
+function sceneFontFamilies(scene: Scene): string[] {
+  const set = new Set<string>(['Amiri', 'Amiri Quran', 'Inter']);
+  set.add(scene.arabic.style.fontFamily);
+  set.add(scene.translation.style.fontFamily);
+  for (const c of scene.customTexts) set.add(c.style.fontFamily);
+  return Array.from(set);
 }
 
 /**
- * Design values come from user-editable project JSON and are interpolated into CSS /
- * HTML executed by a headless browser. Only allow safe colour syntaxes so a value like
- * `red;}</style><script>` cannot inject markup or styles.
+ * Builds @font-face CSS from the exact @fontsource files the editor uses, inlined as data URIs
+ * (the page is about:blank, so file:// URLs are not reliable).
  */
-function safeCssColor(value: unknown, fallback: string): string {
-  if (typeof value !== 'string') return fallback;
-  const v = value.trim();
-  if (/^#[0-9a-fA-F]{3,8}$/.test(v)) return v;
-  if (/^rgba?\(\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*[\d.]+%?\s*(,\s*[\d.]+%?\s*)?\)$/.test(v)) return v;
-  if (/^hsla?\(\s*[\d.]+(deg)?\s*,\s*[\d.]+%\s*,\s*[\d.]+%\s*(,\s*[\d.]+%?\s*)?\)$/.test(v)) return v;
-  if (/^[a-zA-Z]{3,20}$/.test(v)) return v;
-  return fallback;
-}
-
-function safeNumber(value: unknown, fallback: number, min = -10000, max = 10000): number {
-  const n = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(max, Math.max(min, n));
-}
-
-function safeImageSrc(value: unknown): string | null {
-  if (typeof value !== 'string' || !value) return null;
-  if (/^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(value)) return value;
-  if (/^https:\/\/[^\s"'<>]+$/.test(value)) return escapeHtml(value);
-  return null;
-}
-
-function getBorderCss(border: string | undefined): string {
-  switch (border) {
-    case 'none':
-      return 'display:none;';
-    case 'islamic-arch':
-    case 'royal-double':
-    case 'calligraphy-arch':
-    case 'mihrab-dome':
-      return 'border-radius:999px 999px 32px 32px; border: 3px solid rgba(212,175,106,0.65);';
-    case 'double-line':
-    case 'classic-frame':
-      return 'border-radius:36px; border: 6px double rgba(212,175,106,0.7);';
-    case 'emerald-glow':
-      return 'border-radius:36px; border: 3px solid rgba(13,128,106,0.85); box-shadow: 0 0 28px rgba(13,128,106,0.45);';
-    default:
-      return 'border-radius:36px; border: 2px solid rgba(212,175,106,0.45);';
+async function buildFontFaceCss(families: string[]): Promise<string> {
+  const blocks: string[] = [];
+  for (const family of families) {
+    const pkg = family.toLowerCase().replace(/\s+/g, '-');
+    for (const weight of ['400', '700']) {
+      let css: string;
+      try {
+        css = await fs.readFile(path.join(FONTSOURCE_DIR, pkg, `${weight}.css`), 'utf8');
+      } catch {
+        continue;
+      }
+      const faces = css.match(/@font-face\s*{[^}]*}/g) ?? [];
+      for (const face of faces) {
+        const m = /url\(\.\/files\/([^)]+\.woff2)\)/.exec(face);
+        if (!m) continue;
+        const bytes = await fs.readFile(path.join(FONTSOURCE_DIR, pkg, 'files', m[1]));
+        const src = `src: url(data:font/woff2;base64,${bytes.toString('base64')}) format('woff2');`;
+        blocks.push(face.replace(/src:[^;]+;/, src).replace(/font-display:[^;]+;/, 'font-display: block;'));
+      }
+    }
   }
+  return blocks.join('\n');
 }
 
-export async function renderOverlaySlicesWithBrowser(
+export async function renderSceneOverlayWithBrowser(
   workDir: string,
-  input: OverlayRenderInput,
-): Promise<RenderedOverlaySlice[] | null> {
+  opts: { scene: Scene; width: number; height: number; fps: number },
+): Promise<SceneOverlayResult | null> {
   const browserBin = await findBrowserBinary();
   if (!browserBin) return null;
 
+  const { scene, width, height } = opts;
   const userDataDir = path.join(workDir, 'chrome-profile');
   await fs.mkdir(userDataDir, { recursive: true });
 
@@ -180,18 +98,19 @@ export async function renderOverlaySlicesWithBrowser(
       '--disable-gpu',
       '--no-sandbox',
       '--disable-dev-shm-usage',
+      '--hide-scrollbars',
+      '--force-color-profile=srgb',
       '--remote-debugging-port=0',
       `--user-data-dir=${userDataDir}`,
-      `--window-size=${input.width},${input.height}`,
+      `--window-size=${width},${height}`,
       'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
 
-  let wsUrl: string | null = null;
   try {
-    wsUrl = await new Promise<string>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Browser DevTools startup timeout')), 10000);
+    const wsUrl = await new Promise<string>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Browser DevTools startup timeout')), 15000);
       let stderrBuf = '';
       proc.stderr?.on('data', (chunk: Buffer) => {
         stderrBuf += chunk.toString();
@@ -234,235 +153,65 @@ export async function renderOverlaySlicesWithBrowser(
         ws.send(JSON.stringify({ id, method, params }));
       });
 
-    await sendCdp('Emulation.setDeviceMetricsOverride', {
-      width: input.width,
-      height: input.height,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
-    await sendCdp('Emulation.setDefaultBackgroundColorOverride', {
-      color: { r: 0, g: 0, b: 0, a: 0 },
-    });
+    try {
+      await sendCdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+      await sendCdp('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
 
-    // Build font-face CSS from bundled TTFs
-    const typo = input.design.typography ?? {};
-    const layout = input.design.layout ?? {};
-    const fontFamily = typo.arabicFontFamily || 'Amiri';
-    const fontFile = FONT_FILE_MAP[fontFamily] ?? 'Amiri-Regular.ttf';
-    const fontPath = path.join(input.fontsDir, fontFile);
-    const fontBytes = await fs.readFile(fontPath);
-    const fontDataUri = `data:font/ttf;base64,${fontBytes.toString('base64')}`;
+      const families = sceneFontFamilies(scene);
+      const fontCss = await buildFontFaceCss(families);
+      const htmlShell = `<!doctype html><html><head><meta charset="utf-8"><style>${fontCss}
+html,body{margin:0;padding:0;background:transparent;width:${width}px;height:${height}px;overflow:hidden;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}</style></head><body><div id="root"></div></body></html>`;
 
-    const scaleRatio = input.width / 288;
-    const arabicPx = Math.round(safeNumber(typo.arabicFontSize, 28, 4, 200) * scaleRatio);
-    const transPx = Math.max(24, Math.round(safeNumber(typo.translationFontSize, 13, 4, 200) * scaleRatio));
-    const arabicColor = safeCssColor(typo.arabicColor, '#F5F1E8');
-    const hlColor = safeCssColor(typo.highlightColor, '#D4AF6A');
-    const transColor = safeCssColor(typo.translationColor, '#D5DCE6');
-    const lineHeight = safeNumber(typo.arabicLineHeight, 1.85, 0.5, 5);
-    const hlEffect = input.design.highlightEffect ?? 'glow';
-    const isBold = input.design.quranTextStyle === 'uthmani-bold';
-
-    // Group words by Ayah
-    const byAyah = new Map<number, OverlayRenderWord[]>();
-    for (const w of input.words) {
-      const list = byAyah.get(w.ayahNumber) ?? [];
-      list.push(w);
-      byAyah.set(w.ayahNumber, list);
-    }
-
-    // Build time slices: one per word (or one per Ayah if autoWordHighlight is off)
-    const slices: Array<{ startMs: number; endMs: number; ayahNum: number; activeWordId: number | null }> = [];
-    for (const [ayahNum, ayahWords] of byAyah) {
-      if (ayahWords.length === 0) continue;
-      const ayahStart = ayahWords[0].startMs;
-      const ayahEnd = ayahWords[ayahWords.length - 1].endMs;
-      if (input.design.autoWordHighlight === false) {
-        slices.push({ startMs: ayahStart, endMs: ayahEnd, ayahNum, activeWordId: null });
-      } else {
-        for (let i = 0; i < ayahWords.length; i += 1) {
-          const s = i === 0 ? ayahStart : ayahWords[i].startMs;
-          const e = i === ayahWords.length - 1 ? ayahEnd : ayahWords[i + 1].startMs;
-          if (e > s) {
-            slices.push({ startMs: s, endMs: e, ayahNum, activeWordId: ayahWords[i].wordId });
-          }
-        }
-      }
-    }
-
-    const htmlShell = `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8" />
-<style>
-  @font-face {
-    font-family: 'QuranFont';
-    src: url('${fontDataUri}') format('truetype');
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    width: ${input.width}px;
-    height: ${input.height}px;
-    background: transparent !important;
-    overflow: hidden;
-    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  }
-  .stage { position: relative; width: 100%; height: 100%; }
-  .frame-border {
-    position: absolute;
-    left: ${Math.round(28 * (input.width / 1080))}px;
-    right: ${Math.round(28 * (input.width / 1080))}px;
-    top: ${Math.round(28 * (input.width / 1080))}px;
-    bottom: ${Math.round(28 * (input.width / 1080))}px;
-    ${getBorderCss(layout.frameBorder)}
-  }
-  .ayah-badge {
-    position: absolute;
-    left: ${layout.ayahBadgeX ?? 50}%;
-    top: ${layout.ayahBadgeY ?? 20}%;
-    transform: translate(-50%, -50%) rotate(45deg);
-    width: ${Math.round(78 * (input.width / 1080))}px;
-    height: ${Math.round(78 * (input.width / 1080))}px;
-    border: 3px solid ${hlColor};
-    background: rgba(7, 17, 31, 0.82);
-    border-radius: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: ${hlColor};
-    font-size: ${Math.round(34 * (input.width / 1080))}px;
-    font-weight: 700;
-  }
-  .ayah-badge span { transform: rotate(-45deg); }
-  .arabic-wrap {
-    position: absolute;
-    left: ${safeNumber(layout.arabicX, 50, 0, 100)}%;
-    top: ${safeNumber(layout.arabicY, 46, 0, 100)}%;
-    transform: translate(-50%, -50%);
-    width: 88%;
-    direction: rtl;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: ${Math.round(18 * (input.width / 1080))}px ${Math.round(24 * (input.width / 1080))}px;
-    font-family: 'QuranFont', serif;
-    font-size: ${arabicPx}px;
-    line-height: ${lineHeight};
-    font-weight: ${isBold ? 700 : 400};
-    color: ${arabicColor};
-    text-shadow: ${typo.arabicShadow !== false ? '0 4px 18px rgba(0,0,0,0.85)' : 'none'};
-    text-align: center;
-  }
-  .word { padding: 4px 10px; border-radius: 12px; }
-  .translation {
-    position: absolute;
-    left: ${safeNumber(layout.translationX, 50, 0, 100)}%;
-    top: ${safeNumber(layout.translationY, 70, 0, 100)}%;
-    transform: translate(-50%, -50%);
-    width: 86%;
-    text-align: center;
-    color: ${transColor};
-    font-size: ${transPx}px;
-    line-height: 1.4;
-    text-shadow: 0 3px 12px rgba(0,0,0,0.85);
-  }
-  .custom-clip {
-    position: absolute;
-    transform: translate(-50%, -50%);
-    font-weight: 600;
-    text-shadow: 0 3px 12px rgba(0,0,0,0.85);
-    text-align: center;
-  }
-  .branding {
-    position: absolute;
-    bottom: ${Math.round(48 * (input.height / 1920))}px;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    background: rgba(0,0,0,0.5);
-    padding: 8px 18px;
-    border-radius: 14px;
-    color: rgba(245,241,232,0.92);
-    font-size: ${Math.round(26 * (input.width / 1080))}px;
-    font-weight: 600;
-  }
-  .branding img { width: ${Math.round(36 * (input.width / 1080))}px; height: ${Math.round(36 * (input.width / 1080))}px; border-radius: 999px; object-fit: cover; }
-</style>
-</head>
-<body><div id="root" class="stage"></div></body>
-</html>`;
-
-    await sendCdp('Page.setDocumentContent', {
-      frameId: (await sendCdp('Page.getFrameTree') as { frameTree: { frame: { id: string } } }).frameTree.frame.id,
-      html: htmlShell,
-    });
-    await sendCdp('Runtime.evaluate', { expression: 'document.fonts.ready', awaitPromise: true });
-
-    const rendered: RenderedOverlaySlice[] = [];
-    for (let i = 0; i < slices.length; i += 1) {
-      const sl = slices[i];
-      const ayahWords = byAyah.get(sl.ayahNum) ?? [];
-      const wordsHtml = ayahWords
-        .map((w) => {
-          const isAct = w.wordId === sl.activeWordId;
-          let st = '';
-          if (isAct) {
-            if (hlEffect === 'fill') st = `background:${hlColor};color:#07111F;`;
-            else if (hlEffect === 'underline') st = `border-bottom:4px solid ${hlColor};color:${hlColor};`;
-            else if (hlEffect === 'box') st = `border:2px solid ${hlColor};background:rgba(7,17,31,0.65);color:${hlColor};`;
-            else st = `color:${hlColor};text-shadow:0 0 28px ${hlColor};`;
-          }
-          return `<span class="word" style="${st}">${escapeHtml(w.tokenCanonical)}</span>`;
-        })
-        .join('');
-
-      const transText = input.translationsByAyah.get(sl.ayahNum) ?? '';
-      const midMs = (sl.startMs + sl.endMs) / 2;
-      const activeClipsHtml = input.customTextClips
-        .filter((c) => midMs >= c.startMs && midMs <= c.endMs)
-        .map(
-          (c) =>
-            `<div class="custom-clip" style="left:${safeNumber(c.xPct, 50, 0, 100)}%;top:${safeNumber(c.yPct, 50, 0, 100)}%;color:${safeCssColor(c.color, '#F5F1E8')};font-size:${Math.round(safeNumber(c.fontSize, 16, 4, 200) * scaleRatio)}px;">${escapeHtml(String(c.text ?? ''))}</div>`,
-        )
-        .join('');
-
-      const brandingHtml =
-        input.design.branding?.watermarkText || input.design.branding?.logoUrl
-          ? `<div class="branding">${safeImageSrc(input.design.branding.logoUrl) ? `<img src="${safeImageSrc(input.design.branding.logoUrl)}" />` : ''}${input.design.branding.watermarkText ? `<span>${escapeHtml(input.design.branding.watermarkText)}</span>` : ''}</div>`
-          : '';
-
-      const stageHtml = [
-        `<div class="frame-border"></div>`,
-        input.showAyahBadge ? `<div class="ayah-badge"><span>${sl.ayahNum}</span></div>` : '',
-        input.showArabic ? `<div class="arabic-wrap">${wordsHtml}</div>` : '',
-        input.showTranslation && transText ? `<div class="translation">${escapeHtml(transText)}</div>` : '',
-        activeClipsHtml,
-        brandingHtml,
-      ].join('');
-
+      const frameTree = (await sendCdp('Page.getFrameTree')) as { frameTree: { frame: { id: string } } };
+      await sendCdp('Page.setDocumentContent', { frameId: frameTree.frameTree.frame.id, html: htmlShell });
+      // Force-load every family used, for both Arabic and Latin glyph ranges.
       await sendCdp('Runtime.evaluate', {
-        expression: `document.getElementById('root').innerHTML = ${JSON.stringify(stageHtml)};`,
+        expression: `Promise.all(${JSON.stringify(families)}.flatMap(f => ['400','700'].map(w => document.fonts.load(w + ' 40px "' + f + '"', 'بسم Aa')))).then(() => document.fonts.ready).then(() => true)`,
+        awaitPromise: true,
       });
 
-      const shot = (await sendCdp('Page.captureScreenshot', {
-        format: 'png',
-        omitBackground: true,
-      })) as { data: string };
+      const times = sceneKeyTimes(scene, opts.fps);
+      const tStart = Date.now();
+      const frames: Array<{ file: string; startMs: number }> = [];
+      let prevHtml = '';
+      for (const t of times) {
+        const html = renderSceneFrame(scene, t, { width, height });
+        if (html === prevHtml) continue; // unchanged frame: the previous one simply lasts longer
+        prevHtml = html;
+        await sendCdp('Runtime.evaluate', {
+          expression: `document.getElementById('root').innerHTML = ${JSON.stringify(html)}; document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => r(true))))`,
+          awaitPromise: true,
+        });
+        const shot = (await sendCdp('Page.captureScreenshot', {
+          format: 'png',
+          optimizeForSpeed: true, // faster PNG encoding; still lossless with alpha
+          clip: { x: 0, y: 0, width, height, scale: 1 },
+        })) as { data: string };
+        const file = `frame_${String(frames.length).padStart(5, '0')}.png`;
+        await fs.writeFile(path.join(workDir, file), Buffer.from(shot.data, 'base64'));
+        frames.push({ file, startMs: t });
+      }
 
-      const pngPath = path.join(workDir, `overlay_${i}.png`);
-      await fs.writeFile(pngPath, Buffer.from(shot.data, 'base64'));
-      rendered.push({
-        pngPath,
-        startSec: Number((sl.startMs / 1000).toFixed(3)),
-        endSec: Number((sl.endMs / 1000).toFixed(3)),
-      });
+      if (process.env.RENDER_DEBUG) {
+        console.info(`[overlay] ${frames.length} frames in ${Date.now() - tStart}ms (${width}x${height})`);
+      }
+      if (frames.length === 0) return null;
+
+      // ffconcat list: each frame lasts until the next key time; the last one until the end.
+      const lines = ['ffconcat version 1.0'];
+      for (let i = 0; i < frames.length; i += 1) {
+        const end = i + 1 < frames.length ? frames[i + 1].startMs : scene.durationMs;
+        const dur = Math.max(0.001, (end - frames[i].startMs) / 1000);
+        lines.push(`file '${frames[i].file}'`, `duration ${dur.toFixed(3)}`);
+      }
+      lines.push(`file '${frames[frames.length - 1].file}'`); // makes the last duration apply
+      const concatPath = path.join(workDir, 'overlay.ffconcat');
+      await fs.writeFile(concatPath, lines.join('\n') + '\n');
+      return { concatPath, frameCount: frames.length };
+    } finally {
+      ws.close();
     }
-
-    ws.close();
-    return rendered;
   } finally {
     proc.kill();
   }

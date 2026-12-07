@@ -2,7 +2,7 @@
   "name": "quran-reels-app",
   "version": "0.1.0",
   "private": true,
-  "description": "AI Quran Reels Creator — Phase 0 Feasibility & Core Foundation",
+  "description": "AI Quran Reels Creator \u2014 Phase 0 Feasibility & Core Foundation",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -10,9 +10,9 @@
   "scripts": {
     "dev:api": "npm --workspace=@quran-reels/api run dev",
     "dev:web": "npm --workspace=@quran-reels/web run dev",
-    "build": "npm --workspace=@quran-reels/shared-types run build && npm --workspace=@quran-reels/api run build && npm --workspace=@quran-reels/web run build",
-    "typecheck": "npm --workspace=@quran-reels/shared-types run typecheck && npm --workspace=@quran-reels/api run typecheck && npm --workspace=@quran-reels/web run typecheck",
-    "test": "npm --workspace=@quran-reels/api run test"
+    "build": "npm --workspace=@quran-reels/shared-types run build && npm --workspace=@quran-reels/scene run build && npm --workspace=@quran-reels/api run build && npm --workspace=@quran-reels/web run build",
+    "typecheck": "npm --workspace=@quran-reels/shared-types run typecheck && npm --workspace=@quran-reels/scene run typecheck && npm --workspace=@quran-reels/api run typecheck && npm --workspace=@quran-reels/web run typecheck",
+    "test": "npm --workspace=@quran-reels/api run test && tsx --test packages/scene/tests/*.test.ts"
   },
   "engines": {
     "node": ">=20.0.0"

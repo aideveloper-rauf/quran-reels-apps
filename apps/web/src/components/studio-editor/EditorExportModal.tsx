@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { outputSize } from '@quran-reels/scene';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -28,7 +29,7 @@ interface EditorExportModalProps {
   projectId: string;
   templateId: string | null;
   initialAspectRatio: '9:16' | '1:1' | '16:9';
-  initialResolution: '720p' | '1080p';
+  initialResolution: OutputResolution;
   initialFps: 24 | 30 | 60;
   previewBgUrl?: string | null;
   previewIsVideo?: boolean;
@@ -41,11 +42,18 @@ type OutputFormat = 'mp4' | 'webm' | 'mov' | 'gif';
 type PlatformPreset = 'tiktok' | 'instagram' | 'youtube_shorts' | 'facebook' | 'custom';
 type QualityBitrate = 'standard' | 'high' | 'ultra';
 
-function getExactPixelLabel(ratio: '9:16' | '1:1' | '16:9', res: '720p' | '1080p'): string {
-  const is720 = res === '720p';
-  if (ratio === '9:16') return is720 ? '720 × 1280' : '1080 × 1920';
-  if (ratio === '1:1') return is720 ? '720 × 720' : '1080 × 1080';
-  return is720 ? '1280 × 720' : '1920 × 1080';
+export type OutputResolution = '720p' | '1080p' | '1440p' | '2160p';
+
+const RESOLUTION_LABEL: Record<OutputResolution, string> = {
+  '720p': 'HD',
+  '1080p': 'Full HD',
+  '1440p': '2K QHD',
+  '2160p': '4K Ultra HD',
+};
+
+function getExactPixelLabel(ratio: '9:16' | '1:1' | '16:9', res: OutputResolution): string {
+  const { width, height } = outputSize(ratio, res);
+  return `${width} × ${height}`;
 }
 
 export function EditorExportModal({
@@ -369,15 +377,20 @@ export function EditorExportModal({
                     <label className="mb-1 block text-[11px] text-[#AAB5C3]">Resolution</label>
                     <select
                       value={resolution}
-                      onChange={(e) => setResolution(e.target.value as '720p' | '1080p')}
+                      onChange={(e) => setResolution(e.target.value as OutputResolution)}
                       className="w-full rounded-xl border border-[#D4AF6A]/25 bg-[#101C2C] px-2.5 py-2 text-xs text-[#F5F1E8]"
                     >
                       {resolutions.map((resOpt) => (
                         <option key={resOpt} value={resOpt}>
-                          {resOpt} ({getExactPixelLabel(aspectRatio, resOpt)})
+                          {RESOLUTION_LABEL[resOpt]} · {resOpt} ({getExactPixelLabel(aspectRatio, resOpt)})
                         </option>
                       ))}
                     </select>
+                    {(resolution === '1440p' || resolution === '2160p') && (
+                      <p className="mt-1 text-[10px] text-amber-200/90">
+                        2K/4K renders take longer and need the “Export 4K” permission on your account.
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="mb-1 block text-[11px] text-[#AAB5C3]">Frame Rate</label>

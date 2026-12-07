@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ARABIC_FONTS } from '@quran-reels/scene';
 import {
   Image as ImageIcon,
   Layers,
@@ -620,16 +621,7 @@ export function DesignTextStyleTabPanel({
           <div className="rounded-xl border border-white/10 bg-[#07111F]/70 p-2.5">
             <p className="mb-1.5 text-[11px] font-semibold text-[#F5F1E8]">Font &amp; Calligraphy</p>
             <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-              {(
-                [
-                  ['Aref Ruqaa', 'Aref Ruqaa'],
-                  ['Amiri', 'Amiri'],
-                  ['Scheherazade New', 'Scheherazade'],
-                  ['Noto Naskh Arabic', 'Naskh'],
-                  ['Lateef', 'Lateef'],
-                  ['Reem Kufi', 'Kufic'],
-                ] as const
-              ).map(([font, shortLabel]) => {
+              {ARABIC_FONTS.map((f) => [f.family, f.label.replace(/ \(.*\)$/, '')] as const).map(([font, shortLabel]) => {
                 const active = typo.arabicFontFamily === font;
                 return (
                   <button

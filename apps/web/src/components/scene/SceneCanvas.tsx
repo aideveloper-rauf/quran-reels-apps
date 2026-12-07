@@ -1,0 +1,369 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { ArrowDownToLine, ArrowUpToLine, Copy, RotateCw, Trash2 } from 'lucide-react';
+import { renderSceneFrame, type Scene } from '@quran-reels/scene';
+
+/**
+ * Interactive canvas for the shared scene engine.
+ *
+ * The visual output is produced by `renderSceneFrame` from @quran-reels/scene, the very same
+ * function the MP4 render worker uses, so what you see here is what gets rendered. This component
+ * only adds editing affordances on top: select, move, resize, rotate, snap guides and shortcuts.
+ */
+
+export interface LayerTransformPatch {
+  x?: number;
+  y?: number;
+  /** Multiplier relative to the value at the start of the gesture. */
+  scaleFactor?: number;
+  rotation?: number;
+  widthPct?: number;
+}
+
+export type LayerAction = 'delete' | 'duplicate' | 'forward' | 'backward';
+export type GesturePhase = 'start' | 'move' | 'end';
+
+interface SceneCanvasProps {
+  scene: Scene;
+  timeMs: number;
+  width: number;
+  height: number;
+  /** Background media rendered underneath the scene overlay (image / video / gradient). */
+  background?: ReactNode;
+  interactive?: boolean;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  onTransform: (id: string, patch: LayerTransformPatch, phase: GesturePhase) => void;
+  onAction?: (action: LayerAction, id: string) => void;
+  showSafeZone?: boolean;
+  /** Assets dragged from the library panel and dropped onto the canvas. */
+  onDropAsset?: (payload: { kind: 'element'; key: string; label: string }, at: { x: number; y: number }) => void;
+}
+
+interface LayerGeom {
+  x: number;
+  y: number;
+  rotation: number;
+  /** Text layers can change wrap width with the side handles. */
+  hasWidth: boolean;
+  /** Elements and custom text can be duplicated / deleted / re-ordered. */
+  removable: boolean;
+  widthPct: number;
+}
+
+function layerGeom(scene: Scene, id: string): LayerGeom | null {
+  if (id === 'arabic') return { x: scene.arabic.x, y: scene.arabic.y, rotation: scene.arabic.style.rotation, hasWidth: true, removable: false, widthPct: scene.arabic.style.widthPct };
+  if (id === 'translation') return { x: scene.translation.x, y: scene.translation.y, rotation: scene.translation.style.rotation, hasWidth: true, removable: false, widthPct: scene.translation.style.widthPct };
+  if (id === 'ayahBadge') return { x: scene.ayahBadge.x, y: scene.ayahBadge.y, rotation: 0, hasWidth: false, removable: false, widthPct: 0 };
+  if (id.startsWith('el:')) {
+    const e = scene.elements.find((el) => el.id === id.slice(3));
+    return e ? { x: e.x, y: e.y, rotation: e.rotation, hasWidth: false, removable: true, widthPct: 0 } : null;
+  }
+  if (id.startsWith('clip:')) {
+    const c = scene.customTexts.find((ct) => ct.id === id.slice(5));
+    return c ? { x: c.x, y: c.y, rotation: c.style.rotation, hasWidth: true, removable: true, widthPct: c.style.widthPct } : null;
+  }
+  return null;
+}
+
+const SNAP_PCT = 1.2;
+type Gesture =
+  | { kind: 'move'; id: string; startX: number; startY: number; x0: number; y0: number }
+  | { kind: 'scale'; id: string; cx: number; cy: number; d0: number }
+  | { kind: 'rotate'; id: string; cx: number; cy: number }
+  | { kind: 'width'; id: string; cx: number };
+
+export function SceneCanvas({
+  scene,
+  timeMs,
+  width,
+  height,
+  background,
+  interactive = true,
+  selectedId,
+  onSelect,
+  onTransform,
+  onAction,
+  showSafeZone = false,
+  onDropAsset,
+}: SceneCanvasProps) {
+  const [dropHover, setDropHover] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<HTMLDivElement | null>(null);
+  const gestureRef = useRef<Gesture | null>(null);
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  const [guides, setGuides] = useState<{ v: boolean; h: boolean }>({ v: false, h: false });
+
+  const html = useMemo(
+    () => (width > 0 && height > 0 ? renderSceneFrame(scene, timeMs, { width, height }) : ''),
+    [scene, timeMs, width, height],
+  );
+  const geom = selectedId ? layerGeom(scene, selectedId) : null;
+
+  // Measure the untransformed size of the selected layer after every render.
+  useLayoutEffect(() => {
+    if (!selectedId || !sceneRef.current) {
+      setBox(null);
+      return;
+    }
+    const el = sceneRef.current.querySelector<HTMLElement>(`[data-layer="${CSS.escape(selectedId)}"]`);
+    if (!el) {
+      setBox(null);
+      return;
+    }
+    const next = { w: el.offsetWidth, h: el.offsetHeight };
+    setBox((prev) => (prev && prev.w === next.w && prev.h === next.h ? prev : next));
+  }, [html, selectedId]);
+
+  const toClientCenter = useCallback(
+    (g: LayerGeom) => {
+      const r = rootRef.current!.getBoundingClientRect();
+      return { cx: r.left + (g.x / 100) * r.width, cy: r.top + (g.y / 100) * r.height, rect: r };
+    },
+    [],
+  );
+
+  function beginGesture(e: ReactPointerEvent, g: Gesture) {
+    e.preventDefault();
+    e.stopPropagation();
+    gestureRef.current = g;
+    rootRef.current?.setPointerCapture(e.pointerId);
+    onTransform(g.id, {}, 'start');
+  }
+
+  function handlePointerDown(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!interactive || e.button !== 0) return;
+    rootRef.current?.focus({ preventScroll: true });
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-layer]');
+    const id = target?.dataset.layer ?? null;
+    if (!id) {
+      onSelect(null);
+      return;
+    }
+    onSelect(id);
+    const g = layerGeom(scene, id);
+    if (!g) return;
+    beginGesture(e, { kind: 'move', id, startX: e.clientX, startY: e.clientY, x0: g.x, y0: g.y });
+  }
+
+  function handlePointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+    const g = gestureRef.current;
+    if (!g || !rootRef.current) return;
+    const rect = rootRef.current.getBoundingClientRect();
+    if (g.kind === 'move') {
+      let x = g.x0 + ((e.clientX - g.startX) / rect.width) * 100;
+      let y = g.y0 + ((e.clientY - g.startY) / rect.height) * 100;
+      const snapV = !e.altKey && Math.abs(x - 50) < SNAP_PCT;
+      const snapH = !e.altKey && Math.abs(y - 50) < SNAP_PCT;
+      if (snapV) x = 50;
+      if (snapH) y = 50;
+      setGuides({ v: snapV, h: snapH });
+      onTransform(g.id, { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) }, 'move');
+    } else if (g.kind === 'scale') {
+      const d = Math.hypot(e.clientX - g.cx, e.clientY - g.cy);
+      const factor = Math.max(0.1, Math.min(10, d / Math.max(1, g.d0)));
+      onTransform(g.id, { scaleFactor: Number(factor.toFixed(3)) }, 'move');
+    } else if (g.kind === 'rotate') {
+      let deg = (Math.atan2(e.clientY - g.cy, e.clientX - g.cx) * 180) / Math.PI + 90;
+      if (deg > 180) deg -= 360;
+      const snapTo = Math.round(deg / 45) * 45;
+      if (!e.altKey && Math.abs(deg - snapTo) < 4) deg = snapTo;
+      if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+      onTransform(g.id, { rotation: Math.round(deg) }, 'move');
+    } else if (g.kind === 'width') {
+      const wPx = Math.abs(e.clientX - g.cx) * 2;
+      const pct = Math.max(10, Math.min(100, (wPx / rect.width) * 100));
+      onTransform(g.id, { widthPct: Number(pct.toFixed(1)) }, 'move');
+    }
+  }
+
+  function endGesture(e: ReactPointerEvent<HTMLDivElement>) {
+    const g = gestureRef.current;
+    if (!g) return;
+    gestureRef.current = null;
+    setGuides({ v: false, h: false });
+    rootRef.current?.releasePointerCapture?.(e.pointerId);
+    onTransform(g.id, {}, 'end');
+  }
+
+  // Keyboard: arrows nudge, Delete removes, Ctrl/Cmd+D duplicates, Esc deselects.
+  function handleKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (!selectedId || !geom) return;
+    const step = e.shiftKey ? 2 : 0.5;
+    const nudge: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    if (nudge[e.key]) {
+      e.preventDefault();
+      const [dx, dy] = nudge[e.key];
+      onTransform(selectedId, {}, 'start');
+      onTransform(selectedId, { x: geom.x + dx, y: geom.y + dy }, 'move');
+      onTransform(selectedId, {}, 'end');
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && geom.removable) {
+      e.preventDefault();
+      onAction?.('delete', selectedId);
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && geom.removable) {
+      e.preventDefault();
+      onAction?.('duplicate', selectedId);
+    } else if (e.key === 'Escape') {
+      onSelect(null);
+    }
+  }
+
+  useEffect(() => {
+    if (selectedId && !layerGeom(scene, selectedId)) onSelect(null);
+  }, [scene, selectedId, onSelect]);
+
+  const handleSize = 10;
+  const showBox = interactive && geom && box;
+
+  return (
+    <div
+      ref={rootRef}
+      tabIndex={interactive ? 0 : -1}
+      role={interactive ? 'application' : undefined}
+      aria-label="Video canvas. Click a layer to select it; drag to move, use corner handles to resize."
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={endGesture}
+      onPointerCancel={endGesture}
+      onKeyDown={handleKeyDown}
+      onDragOver={(e) => {
+        if (!onDropAsset || !e.dataTransfer.types.includes('application/x-qr-element')) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        setDropHover(true);
+      }}
+      onDragLeave={() => setDropHover(false)}
+      onDrop={(e) => {
+        setDropHover(false);
+        const raw = e.dataTransfer.getData('application/x-qr-element');
+        if (!raw || !onDropAsset || !rootRef.current) return;
+        e.preventDefault();
+        try {
+          const data = JSON.parse(raw) as { key: string; label: string };
+          const r = rootRef.current.getBoundingClientRect();
+          onDropAsset(
+            { kind: 'element', key: String(data.key), label: String(data.label) },
+            { x: Number((((e.clientX - r.left) / r.width) * 100).toFixed(2)), y: Number((((e.clientY - r.top) / r.height) * 100).toFixed(2)) },
+          );
+        } catch {
+          // ignore malformed drag payloads
+        }
+      }}
+      className="qr-editable relative select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]/60"
+      style={{ width, height, touchAction: 'none' }}
+    >
+      {interactive && (
+        <style>{`.qr-editable [data-layer]{pointer-events:auto;cursor:move}`}</style>
+      )}
+      <div className="absolute inset-0">{background}</div>
+      <div ref={sceneRef} className="absolute inset-0" dangerouslySetInnerHTML={{ __html: html }} />
+
+      {dropHover && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-50 border-2 border-dashed border-[#34D399] bg-[#34D399]/10" />}
+      {showSafeZone && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute border border-dashed border-sky-300/50"
+          style={{ left: '6%', right: '6%', top: '10%', bottom: '14%' }}
+        />
+      )}
+      {guides.v && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-fuchsia-400" />}
+      {guides.h && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-fuchsia-400" />}
+
+      {showBox && selectedId && (
+        <div
+          className="pointer-events-none absolute"
+          style={{
+            left: `${geom.x}%`,
+            top: `${geom.y}%`,
+            width: box.w,
+            height: box.h,
+            transform: `translate(-50%, -50%) rotate(${geom.rotation}deg)`,
+          }}
+        >
+          <div className="absolute inset-0 rounded-sm border border-[#D4AF6A] shadow-[0_0_0_1px_rgba(7,17,31,0.6)]" />
+          {(['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
+            <span
+              key={corner}
+              role="presentation"
+              onPointerDown={(e) => {
+                const { cx, cy } = toClientCenter(geom);
+                beginGesture(e, { kind: 'scale', id: selectedId, cx, cy, d0: Math.hypot(e.clientX - cx, e.clientY - cy) });
+              }}
+              className="pointer-events-auto absolute rounded-full border-2 border-[#07111F] bg-[#F7E3A3]"
+              style={{
+                width: handleSize,
+                height: handleSize,
+                left: corner.endsWith('w') ? -handleSize / 2 : undefined,
+                right: corner.endsWith('e') ? -handleSize / 2 : undefined,
+                top: corner.startsWith('n') ? -handleSize / 2 : undefined,
+                bottom: corner.startsWith('s') ? -handleSize / 2 : undefined,
+                cursor: corner === 'nw' || corner === 'se' ? 'nwse-resize' : 'nesw-resize',
+              }}
+            />
+          ))}
+          {geom.hasWidth &&
+            (['w', 'e'] as const).map((side) => (
+              <span
+                key={side}
+                role="presentation"
+                onPointerDown={(e) => {
+                  const { cx } = toClientCenter(geom);
+                  beginGesture(e, { kind: 'width', id: selectedId, cx });
+                }}
+                className="pointer-events-auto absolute top-1/2 -translate-y-1/2 rounded-full border-2 border-[#07111F] bg-[#F7E3A3]"
+                style={{ width: 6, height: 18, [side === 'w' ? 'left' : 'right']: -3, cursor: 'ew-resize' }}
+              />
+            ))}
+          {selectedId !== 'ayahBadge' && (
+            <>
+              <span className="absolute left-1/2 h-4 w-px -translate-x-1/2 bg-[#D4AF6A]" style={{ top: -16 }} />
+              <span
+                role="presentation"
+                title="Rotate (Shift = 15° steps)"
+                onPointerDown={(e) => {
+                  const { cx, cy } = toClientCenter(geom);
+                  beginGesture(e, { kind: 'rotate', id: selectedId, cx, cy });
+                }}
+                className="pointer-events-auto absolute left-1/2 flex h-5 w-5 -translate-x-1/2 cursor-grab items-center justify-center rounded-full border-2 border-[#07111F] bg-[#F7E3A3] text-[#07111F]"
+                style={{ top: -28 }}
+              >
+                <RotateCw className="h-3 w-3" />
+              </span>
+            </>
+          )}
+          {geom.removable && onAction && (
+            <div
+              className="pointer-events-auto absolute left-1/2 flex -translate-x-1/2 gap-0.5 rounded-lg border border-[#D4AF6A]/40 bg-[#07111F]/95 p-0.5 shadow-lg"
+              style={{ bottom: -34, transform: `translateX(-50%) rotate(${-geom.rotation}deg)` }}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              {(
+                [
+                  ['duplicate', Copy, 'Duplicate (Ctrl+D)'],
+                  ['forward', ArrowUpToLine, 'Bring forward'],
+                  ['backward', ArrowDownToLine, 'Send backward'],
+                  ['delete', Trash2, 'Delete (Del)'],
+                ] as const
+              ).map(([action, Icon, label]) => (
+                <button
+                  key={action}
+                  type="button"
+                  title={label}
+                  aria-label={label}
+                  onClick={() => onAction(action, selectedId)}
+                  className={`rounded-md p-1 ${action === 'delete' ? 'text-rose-300 hover:bg-rose-500/20' : 'text-[#D5DCE6] hover:bg-[#101C2C]'}`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

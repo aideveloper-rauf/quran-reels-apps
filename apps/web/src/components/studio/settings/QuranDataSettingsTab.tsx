@@ -85,6 +85,7 @@ export function QuranDataSettingsTab({
   const [qariSurah, setQariSurah] = useState(1);
   const [qariAyahStart, setQariAyahStart] = useState(1);
   const [qariAyahEnd, setQariAyahEnd] = useState(7);
+  const [qariFullSurah, setQariFullSurah] = useState(true);
   const [qariFile, setQariFile] = useState<File | null>(null);
   const [uploadingQari, setUploadingQari] = useState(false);
 
@@ -158,8 +159,9 @@ export function QuranDataSettingsTab({
         reading: qariReading,
         style: qariStyle,
         surahNumber: qariSurah,
-        ayahStart: qariAyahStart,
-        ayahEnd: qariAyahEnd,
+        ayahStart: qariFullSurah ? 1 : qariAyahStart,
+        ayahEnd: qariFullSurah ? 0 : qariAyahEnd,
+        fullSurah: qariFullSurah,
         fileName: qariFile.name,
         mimeType: qariFile.type || 'audio/mpeg',
         fileBase64,
@@ -392,7 +394,16 @@ export function QuranDataSettingsTab({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <label className="flex items-center gap-2 text-xs text-[#D5DCE6]">
+              <input
+                type="checkbox"
+                checked={qariFullSurah}
+                onChange={(e) => setQariFullSurah(e.target.checked)}
+                className="accent-[#0D806A]"
+              />
+              Full Surah recording (covers every Ayah of the Surah)
+            </label>
+            <div className={`grid grid-cols-2 gap-2.5 ${qariFullSurah ? 'pointer-events-none opacity-40' : ''}`} aria-disabled={qariFullSurah}>
               <div>
                 <label className="mb-0.5 block text-[10px] text-[#AAB5C3]">Ayah Start</label>
                 <input

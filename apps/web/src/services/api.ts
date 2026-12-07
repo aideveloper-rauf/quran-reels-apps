@@ -874,6 +874,7 @@ export const api = {
       surahNumber: number;
       ayahStart: number;
       ayahEnd: number;
+      fullSurah?: boolean;
       fileName: string;
       mimeType: string;
       fileBase64: string;

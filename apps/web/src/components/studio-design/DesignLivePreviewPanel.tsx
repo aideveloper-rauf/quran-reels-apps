@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { buildScene, filterCss, unitPx } from '@quran-reels/scene';
+import { SceneCanvas, type GesturePhase, type LayerTransformPatch } from '../scene/SceneCanvas.tsx';
 import { Maximize2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import type {
   ProjectDesignConfig,
@@ -152,6 +154,99 @@ export function DesignLivePreviewPanel({
   }, [activeTiming, ayahs]);
 
   const accentHex = THEME_ACCENTS[design.themeColor] ?? '#D4AF6A';
+
+  // Same scene engine as the Editor and the MP4 renderer => the preview is the export.
+  const scene = useMemo(() => {
+    const translations: Record<number, string> = {};
+    for (const a of ayahs) if (a.translationText) translations[a.ayahNumber] = a.translationText;
+    const visualDesign = isLayerVisible('vignette')
+      ? design
+      : { ...design, layout: { ...(design.layout ?? layout), vignetteIntensity: 0 } };
+    return buildScene({
+      design: visualDesign as unknown as Record<string, unknown>,
+      words: timings.map((w) => ({ wordId: w.wordId, ayahNumber: w.ayahNumber, token: w.tokenCanonical, startMs: w.startMs, endMs: w.endMs })),
+      translations,
+      visibility: {
+        arabic: isLayerVisible('arabic'),
+        translation: showTranslation && isLayerVisible('translation'),
+        ayahBadge: isLayerVisible('ayah_number'),
+        elements: true,
+      },
+      durationMs: Math.max(1000, audioDurationMs || durationMs),
+      meta: { surahName: ayahs[0]?.surahNameTransliteration ?? '', surahNumber: ayahs[0]?.surahNumber ?? 0 },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [design, ayahs, timings, showTranslation, layerMap, audioDurationMs, durationMs]);
+
+  const screenRef = useRef<HTMLDivElement | null>(null);
+  const [screen, setScreen] = useState({ w: 288, h: 512 });
+  useEffect(() => {
+    const el = screenRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      setScreen({ w: Math.round(entry.contentRect.width), h: Math.round(entry.contentRect.height) });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const bgFilter = filterCss(scene.filter, scene.backgroundBlur * unitPx(screen.w, screen.h));
+
+  const [selectedLayer, setSelectedLayer] = useState<string | null>(null);
+  const gestureStart = useRef<{ fontSize?: number; scale?: number } | null>(null);
+
+  function handleTransform(id: string, patch: LayerTransformPatch, phase: GesturePhase) {
+    if (!onChangeDesign) return;
+    if (phase === 'start') {
+      gestureStart.current =
+        id === 'arabic'
+          ? { fontSize: scene.arabic.style.fontSize }
+          : id === 'translation'
+            ? { fontSize: scene.translation.style.fontSize }
+            : id === 'ayahBadge'
+              ? { scale: scene.ayahBadge.scale }
+              : { scale: scene.elements.find((e) => `el:${e.id}` === id)?.scale ?? 1 };
+      return;
+    }
+    if (phase === 'end') return;
+    const start = gestureStart.current ?? {};
+    const pos = (v: number) => Math.max(-20, Math.min(120, v));
+    const fac = patch.scaleFactor ?? 1;
+    const curLayout = (design.layout ?? layout) as NonNullable<ProjectDesignConfig['layout']>;
+    const curTypo = (design.typography ?? typo) as NonNullable<ProjectDesignConfig['typography']>;
+    if (id === 'arabic' || id === 'translation' || id === 'ayahBadge') {
+      const key = id === 'ayahBadge' ? 'ayahBadge' : id;
+      const nextLayout = { ...curLayout } as Record<string, unknown>;
+      if (patch.x !== undefined) nextLayout[`${key}X`] = pos(patch.x);
+      if (patch.y !== undefined) nextLayout[`${key}Y`] = pos(patch.y);
+      const nextTypo = { ...curTypo } as Record<string, unknown>;
+      if (patch.scaleFactor !== undefined) {
+        if (id === 'arabic') nextTypo.arabicFontSize = Math.max(8, Math.min(160, Math.round((start.fontSize ?? 28) * fac * 2) / 2));
+        if (id === 'translation') nextTypo.translationFontSize = Math.max(6, Math.min(90, Math.round((start.fontSize ?? 13) * fac * 2) / 2));
+        if (id === 'ayahBadge') nextLayout.ayahBadgeScale = Math.max(0.2, Math.min(6, Number(((start.scale ?? 1) * fac).toFixed(2))));
+      }
+      if (patch.rotation !== undefined && id !== 'ayahBadge') nextTypo[`${id}Rotation`] = patch.rotation;
+      if (patch.widthPct !== undefined && id !== 'ayahBadge') nextTypo[`${id}WidthPct`] = patch.widthPct;
+      onChangeDesign({
+        layout: nextLayout as ProjectDesignConfig['layout'],
+        typography: nextTypo as ProjectDesignConfig['typography'],
+      });
+    } else if (id.startsWith('el:')) {
+      const elId = id.slice(3);
+      onChangeDesign({
+        elements: (design.elements ?? []).map((el) =>
+          el.id !== elId
+            ? el
+            : {
+                ...el,
+                ...(patch.x !== undefined ? { xPct: pos(patch.x) } : {}),
+                ...(patch.y !== undefined ? { yPct: pos(patch.y) } : {}),
+                ...(patch.scaleFactor !== undefined ? { scale: Math.max(0.05, Math.min(12, Number(((start.scale ?? 1) * fac).toFixed(2)))) } : {}),
+                ...(patch.rotation !== undefined ? { rotation: patch.rotation } : {}),
+              },
+        ),
+      });
+    }
+  }
   const specBg =
     typeof template?.spec?.backgroundColor === 'string'
       ? template.spec.backgroundColor
@@ -216,17 +311,8 @@ export function DesignLivePreviewPanel({
             aspectRatio === '9:16' ? 'rounded-[30px]' : 'rounded-[16px]'
           }`}
           style={{ backgroundColor: specBg }}
+          ref={screenRef}
         >
-          {/* Phone Dynamic Island / Speaker Notch (9:16 only) */}
-          {aspectRatio === '9:16' && (
-            <div
-              aria-hidden="true"
-              className="relative z-20 mt-2.5 flex h-4 w-20 items-center justify-center rounded-full bg-[#050a12] shadow-inner ring-1 ring-white/10"
-            >
-              <span className="h-1.5 w-8 rounded-full bg-[#1a2433]" />
-            </div>
-          )}
-
           {/* Background Media Layer */}
           {isLayerVisible('background') && backgroundMediaUrl && (
             backgroundMimeType?.startsWith('video/') ? (
@@ -257,7 +343,7 @@ export function DesignLivePreviewPanel({
                 className="absolute inset-0"
                 style={{
                   background: design.presetBackgroundUrl,
-                  filter: layout.backgroundBlur ? `blur(${layout.backgroundBlur}px)` : undefined,
+                  filter: bgFilter,
                 }}
               />
             ) : (
@@ -266,270 +352,25 @@ export function DesignLivePreviewPanel({
                 alt={template?.name ?? 'Template background'}
                 className="absolute inset-0 h-full w-full object-cover"
                 style={{
-                  filter: layout.backgroundBlur ? `blur(${layout.backgroundBlur}px)` : undefined,
+                  filter: bgFilter,
                 }}
               />
             )
           )}
 
-          {/* Overlay / Vignette */}
-          {isLayerVisible('vignette') && (
-            <div
-              aria-hidden="true"
-              className="absolute inset-0"
-              style={{
-                background: `radial-gradient(circle, rgba(7,17,31,${Math.max(0.15, layout.vignetteIntensity / 140)}) 20%, rgba(7,17,31,${Math.min(0.92, layout.vignetteIntensity / 100 + 0.25)}) 100%)`,
-              }}
+          {/* Scene overlay: vignette, frame, particles, branding, elements, badge, Arabic & translation */}
+          <div className="absolute inset-0 z-10">
+            <SceneCanvas
+              scene={scene}
+              timeMs={currentTimeMs}
+              width={screen.w}
+              height={screen.h}
+              interactive={Boolean(onChangeDesign)}
+              selectedId={selectedLayer}
+              onSelect={setSelectedLayer}
+              onTransform={handleTransform}
+              showSafeZone={Boolean(layout.safeZoneGuides)}
             />
-          )}
-
-          {/* Frame Border (22 styles) */}
-          {layout.frameBorder !== 'none' && (
-            <div
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-x-3 top-3 bottom-12 ${getFrameBorderClass(
-                layout.frameBorder,
-              )}`}
-            />
-          )}
-
-          {/* Subtle Light Particles Overlay */}
-          {design.particlesEnabled && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-10 opacity-45"
-              style={{
-                backgroundImage:
-                  'radial-gradient(circle at 20% 25%, rgba(212,175,106,0.45) 1px, transparent 1px), radial-gradient(circle at 75% 40%, rgba(255,255,255,0.4) 1px, transparent 1px), radial-gradient(circle at 40% 75%, rgba(212,175,106,0.35) 1.5px, transparent 1.5px), radial-gradient(circle at 85% 80%, rgba(255,255,255,0.35) 1px, transparent 1px)',
-                backgroundSize: '120px 120px',
-              }}
-            />
-          )}
-
-          {/* Branding Logo & Watermark */}
-          {(design.branding?.watermarkText || design.branding?.logoUrl) && (
-            <div
-              aria-hidden="true"
-              className={`pointer-events-none absolute z-20 flex items-center gap-1.5 rounded-md bg-black/45 px-2 py-1 text-[10px] font-semibold tracking-wide text-[#F5F1E8]/90 backdrop-blur-xs ${
-                design.branding.watermarkPosition === 'top-left'
-                  ? 'left-4 top-10'
-                  : design.branding.watermarkPosition === 'top-right'
-                    ? 'right-4 top-10'
-                    : design.branding.watermarkPosition === 'bottom-left'
-                      ? 'bottom-14 left-4'
-                      : design.branding.watermarkPosition === 'bottom-right'
-                        ? 'bottom-14 right-4'
-                        : 'bottom-14 left-1/2 -translate-x-1/2'
-              }`}
-            >
-              {design.branding.logoUrl && (
-                <img
-                  src={design.branding.logoUrl}
-                  alt="Brand logo"
-                  className="h-4 w-4 rounded-full object-cover"
-                />
-              )}
-              {design.branding.watermarkText && <span>{design.branding.watermarkText}</span>}
-            </div>
-          )}
-
-          {/* Reels Safe-Zone Guides */}
-          {layout.safeZoneGuides && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-4 top-12 bottom-20 z-20 rounded-xl border border-dashed border-emerald-400/50"
-            />
-          )}
-
-          {/* Interactive Draggable Canvas Layer */}
-          <div
-            ref={stageRef}
-            onPointerMove={handleStagePointerMove}
-            onPointerUp={() => {
-              dragTargetRef.current = null;
-            }}
-            onPointerLeave={() => {
-              dragTargetRef.current = null;
-            }}
-            className="relative z-10 h-full w-full select-none"
-          >
-            {/* Custom Islamic / Video Elements */}
-            {(design.elements ?? [])
-              .filter((el) => el.enabled)
-              .map((el) => (
-                <div
-                  key={el.id}
-                  onPointerDown={(e) => {
-                    if (!onChangeDesign) return;
-                    e.stopPropagation();
-                    dragTargetRef.current = `el:${el.id}`;
-                  }}
-                  style={{
-                    left: `${el.xPct}%`,
-                    top: `${el.yPct}%`,
-                    transform: `translate(-50%, -50%) scale(${el.scale})`,
-                    opacity: el.opacity,
-                    color: el.color,
-                  }}
-                  className={`absolute z-20 ${onChangeDesign ? 'cursor-grab active:cursor-grabbing' : ''}`}
-                >
-                  {el.type === 'bismillah_banner' && (
-                    <span dir="rtl" className="font-arabic text-base drop-shadow">
-                      بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
-                    </span>
-                  )}
-                  {el.type === 'surah_header' && (
-                    <span className="rounded-full border border-current/40 bg-[#07111F]/70 px-3 py-0.5 text-[10px] font-semibold">
-                      {activeAyah?.surahNameTransliteration ?? 'Surah'} • {activeAyah?.surahNumber ?? 1}
-                    </span>
-                  )}
-                  {el.type === 'gold_divider' && (
-                    <div className="h-px w-28 bg-gradient-to-r from-transparent via-current to-transparent" />
-                  )}
-                  {el.type === 'progress_bar' && (
-                    <div className="h-1 w-36 overflow-hidden rounded-full bg-white/20">
-                      <div
-                        className="h-full bg-current"
-                        style={{ width: `${Math.min(100, Math.round((currentTimeMs / Math.max(1, audioDurationMs, durationMs)) * 100))}%` }}
-                      />
-                    </div>
-                  )}
-                  {el.type === 'reciter_badge' && (
-                    <span className="rounded-md bg-black/50 px-2 py-0.5 text-[9px] tracking-wide">
-                      Verified Quran Recitation
-                    </span>
-                  )}
-                  {el.type === 'crescent_stars' && <span className="text-lg">☪ ✦</span>}
-                  {el.type === 'waveform_viz' && (
-                    <div className="flex items-end gap-0.5">
-                      {[10, 18, 12, 22, 14, 20, 9].map((h, idx) => (
-                        <span
-                          key={idx}
-                          className="w-1 rounded-full bg-current"
-                          style={{ height: `${h}px` }}
-                        />
-                      ))}
-                    </div>
-                  )}
-                  {el.type === 'arch_frame' && (
-                    <div className="h-44 w-32 rounded-t-full border border-current/40" />
-                  )}
-                </div>
-              ))}
-
-            {/* Draggable Ayah Number Badge */}
-            {design.showAyahNumber && isLayerVisible('ayah_number') && activeAyah && (
-              <div
-                onPointerDown={(e) => {
-                  if (!onChangeDesign) return;
-                  e.stopPropagation();
-                  dragTargetRef.current = 'ayahBadge';
-                }}
-                style={{
-                  left: `${layout.ayahBadgeX}%`,
-                  top: `${layout.ayahBadgeY}%`,
-                  transform: 'translate(-50%, -50%)',
-                }}
-                className={`absolute z-10 ${onChangeDesign ? 'cursor-grab active:cursor-grabbing' : ''}`}
-              >
-                <span
-                  className="flex h-8 w-8 rotate-45 items-center justify-center rounded-md border text-xs font-bold shadow"
-                  style={{
-                    borderColor: typo.highlightColor || accentHex,
-                    color: typo.highlightColor || accentHex,
-                    backgroundColor: 'rgba(7,17,31,0.8)',
-                  }}
-                >
-                  <span className="-rotate-45">{activeAyah.ayahNumber}</span>
-                </span>
-              </div>
-            )}
-
-            {/* Draggable Canonical Arabic Text */}
-            <div
-              onPointerDown={(e) => {
-                if (!onChangeDesign) return;
-                e.stopPropagation();
-                dragTargetRef.current = 'arabic';
-              }}
-              style={{
-                left: `${layout.arabicX}%`,
-                top: `${layout.arabicY}%`,
-                transform: 'translate(-50%, -50%)',
-              }}
-              className={`absolute z-10 w-[90%] px-3 text-center ${onChangeDesign ? 'cursor-grab active:cursor-grabbing' : ''}`}
-            >
-              {isLayerVisible('arabic') && activeAyah ? (
-                <div
-                  dir="rtl"
-                  style={{
-                    fontFamily: `'${typo.arabicFontFamily}', serif`,
-                    fontSize: `${isFullscreenModal ? Math.round(typo.arabicFontSize * 1.15) : typo.arabicFontSize}px`,
-                    lineHeight: typo.arabicLineHeight,
-                    color: typo.arabicColor,
-                    textShadow: typo.arabicShadow ? '0 2px 10px rgba(0,0,0,0.85)' : 'none',
-                  }}
-                  className={`flex flex-wrap items-center justify-center gap-x-2 gap-y-1 ${
-                    design.quranTextStyle === 'uthmani-bold' ? 'font-bold' : ''
-                  }`}
-                >
-                  {activeAyah.words.map((w) => {
-                    const hlHex = typo.highlightColor || accentHex;
-                    const isWordActive =
-                      design.autoWordHighlight &&
-                      isLayerVisible('highlight') &&
-                      activeTiming?.wordId === w.wordId;
-
-                    const highlightStyle: React.CSSProperties = isWordActive
-                      ? design.highlightEffect === 'fill'
-                        ? { backgroundColor: hlHex, color: '#07111F' }
-                        : design.highlightEffect === 'underline'
-                          ? { borderBottom: `2px solid ${hlHex}`, color: hlHex }
-                          : design.highlightEffect === 'box'
-                            ? { border: `1px solid ${hlHex}`, backgroundColor: 'rgba(7,17,31,0.65)', color: hlHex }
-                            : design.highlightEffect === 'fade'
-                              ? { opacity: 1, color: hlHex }
-                              : { color: hlHex, textShadow: `0 0 14px ${hlHex}` }
-                      : {};
-
-                    return (
-                      <span
-                        key={w.wordId}
-                        className="rounded px-1 py-0.5 transition-all duration-150"
-                        style={highlightStyle}
-                      >
-                        {w.tokenCanonical}
-                      </span>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-xs text-[#AAB5C3]">No canonical verses loaded</p>
-              )}
-            </div>
-
-            {/* Draggable Translation Text */}
-            {showTranslation && isLayerVisible('translation') && activeAyah?.translationText && (
-              <div
-                onPointerDown={(e) => {
-                  if (!onChangeDesign) return;
-                  e.stopPropagation();
-                  dragTargetRef.current = 'translation';
-                }}
-                style={{
-                  left: `${layout.translationX}%`,
-                  top: `${layout.translationY}%`,
-                  transform: 'translate(-50%, -50%)',
-                  fontSize: `${typo.translationFontSize}px`,
-                  color: typo.translationColor,
-                }}
-                className={`absolute z-10 w-[88%] px-3 text-center leading-snug drop-shadow ${
-                  onChangeDesign ? 'cursor-grab active:cursor-grabbing' : ''
-                } ${design.translationStyle === 'italic-serif' ? 'italic font-serif' : ''}`}
-              >
-                {activeAyah.translationText}
-              </div>
-            )}
           </div>
 
           {/* Bottom Mini Player Bar */}
