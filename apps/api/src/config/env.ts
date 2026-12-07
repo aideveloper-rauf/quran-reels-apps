@@ -30,12 +30,23 @@ const EnvSchema = z.object({
   R2_SECRET_ACCESS_KEY: z.string().optional().default(''),
 
   ALIGNMENT_WORKER_URL: z.string().default('http://127.0.0.1:5050'),
+
+  // 'true' (one hop), a hop count, or a comma-separated list of trusted proxy IPs/CIDRs.
+  TRUST_PROXY: z.string().optional().default(''),
 });
 
 export const env = EnvSchema.parse(process.env);
 
-if (env.NODE_ENV === 'production' && env.JWT_SECRET.startsWith('dev-only')) {
-  throw new Error('JWT_SECRET must be set to a strong secret in production.');
+if (env.NODE_ENV === 'production') {
+  if (env.JWT_SECRET.startsWith('dev-only') || env.JWT_SECRET.length < 32) {
+    throw new Error('JWT_SECRET must be set to a strong secret (32+ random characters) in production.');
+  }
+  if (/localhost|127\.0\.0\.1/.test(env.CORS_ORIGIN)) {
+    console.warn('[config] CORS_ORIGIN still points at localhost in production.');
+  }
+  if (env.STORAGE_DRIVER === 'local') {
+    console.warn('[config] STORAGE_DRIVER=local is disabled in production; configure Cloudflare R2.');
+  }
 }
 
 export function isMysqlConfigured(): boolean {

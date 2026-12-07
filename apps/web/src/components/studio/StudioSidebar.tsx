@@ -9,6 +9,7 @@ import {
   Layers,
   Mic,
   Settings,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -21,7 +22,8 @@ export type StudioSectionKey =
   | 'templates'
   | 'media'
   | 'exports'
-  | 'settings';
+  | 'settings'
+  | 'admin';
 
 interface StudioSidebarProps {
   activeSection: StudioSectionKey;
@@ -29,6 +31,8 @@ interface StudioSidebarProps {
   onCreateNewVideo: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  /** Shows the Admin Panel entry. Server-side RBAC still guards every admin API. */
+  isAdmin?: boolean;
 }
 
 const NAV_ITEMS: Array<{
@@ -43,8 +47,10 @@ const NAV_ITEMS: Array<{
   { key: 'templates', label: 'Templates', icon: Layers },
   { key: 'media', label: 'Media Library', icon: ImageIcon },
   { key: 'exports', label: 'My Exports', icon: Download },
-  { key: 'settings', label: 'Settings', icon: Settings },
+  { key: 'settings', label: 'Account & Settings', icon: Settings },
 ];
+
+const ADMIN_NAV_ITEM = { key: 'admin' as StudioSectionKey, label: 'Admin Panel', icon: ShieldCheck };
 
 export function StudioSidebar({
   activeSection,
@@ -52,7 +58,9 @@ export function StudioSidebar({
   onCreateNewVideo,
   mobileOpen,
   onCloseMobile,
+  isAdmin = false,
 }: StudioSidebarProps) {
+  const navItems = isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS;
   const sidebarBody = (
     <div className="relative flex h-full flex-col justify-between overflow-y-auto bg-[#060F1C] px-3.5 py-4 border-r border-[#D4AF6A]/20">
       <div>
@@ -91,7 +99,7 @@ export function StudioSidebar({
 
         {/* Navigation Links */}
         <nav aria-label="Studio Navigation" className="space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeSection === item.key;
             return (

@@ -11,6 +11,15 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+
+const HAS_SOCIAL_LINKS = Boolean(
+  import.meta.env.VITE_SOCIAL_YOUTUBE_URL ||
+    import.meta.env.VITE_SOCIAL_TIKTOK_URL ||
+    import.meta.env.VITE_SOCIAL_INSTAGRAM_URL ||
+    import.meta.env.VITE_SOCIAL_FACEBOOK_URL ||
+    import.meta.env.VITE_SOCIAL_TELEGRAM_URL,
+);
+
 export function FinalCtaAndFooter() {
   return (
     <>
@@ -90,7 +99,7 @@ export function FinalCtaAndFooter() {
                   </a>
                 </li>
                 <li>
-                  <Link to="/studio?tab=alignment" className="hover:text-[#D4AF6A]">
+                  <Link to="/app/studio?section=recitations" className="hover:text-[#D4AF6A]">
                     Recitations
                   </Link>
                 </li>
@@ -103,7 +112,7 @@ export function FinalCtaAndFooter() {
               </h3>
               <ul className="mt-3 space-y-2 text-xs">
                 <li>
-                  <Link to="/studio?tab=quran" className="hover:text-[#D4AF6A]">
+                  <Link to="/app/studio?section=quran" className="hover:text-[#D4AF6A]">
                     Quran Explorer
                   </Link>
                 </li>
@@ -118,7 +127,7 @@ export function FinalCtaAndFooter() {
                   </a>
                 </li>
                 <li>
-                  <Link to="/studio" className="hover:text-[#D4AF6A]">
+                  <Link to="/app/studio" className="hover:text-[#D4AF6A]">
                     Creator Studio
                   </Link>
                 </li>
@@ -131,65 +140,76 @@ export function FinalCtaAndFooter() {
               </h3>
               <ul className="mt-3 space-y-2 text-xs">
                 <li>
-                  <a href="#about" className="hover:text-[#D4AF6A]">
+                  <Link to="/terms" className="hover:text-[#D4AF6A]">
                     Terms of Service
-                  </a>
+                  </Link>
                 </li>
                 <li>
-                  <a href="#about" className="hover:text-[#D4AF6A]">
+                  <Link to="/privacy" className="hover:text-[#D4AF6A]">
                     Privacy Policy
-                  </a>
+                  </Link>
                 </li>
                 <li>
-                  <a href="#about" className="hover:text-[#D4AF6A]">
+                  <Link to="/content-policy" className="hover:text-[#D4AF6A]">
                     Content Policy
-                  </a>
+                  </Link>
                 </li>
               </ul>
             </div>
 
+            {HAS_SOCIAL_LINKS && (
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8]">
                 Follow Us
               </h3>
               <div className="mt-3 flex flex-wrap gap-2">
-                <a
-                  href="#top"
+                {import.meta.env.VITE_SOCIAL_YOUTUBE_URL && (<a
+                  href={import.meta.env.VITE_SOCIAL_YOUTUBE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   aria-label="YouTube"
                   className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FF0000] text-white transition hover:opacity-85"
                 >
                   <Video className="h-4 w-4" aria-hidden="true" />
-                </a>
-                <a
-                  href="#top"
+                </a>)}
+                {import.meta.env.VITE_SOCIAL_TIKTOK_URL && (<a
+                  href={import.meta.env.VITE_SOCIAL_TIKTOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   aria-label="TikTok"
                   className="flex h-8 w-8 items-center justify-center rounded-lg border border-pink-500/60 bg-black text-cyan-300 transition hover:opacity-85"
                 >
                   <Music2 className="h-4 w-4" aria-hidden="true" />
-                </a>
-                <a
-                  href="#top"
+                </a>)}
+                {import.meta.env.VITE_SOCIAL_INSTAGRAM_URL && (<a
+                  href={import.meta.env.VITE_SOCIAL_INSTAGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   aria-label="Instagram"
                   className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white transition hover:opacity-85"
                 >
                   <Camera className="h-4 w-4" aria-hidden="true" />
-                </a>
-                <a
-                  href="#top"
+                </a>)}
+                {import.meta.env.VITE_SOCIAL_FACEBOOK_URL && (<a
+                  href={import.meta.env.VITE_SOCIAL_FACEBOOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   aria-label="Facebook"
                   className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1877F2] text-white transition hover:opacity-85"
                 >
                   <Share2 className="h-4 w-4" aria-hidden="true" />
-                </a>
-                <a
-                  href="#top"
+                </a>)}
+                {import.meta.env.VITE_SOCIAL_TELEGRAM_URL && (<a
+                  href={import.meta.env.VITE_SOCIAL_TELEGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   aria-label="Telegram"
                   className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#229ED9] text-white transition hover:opacity-85"
                 >
                   <Send className="h-4 w-4" aria-hidden="true" />
-                </a>
+                </a>)}
               </div>
-            </div>
+            </div>)}
           </div>
 
           <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[#D4AF6A]/15 pt-6 text-xs">

@@ -22,8 +22,16 @@ export function isLocalStorageDriver(): boolean {
 }
 
 export function resolveLocalObjectPath(objectKey: string): string {
-  const safeRel = objectKey.replace(/^\/+/, '').replace(/\.\./g, '');
-  return path.join(LOCAL_STORAGE_ROOT, safeRel);
+  const safeRel = objectKey
+    .replace(/\\/g, '/')
+    .replace(/\.\./g, '')
+    .replace(/^[a-zA-Z]:/, '')
+    .replace(/^\/+/, '');
+  const resolved = path.resolve(LOCAL_STORAGE_ROOT, safeRel);
+  if (resolved !== LOCAL_STORAGE_ROOT && !resolved.startsWith(LOCAL_STORAGE_ROOT + path.sep)) {
+    throw new Error('Object key resolves outside local storage root.');
+  }
+  return resolved;
 }
 
 export function signLocalObjectToken(objectKey: string, expiresAtMs: number): string {

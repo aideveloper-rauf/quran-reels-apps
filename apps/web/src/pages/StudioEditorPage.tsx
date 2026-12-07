@@ -710,6 +710,7 @@ export function StudioEditorPage({
   return (
     <div className="flex h-screen overflow-hidden bg-[#07111F] text-[#F5F1E8]">
       <StudioSidebar
+        isAdmin={user.roles.includes('admin')}
         activeSection="projects"
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}

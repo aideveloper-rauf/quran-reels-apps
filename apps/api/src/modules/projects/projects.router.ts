@@ -13,6 +13,33 @@ import { requireAuth } from '../../middleware/auth.js';
 export const projectsRouter = Router();
 projectsRouter.use(requireAuth);
 
+/**
+ * Prevents a user from attaching another user's private recitation or media asset
+ * to their own project (which the render worker would then read and burn into a video).
+ * Returns an error message, or null when all referenced resources are accessible.
+ */
+async function checkReferencedResourceAccess(
+  pool: mysql.Pool,
+  userId: string,
+  refs: { recitationId?: string | null; backgroundMediaId?: string | null },
+): Promise<string | null> {
+  if (refs.recitationId) {
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      'SELECT id FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',
+      [refs.recitationId, userId],
+    );
+    if (rows.length === 0) return 'Selected recitation was not found or is not accessible.';
+  }
+  if (refs.backgroundMediaId) {
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      "SELECT id FROM media_assets WHERE id = ? AND user_id = ? AND status != 'deleted'",
+      [refs.backgroundMediaId, userId],
+    );
+    if (rows.length === 0) return 'Selected background media was not found or is not accessible.';
+  }
+  return null;
+}
+
 projectsRouter.post('/', async (req, res, next) => {
   try {
     const pool = getMysqlPool();
@@ -32,6 +59,12 @@ projectsRouter.post('/', async (req, res, next) => {
           details: parsed.error.flatten(),
         },
       });
+      return;
+    }
+
+    const refError = await checkReferencedResourceAccess(pool, req.authUser!.userId, parsed.data);
+    if (refError) {
+      res.status(400).json({ error: { code: 'RESOURCE_NOT_ACCESSIBLE', message: refError } });
       return;
     }
 
@@ -305,6 +338,12 @@ projectsRouter.patch('/:projectId', async (req, res, next) => {
       res.status(400).json({
         error: { code: 'VALIDATION_ERROR', message: 'Invalid project update payload.' },
       });
+      return;
+    }
+
+    const refError = await checkReferencedResourceAccess(pool, req.authUser!.userId, parsed.data);
+    if (refError) {
+      res.status(400).json({ error: { code: 'RESOURCE_NOT_ACCESSIBLE', message: refError } });
       return;
     }
 

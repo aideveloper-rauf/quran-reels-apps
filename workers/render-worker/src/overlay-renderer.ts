@@ -116,6 +116,34 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/**
+ * Design values come from user-editable project JSON and are interpolated into CSS /
+ * HTML executed by a headless browser. Only allow safe colour syntaxes so a value like
+ * `red;}</style><script>` cannot inject markup or styles.
+ */
+function safeCssColor(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  const v = value.trim();
+  if (/^#[0-9a-fA-F]{3,8}$/.test(v)) return v;
+  if (/^rgba?\(\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*[\d.]+%?\s*(,\s*[\d.]+%?\s*)?\)$/.test(v)) return v;
+  if (/^hsla?\(\s*[\d.]+(deg)?\s*,\s*[\d.]+%\s*,\s*[\d.]+%\s*(,\s*[\d.]+%?\s*)?\)$/.test(v)) return v;
+  if (/^[a-zA-Z]{3,20}$/.test(v)) return v;
+  return fallback;
+}
+
+function safeNumber(value: unknown, fallback: number, min = -10000, max = 10000): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function safeImageSrc(value: unknown): string | null {
+  if (typeof value !== 'string' || !value) return null;
+  if (/^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(value)) return value;
+  if (/^https:\/\/[^\s"'<>]+$/.test(value)) return escapeHtml(value);
+  return null;
+}
+
 function getBorderCss(border: string | undefined): string {
   switch (border) {
     case 'none':
@@ -226,12 +254,12 @@ export async function renderOverlaySlicesWithBrowser(
     const fontDataUri = `data:font/ttf;base64,${fontBytes.toString('base64')}`;
 
     const scaleRatio = input.width / 288;
-    const arabicPx = Math.round((typo.arabicFontSize ?? 28) * scaleRatio);
-    const transPx = Math.max(24, Math.round((typo.translationFontSize ?? 13) * scaleRatio));
-    const arabicColor = typo.arabicColor || '#F5F1E8';
-    const hlColor = typo.highlightColor || '#D4AF6A';
-    const transColor = typo.translationColor || '#D5DCE6';
-    const lineHeight = typo.arabicLineHeight ?? 1.85;
+    const arabicPx = Math.round(safeNumber(typo.arabicFontSize, 28, 4, 200) * scaleRatio);
+    const transPx = Math.max(24, Math.round(safeNumber(typo.translationFontSize, 13, 4, 200) * scaleRatio));
+    const arabicColor = safeCssColor(typo.arabicColor, '#F5F1E8');
+    const hlColor = safeCssColor(typo.highlightColor, '#D4AF6A');
+    const transColor = safeCssColor(typo.translationColor, '#D5DCE6');
+    const lineHeight = safeNumber(typo.arabicLineHeight, 1.85, 0.5, 5);
     const hlEffect = input.design.highlightEffect ?? 'glow';
     const isBold = input.design.quranTextStyle === 'uthmani-bold';
 
@@ -308,8 +336,8 @@ export async function renderOverlaySlicesWithBrowser(
   .ayah-badge span { transform: rotate(-45deg); }
   .arabic-wrap {
     position: absolute;
-    left: ${layout.arabicX ?? 50}%;
-    top: ${layout.arabicY ?? 46}%;
+    left: ${safeNumber(layout.arabicX, 50, 0, 100)}%;
+    top: ${safeNumber(layout.arabicY, 46, 0, 100)}%;
     transform: translate(-50%, -50%);
     width: 88%;
     direction: rtl;
@@ -329,8 +357,8 @@ export async function renderOverlaySlicesWithBrowser(
   .word { padding: 4px 10px; border-radius: 12px; }
   .translation {
     position: absolute;
-    left: ${layout.translationX ?? 50}%;
-    top: ${layout.translationY ?? 70}%;
+    left: ${safeNumber(layout.translationX, 50, 0, 100)}%;
+    top: ${safeNumber(layout.translationY, 70, 0, 100)}%;
     transform: translate(-50%, -50%);
     width: 86%;
     text-align: center;
@@ -397,13 +425,13 @@ export async function renderOverlaySlicesWithBrowser(
         .filter((c) => midMs >= c.startMs && midMs <= c.endMs)
         .map(
           (c) =>
-            `<div class="custom-clip" style="left:${c.xPct}%;top:${c.yPct}%;color:${c.color};font-size:${Math.round(c.fontSize * scaleRatio)}px;">${escapeHtml(c.text)}</div>`,
+            `<div class="custom-clip" style="left:${safeNumber(c.xPct, 50, 0, 100)}%;top:${safeNumber(c.yPct, 50, 0, 100)}%;color:${safeCssColor(c.color, '#F5F1E8')};font-size:${Math.round(safeNumber(c.fontSize, 16, 4, 200) * scaleRatio)}px;">${escapeHtml(String(c.text ?? ''))}</div>`,
         )
         .join('');
 
       const brandingHtml =
         input.design.branding?.watermarkText || input.design.branding?.logoUrl
-          ? `<div class="branding">${input.design.branding.logoUrl ? `<img src="${input.design.branding.logoUrl}" />` : ''}${input.design.branding.watermarkText ? `<span>${escapeHtml(input.design.branding.watermarkText)}</span>` : ''}</div>`
+          ? `<div class="branding">${safeImageSrc(input.design.branding.logoUrl) ? `<img src="${safeImageSrc(input.design.branding.logoUrl)}" />` : ''}${input.design.branding.watermarkText ? `<span>${escapeHtml(input.design.branding.watermarkText)}</span>` : ''}</div>`
           : '';
 
       const stageHtml = [

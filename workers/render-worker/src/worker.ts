@@ -185,7 +185,8 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
      INNER JOIN projects p ON p.id = rj.project_id
      LEFT JOIN templates tpl ON tpl.id = p.template_id
      LEFT JOIN recitations r ON r.id = p.recitation_id
-     LEFT JOIN media_assets ma ON ma.id = p.background_media_id
+       AND (r.uploaded_by_user_id IS NULL OR r.uploaded_by_user_id = p.user_id)
+     LEFT JOIN media_assets ma ON ma.id = p.background_media_id AND ma.user_id = p.user_id
      WHERE rj.status = 'queued'
      ORDER BY rj.created_at ASC
      LIMIT 1`,
@@ -196,10 +197,12 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
   const jobId = String(job.id);
   const projectId = String(job.project_id);
 
-  await pool.query(
-    `UPDATE render_jobs SET status = 'processing', progress_pct = 10, attempts = attempts + 1 WHERE id = ?`,
+  const [claim] = await pool.query<mysql.ResultSetHeader>(
+    `UPDATE render_jobs SET status = 'processing', progress_pct = 10, attempts = attempts + 1 WHERE id = ? AND status = 'queued'`,
     [jobId],
   );
+  // Atomic claim: another worker instance may have picked the same job first.
+  if (claim.affectedRows === 0) return true;
 
   const workDir = await fs.mkdtemp(path.join(os.tmpdir(), `quran-reel-${jobId}-`));
   try {

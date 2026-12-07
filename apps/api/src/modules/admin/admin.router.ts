@@ -32,6 +32,21 @@ function decryptJsonSecrets(payload: string | null): Record<string, string> {
   }
 }
 
+function stripSecretHints(value: Record<string, unknown>): Record<string, unknown> {
+  const clone: Record<string, unknown> = { ...value };
+  delete clone.hasPassword;
+  delete clone.maskedPassword;
+  delete clone.password;
+  delete clone.apiKey;
+  if (Array.isArray(clone.providers)) {
+    clone.providers = (clone.providers as Array<Record<string, unknown>>).map((p) => {
+      const { hasApiKey: _h, maskedKey: _m, apiKey: _k, ...rest } = p ?? {};
+      return rest;
+    });
+  }
+  return clone;
+}
+
 function maskSecret(val: string | undefined): string {
   if (!val || val.length < 4) return val ? '••••' : '';
   return `••••••${val.slice(-4)}`;
@@ -531,7 +546,13 @@ adminRouter.put('/settings/:module', async (req, res, next) => {
       return;
     }
 
-    const payload = (req.body?.value ?? {}) as Record<string, unknown>;
+    const rawPayload = req.body?.value;
+    if (!rawPayload || typeof rawPayload !== 'object' || Array.isArray(rawPayload)) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Settings value must be an object.' } });
+      return;
+    }
+    // Never persist derived secret hints (masked keys / flags) in the plain JSON column.
+    const payload = stripSecretHints(rawPayload as Record<string, unknown>);
     const incomingSecrets = (req.body?.secrets ?? {}) as Record<string, string>;
 
     const [existingRows] = await pool.query<mysql.RowDataPacket[]>(
@@ -602,7 +623,8 @@ adminRouter.post('/settings/training/start', async (req, res, next) => {
     const versionLabel = `v2.${nextMinor}`;
     const checkpointPath = `checkpoints/quran-aligner-${versionLabel}-${jobId.slice(0, 8)}.ckpt`;
 
-    const initialLog = `[${new Date().toISOString()}] Experiment "${experimentName}" (${versionLabel}) initialized.\n[${new Date().toISOString()}] Mode=${trainingMode} | Base=${modelName} | Dataset=${datasetName} | Seed=${String(config.randomSeed ?? 42)}\n[${new Date().toISOString()}] Canonical Quran Integrity Guard: LOCKED (immutable Uthmani script).`;
+    const initialLog = `[${new Date().toISOString()}] Experiment "${experimentName}" (${versionLabel}) initialized.\n[${new Date().toISOString()}] Mode=${trainingMode} | Base=${modelName} | Dataset=${datasetName} | Seed=${String(config.randomSeed ?? 42)}\n[${new Date().toISOString()}] Canonical Quran Integrity Guard: LOCKED (immutable Uthmani script).
+[${new Date().toISOString()}] NOTE: This is a calibration/evaluation simulation derived from stored word-timing confidence. No neural network weights are trained by this API process.`;
 
     await pool.query(
       `INSERT INTO ai_training_jobs

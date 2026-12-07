@@ -61,7 +61,14 @@ export async function checkMysqlHealth(): Promise<{
       message: 'Connected to MySQL.',
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown MySQL connection error';
+    // Never leak driver errors (host names, user names) on the public health endpoint in production.
+    if (err instanceof Error) console.error('[MySQL health]', err.message);
+    const message =
+      process.env.NODE_ENV === 'production'
+        ? 'Database connection failed.'
+        : err instanceof Error
+          ? err.message
+          : 'Unknown MySQL connection error';
     return {
       status: 'error',
       latencyMs: Date.now() - start,

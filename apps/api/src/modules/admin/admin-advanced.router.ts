@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { Router } from 'express';
 import type mysql from 'mysql2/promise';
@@ -18,6 +19,7 @@ import {
   putStoredObjectBuffer,
   resolveLocalObjectPath,
 } from '../../providers/object-storage/r2.js';
+import { DEFAULT_ROLE_PERMISSIONS, invalidateUserAccessCache } from '../../middleware/auth.js';
 import { alignAudioWithWhisper } from '../alignment/whisper-aligner.js';
 import { hasValidAudioSignature } from '../reciters/reciters.router.js';
 
@@ -73,22 +75,6 @@ function decryptJsonSecrets(payload: string | null): Record<string, string> {
   }
 }
 
-const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
-  admin: [
-    'manage_settings',
-    'manage_users',
-    'manage_quran_data',
-    'manage_training',
-    'use_ai_alignment',
-    'export_4k',
-    'upload_custom_audio',
-    'moderate_content',
-  ],
-  moderator: ['manage_quran_data', 'moderate_content', 'use_ai_alignment', 'upload_custom_audio'],
-  editor: ['use_ai_alignment', 'export_4k', 'upload_custom_audio', 'moderate_content'],
-  creator: ['use_ai_alignment', 'export_4k', 'upload_custom_audio'],
-  user: ['upload_custom_audio'],
-};
 
 interface ParsedEditionAyah {
   surah: number;
@@ -182,6 +168,58 @@ async function extractTextFromPdfBuffer(buf: Buffer): Promise<string> {
   return matches.join('\n');
 }
 
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+const DEFAULT_IMPORT_ROOT = path.resolve(process.env.RECITATION_IMPORT_ROOT || path.join(REPO_ROOT, '.doc/quran'));
+
+const KNOWN_PERMISSIONS = new Set(DEFAULT_ROLE_PERMISSIONS.admin);
+
+/**
+ * Stored provider API keys may only ever be sent to the endpoint host that was saved
+ * with that provider. Without this, anyone holding an admin session (or an XSS on it)
+ * could point "endpointUrl" at their own server and receive the decrypted key.
+ */
+async function resolveStoredLlmKey(
+  pool: mysql.Pool,
+  providerId: string,
+  endpointUrl: string,
+): Promise<{ apiKey: string; error?: string }> {
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    "SELECT value_json, encrypted_secrets_json FROM system_settings WHERE setting_key = 'ai_llm'",
+  );
+  if (rows.length === 0 || !rows[0].encrypted_secrets_json) return { apiKey: '' };
+  const secrets = decryptJsonSecrets(String(rows[0].encrypted_secrets_json));
+  const apiKey = secrets[providerId] ?? '';
+  if (!apiKey) return { apiKey: '' };
+
+  const value =
+    typeof rows[0].value_json === 'string'
+      ? (JSON.parse(rows[0].value_json) as Record<string, unknown>)
+      : ((rows[0].value_json ?? {}) as Record<string, unknown>);
+  const providers = Array.isArray(value.providers) ? (value.providers as Array<Record<string, unknown>>) : [];
+  const saved = providers.find((p) => String(p.id ?? '') === providerId);
+  const savedUrl = saved ? String(saved.endpointUrl ?? '') : '';
+  try {
+    if (!savedUrl || new URL(savedUrl).host !== new URL(endpointUrl).host) {
+      return {
+        apiKey: '',
+        error: 'The stored API key can only be used with the saved endpoint host. Re-enter the key to use a different endpoint.',
+      };
+    }
+  } catch {
+    return { apiKey: '', error: 'Endpoint URL is not a valid URL.' };
+  }
+  return { apiKey };
+}
+
+function isHttpUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 export const adminAdvancedRouter = Router();
 
 // 1. Test & auto-configure LLM provider connection with real inference check
@@ -203,14 +241,18 @@ adminAdvancedRouter.post('/settings/llm/test', async (req, res, next) => {
         : 'Reply with exactly: OK - Quran Reels LLM Connected.';
     let apiKey = typeof req.body?.apiKey === 'string' ? req.body.apiKey.trim() : '';
 
+    if (!endpointUrl || !isHttpUrl(endpointUrl)) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'A valid http(s) endpoint URL is required.' } });
+      return;
+    }
+
     if (!apiKey || apiKey.startsWith('••••')) {
-      const [rows] = await pool.query<mysql.RowDataPacket[]>(
-        "SELECT encrypted_secrets_json FROM system_settings WHERE setting_key = 'ai_llm'",
-      );
-      if (rows.length > 0 && rows[0].encrypted_secrets_json) {
-        const secrets = decryptJsonSecrets(String(rows[0].encrypted_secrets_json));
-        apiKey = secrets[providerId] ?? '';
+      const stored = await resolveStoredLlmKey(pool, providerId, endpointUrl);
+      if (stored.error) {
+        res.status(400).json({ error: { code: 'ENDPOINT_MISMATCH', message: stored.error } });
+        return;
       }
+      apiKey = stored.apiKey;
     }
 
     if (!endpointUrl) {
@@ -371,14 +413,18 @@ adminAdvancedRouter.post('/settings/llm/models', async (req, res, next) => {
     const endpointUrl = String(req.body?.endpointUrl ?? '').trim().replace(/\/+$/, '');
     let apiKey = typeof req.body?.apiKey === 'string' ? req.body.apiKey.trim() : '';
 
+    if (!endpointUrl || !isHttpUrl(endpointUrl)) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'A valid http(s) endpoint URL is required.' } });
+      return;
+    }
+
     if (!apiKey || apiKey.startsWith('••••')) {
-      const [rows] = await pool.query<mysql.RowDataPacket[]>(
-        "SELECT encrypted_secrets_json FROM system_settings WHERE setting_key = 'ai_llm'",
-      );
-      if (rows.length > 0 && rows[0].encrypted_secrets_json) {
-        const secrets = decryptJsonSecrets(String(rows[0].encrypted_secrets_json));
-        apiKey = secrets[providerId] ?? '';
+      const stored = await resolveStoredLlmKey(pool, providerId, endpointUrl);
+      if (stored.error) {
+        res.status(400).json({ error: { code: 'ENDPOINT_MISMATCH', message: stored.error } });
+        return;
       }
+      apiKey = stored.apiKey;
     }
 
     if (!endpointUrl) {
@@ -950,7 +996,7 @@ adminAdvancedRouter.post('/recitations/import-local-folder', async (req, res, ne
 
     const folderInput = typeof req.body?.folderPath === 'string' && req.body.folderPath.trim()
       ? req.body.folderPath.trim()
-      : path.resolve(process.cwd(), '.doc/quran/full-quran');
+      : path.join(DEFAULT_IMPORT_ROOT, 'full-quran');
     const qariName = typeof req.body?.qariName === 'string' && req.body.qariName.trim()
       ? req.body.qariName.trim()
       : 'Full Quran Official Reciter';
@@ -958,9 +1004,21 @@ adminAdvancedRouter.post('/recitations/import-local-folder', async (req, res, ne
       ? req.body.reading.trim()
       : 'hafs_an_asim';
 
-    const entries = await fs.readdir(folderInput).catch(() => null);
+    const allowedRoot = DEFAULT_IMPORT_ROOT;
+    const resolvedFolder = path.resolve(folderInput);
+    if (resolvedFolder !== allowedRoot && !resolvedFolder.startsWith(allowedRoot + path.sep)) {
+      res.status(400).json({
+        error: {
+          code: 'FOLDER_NOT_ALLOWED',
+          message: 'Imports are restricted to the configured RECITATION_IMPORT_ROOT directory.',
+        },
+      });
+      return;
+    }
+
+    const entries = await fs.readdir(resolvedFolder).catch(() => null);
     if (!entries) {
-      res.status(404).json({ error: { code: 'FOLDER_NOT_FOUND', message: `Folder not found: ${folderInput}` } });
+      res.status(404).json({ error: { code: 'FOLDER_NOT_FOUND', message: 'Folder not found.' } });
       return;
     }
 
@@ -982,7 +1040,7 @@ adminAdvancedRouter.post('/recitations/import-local-folder', async (req, res, ne
       const surahNumber = Number.parseInt(file, 10);
       if (!Number.isInteger(surahNumber) || surahNumber < 1 || surahNumber > 114) continue;
       const ayahEnd = ayahCountMap.get(surahNumber) ?? 1;
-      const srcPath = path.join(folderInput, file);
+      const srcPath = path.join(resolvedFolder, file);
       const objectKey = `uploads/audio/full-quran/${reciterId}/${file}`;
       const destPath = resolveLocalObjectPath(objectKey);
 
@@ -1133,6 +1191,7 @@ adminAdvancedRouter.put('/users/:userId/roles', async (req, res, next) => {
     } finally {
       conn.release();
     }
+    invalidateUserAccessCache(String(req.params.userId));
 
     res.json({ updated: true, roles: roleNames });
   } catch (err) {
@@ -1154,7 +1213,27 @@ adminAdvancedRouter.patch('/users/:userId/status', async (req, res, next) => {
       return;
     }
 
-    await pool.query('UPDATE users SET is_active = ? WHERE id = ?', [isActive, req.params.userId]);
+    const [upd] = await pool.query<mysql.ResultSetHeader>('UPDATE users SET is_active = ? WHERE id = ?', [
+      isActive,
+      req.params.userId,
+    ]);
+    if (upd.affectedRows === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User not found.' } });
+      return;
+    }
+    if (!isActive) {
+      // Kill every active session of a suspended account.
+      await pool.query(
+        'UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP(3) WHERE user_id = ? AND revoked_at IS NULL',
+        [req.params.userId],
+      );
+    }
+    invalidateUserAccessCache(String(req.params.userId));
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, metadata_json, ip_address)
+       VALUES (?, 'admin.user.status.update', 'user', ?, ?, ?)`,
+      [req.authUser!.userId, req.params.userId, JSON.stringify({ isActive }), req.ip ?? null],
+    );
     res.json({ updated: true, isActive });
   } catch (err) {
     next(err);
@@ -1208,8 +1287,10 @@ adminAdvancedRouter.post('/roles', async (req, res, next) => {
 
     const name = String(req.body?.name ?? '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
     const description = String(req.body?.description ?? '').trim();
-    const permissions = Array.isArray(req.body?.permissions) ? req.body.permissions.map(String) : [];
-    if (!name) {
+    const permissions = Array.isArray(req.body?.permissions)
+      ? (req.body.permissions as unknown[]).map(String).filter((p) => KNOWN_PERMISSIONS.has(p))
+      : [];
+    if (!name || name.length > 50) {
       res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Role name is required.' } });
       return;
     }
@@ -1237,12 +1318,20 @@ adminAdvancedRouter.put('/roles/:roleId/permissions', async (req, res, next) => 
       return;
     }
 
-    const permissions = Array.isArray(req.body?.permissions) ? req.body.permissions.map(String) : [];
+    const permissions = Array.isArray(req.body?.permissions)
+      ? (req.body.permissions as unknown[]).map(String).filter((p) => KNOWN_PERMISSIONS.has(p))
+      : [];
     await pool.query(
       `INSERT INTO role_permissions (role_id, permissions_json)
        VALUES (?, ?)
        ON DUPLICATE KEY UPDATE permissions_json = VALUES(permissions_json)`,
       [Number(req.params.roleId), JSON.stringify(permissions)],
+    );
+    invalidateUserAccessCache();
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, metadata_json, ip_address)
+       VALUES (?, 'admin.role.permissions.update', 'role', ?, ?, ?)`,
+      [req.authUser!.userId, String(req.params.roleId), JSON.stringify({ permissions }), req.ip ?? null],
     );
     res.json({ updated: true, permissions });
   } catch (err) {

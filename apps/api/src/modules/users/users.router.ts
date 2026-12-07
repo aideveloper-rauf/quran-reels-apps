@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type mysql from 'mysql2/promise';
 import { UserPreferencesUpdateSchema } from '@quran-reels/shared-types';
 import { getMysqlPool } from '../../database/mysql.js';
-import { requireAuth } from '../../middleware/auth.js';
+import { invalidateUserAccessCache, requireAuth } from '../../middleware/auth.js';
 
 export const usersRouter = Router();
 
@@ -37,6 +37,7 @@ usersRouter.get('/me', requireAuth, async (req, res, next) => {
       email: String(userRows[0].email),
       displayName: String(userRows[0].display_name),
       roles: req.authUser!.roles,
+      permissions: req.authUser!.permissions,
       preferences: {
         uiLanguage: pref ? String(pref.ui_language) : 'en',
         theme: pref?.theme ?? 'dark',
@@ -142,12 +143,27 @@ usersRouter.delete('/me', requireAuth, async (req, res, next) => {
     }
 
     const userId = req.authUser!.userId;
+    if (req.authUser!.roles.includes('admin')) {
+      const [adminRows] = await pool.query<mysql.RowDataPacket[]>(
+        `SELECT COUNT(*) AS cnt FROM user_roles ur
+         INNER JOIN roles r ON r.id = ur.role_id
+         INNER JOIN users u ON u.id = ur.user_id
+         WHERE r.name = 'admin' AND u.is_active = TRUE`,
+      );
+      if (Number(adminRows[0]?.cnt ?? 0) <= 1) {
+        res.status(400).json({
+          error: { code: 'LAST_ADMIN', message: 'The last active administrator account cannot be deleted.' },
+        });
+        return;
+      }
+    }
     await pool.query(
       `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, ip_address)
        VALUES (?, 'user.account.delete', 'user', ?, ?)`,
       [userId, userId, req.ip ?? null],
     );
     await pool.query('DELETE FROM users WHERE id = ?', [userId]);
+    invalidateUserAccessCache(userId);
 
     res.json({ deleted: true });
   } catch (err) {

@@ -80,6 +80,8 @@ export interface UserProfile {
   email: string;
   displayName: string;
   roles: string[];
+  /** Effective permissions resolved from the user's roles (server authoritative). */
+  permissions?: string[];
   preferences: {
     uiLanguage: string;
     theme: 'dark' | 'light' | 'system';

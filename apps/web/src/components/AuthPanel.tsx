@@ -1,157 +1,388 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { Download, Eye, EyeOff, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
 import type { AuthResponse, UserProfile } from '@quran-reels/shared-types';
 import { api, ApiError } from '../services/api.ts';
 
 interface AuthPanelProps {
   user: UserProfile | null;
   initialMode?: 'login' | 'register';
+  /** Needed for account actions (data export / deletion) when signed in. */
+  accessToken?: string | null;
   onAuthenticated: (auth: AuthResponse) => void;
   onLogout: () => void;
+}
+
+const INPUT_CLASS =
+  'w-full rounded-lg border border-[#D4AF6A]/25 bg-[#07111F] px-3 py-2.5 text-sm text-[#F5F1E8] placeholder:text-[#6B7A8C] focus:border-[#D4AF6A] focus:outline-none focus:ring-2 focus:ring-[#D4AF6A]/30';
+
+function passwordStrength(pw: string): { score: number; label: string } {
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+  if (/\d/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  const labels = ['Too short', 'Weak', 'Fair', 'Good', 'Strong', 'Very strong'];
+  return { score, label: labels[score] };
+}
+
+function SignedInAccountCard({
+  user,
+  accessToken,
+  onLogout,
+}: {
+  user: UserProfile;
+  accessToken?: string | null;
+  onLogout: () => void;
+}) {
+  const [busy, setBusy] = useState<'export' | 'delete' | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState('');
+  const [showDelete, setShowDelete] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleExport() {
+    if (!accessToken) return;
+    setBusy('export');
+    setError(null);
+    try {
+      const data = await api.exportMyData(accessToken);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `quran-reels-account-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not export your data.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleDelete() {
+    if (!accessToken || confirmDelete !== 'DELETE') return;
+    setBusy('delete');
+    setError(null);
+    try {
+      await api.deleteMyAccount(accessToken);
+      onLogout();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not delete your account.');
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="account-heading"
+      className="rounded-2xl border border-[#D4AF6A]/25 bg-[#101C2C] p-6 space-y-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#6ee7b7]">Signed in</p>
+          <h2 id="account-heading" className="font-display text-xl font-bold text-[#F5F1E8]">
+            {user.displayName}
+          </h2>
+          <p className="text-sm text-[#AAB5C3]">{user.email}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="inline-flex items-center gap-2 rounded-lg border border-[#D4AF6A]/30 px-4 py-2 text-sm font-medium text-[#F5F1E8] hover:border-[#D4AF6A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]"
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          Sign out
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2 text-xs">
+        {user.roles.map((role) => (
+          <span
+            key={role}
+            className="inline-flex items-center gap-1 rounded-full border border-[#0D806A]/50 bg-[#0D806A]/15 px-2.5 py-0.5 text-[#6ee7b7]"
+          >
+            {role === 'admin' && <ShieldCheck className="h-3 w-3" aria-hidden="true" />}
+            {role}
+          </span>
+        ))}
+        <span className="rounded-full border border-[#D4AF6A]/25 px-2.5 py-0.5 text-[#AAB5C3]">
+          Language: {user.preferences.uiLanguage}
+        </span>
+      </div>
+
+      {error && (
+        <div role="alert" className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-sm text-rose-200">
+          {error}
+        </div>
+      )}
+
+      {accessToken && (
+        <div className="grid gap-3 border-t border-[#D4AF6A]/15 pt-5 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => void handleExport()}
+            disabled={busy !== null}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#D4AF6A]/30 px-4 py-2.5 text-sm text-[#F5F1E8] hover:border-[#D4AF6A] disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            {busy === 'export' ? 'Preparing…' : 'Download my data'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowDelete((v) => !v)}
+            disabled={busy !== null}
+            aria-expanded={showDelete}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-rose-500/40 px-4 py-2.5 text-sm text-rose-200 hover:bg-rose-950/40 disabled:opacity-50"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            Delete account
+          </button>
+          {showDelete && (
+            <div className="sm:col-span-2 space-y-2 rounded-lg border border-rose-500/40 bg-rose-950/20 p-4">
+              <p className="text-sm text-rose-100">
+                This permanently deletes your account, projects and uploads. Type <strong>DELETE</strong> to confirm.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  aria-label="Type DELETE to confirm account deletion"
+                  value={confirmDelete}
+                  onChange={(e) => setConfirmDelete(e.target.value)}
+                  className={`${INPUT_CLASS} max-w-[12rem]`}
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleDelete()}
+                  disabled={confirmDelete !== 'DELETE' || busy !== null}
+                  className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-40"
+                >
+                  {busy === 'delete' ? 'Deleting…' : 'Permanently delete'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
 }
 
 export function AuthPanel({
   user,
   initialMode = 'login',
+  accessToken,
   onAuthenticated,
   onLogout,
 }: AuthPanelProps) {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ids = useId();
 
   useEffect(() => {
     setMode(initialMode);
   }, [initialMode]);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setError(null);
+  }, [mode]);
 
   if (user) {
-    return (
-      <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-xs uppercase tracking-wider text-emerald-400">Authenticated Creator</p>
-            <h2 className="text-xl font-semibold text-white">{user.displayName}</h2>
-            <p className="text-sm text-slate-400">{user.email}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700"
-          >
-            Sign Out
-          </button>
-        </div>
-        <div className="flex flex-wrap gap-2 text-xs">
-          {user.roles.map((role) => (
-            <span
-              key={role}
-              className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-emerald-300"
-            >
-              role: {role}
-            </span>
-          ))}
-          <span className="rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-slate-300">
-            lang: {user.preferences.uiLanguage}
-          </span>
-        </div>
-      </div>
-    );
+    return <SignedInAccountCard user={user} accessToken={accessToken} onLogout={onLogout} />;
   }
+
+  const strength = passwordStrength(password);
+  const passwordsMismatch = mode === 'register' && confirmPassword.length > 0 && password !== confirmPassword;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (mode === 'register' && password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
       const auth =
         mode === 'register'
-          ? await api.register({ email, password, displayName })
-          : await api.login({ email, password });
+          ? await api.register({ email: email.trim(), password, displayName: displayName.trim() })
+          : await api.login({ email: email.trim(), password });
       onAuthenticated(auth);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Authentication failed.');
+      if (err instanceof ApiError) {
+        setError(
+          err.status === 0 || err.code === 'HTTP_ERROR'
+            ? 'Cannot reach the server. Please check your connection and try again.'
+            : err.message,
+        );
+      } else {
+        setError('Cannot reach the server. Please check your connection and try again.');
+      }
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-xl border border-slate-800 bg-slate-900/70 p-6 space-y-5">
-      <div className="flex gap-2 rounded-lg bg-slate-950 p-1">
-        <button
-          type="button"
-          onClick={() => setMode('login')}
-          className={`flex-1 rounded-md py-2 text-sm font-medium ${
-            mode === 'login' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          Sign In
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode('register')}
-          className={`flex-1 rounded-md py-2 text-sm font-medium ${
-            mode === 'register' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          Create Account
-        </button>
+    <div className="mx-auto w-full max-w-md rounded-2xl border border-[#D4AF6A]/25 bg-[#101C2C] p-6 shadow-xl space-y-5">
+      <div className="text-center">
+        <h1 className="font-display text-2xl font-bold text-[#F5F1E8]">
+          {mode === 'register' ? 'Create your free account' : 'Welcome back'}
+        </h1>
+        <p className="mt-1 text-sm text-[#AAB5C3]">
+          {mode === 'register'
+            ? 'Start creating verified Quran Reels in minutes.'
+            : 'Sign in to continue to your Studio.'}
+        </p>
+      </div>
+
+      <div role="tablist" aria-label="Authentication mode" className="flex gap-1 rounded-lg bg-[#07111F] p-1">
+        {(['login', 'register'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            aria-selected={mode === m}
+            onClick={() => setMode(m)}
+            className={`flex-1 rounded-md py-2 text-sm font-medium transition ${
+              mode === m ? 'bg-[#D4AF6A] text-[#07111F] font-semibold' : 'text-[#AAB5C3] hover:text-[#F5F1E8]'
+            }`}
+          >
+            {m === 'login' ? 'Sign in' : 'Create account'}
+          </button>
+        ))}
       </div>
 
       {error && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-sm text-rose-200">
+        <div role="alert" className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-sm text-rose-200">
           {error}
         </div>
       )}
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate={false}>
         {mode === 'register' && (
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Display Name</label>
+            <label htmlFor={`${ids}-name`} className="mb-1 block text-xs font-medium text-[#D5DCE6]">
+              Display name
+            </label>
             <input
+              id={`${ids}-name`}
               type="text"
               required
               minLength={2}
+              maxLength={120}
+              autoComplete="name"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+              className={INPUT_CLASS}
               placeholder="e.g. Yusuf Ahmad"
             />
           </div>
         )}
         <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1">Email</label>
+          <label htmlFor={`${ids}-email`} className="mb-1 block text-xs font-medium text-[#D5DCE6]">
+            Email
+          </label>
           <input
+            id={`${ids}-email`}
             type="email"
             required
+            maxLength={255}
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+            className={INPUT_CLASS}
             placeholder="you@example.com"
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1">Password</label>
-          <input
-            type="password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
-            placeholder="Minimum 8 characters"
-          />
+          <label htmlFor={`${ids}-password`} className="mb-1 block text-xs font-medium text-[#D5DCE6]">
+            Password
+          </label>
+          <div className="relative">
+            <input
+              id={`${ids}-password`}
+              type={showPassword ? 'text' : 'password'}
+              required
+              minLength={mode === 'register' ? 8 : 1}
+              maxLength={128}
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={`${INPUT_CLASS} pr-10`}
+              placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'}
+              aria-describedby={mode === 'register' ? `${ids}-strength` : undefined}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-[#AAB5C3] hover:text-[#F5F1E8]"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+          {mode === 'register' && password.length > 0 && (
+            <div id={`${ids}-strength`} className="mt-2" aria-live="polite">
+              <div className="flex gap-1">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <span
+                    key={i}
+                    className={`h-1 flex-1 rounded-full ${
+                      i <= strength.score
+                        ? strength.score <= 2
+                          ? 'bg-amber-400'
+                          : 'bg-emerald-400'
+                        : 'bg-[#1E2B3C]'
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-[#AAB5C3]">Strength: {strength.label}</p>
+            </div>
+          )}
         </div>
+        {mode === 'register' && (
+          <div>
+            <label htmlFor={`${ids}-confirm`} className="mb-1 block text-xs font-medium text-[#D5DCE6]">
+              Confirm password
+            </label>
+            <input
+              id={`${ids}-confirm`}
+              type={showPassword ? 'text' : 'password'}
+              required
+              minLength={8}
+              maxLength={128}
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className={INPUT_CLASS}
+              aria-invalid={passwordsMismatch}
+            />
+            {passwordsMismatch && <p className="mt-1 text-xs text-rose-300">Passwords do not match.</p>}
+          </div>
+        )}
         <button
           type="submit"
-          disabled={submitting}
-          className="w-full rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+          disabled={submitting || passwordsMismatch}
+          className="w-full rounded-lg bg-[#0D806A] py-2.5 text-sm font-semibold text-[#F5F1E8] transition hover:bg-[#0f967d] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]"
         >
-          {submitting ? 'Please wait...' : mode === 'register' ? 'Create Account' : 'Sign In'}
+          {submitting ? 'Please wait…' : mode === 'register' ? 'Create account' : 'Sign in'}
         </button>
       </form>
+
+      <p className="text-center text-xs text-[#6B7A8C]">
+        By continuing you agree to use this platform respectfully. Quran text is never altered by AI.{' '}
+        <Link to="/" className="text-[#D4AF6A] hover:underline">
+          Learn more
+        </Link>
+      </p>
     </div>
   );
 }

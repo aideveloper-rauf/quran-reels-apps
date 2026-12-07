@@ -10,7 +10,7 @@ import { z } from 'zod';
 import type { Recitation, Reciter } from '@quran-reels/shared-types';
 import { env, isObjectStorageConfigured } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireAuth, requirePermission } from '../../middleware/auth.js';
 import {
   createPresignedDownloadUrl,
   createPresignedUploadUrl,
@@ -207,7 +207,7 @@ const RecitationUploadIntentSchema = z.object({
   durationMs: z.number().int().min(1000).max(600000).default(30000),
 });
 
-recitersRouter.post('/recitations/upload-intent', requireAuth, async (req, res, next) => {
+recitersRouter.post('/recitations/upload-intent', requireAuth, requirePermission('upload_custom_audio'), async (req, res, next) => {
   try {
     if (!isObjectStorageConfigured()) {
       res.status(503).json({
@@ -439,7 +439,7 @@ recitersRouter.delete('/recitations/:recitationId', requireAuth, async (req, res
   }
 });
 
-recitersRouter.post('/recitations/extract-from-video', requireAuth, async (req, res, next) => {
+recitersRouter.post('/recitations/extract-from-video', requireAuth, requirePermission('upload_custom_audio'), async (req, res, next) => {
   try {
     const pool = getMysqlPool();
     if (!pool) {

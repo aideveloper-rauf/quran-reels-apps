@@ -40,7 +40,8 @@ const SECTION_TITLES: Record<StudioSectionKey, string> = {
   templates: 'Templates & Reel Wizard',
   media: 'Media Library',
   exports: 'My Exports',
-  settings: 'Settings & Account',
+  settings: 'Account & Settings',
+  admin: 'Admin Panel',
 };
 
 export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePageProps) {
@@ -166,6 +167,7 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
   return (
     <div className="flex h-screen overflow-hidden bg-[#07111F] text-[#F5F1E8]">
       <StudioSidebar
+        isAdmin={user.roles.includes('admin')}
         activeSection={section}
         onSelectSection={navigateSection}
         onCreateNewVideo={() => navigate('/app/studio/new')}
@@ -175,7 +177,7 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
 
       <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
         <StudioHeader
-          pageTitle={SECTION_TITLES[section]}
+          pageTitle={SECTION_TITLES[section] ?? 'Studio Home'}
           user={user}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -264,14 +266,27 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
           {section === 'exports' && <RenderStudio accessToken={accessToken} />}
           {section === 'settings' && (
             <div className="space-y-6">
-              <SystemSettingsPanel user={user} accessToken={accessToken} />
               <AuthPanel
                 user={user}
+                accessToken={accessToken}
                 onAuthenticated={() => undefined}
                 onLogout={onLogout}
               />
+              {user.roles.includes('admin') && (
+                <button
+                  type="button"
+                  onClick={() => navigateSection('admin')}
+                  className="w-full rounded-xl border border-[#D4AF6A]/40 bg-[#101C2C] p-4 text-left text-sm text-[#F5F1E8] hover:border-[#D4AF6A]"
+                >
+                  <span className="font-semibold text-[#D4AF6A]">Administrator tools →</span>
+                  <span className="mt-1 block text-xs text-[#AAB5C3]">
+                    Manage users, roles &amp; privileges, AI providers, Quran data and system settings.
+                  </span>
+                </button>
+              )}
             </div>
           )}
+          {section === 'admin' && <SystemSettingsPanel user={user} accessToken={accessToken} />}
         </main>
       </div>
 

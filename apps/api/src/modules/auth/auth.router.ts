@@ -11,6 +11,7 @@ import {
 } from '@quran-reels/shared-types';
 import { env } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
+import { getUserPermissions, invalidateUserAccessCache } from '../../middleware/auth.js';
 
 export const authRouter = Router();
 
@@ -25,6 +26,7 @@ function signAccessToken(user: { id: string; email: string; roles: string[] }): 
     {
       subject: user.id,
       expiresIn: env.JWT_ACCESS_EXPIRES_SECONDS,
+      algorithm: 'HS256',
     },
   );
 }
@@ -51,11 +53,14 @@ async function loadUserProfile(
   );
 
   const pref = prefRows[0];
+  invalidateUserAccessCache(userId);
+  const access = await getUserPermissions(userId);
   return {
     id: String(userRows[0].id),
     email: String(userRows[0].email),
     displayName: String(userRows[0].display_name),
     roles: roleRows.map((r) => String(r.name)),
+    permissions: access?.permissions ?? [],
     preferences: {
       uiLanguage: pref ? String(pref.ui_language) : 'en',
       theme: (pref?.theme as 'dark' | 'light' | 'system') ?? 'dark',
@@ -87,6 +92,22 @@ async function issueTokens(pool: mysql.Pool, user: UserProfile): Promise<AuthRes
   };
 }
 
+async function isSelfRegistrationAllowed(pool: mysql.Pool): Promise<boolean> {
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    "SELECT value_json FROM system_settings WHERE setting_key = 'users_access'",
+  );
+  if (rows.length === 0) return true;
+  try {
+    const val =
+      typeof rows[0].value_json === 'string'
+        ? (JSON.parse(rows[0].value_json) as Record<string, unknown>)
+        : ((rows[0].value_json ?? {}) as Record<string, unknown>);
+    return val.allowSelfRegistration !== false;
+  } catch {
+    return true;
+  }
+}
+
 authRouter.post('/register', async (req, res, next) => {
   try {
     const pool = getMysqlPool();
@@ -104,6 +125,16 @@ authRouter.post('/register', async (req, res, next) => {
           code: 'VALIDATION_ERROR',
           message: 'Invalid registration input.',
           details: parsed.error.flatten(),
+        },
+      });
+      return;
+    }
+
+    if (!(await isSelfRegistrationAllowed(pool))) {
+      res.status(403).json({
+        error: {
+          code: 'REGISTRATION_CLOSED',
+          message: 'New account registration is currently disabled. Please contact the administrator.',
         },
       });
       return;

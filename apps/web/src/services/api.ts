@@ -168,6 +168,17 @@ export const api = {
       headers: { Authorization: `Bearer ${accessToken}` },
     }),
 
+  exportMyData: (accessToken: string) =>
+    request<Record<string, unknown>>('/me/export', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  deleteMyAccount: (accessToken: string) =>
+    request<{ deleted: boolean }>('/me', {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
   getEditions: () => request<{ editions: QuranEdition[] }>('/quran/editions'),
   getSurahs: () => request<{ surahs: QuranSurah[] }>('/quran/surahs'),
   getSurahAyahs: (surahNumber: number, editionId?: string, translationId?: string | null) => {

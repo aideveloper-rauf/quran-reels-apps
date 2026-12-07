@@ -230,6 +230,7 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
   return (
     <div className="flex h-screen overflow-hidden bg-[#07111F] text-[#F5F1E8]">
       <StudioSidebar
+        isAdmin={user.roles.includes('admin')}
         activeSection="home"
         onSelectSection={(sec) => navigate(`/app/studio?section=${sec}`)}
         onCreateNewVideo={() => navigate('/app/studio/new')}

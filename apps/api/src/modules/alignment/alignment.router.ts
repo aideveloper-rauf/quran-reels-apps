@@ -140,8 +140,8 @@ alignmentRouter.post('/projects/:projectId/alignment', requireAuth, async (req, 
     }
 
     const [recRows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, reading, duration_ms FROM recitations WHERE id = ?',
-      [recitationId],
+      'SELECT id, reading, duration_ms FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',
+      [recitationId, req.authUser!.userId],
     );
     if (recRows.length === 0) {
       res.status(404).json({ error: { code: 'RECITATION_NOT_FOUND', message: 'Recitation not found.' } });
@@ -685,8 +685,8 @@ alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, async 
     }
 
     const [recRows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, reading, duration_ms, object_key FROM recitations WHERE id = ?',
-      [recitationId],
+      'SELECT id, reading, duration_ms, object_key FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',
+      [recitationId, req.authUser!.userId],
     );
     if (recRows.length === 0) {
       res.status(404).json({ error: { code: 'RECITATION_NOT_FOUND', message: 'Recitation not found.' } });

@@ -21,6 +21,13 @@ import { verificationRouter } from './modules/verification/verification.router.j
 export function createApp() {
   const app = express();
 
+  // Behind a reverse proxy / load balancer (Nginx, Cloudflare, Hostinger) the client IP
+  // arrives in X-Forwarded-For; rate limiting and audit logs need the real IP.
+  if (env.TRUST_PROXY) {
+    app.set('trust proxy', env.TRUST_PROXY === 'true' ? 1 : env.TRUST_PROXY);
+  }
+  app.disable('x-powered-by');
+
   app.use(helmet());
   app.use(
     cors({
@@ -28,13 +35,27 @@ export function createApp() {
       credentials: true,
     }),
   );
-  app.use(express.json({ limit: '50mb' }));
+  // Large base64 payloads are only accepted on admin import/upload routes.
+  app.use('/api/v1/admin', express.json({ limit: '75mb' }));
+  app.use(express.json({ limit: '15mb' }));
 
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: env.NODE_ENV === 'production' ? 120 : 2000,
     standardHeaders: true,
     legacyHeaders: false,
+  });
+
+  // Strict brute-force protection for credential endpoints (per IP, failed attempts only).
+  const credentialLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: env.NODE_ENV === 'production' ? 10 : 1000,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skipSuccessfulRequests: true,
+    message: {
+      error: { code: 'TOO_MANY_ATTEMPTS', message: 'Too many attempts. Please wait 15 minutes and try again.' },
+    },
   });
 
   const apiLimiter = rateLimit({
@@ -44,7 +65,10 @@ export function createApp() {
     legacyHeaders: false,
   });
 
-  app.use('/api/v1', apiLimiter, healthRouter);
+  app.use('/api/v1', apiLimiter);
+  app.use('/api/v1', healthRouter);
+  app.use('/api/v1/auth/login', credentialLimiter);
+  app.use('/api/v1/auth/register', credentialLimiter);
   app.use('/api/v1/auth', authLimiter, authRouter);
   app.use('/api/v1', usersRouter);
   app.use('/api/v1/quran', quranRouter);
@@ -124,6 +148,15 @@ export function createApp() {
   });
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const status = (err as { status?: number; type?: string })?.status;
+    if (status === 413) {
+      res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large.' } });
+      return;
+    }
+    if (status === 400 && (err as { type?: string }).type === 'entity.parse.failed') {
+      res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Request body is not valid JSON.' } });
+      return;
+    }
     console.error('[API Error]', err);
     res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'An unexpected internal error occurred.' },
