@@ -2059,6 +2059,7 @@ export function StudioEditorPage({
           onContinue={() => void saveEditor('Pre-render save').then(() => setExportModalOpen(true))}
           continueDisabled={false}
           continueIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
+          error={pageError}
           hint={null}
         />
       </div>

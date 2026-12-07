@@ -1023,6 +1023,7 @@ export function StudioDesignPage({
           continueLabel="Continue to Editor"
           onContinue={() => void handleContinue()}
           continueDisabled={!selectedTemplateId}
+          error={pageError}
           hint={'Choose a template to continue.'}
         />
       </div>

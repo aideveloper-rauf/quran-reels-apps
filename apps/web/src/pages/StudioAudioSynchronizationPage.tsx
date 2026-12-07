@@ -591,6 +591,7 @@ export function StudioAudioSynchronizationPage({
           onContinue={() => void handleContinue()}
           continueDisabled={!alignmentJob || timings.length === 0 || syncing}
           hint={syncing ? 'Auto Sync is running…' : 'Run Auto Sync (AI) first.'}
+          error={pageError}
         />
       </div>
     </div>

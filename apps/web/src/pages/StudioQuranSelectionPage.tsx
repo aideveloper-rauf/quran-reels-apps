@@ -452,6 +452,7 @@ export function StudioQuranSelectionPage({
           onContinue={() => void handleContinue()}
           continueDisabled={selectedVerses.length === 0}
           hint={'Select at least one Ayah to continue.'}
+          error={pageError}
         />
       </div>
     </div>

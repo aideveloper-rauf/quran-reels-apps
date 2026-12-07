@@ -418,7 +418,7 @@ editorRouter.post('/projects/:projectId/export/validate', requireAuth, async (re
     }
     checks.push({
       code: 'SYNC_VERIFIED',
-      label: 'Word Synchronization (STU-005)',
+      label: 'Word Synchronization',
       passed: syncOk,
       detail: syncDetail,
     });

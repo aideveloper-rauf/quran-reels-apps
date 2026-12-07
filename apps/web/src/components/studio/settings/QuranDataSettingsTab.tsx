@@ -338,7 +338,7 @@ export function QuranDataSettingsTab({
             <div>
               <h3 className="text-sm font-semibold text-[#F5F1E8]">Upload Default Qari & Quran Audio</h3>
               <p className="text-[11px] text-[#AAB5C3]">
-                Stored in Studio Official Library so all creators can select & play in STU-004.
+                Stored in Studio Official Library so all creators can select & play it in the Audio step.
               </p>
             </div>
           </div>

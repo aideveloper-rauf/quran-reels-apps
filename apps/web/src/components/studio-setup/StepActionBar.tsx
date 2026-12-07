@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Loader2, Save } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Save, X } from 'lucide-react';
 
 const STEP_LABELS = ['Setup', 'Quran', 'Audio', 'Synchronization', 'Design', 'Editor'];
 
@@ -19,6 +19,8 @@ interface StepActionBarProps {
   continueIcon?: ReactNode;
   /** Optional reason shown when Continue is disabled. */
   hint?: string | null;
+  /** Latest page error (e.g. the server refused to continue). Shown right above the bar. */
+  error?: string | null;
 }
 
 /**
@@ -39,8 +41,63 @@ export function StepActionBar({
   continueBusy = false,
   continueIcon,
   hint,
+  error,
 }: StepActionBarProps) {
+  // A blocked Continue still responds: it explains what is missing instead of doing nothing.
+  const [blockedMsg, setBlockedMsg] = useState<string | null>(null);
+  useEffect(() => {
+    if (!blockedMsg) return;
+    const id = window.setTimeout(() => setBlockedMsg(null), 6000);
+    return () => window.clearTimeout(id);
+  }, [blockedMsg]);
+  useEffect(() => {
+    if (!continueDisabled) setBlockedMsg(null);
+  }, [continueDisabled]);
+
+  // Errors normally render at the top of a long page; repeat them here where the user clicked.
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  useEffect(() => {
+    setErrorMsg(error ?? null);
+    if (!error) return;
+    const id = window.setTimeout(() => setErrorMsg(null), 8000);
+    return () => window.clearTimeout(id);
+  }, [error]);
+
+  function handleContinue() {
+    if (continueBusy) return;
+    if (continueDisabled) {
+      setBlockedMsg(hint || 'Complete this step before continuing.');
+      return;
+    }
+    onContinue();
+  }
+
   return (
+    <div className="relative shrink-0">
+      {errorMsg && !blockedMsg && (
+        <div
+          role="alert"
+          className="absolute inset-x-3 bottom-full mb-2 flex items-start gap-2 rounded-xl border border-rose-400/50 bg-[#2a1018] px-3 py-2.5 text-xs text-rose-100 shadow-xl sm:left-auto sm:right-5 sm:max-w-md"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />
+          <span className="flex-1">{errorMsg}</span>
+          <button type="button" aria-label="Dismiss" onClick={() => setErrorMsg(null)} className="text-rose-200/80 hover:text-rose-100">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+      {blockedMsg && (
+        <div
+          role="alert"
+          className="absolute inset-x-3 bottom-full mb-2 flex items-start gap-2 rounded-xl border border-amber-400/50 bg-[#2a2110] px-3 py-2.5 text-xs text-amber-100 shadow-xl sm:left-auto sm:right-5 sm:max-w-md"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+          <span className="flex-1">{blockedMsg}</span>
+          <button type="button" aria-label="Dismiss" onClick={() => setBlockedMsg(null)} className="text-amber-200/80 hover:text-amber-100">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
     <footer
       aria-label="Step navigation"
       className="z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-t border-[#D4AF6A]/25 bg-[#07111F]/95 px-3 backdrop-blur sm:px-5"
@@ -89,10 +146,13 @@ export function StepActionBar({
         {extra}
         <button
           type="button"
-          onClick={onContinue}
-          disabled={continueDisabled || continueBusy}
+          onClick={handleContinue}
+          aria-disabled={continueDisabled || continueBusy}
+          disabled={continueBusy}
           title={continueDisabled && hint ? hint : undefined}
-          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#E5C17B] to-[#C99B49] px-4 py-2 text-xs font-bold text-[#07111F] shadow-lg transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45 sm:px-5"
+          className={`inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#E5C17B] to-[#C99B49] px-4 py-2 text-xs font-bold text-[#07111F] shadow-lg transition hover:brightness-105 disabled:cursor-wait sm:px-5 ${
+            continueDisabled ? 'opacity-55 saturate-50' : ''
+          }`}
         >
           {continueBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
           <span className="hidden sm:inline">{continueLabel}</span>
@@ -101,5 +161,6 @@ export function StepActionBar({
         </button>
       </div>
     </footer>
+    </div>
   );
 }

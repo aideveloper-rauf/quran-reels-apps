@@ -572,7 +572,7 @@ export function LlmManagementViews({
         <div>
           <h2 className="text-sm font-semibold text-[#F5F1E8]">AI Studio Features & Guardrails</h2>
           <p className="text-[11px] text-[#AAB5C3]">
-            Enable or disable AI-powered capabilities across STU-004, STU-005, and STU-006.
+            Enable or disable AI-powered capabilities in the Audio, Synchronization and Design steps.
           </p>
         </div>
       </div>

@@ -615,6 +615,7 @@ export function StudioAudioSelectionPage({
           onContinue={() => void handleContinue()}
           continueDisabled={!selectedRecitationId || !compatibility?.compatible}
           hint={!selectedRecitationId ? 'Select a recitation to continue.' : 'The selected recitation does not cover your verses.'}
+          error={pageError}
         />
       </div>
     </div>

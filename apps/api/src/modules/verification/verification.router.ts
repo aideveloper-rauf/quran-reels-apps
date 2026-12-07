@@ -411,7 +411,7 @@ verificationRouter.post('/projects/:projectId/validate-verses', requireAuth, asy
       valid: mandatoryValid,
       checks,
       summaryMessage: mandatoryValid
-        ? 'Canonical Quran selection verified. Ready for Recitation Selection (STU-004).'
+        ? 'Quran selection verified. Ready for Recitation Selection.'
         : 'Quran selection validation failed. Please resolve the highlighted checks.',
     });
   } catch (err) {
@@ -701,11 +701,11 @@ verificationRouter.post('/projects/:projectId/validate-design', requireAuth, asy
     const syncOk = alignRows.length > 0 && alignRows[0].status === 'approved';
     checks.push({
       code: 'SYNC_APPROVED',
-      label: 'Verified Synchronization (STU-005)',
+      label: 'Verified Synchronization',
       passed: syncOk,
       detail: syncOk
         ? 'Approved word timings ready for design preview and editor.'
-        : 'Synchronization must be approved in STU-005 before continuing.',
+        : 'Approve the word synchronization in step 4 (Synchronization) before continuing.',
     });
 
     const valid = checks.every((c) => c.passed);
@@ -713,7 +713,7 @@ verificationRouter.post('/projects/:projectId/validate-design', requireAuth, asy
       valid,
       checks,
       summaryMessage: valid
-        ? 'Design configuration verified. Ready for Video Editor (STU-007).'
+        ? 'Design verified. Ready for the Video Editor.'
         : 'Resolve design or synchronization checks before continuing.',
     });
   } catch (err) {

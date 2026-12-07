@@ -60,10 +60,11 @@ export function CreationProgressStepper({
                 <li className="flex flex-col items-center gap-1.5">
                   <button
                     type="button"
-                    disabled={!isDone || !projectId}
+                    disabled={isActive || !projectId}
                     onClick={() => void goTo(step.path)}
                     aria-current={isActive ? 'step' : undefined}
-                    aria-label={isDone && projectId ? `Go back to step ${step.num}: ${step.label}` : `Step ${step.num}: ${step.label}`}
+                    aria-label={projectId && !isActive ? `Go to step ${step.num}: ${step.label}` : `Step ${step.num}: ${step.label}`}
+                    title={projectId && !isActive ? `Go to ${step.label}` : undefined}
                     className="group flex flex-col items-center gap-1.5 disabled:cursor-default"
                   >
                     <span
@@ -72,7 +73,7 @@ export function CreationProgressStepper({
                           ? 'border-2 border-[#D4AF6A] bg-[#D4AF6A] text-[#07111F] shadow-[0_0_16px_rgba(212,175,106,0.5)]'
                           : isDone
                             ? 'bg-[#0D806A] text-[#F5F1E8] group-enabled:group-hover:ring-2 group-enabled:group-hover:ring-[#D4AF6A]/60'
-                            : 'border border-[#D4AF6A]/35 bg-[#101C2C] text-[#AAB5C3]'
+                            : 'border border-[#D4AF6A]/35 bg-[#101C2C] text-[#AAB5C3] group-enabled:group-hover:border-[#D4AF6A]'
                       }`}
                     >
                       {step.num}

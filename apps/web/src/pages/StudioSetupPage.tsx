@@ -721,6 +721,7 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
           onContinue={() => void handleContinue()}
           continueDisabled={!isFormValid}
           hint={'Enter a project name and a valid duration.'}
+          error={error}
         />
       </div>
     </div>
