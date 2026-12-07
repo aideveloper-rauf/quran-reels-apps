@@ -8,7 +8,6 @@ import type {
   TemplateItem,
   UserProfile,
 } from '@quran-reels/shared-types';
-import { AlignmentStudio } from '../components/AlignmentStudio.tsx';
 import { AuthPanel } from '../components/AuthPanel.tsx';
 import { MyWorkspace } from '../components/MyWorkspace.tsx';
 import { QuranLibrary } from '../components/QuranLibrary.tsx';
@@ -17,6 +16,7 @@ import { RenderStudio } from '../components/RenderStudio.tsx';
 import { DemoAndPreviewModal } from '../components/home/DemoAndPreviewModal.tsx';
 import { TEMPLATE_CARDS, type TemplateCardSpec } from '../components/home/homeData.ts';
 import { MyProjectsView } from '../components/studio/MyProjectsView.tsx';
+import { RecitationLibraryView } from '../components/studio/RecitationLibraryView.tsx';
 import { RecentProjectsSection } from '../components/studio/RecentProjectsSection.tsx';
 import { RecommendedTemplatesSection } from '../components/studio/RecommendedTemplatesSection.tsx';
 import { StartCreatingSection } from '../components/studio/StartCreatingSection.tsx';
@@ -255,7 +255,7 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
 
           {section === 'projects' && <MyProjectsView accessToken={accessToken} />}
           {section === 'quran' && <QuranLibrary accessToken={accessToken} />}
-          {section === 'recitations' && <AlignmentStudio accessToken={accessToken} />}
+          {section === 'recitations' && <RecitationLibraryView accessToken={accessToken} />}
           {section === 'templates' && (
             <ReelWizard
               accessToken={accessToken}

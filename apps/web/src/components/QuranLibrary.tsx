@@ -145,6 +145,45 @@ function getIstiadhaTranslation(languageCode?: string): string {
   }
 }
 
+function getBismillahTranslation(languageCode?: string): string {
+  switch ((languageCode ?? 'en').toLowerCase()) {
+    case 'ta':
+      return 'அளவற்ற அருளாளனும், நிகரற்ற அன்புடையோனுமாகிய அல்லாஹ்வின் திருப்பெயரால் (துவங்குகிறேன்).';
+    case 'ur':
+      return 'شروع اللہ کے نام سے جو بڑا مہربان نہایت رحم والا ہے۔';
+    case 'id':
+      return 'Dengan menyebut nama Allah Yang Maha Pengasih lagi Maha Penyayang.';
+    case 'ms':
+      return 'Dengan nama Allah, Yang Maha Pemurah, lagi Maha Mengasihani.';
+    case 'fr':
+      return 'Au nom d’Allah, le Tout Miséricordieux, le Très Miséricordieux.';
+    case 'tr':
+      return 'Rahmân ve Rahîm olan Allah’ın adıyla.';
+    default:
+      return 'In the name of Allah, the Entirely Merciful, the Especially Merciful.';
+  }
+}
+
+function stripArabicMarks(s: string): string {
+  return s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/[ٱأإآ]/g, 'ا');
+}
+
+function splitLeadingBismillah(
+  textCanonical: string,
+  surahNumber: number,
+  ayahNumber: number,
+): { bismillahText: string; remainingText: string } | null {
+  if (surahNumber === 1 || surahNumber === 9 || ayahNumber !== 1) return null;
+  const tokens = textCanonical.trim().split(/\s+/);
+  if (tokens.length <= 4) return null;
+  const firstFour = tokens.slice(0, 4).map(stripArabicMarks).join(' ');
+  if (firstFour !== 'بسم الله الرحمن الرحيم') return null;
+  return {
+    bismillahText: tokens.slice(0, 4).join(' '),
+    remainingText: tokens.slice(4).join(' '),
+  };
+}
+
 function estimateAyahDurationSec(ayah: QuranAyah): number {
   const words = ayah.words?.length || ayah.textCanonical.split(/\s+/).length;
   return Math.max(3, Math.round(words * 0.75));
@@ -299,16 +338,31 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
 
   const surahAudioUrl = `/api/v1/quran/surahs/${selectedSurah}/audio`;
 
+  const leadingBismillah = useMemo(() => {
+    const first = ayahs.find((a) => a.ayahNumber === 1);
+    if (!first) return null;
+    return splitLeadingBismillah(first.textCanonical, selectedSurah, first.ayahNumber);
+  }, [ayahs, selectedSurah]);
+
   const ayahTimeRanges = useMemo(() => {
     if (ayahs.length === 0 || audioDurationSec <= 0) return [];
     const hasIstiadha = selectedSurah === 1;
     const istiadhaSec = hasIstiadha ? Math.min(6.15, audioDurationSec * 0.25) : 0;
     const remainingSec = Math.max(0.1, audioDurationSec - istiadhaSec);
 
-    const weights = ayahs.map((a) =>
-      Math.max(1, a.words?.length || a.textCanonical.split(/\s+/).length),
-    );
-    const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+    const segments: Array<{ ayahNumber: number; weight: number }> = [];
+    if (leadingBismillah) {
+      segments.push({ ayahNumber: -1, weight: 4 });
+    }
+    for (const a of ayahs) {
+      let w = Math.max(1, a.words?.length || a.textCanonical.split(/\s+/).length);
+      if (a.ayahNumber === 1 && leadingBismillah) {
+        w = Math.max(1, w - 4);
+      }
+      segments.push({ ayahNumber: a.ayahNumber, weight: w });
+    }
+
+    const totalWeight = segments.reduce((sum, s) => sum + s.weight, 0);
 
     const ranges: Array<{ ayahNumber: number; startSec: number; endSec: number }> = [];
     if (hasIstiadha) {
@@ -316,15 +370,15 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
     }
 
     let cursor = 0;
-    ayahs.forEach((a, idx) => {
+    for (const s of segments) {
       const startSec = istiadhaSec + (cursor / totalWeight) * remainingSec;
-      cursor += weights[idx];
+      cursor += s.weight;
       const endSec = istiadhaSec + (cursor / totalWeight) * remainingSec;
-      ranges.push({ ayahNumber: a.ayahNumber, startSec, endSec });
-    });
+      ranges.push({ ayahNumber: s.ayahNumber, startSec, endSec });
+    }
 
     return ranges;
-  }, [ayahs, audioDurationSec, selectedSurah]);
+  }, [ayahs, audioDurationSec, selectedSurah, leadingBismillah]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -1258,6 +1312,64 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                       </div>
                     </div>
                   )}
+                  {leadingBismillah && (
+                    <div
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition ${
+                        playingAyahNum === -1
+                          ? 'border-[#D4AF6A] bg-[#D4AF6A]/10'
+                          : 'border-[#D4AF6A]/30 bg-[#07111F]/90 hover:border-[#D4AF6A]/60'
+                      }`}
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <span className="shrink-0 rounded-full border border-[#D4AF6A]/45 bg-[#D4AF6A]/15 px-2 py-0.5 text-[10px] font-semibold text-[#D4AF6A]">
+                          Bismillah
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          {selectedTranslationId && (
+                            <p className="text-xs font-medium text-[#CBD5E1]">
+                              {getBismillahTranslation(activeTranslation?.languageCode)}
+                            </p>
+                          )}
+                          <p className="text-[10px] text-[#8FA0B5]">
+                            Bismillah ir-Rahman ir-Rahim
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-3">
+                        <p
+                          dir="rtl"
+                          className="max-w-[260px] text-right font-['Amiri',serif] text-xl leading-loose text-[#F5F1E8] sm:max-w-[320px]"
+                        >
+                          {leadingBismillah.bismillahText}
+                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            aria-label={playingAyahNum === -1 ? 'Pause Bismillah' : 'Play Bismillah'}
+                            onClick={() => handlePlayAyahToggle(-1)}
+                            className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
+                              playingAyahNum === -1
+                                ? 'border-[#D4AF6A] bg-[#D4AF6A] text-[#07111F]'
+                                : 'border-slate-600 bg-[#0B1726] text-[#F5F1E8] hover:border-emerald-400'
+                            }`}
+                          >
+                            {playingAyahNum === -1 ? (
+                              <Pause className="h-3 w-3 fill-current" />
+                            ) : (
+                              <Play className="h-3 w-3 fill-current" />
+                            )}
+                          </button>
+                          <span className="w-9 text-right text-[11px] text-[#8FA0B5]">
+                            {(() => {
+                              const r = ayahTimeRanges.find((item) => item.ayahNumber === -1);
+                              return formatSec(r ? Math.max(1, Math.round(r.endSec - r.startSec)) : 4);
+                            })()}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   {ayahs.map((ayah) => {
                     const isChecked = selectedAyahNumbers.includes(ayah.ayahNumber);
                     const isPlaying = playingAyahNum === ayah.ayahNumber;
@@ -1267,6 +1379,10 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                     const displaySec = mappedRange
                       ? Math.max(1, Math.round(mappedRange.endSec - mappedRange.startSec))
                       : estimateAyahDurationSec(ayah);
+                    const displayArabic =
+                      ayah.ayahNumber === 1 && leadingBismillah
+                        ? leadingBismillah.remainingText
+                        : ayah.textCanonical;
                     return (
                       <div
                         key={ayah.id}
@@ -1310,7 +1426,7 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                             dir="rtl"
                             className="max-w-[260px] text-right font-['Amiri',serif] text-xl leading-loose text-[#F5F1E8] sm:max-w-[320px]"
                           >
-                            {ayah.textCanonical}
+                            {displayArabic}
                           </p>
 
                           <div className="flex items-center gap-1.5">
