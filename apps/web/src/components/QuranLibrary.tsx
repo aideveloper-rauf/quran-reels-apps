@@ -282,16 +282,23 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
 
   const ayahTimeRanges = useMemo(() => {
     if (ayahs.length === 0 || audioDurationSec <= 0) return [];
-    const weights = ayahs.map((a) => Math.max(1, a.words?.length || a.textCanonical.split(/\s+/).length));
-    const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+    const hasIstiadha = selectedSurah === 1;
+    const segments: Array<{ ayahNumber: number; weight: number }> = [
+      ...(hasIstiadha ? [{ ayahNumber: 0, weight: 5 }] : []),
+      ...ayahs.map((a) => ({
+        ayahNumber: a.ayahNumber,
+        weight: Math.max(1, a.words?.length || a.textCanonical.split(/\s+/).length),
+      })),
+    ];
+    const totalWeight = segments.reduce((sum, s) => sum + s.weight, 0);
     let cursor = 0;
-    return ayahs.map((a, idx) => {
+    return segments.map((s) => {
       const startSec = (cursor / totalWeight) * audioDurationSec;
-      cursor += weights[idx];
+      cursor += s.weight;
       const endSec = (cursor / totalWeight) * audioDurationSec;
-      return { ayahNumber: a.ayahNumber, startSec, endSec };
+      return { ayahNumber: s.ayahNumber, startSec, endSec };
     });
-  }, [ayahs, audioDurationSec]);
+  }, [ayahs, audioDurationSec, selectedSurah]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -1167,6 +1174,57 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                 </div>
               ) : centerTab === 'ayahs' ? (
                 <div className="space-y-2">
+                  {selectedSurah === 1 && (
+                    <div
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition ${
+                        playingAyahNum === 0
+                          ? 'border-[#D4AF6A] bg-[#D4AF6A]/10'
+                          : 'border-[#D4AF6A]/30 bg-[#07111F]/90 hover:border-[#D4AF6A]/60'
+                      }`}
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <span className="shrink-0 rounded-full border border-[#D4AF6A]/45 bg-[#D4AF6A]/15 px-2 py-0.5 text-[10px] font-semibold text-[#D4AF6A]">
+                          Isti&apos;adha
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium text-[#CBD5E1]">
+                            I seek refuge in Allah from the accursed Shaytan (Satan)
+                          </p>
+                          <p className="text-[10px] text-[#8FA0B5]">
+                            A&apos;udhu Billahi Min ash-Shaytan ir-Rajim
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-3">
+                        <p
+                          dir="rtl"
+                          className="max-w-[260px] text-right font-['Amiri',serif] text-xl leading-loose text-[#F5F1E8] sm:max-w-[320px]"
+                        >
+                          أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ
+                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            aria-label={playingAyahNum === 0 ? "Pause Isti'adha" : "Play Isti'adha"}
+                            onClick={() => handlePlayAyahToggle(0)}
+                            className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
+                              playingAyahNum === 0
+                                ? 'border-[#D4AF6A] bg-[#D4AF6A] text-[#07111F]'
+                                : 'border-slate-600 bg-[#0B1726] text-[#F5F1E8] hover:border-emerald-400'
+                            }`}
+                          >
+                            {playingAyahNum === 0 ? (
+                              <Pause className="h-3 w-3 fill-current" />
+                            ) : (
+                              <Play className="h-3 w-3 fill-current" />
+                            )}
+                          </button>
+                          <span className="w-9 text-right text-[11px] text-[#8FA0B5]">00:04</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   {ayahs.map((ayah) => {
                     const isChecked = selectedAyahNumbers.includes(ayah.ayahNumber);
                     const isPlaying = playingAyahNum === ayah.ayahNumber;
