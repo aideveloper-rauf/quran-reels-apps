@@ -25,7 +25,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import type { ProjectDesignConfig } from '@quran-reels/shared-types';
-import { ARABIC_FONTS, FONT_CATALOG, frameBorderCss, HIGHLIGHT_EFFECTS, TRANSLATION_FONTS, unitPx, type Scene } from '@quran-reels/scene';
+import { ANIMATION_PRESETS, ARABIC_FONTS, FONT_CATALOG, frameBorderCss, HIGHLIGHT_EFFECTS, TRANSITION_PRESETS, TRANSLATION_FONTS, unitPx, type Scene } from '@quran-reels/scene';
 import { CURATED_BACKGROUNDS } from './templateVisuals.ts';
 import { ELEMENT_PRESETS } from './DesignTabPanels.tsx';
 import { FRAME_BORDER_OPTIONS, type FrameBorderId } from './frameBorders.ts';
@@ -42,6 +42,8 @@ export type DesignConfigSection =
   | 'colors'
   | 'background'
   | 'elements'
+  | 'animations'
+  | 'transitions'
   | 'effects'
   | 'visualizer'
   | 'branding'
@@ -56,7 +58,9 @@ const CONFIG_SECTIONS: Array<{ id: DesignConfigSection; label: string; Icon: typ
   { id: 'colors', label: 'Colors & Theme', Icon: Palette },
   { id: 'background', label: 'Background', Icon: ImageIcon },
   { id: 'elements', label: 'Visual Elements', Icon: Shapes },
-  { id: 'effects', label: 'Effects & Motion', Icon: Wand2 },
+  { id: 'animations', label: 'Animations', Icon: Sparkles },
+  { id: 'transitions', label: 'Transitions', Icon: Layers },
+  { id: 'effects', label: 'Looks & Effects', Icon: Wand2 },
   { id: 'visualizer', label: 'Audio Visualizer', Icon: Activity },
   { id: 'branding', label: 'Branding & Watermark', Icon: Award },
   { id: 'ai', label: 'AI Enhance', Icon: Sparkles },
@@ -81,6 +85,8 @@ interface DesignStudioPanelProps {
   showTranslation: boolean;
   design: ProjectDesignConfig;
   initialSection?: DesignConfigSection;
+  /** Changes on every top-tab click so the same section can be re-opened. */
+  sectionNonce?: number;
   onChangeAspectRatio: (ratio: '9:16' | '1:1' | '16:9') => void;
   onChangeShowTranslation: (v: boolean) => void;
   onChangeDesign: (patch: Partial<ProjectDesignConfig>) => void;
@@ -176,6 +182,7 @@ export function DesignStudioPanel({
   showTranslation,
   design,
   initialSection = 'layout',
+  sectionNonce = 0,
   onChangeAspectRatio,
   onChangeShowTranslation,
   onChangeDesign,
@@ -195,7 +202,7 @@ export function DesignStudioPanel({
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  useEffect(() => setSection(initialSection), [initialSection]);
+  useEffect(() => setSection(initialSection), [initialSection, sectionNonce]);
 
   const layout = (design.layout ?? {}) as Layout;
   const typo = (design.typography ?? {}) as Typo;
@@ -472,9 +479,14 @@ export function DesignStudioPanel({
           {section === 'background' && (
             <>
               {onOpenPicker && (
-                <button type="button" onClick={() => onOpenPicker('media')} className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0D806A] py-2 text-xs font-semibold text-white hover:bg-[#0f9179]">
-                  <Upload className="h-3.5 w-3.5" /> Choose or upload an image / video background
-                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button type="button" onClick={() => onOpenPicker('image')} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0D806A] py-2 text-xs font-semibold text-white hover:bg-[#0f9179]">
+                    <ImageIcon className="h-3.5 w-3.5" /> Background image
+                  </button>
+                  <button type="button" onClick={() => onOpenPicker('video')} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#0D806A] bg-[#0D806A]/20 py-2 text-xs font-semibold text-[#F5F1E8] hover:bg-[#0D806A]/35">
+                    <Upload className="h-3.5 w-3.5" /> Background video
+                  </button>
+                </div>
               )}
               <div>
                 <H>Curated backgrounds</H>
@@ -537,6 +549,71 @@ export function DesignStudioPanel({
             </>
           )}
 
+          {/* ------------------------------ ANIMATIONS ------------------------------ */}
+          {section === 'animations' && (
+            <>
+              <div>
+                <H hint="How each Ayah's Arabic text, translation and badge appear.">Ayah entrance</H>
+                <div className="grid grid-cols-3 gap-1">
+                  {ANIMATION_PRESETS.map((a) => (
+                    <Chip key={a.id} active={(design.textAnimIn ?? (TRANSITION_PRESETS.find((t) => t.id === design.transition)?.in ?? 'fade')) === a.id} onClick={() => onChangeDesign({ textAnimIn: a.id })}>
+                      {a.label}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <H hint="How each Ayah leaves before the next one.">Ayah exit</H>
+                <div className="grid grid-cols-3 gap-1">
+                  {ANIMATION_PRESETS.map((a) => (
+                    <Chip key={a.id} active={(design.textAnimOut ?? (TRANSITION_PRESETS.find((t) => t.id === design.transition)?.out ?? 'fade')) === a.id} onClick={() => onChangeDesign({ textAnimOut: a.id })}>
+                      {a.label}
+                    </Chip>
+                  ))}
+                </div>
+                {(design.textAnimIn || design.textAnimOut) && (
+                  <button type="button" onClick={() => onChangeDesign({ textAnimIn: undefined, textAnimOut: undefined })} className="mt-1.5 text-[10px] text-[#D4AF6A] hover:underline">
+                    Use the transition's default animations
+                  </button>
+                )}
+              </div>
+              <Range label="Animation length" value={design.transitionMs ?? 450} min={0} max={2000} step={50} suffix=" ms" onChange={(v) => onChangeDesign({ transitionMs: v })} />
+              <div>
+                <H hint="Entrance animation for every element (shapes, text, du'a, timers…). Each element can still be changed in Properties.">Elements entrance</H>
+                <div className="grid grid-cols-3 gap-1">
+                  {ANIMATION_PRESETS.map((a) => (
+                    <Chip key={a.id} onClick={() => onChangeDesign({ elements: (design.elements ?? []).map((e) => ({ ...e, animIn: a.id })) })}>
+                      {a.label}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <H>Word highlight animation</H>
+                <div className="grid grid-cols-3 gap-1">
+                  {HIGHLIGHT_EFFECTS.map((h) => (
+                    <Chip key={h.id} active={design.highlightEffect === h.id} onClick={() => onChangeDesign({ highlightEffect: h.id as ProjectDesignConfig['highlightEffect'] })}>
+                      {h.label}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                <Toggle label="Ken Burns zoom" desc="Slow zoom on still backgrounds" checked={layout.kenBurnsZoom !== false} onChange={(v) => updateLayout({ kenBurnsZoom: v })} />
+                <Toggle label="Light particles" desc="Soft floating light" checked={Boolean(design.particlesEnabled)} onChange={(v) => onChangeDesign({ particlesEnabled: v })} />
+              </div>
+            </>
+          )}
+
+          {/* ------------------------------ TRANSITIONS ------------------------------ */}
+          {section === 'transitions' && (
+            <>
+              <H hint="The change from one Ayah to the next.">Ayah transitions</H>
+              <TransitionsSection design={design} onChange={onChangeDesign} />
+              <Range label="Transition length" value={design.transitionMs ?? 450} min={0} max={2000} step={50} suffix=" ms" onChange={(v) => onChangeDesign({ transitionMs: v })} />
+            </>
+          )}
+
           {/* ------------------------------ EFFECTS & MOTION ------------------------------ */}
           {section === 'effects' && (
             <>
@@ -556,7 +633,6 @@ export function DesignStudioPanel({
                   }
                 />
               </div>
-              <TransitionsSection design={design} onChange={onChangeDesign} />
               <div className="grid gap-1.5 sm:grid-cols-2">
                 <Toggle label="Light particles" desc="Soft floating light" checked={Boolean(design.particlesEnabled)} onChange={(v) => onChangeDesign({ particlesEnabled: v })} />
                 <Toggle label="Cinematic effects" desc="Film-style grading" checked={design.cinematicEffects !== false} onChange={(v) => onChangeDesign({ cinematicEffects: v })} />

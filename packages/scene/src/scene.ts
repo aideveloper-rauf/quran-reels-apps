@@ -470,8 +470,9 @@ export function buildScene(input: SceneInput): Scene {
     vignette: num(layout.vignetteIntensity, 45, 0, 100),
     transition: {
       id: transitionId,
-      inAnim: transitionPreset.in,
-      outAnim: transitionPreset.out,
+      // Animations tab can override how the Ayah text enters / leaves; Transitions sets the default.
+      inAnim: anim(design.textAnimIn, transitionPreset.in),
+      outAnim: anim(design.textAnimOut, transitionPreset.out),
       durationMs: num(design.transitionMs, 450, 0, 3000),
     },
     filter: FILTER_PRESETS.find((f) => f.id === design.filter) ?? FILTER_PRESETS[0],

@@ -340,6 +340,9 @@ export const ProjectDesignConfigSchema = z.object({
   /** Ayah-to-Ayah transition (scene TRANSITION_PRESETS id) and its duration. */
   transition: z.string().max(32).optional(),
   transitionMs: z.number().min(0).max(3000).optional(),
+  /** Ayah text entrance / exit animation (scene ANIMATION_PRESETS id); overrides the transition's. */
+  textAnimIn: z.string().max(32).optional(),
+  textAnimOut: z.string().max(32).optional(),
   /** Background colour grade (scene FILTER_PRESETS id). */
   filter: z.string().max(32).optional(),
   lookPreset: z.string().max(32).optional(),

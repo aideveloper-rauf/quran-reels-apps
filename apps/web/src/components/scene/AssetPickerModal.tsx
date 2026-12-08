@@ -28,7 +28,7 @@ import { LibraryPreview, TEXT_PRESETS } from './CreativeAssetSections.tsx';
  * (drawn by the same scene engine as the MP4) on top of the stack.
  */
 
-export type PickerTab = 'shapes' | 'ornaments' | 'frames' | 'dividers' | 'stickers' | 'icons' | 'text' | 'dua' | 'timer' | 'media';
+export type PickerTab = 'shapes' | 'ornaments' | 'frames' | 'dividers' | 'stickers' | 'icons' | 'text' | 'dua' | 'timer' | 'image' | 'video';
 
 export interface PickerBackground {
   id: string;
@@ -64,7 +64,8 @@ const TABS: Array<{ id: PickerTab; label: string; Icon: typeof Shapes }> = [
   { id: 'text', label: 'Text', Icon: Type },
   { id: 'dua', label: 'Du’a', Icon: BookOpen },
   { id: 'timer', label: 'Timer', Icon: AlarmClock },
-  { id: 'media', label: 'Image & Video', Icon: ImageIcon },
+  { id: 'image', label: 'Images', Icon: ImageIcon },
+  { id: 'video', label: 'Videos', Icon: Video },
 ];
 
 const CATEGORY_FOR_TAB: Partial<Record<PickerTab, LibraryElement['category']>> = {
@@ -350,28 +351,43 @@ export function AssetPickerModal({ open, initialTab, accent, onClose, onAdd, bac
               </div>
             )}
 
-            {tab === 'media' && (
+            {(tab === 'image' || tab === 'video') && (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] text-[#AAB5C3]">Choose the background image or video for this reel. Upload JPG / PNG / MP4 (up to 250 MB).</p>
+                  <p className="text-[11px] text-[#AAB5C3]">
+                    {tab === 'image'
+                      ? 'Pick a background image or gradient, or upload your own (JPG / PNG).'
+                      : 'Pick one of your videos as a moving background, or upload one (MP4 / MOV, up to 250 MB).'}
+                  </p>
                   {onUploadBackground && (
                     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#0D806A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0f9179]">
-                      {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />} Upload
-                      <input type="file" accept="image/jpeg,image/png,video/mp4,video/quicktime" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onUploadBackground(f); e.target.value = ''; }} />
+                      {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />} Upload {tab === 'image' ? 'image' : 'video'}
+                      <input type="file" accept={tab === 'image' ? 'image/jpeg,image/png' : 'video/mp4,video/quicktime'} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onUploadBackground(f); e.target.value = ''; }} />
                     </label>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {backgrounds.map((b) => (
-                    <button key={b.id} type="button" onClick={() => { onPickBackground?.(b); flash(b.id); }} className={`relative overflow-hidden rounded-xl border text-left ${b.selected ? 'border-[#34D399] ring-2 ring-[#34D399]/40' : 'border-[#D4AF6A]/15 hover:border-[#D4AF6A]/70'}`}>
-                      <div className="aspect-video bg-black">
-                        {b.gradient ? <div className="h-full w-full" style={{ background: b.gradient }} /> : b.thumb ? <img src={b.thumb} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center">{b.kind === 'video' ? <Video className="h-6 w-6 text-[#AAB5C3]" /> : <ImageIcon className="h-6 w-6 text-[#AAB5C3]" />}</div>}
+                {(() => {
+                  const list = backgrounds.filter((b) => (tab === 'video' ? b.kind === 'video' : b.kind !== 'video'));
+                  if (list.length === 0)
+                    return (
+                      <div className="rounded-xl border border-dashed border-[#D4AF6A]/25 p-8 text-center text-xs text-[#AAB5C3]">
+                        {tab === 'video' ? 'No videos yet. Upload an MP4 to use it as a moving background.' : 'No images yet.'}
                       </div>
-                      <p className="truncate px-2 py-1.5 text-[10px] text-[#D5DCE6]">{b.kind === 'video' ? '▶ ' : ''}{b.name}</p>
-                      {(b.selected || added === b.id) && <Check className="absolute right-1.5 top-1.5 h-4 w-4 rounded-full bg-[#0D806A] p-0.5 text-white" />}
-                    </button>
-                  ))}
-                </div>
+                    );
+                  return (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {list.map((b) => (
+                        <button key={b.id} type="button" onClick={() => { onPickBackground?.(b); flash(b.id); }} className={`relative overflow-hidden rounded-xl border text-left ${b.selected ? 'border-[#34D399] ring-2 ring-[#34D399]/40' : 'border-[#D4AF6A]/15 hover:border-[#D4AF6A]/70'}`}>
+                          <div className="aspect-video bg-black">
+                            {b.gradient ? <div className="h-full w-full" style={{ background: b.gradient }} /> : b.thumb ? (b.kind === 'video' ? <video src={b.thumb} muted preload="metadata" className="h-full w-full object-cover" /> : <img src={b.thumb} alt="" className="h-full w-full object-cover" />) : <div className="flex h-full items-center justify-center">{b.kind === 'video' ? <Video className="h-6 w-6 text-[#AAB5C3]" /> : <ImageIcon className="h-6 w-6 text-[#AAB5C3]" />}</div>}
+                          </div>
+                          <p className="truncate px-2 py-1.5 text-[10px] text-[#D5DCE6]">{b.name}</p>
+                          {(b.selected || added === b.id) && <Check className="absolute right-1.5 top-1.5 h-4 w-4 rounded-full bg-[#0D806A] p-0.5 text-white" />}
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>

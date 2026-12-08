@@ -389,6 +389,7 @@ projectsRouter.patch('/:projectId', async (req, res, next) => {
 
     // Track whether upstream Quran or recitation selection changed so dependent approvals can be invalidated
     let shouldInvalidateAlignment = false;
+    let versesUnchanged = false;
     if (
       parsed.data.editionId !== undefined ||
       parsed.data.recitationId !== undefined ||
@@ -410,7 +411,18 @@ projectsRouter.patch('/:projectId', async (req, res, next) => {
           shouldInvalidateAlignment = true;
         }
         if (parsed.data.verses !== undefined) {
-          shouldInvalidateAlignment = true;
+          // Only a real change of the verse list invalidates the approved synchronisation
+          // (saving the same selection again, e.g. when navigating Back, must not).
+          const [curVerses] = await pool.query<mysql.RowDataPacket[]>(
+            'SELECT surah_number, ayah_number FROM project_verses WHERE project_id = ? ORDER BY sequence_order ASC',
+            [req.params.projectId],
+          );
+          const next = parsed.data.verses;
+          const same =
+            curVerses.length === next.length &&
+            curVerses.every((r, i) => Number(r.surah_number) === next[i].surahNumber && Number(r.ayah_number) === next[i].ayahNumber);
+          if (same) versesUnchanged = true;
+          else shouldInvalidateAlignment = true;
         }
       }
     }
@@ -486,7 +498,7 @@ projectsRouter.patch('/:projectId', async (req, res, next) => {
       }
     }
 
-    if (parsed.data.verses !== undefined) {
+    if (parsed.data.verses !== undefined && !versesUnchanged) {
       const [projCheck] = await pool.query<mysql.RowDataPacket[]>(
         'SELECT edition_id FROM projects WHERE id = ? AND user_id = ?',
         [req.params.projectId, req.authUser!.userId],

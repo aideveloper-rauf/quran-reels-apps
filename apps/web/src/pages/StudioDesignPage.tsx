@@ -131,6 +131,7 @@ export function StudioDesignPage({
 
   // Design State
   const [activeTab, setActiveTab] = useState<DesignWorkspaceTab>('templates');
+  const [tabNonce, setTabNonce] = useState(0);
   const [designUndo, setDesignUndo] = useState<ProjectDesignConfig[]>([]);
   const [designRedo, setDesignRedo] = useState<ProjectDesignConfig[]>([]);
   const [savedTemplateNotice, setSavedTemplateNotice] = useState(false);
@@ -191,8 +192,8 @@ export function StudioDesignPage({
   function handleQuickAction(action: DesignQuickActionId) {
     const map: Record<DesignQuickActionId, PickerTab | null> = {
       add_text: 'text',
-      add_image: 'media',
-      add_video: 'media',
+      add_image: 'image',
+      add_video: 'video',
       add_shape: 'shapes',
       add_icon: 'icons',
       add_dua: 'dua',
@@ -690,7 +691,10 @@ export function StudioDesignPage({
                   <button
                     key={id}
                     type="button"
-                    onClick={() => setActiveTab(id)}
+                    onClick={() => {
+                      setActiveTab(id);
+                      setTabNonce((n) => n + 1);
+                    }}
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                       active
                         ? 'border-[#0D806A] bg-[#0D806A]/25 text-[#F5F1E8]'
@@ -825,14 +829,15 @@ export function StudioDesignPage({
                       elements: 'elements',
                       background: 'background',
                       text: 'quran_text',
-                      animations: 'effects',
-                      transitions: 'effects',
+                      animations: 'animations',
+                      transitions: 'transitions',
                       overlays: 'visualizer',
                       filters: 'background',
                       branding: 'branding',
                       ai_tools: 'ai',
                     }[activeTab as string] ?? 'layout') as DesignConfigSection
                   }
+                  sectionNonce={tabNonce}
                   onChangeAspectRatio={setAspectRatio}
                   onChangeShowTranslation={setShowTranslation}
                   onChangeDesign={updateDesignThrottled}

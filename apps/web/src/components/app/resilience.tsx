@@ -53,24 +53,28 @@ export function lazyPage<T, K extends keyof T>(loader: () => Promise<T>, name: K
 
 interface BoundaryState {
   error: Error | null;
+  stack: string;
 }
 
 /** Shows a friendly, recoverable screen instead of a blank page when a page crashes. */
 export class AppErrorBoundary extends Component<{ children: ReactNode; resetKey?: string }, BoundaryState> {
-  state: BoundaryState = { error: null };
+  state: BoundaryState = { error: null, stack: '' };
 
-  static getDerivedStateFromError(error: Error): BoundaryState {
+  static getDerivedStateFromError(error: Error): Partial<BoundaryState> {
     return { error };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     if (isChunkLoadError(error) && reloadForNewBuild()) return;
     console.error('[app] page crashed', error, info.componentStack);
+    this.setState({ stack: `${error.stack ?? error.message}
+
+Component stack:${info.componentStack ?? ''}`.slice(0, 4000) });
   }
 
   componentDidUpdate(prev: { resetKey?: string }) {
     // Navigating to another route clears the error.
-    if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({ error: null });
+    if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({ error: null, stack: '' });
   }
 
   render() {
@@ -84,6 +88,27 @@ export class AppErrorBoundary extends Component<{ children: ReactNode; resetKey?
             ? 'The app was updated while this tab was open. Reload to continue. Your saved work is kept.'
             : 'Your saved work is safe. Reload the page, or go back to the studio and try again.'}
         </p>
+        {!stale && (
+          <details className="w-full max-w-xl text-left">
+            <summary className="cursor-pointer text-xs text-[#AAB5C3]">Technical details (send these to support)</summary>
+            <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-black/40 p-3 text-[10px] text-rose-200">
+              {`${this.state.error.message}
+${window.location.pathname}${window.location.search}
+
+${this.state.stack}`}
+            </pre>
+            <button
+              type="button"
+              onClick={() => void navigator.clipboard?.writeText(`${this.state.error?.message}
+${window.location.href}
+
+${this.state.stack}`)}
+              className="mt-2 rounded-lg border border-white/20 px-3 py-1 text-[11px] text-[#D5DCE6]"
+            >
+              Copy details
+            </button>
+          </details>
+        )}
         <div className="flex gap-2">
           <button type="button" onClick={() => window.location.reload()} className="rounded-xl bg-gradient-to-r from-[#E5C17B] to-[#C99B49] px-5 py-2 text-sm font-bold text-[#07111F]">
             Reload

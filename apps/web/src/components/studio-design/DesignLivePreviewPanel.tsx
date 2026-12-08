@@ -394,45 +394,45 @@ export function DesignLivePreviewPanel({
             />
           </div>
 
-          {/* Bottom Mini Player Bar */}
-          <div className="absolute inset-x-0 bottom-0 z-20 flex w-full items-center justify-between gap-2 bg-[#07111F]/85 px-3 py-2 backdrop-blur-sm">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label={playing ? 'Pause preview' : 'Play preview'}
-                onClick={togglePlay}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F5F1E8] text-[#07111F] disabled:opacity-40"
-              >
-                {playing ? (
-                  <Pause className="h-3.5 w-3.5" />
-                ) : (
-                  <Play className="h-3.5 w-3.5 fill-current" />
-                )}
-              </button>
-              <span className="font-mono text-[10px] text-[#F5F1E8]">
-                {formatClock(currentTimeMs)} / {formatClock(audioDurationMs)}
-              </span>
-            </div>
+        </div>
+      </div>
+      {/* Bottom Mini Player Bar */}
+      <div className="mt-3 flex w-full max-w-[340px] items-center justify-between gap-2 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] px-3 py-2">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label={playing ? 'Pause preview' : 'Play preview'}
+            onClick={togglePlay}
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F5F1E8] text-[#07111F] disabled:opacity-40"
+          >
+            {playing ? (
+              <Pause className="h-3.5 w-3.5" />
+            ) : (
+              <Play className="h-3.5 w-3.5 fill-current" />
+            )}
+          </button>
+          <span className="font-mono text-[10px] text-[#F5F1E8]">
+            {formatClock(currentTimeMs)} / {formatClock(audioDurationMs)}
+          </span>
+        </div>
 
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                aria-label={muted ? 'Unmute' : 'Mute'}
-                onClick={() => setMuted((m) => !m)}
-                className="rounded p-1 text-[#AAB5C3] hover:text-[#F5F1E8]"
-              >
-                {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-              </button>
-              <button
-                type="button"
-                aria-label="Fullscreen preview"
-                onClick={onOpenFullscreen}
-                className="rounded p-1 text-[#AAB5C3] hover:text-[#F5F1E8]"
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-label={muted ? 'Unmute' : 'Mute'}
+            onClick={() => setMuted((m) => !m)}
+            className="rounded p-1 text-[#AAB5C3] hover:text-[#F5F1E8]"
+          >
+            {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            type="button"
+            aria-label="Fullscreen preview"
+            onClick={onOpenFullscreen}
+            className="rounded p-1 text-[#AAB5C3] hover:text-[#F5F1E8]"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+          </button>
         </div>
       </div>
     </section>
