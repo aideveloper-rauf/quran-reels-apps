@@ -239,6 +239,29 @@ export function StudioDesignPage({
   const [resolution, setResolution] = useState<'720p' | '1080p' | '1440p' | '2160p'>('1080p');
   const [fps, setFps] = useState<24 | 30 | 60>(30);
   const [picker, setPicker] = useState<{ open: boolean; tab: PickerTab }>({ open: false, tab: 'shapes' });
+  // Signed preview links for uploaded images / videos shown in the picker (fetched once per asset).
+  const [mediaThumbs, setMediaThumbs] = useState<Record<string, string>>({});
+  const thumbRequested = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (!picker.open || (picker.tab !== 'image' && picker.tab !== 'video')) return;
+    const need = mediaAssets.filter((m) => m.assetType !== 'audio' && !thumbRequested.current.has(m.id));
+    if (need.length === 0) return;
+    for (const m of need) thumbRequested.current.add(m.id);
+    let alive = true;
+    void Promise.all(need.map((m) => api.getMediaStreamUrl(accessToken, m.id).then((r) => [m.id, r.streamUrl] as const).catch(() => null))).then((pairs) => {
+      if (!alive) return;
+      setMediaThumbs((prev) => {
+        const next = { ...prev };
+        for (const p of pairs) if (p) next[p[0]] = p[1];
+        return next;
+      });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [picker.open, picker.tab, mediaAssets, accessToken]);
+
   const [showTranslation, setShowTranslation] = useState(true);
   const [design, setDesign] = useState<ProjectDesignConfig>(DEFAULT_DESIGN);
 
@@ -1080,7 +1103,7 @@ export function StudioDesignPage({
               id: m.id,
               name: m.fileName || `${m.assetType} upload`,
               kind: m.assetType === 'video' ? 'video' : 'image',
-              thumb: m.id === selectedBackgroundMediaId ? backgroundMediaUrl ?? undefined : undefined,
+              thumb: mediaThumbs[m.id] ?? (m.id === selectedBackgroundMediaId ? backgroundMediaUrl ?? undefined : undefined),
               selected: m.id === selectedBackgroundMediaId,
             })),
         ]}
