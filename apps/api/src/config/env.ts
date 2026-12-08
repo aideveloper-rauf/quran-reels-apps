@@ -30,6 +30,11 @@ const EnvSchema = z.object({
   R2_SECRET_ACCESS_KEY: z.string().optional().default(''),
 
   ALIGNMENT_WORKER_URL: z.string().default('http://127.0.0.1:5050'),
+  /**
+   * Start the render worker automatically when jobs are queued and no worker is alive.
+   * Defaults to on outside production (where a systemd service runs the worker).
+   */
+  RENDER_WORKER_AUTOSTART: z.enum(['true', 'false']).optional(),
 
   // 'true' (one hop), a hop count, or a comma-separated list of trusted proxy IPs/CIDRs.
   TRUST_PROXY: z.string().optional().default(''),

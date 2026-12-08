@@ -13,7 +13,8 @@
     "build": "npm --workspace=@quran-reels/shared-types run build && npm --workspace=@quran-reels/scene run build && npm --workspace=@quran-reels/api run build && npm --workspace=@quran-reels/web run build",
     "typecheck": "npm --workspace=@quran-reels/shared-types run typecheck && npm --workspace=@quran-reels/scene run typecheck && npm --workspace=@quran-reels/api run typecheck && npm --workspace=@quran-reels/web run typecheck",
     "test": "npm --workspace=@quran-reels/api run test && tsx --test packages/scene/tests/*.test.ts",
-    "test:e2e": "tsx scripts/e2e-smoke.mts"
+    "test:e2e": "tsx scripts/e2e-smoke.mts",
+    "dev:worker": "tsx workers/render-worker/src/worker.ts"
   },
   "engines": {
     "node": ">=20.0.0"

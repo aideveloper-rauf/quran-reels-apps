@@ -769,6 +769,20 @@ async function main() {
     timezone: 'Z',
   });
 
+  // Heartbeat: lets the API see that a worker is alive (it starts one itself otherwise).
+  // Runs on its own timer so it keeps beating during long renders.
+  const beat = () =>
+    pool
+      .query(
+        `INSERT INTO system_settings (setting_key, value_json) VALUES ('render_worker_heartbeat', ?)
+         ON DUPLICATE KEY UPDATE value_json = VALUES(value_json)`,
+        [JSON.stringify({ at: new Date().toISOString(), pid: process.pid, host: os.hostname() })],
+      )
+      .catch(() => undefined);
+  await beat();
+  const heartbeat = setInterval(() => void beat(), 5000);
+  heartbeat.unref();
+
   console.log('Render worker polling for queued jobs...');
   // Run single pass if --once is passed, otherwise poll every 5s
   const runOnce = process.argv.includes('--once');
@@ -779,6 +793,7 @@ async function main() {
     }
   } while (!runOnce);
 
+  clearInterval(heartbeat);
   await pool.end();
 }
 

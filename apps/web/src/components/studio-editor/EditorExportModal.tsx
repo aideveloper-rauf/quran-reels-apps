@@ -97,6 +97,17 @@ export function EditorExportModal({
   const [validating, setValidating] = useState(false);
 
   const [renderJob, setRenderJob] = useState<RenderJobStatusResponse | null>(null);
+  // Elapsed time of the active render, for the status messages below.
+  const [renderStartedAt, setRenderStartedAt] = useState<number | null>(null);
+  const [nowTick, setNowTick] = useState(Date.now());
+  useEffect(() => {
+    const active = renderJob && (renderJob.status === 'queued' || renderJob.status === 'processing' || renderJob.status === 'verifying');
+    if (!active) return;
+    setRenderStartedAt((t) => t ?? Date.now());
+    const id = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [renderJob]);
+  const elapsedSec = renderStartedAt ? Math.max(0, Math.round((nowTick - renderStartedAt) / 1000)) : 0;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -659,6 +670,18 @@ export function EditorExportModal({
             </div>
             {renderJob.errorMessage && (
               <p className="mt-2 text-[11px] text-rose-300">{renderJob.errorMessage}</p>
+            )}
+            {(renderJob.status === 'queued' || renderJob.status === 'processing' || renderJob.status === 'verifying') && (
+              <p className="mt-2 text-[11px] text-[#AAB5C3]">
+                {Math.floor(elapsedSec / 60)}:{String(elapsedSec % 60).padStart(2, '0')} ·{' '}
+                {renderJob.status === 'queued'
+                  ? elapsedSec < 45
+                    ? 'Starting the render engine…'
+                    : 'Still waiting for the render engine to start. If this does not change, the render worker is not running on the server (development: npm run dev:worker).'
+                  : renderJob.status === 'verifying'
+                    ? 'Checking the finished video…'
+                    : 'Rendering your video. A 1-minute reel takes about 2–4 minutes (longer in 4K). You can close this window; it will appear in My Exports.'}
+              </p>
             )}
           </div>
         )}

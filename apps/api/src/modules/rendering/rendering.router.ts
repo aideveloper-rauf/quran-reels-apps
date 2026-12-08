@@ -13,6 +13,7 @@ import { getMysqlPool } from '../../database/mysql.js';
 import { ARABIC_FONTS } from '@quran-reels/scene';
 import { requireAuth } from '../../middleware/auth.js';
 import { createPresignedDownloadUrl } from '../../providers/object-storage/r2.js';
+import { ensureRenderWorker } from '../../lib/render-supervisor.js';
 
 /** Resolutions above Full HD require the `export_4k` permission. */
 export const HIGH_RES_RESOLUTIONS = new Set(['1440p', '2160p']);
@@ -169,6 +170,7 @@ renderingRouter.post('/projects/:projectId/render', requireAuth, async (req, res
       conn.release();
     }
 
+    void ensureRenderWorker();
     res.status(202).json({
       jobId,
       projectId,
@@ -485,6 +487,7 @@ renderingRouter.post('/render-jobs/:jobId/retry', requireAuth, async (req, res, 
       `UPDATE render_jobs SET status = 'queued', progress_pct = 0, error_message = NULL WHERE id = ?`,
       [req.params.jobId],
     );
+    void ensureRenderWorker();
     res.json({ jobId: req.params.jobId, status: 'queued', progressPct: 0 });
   } catch (err) {
     next(err);
