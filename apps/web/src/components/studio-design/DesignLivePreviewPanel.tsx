@@ -255,9 +255,9 @@ export function DesignLivePreviewPanel({
         ? 'h-[76vh] max-h-[720px] aspect-square'
         : 'w-[86vw] max-w-[960px] aspect-video'
     : aspectRatio === '9:16'
-      ? 'w-[268px] sm:w-[288px] aspect-[9/16]'
+      ? 'w-full max-w-[268px] sm:max-w-[300px] xl:max-w-[340px] aspect-[9/16]'
       : aspectRatio === '1:1'
-        ? 'w-[300px] sm:w-[340px] aspect-square'
+        ? 'w-full max-w-[340px] aspect-square'
         : 'w-full max-w-[440px] aspect-video';
 
   // Plays with the recitation when there is one, otherwise on a wall clock (visual preview).
@@ -300,7 +300,7 @@ export function DesignLivePreviewPanel({
     <section
       aria-label="Live Video Preview"
       className={`flex flex-col items-center justify-center rounded-2xl border border-[#D4AF6A]/30 bg-[#0b1626] p-3 ${
-        isFullscreenModal ? '' : 'lg:h-[560px]'
+        isFullscreenModal ? '' : 'h-full min-h-[520px]'
       }`}
     >
       {streamUrl && (

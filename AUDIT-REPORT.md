@@ -119,6 +119,21 @@ On the **UI/UX** side, the main defect was that **refreshing any Studio page log
 
 **End-to-end test** (`npm run test:e2e -- <baseUrl> <email> <password> <projectId>`, `scripts/e2e-smoke.mts`): drives real Chrome through the landing page, login, every studio section, steps 1→6 with Continue, 6→1 with Back, step-number jumps, and editor actions (add / delete with keyboard, Space playback, full view, Layers, export dialog), without page reloads, and fails on any JavaScript error or failed request. Result: **31/31 passed, 0 errors, 0 failed requests.** The stale-build case was reproduced against a production build by deleting a page chunk: the app reloaded once and then showed the recovery screen instead of a blank page.
 
+## 1e. Round 6: Design step, asset library, AI design, logo
+
+| # | Reported / found | Root cause | Fix |
+|---|---|---|---|
+| R29 | Step 5 → 6 blocked; logo upload gave "Invalid project update payload" | The logo was stored as raw image data (often > 500 KB), so every design save, and therefore Continue, failed | Logos are resized to ≤ 512 px and re-encoded in the browser; save errors now name the field |
+| R30 | Logo size not adjustable | No size / shape options | Logo size (0.3–6×), shape (circle / rounded / square / original), opacity; watermark opacity and 6 positions; rendered identically in the MP4 |
+| R31 | Quick Actions: Shape always added one rectangle | Each action inserted one fixed element | Asset picker (Shapes 34, Islamic 21, Frames 7, Dividers 7, Stickers 8, Icons 132 from Lucide (ISC), text presets & styles, 20 Qur'anic du'as + dhikr, 5 timers, image / video backgrounds) |
+| R32 | Du'a text accuracy | – | Qur'anic du'as are stored as references (Surah:Ayah + word range) and inserted from the canonical database text with the reference |
+| R33 | Adding a du'a + meaning kept only one | Design-page "add element" used a stale snapshot | Functional state update |
+| R34 | "Generate with AI" did nothing useful (and overwrote the layout) | It applied one fixed preset | `POST /projects/:id/design/ai` uses the admin-configured AI providers (OpenAI / Anthropic / Gemini / Groq / OpenAI-compatible, priority fallback); the model may only choose real option ids, every value is re-validated; a built-in designer answers when no provider works. Suggestions merge into the design (positions, layers, logo kept) with one undo step |
+| R35 | AI alignment silently disabled | The Whisper aligner decrypted provider keys with the old JWT-derived key | Uses the dedicated secrets key |
+| R36 | Design page columns misaligned; thin configuration | – | Equal-height columns down to the Template Library; Design Configuration rebuilt: 8 layout presets, all 22 frames drawn by the engine, frame colour / width / radius / inset, canvas tint, positions and widths, full Quran / translation text styling (fonts, size, weight, colour, gradient, stroke, glow, panel, presets), highlight effects + timing offset, badge styling, font pairings, 10 colour palettes, looks, transitions, filters, platform presets, 720p–4K, fps, lock-all, copy / paste design |
+
+New engine features (identical in editor and MP4): text, timer (elapsed / countdown / ring / bar / Ayah counter) and icon elements; frame overrides; colour tint; logo options; word-highlight offset. Tests: 14 scene-engine tests (3 new).
+
 ## 2. Architecture reviewed
 
 - **API**: Express 4 modular monolith at `/api/v1` with 14 routers, MySQL 8 (`mysql2`), Cloudflare R2 (S3 presigned URLs), and a local-disk driver for development only.
@@ -231,7 +246,7 @@ All routes were read and checked for auth, ownership, validation and error handl
 
 **Verification performed**
 - `npm run typecheck`: passes (shared-types, api, web).
-- `npm test`: **45/45 pass** (34 API + 11 scene-engine tests for size parity, determinism, verbatim Quran tokens, injection safety, frame timing, elements, thumbnail frame, Ayah auto-fit, layer order, lock / stretch), including:
+- `npm test`: **48/48 pass** (34 API + 14 scene-engine tests for size parity, determinism, verbatim Quran tokens, injection safety, frame timing, elements, thumbnail frame, Ayah auto-fit, layer order, lock / stretch), including:
   - `security.test.ts`: guards, path traversal, forged and `alg=none` JWTs, a DB-revoked identity, malformed JSON.
   - `account-flows.test.ts` (DB-backed): HttpOnly cookie, rotation and multi-tab grace, settings PATCH preservation, no enumeration, single-use reset that revokes sessions, email verification, change password.
 - Cookie session verified end to end through the Vite proxy.

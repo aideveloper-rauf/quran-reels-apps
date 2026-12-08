@@ -42,6 +42,7 @@
     "@fontsource/rakkas": "^5.3.1",
     "@fontsource/reem-kufi": "^5.3.1",
     "@fontsource/scheherazade-new": "^5.3.1",
-    "@fontsource/tajawal": "^5.3.1"
+    "@fontsource/tajawal": "^5.3.1",
+    "lucide": "^1.84.0"
   }
 }

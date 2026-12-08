@@ -51,6 +51,8 @@ interface DesignLayersOptionsPanelProps {
   propertiesContent?: ReactNode;
   tab?: 'layers' | 'properties';
   onTabChange?: (tab: 'layers' | 'properties') => void;
+  /** Real AI assistant (replaces the legacy one-click preset button). */
+  aiSlot?: ReactNode;
 }
 
 export function DesignLayersOptionsPanel({
@@ -64,6 +66,7 @@ export function DesignLayersOptionsPanel({
   propertiesContent,
   tab,
   onTabChange,
+  aiSlot,
 }: DesignLayersOptionsPanelProps) {
   const [localTab, setLocalTab] = useState<'layers' | 'properties'>('layers');
   const rightTab = tab ?? localTab;
@@ -88,7 +91,7 @@ export function DesignLayersOptionsPanel({
   }
 
   return (
-    <aside aria-label="Layers, Properties and Quick Actions" className="flex flex-col gap-2.5 lg:h-[640px]">
+    <aside aria-label="Layers, Properties and Quick Actions" className="flex h-full min-h-[520px] flex-col gap-2.5">
       {/* Layers / Properties Tabbed Panel */}
       <section className="flex min-h-0 flex-1 flex-col rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3">
         <div className="mb-2.5 grid grid-cols-2 gap-1 rounded-xl border border-[#D4AF6A]/20 bg-[#07111F] p-1">
@@ -245,14 +248,17 @@ export function DesignLayersOptionsPanel({
               Suggest styles, colors &amp; layouts for your Surah.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onGenerateWithAi}
-            className="shrink-0 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#D946EF] px-3 py-1.5 text-[11px] font-bold text-white shadow hover:opacity-95"
-          >
-            Generate with AI
-          </button>
+          {!aiSlot && (
+            <button
+              type="button"
+              onClick={onGenerateWithAi}
+              className="shrink-0 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#D946EF] px-3 py-1.5 text-[11px] font-bold text-white shadow hover:opacity-95"
+            >
+              Generate with AI
+            </button>
+          )}
         </div>
+        {aiSlot && <div className="mt-2">{aiSlot}</div>}
       </section>
     </aside>
   );

@@ -7,23 +7,14 @@ import { promisify } from 'node:util';
 import type mysql from 'mysql2/promise';
 import { env } from '../../config/env.js';
 import { resolveMediaBin } from '../../lib/media-bin.js';
+import { decryptJsonSecrets } from '../../lib/secrets.js';
 import { normalizeArabicForSearch } from '../../database/seed.js';
 
 const execFileAsync = promisify(execFile);
 
+/** Stored provider keys use the dedicated secrets key (lib/secrets), not the JWT secret. */
 function decryptSecrets(payload: string | null): Record<string, string> {
-  if (!payload) return {};
-  try {
-    const [ivHex, tagHex, dataHex] = payload.split(':');
-    if (!ivHex || !tagHex || !dataHex) return {};
-    const key = crypto.createHash('sha256').update(env.JWT_SECRET).digest();
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
-    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
-    const plain = Buffer.concat([decipher.update(Buffer.from(dataHex, 'hex')), decipher.final()]);
-    return JSON.parse(plain.toString('utf8')) as Record<string, string>;
-  } catch {
-    return {};
-  }
+  return decryptJsonSecrets(payload);
 }
 
 function levenshtein(a: string, b: string): number {

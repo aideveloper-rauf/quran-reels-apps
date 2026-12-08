@@ -135,6 +135,10 @@ export interface SceneElement {
   stretchX: number;
   stretchY: number;
   locked: boolean;
+  /** type 'text' */
+  text?: { content: string; style: TextStyle };
+  /** type 'timer' */
+  variant?: string;
   startMs: number | null;
   endMs: number | null;
   animIn: AnimationId;
@@ -178,7 +182,21 @@ export interface Scene {
   transition: { inAnim: AnimationId; outAnim: AnimationId; durationMs: number; id: TransitionId };
   filter: FilterPreset;
   backgroundBlur: number; // design units
-  branding: { watermarkText: string; logoUrl: string | null; position: string };
+  branding: {
+    watermarkText: string;
+    logoUrl: string | null;
+    position: string;
+    logoScale: number;
+    logoShape: 'circle' | 'rounded' | 'square' | 'original';
+    logoOpacity: number;
+    opacity: number;
+  };
+  /** Frame style overrides (null = style default). */
+  frame: { color: string | null; width: number | null; radius: number | null; inset: number };
+  /** Colour tint over the background. */
+  overlay: { color: string; opacity: number } | null;
+  /** Word highlight shift in ms (negative = earlier). */
+  highlightOffsetMs: number;
   meta: { surahName: string; surahNumber: number; reciterName: string };
 }
 
@@ -358,6 +376,15 @@ export function buildScene(input: SceneInput): Scene {
       stretchX: num(e.stretchX, 1, 0.1, 10),
       stretchY: num(e.stretchY, 1, 0.1, 10),
       locked: e.locked === true,
+      ...(e.type === 'text'
+        ? {
+            text: {
+              content: typeof e.text === 'string' ? e.text.slice(0, 500) : '',
+              style: buildTextStyle(obj(e.textStyle), { fontFamily: 'Inter', fontSize: 16, color: '#F5F1E8', lineHeight: 1.35, widthPct: 80, shadow: true }),
+            },
+          }
+        : {}),
+      ...(e.type === 'timer' ? { variant: typeof e.variant === 'string' ? e.variant : 'elapsed' } : {}),
       startMs: e.startMs === undefined || e.startMs === null ? null : num(e.startMs, 0, 0, 1e8),
       endMs: e.endMs === undefined || e.endMs === null ? null : num(e.endMs, 0, 0, 1e8),
       animIn: anim(e.animIn, 'none'),
@@ -453,7 +480,22 @@ export function buildScene(input: SceneInput): Scene {
       watermarkText: typeof branding.watermarkText === 'string' ? branding.watermarkText.slice(0, 64) : '',
       logoUrl: safeImageSrc(branding.logoUrl),
       position: typeof branding.watermarkPosition === 'string' ? branding.watermarkPosition : 'bottom-center',
+      logoScale: num(branding.logoScale, 1, 0.3, 6),
+      logoShape: (['circle', 'rounded', 'square', 'original'] as const).find((x) => x === branding.logoShape) ?? 'circle',
+      logoOpacity: num(branding.logoOpacity, 1, 0, 1),
+      opacity: num(branding.watermarkOpacity, 1, 0, 1),
     },
+    frame: {
+      color: layout.frameColor ? safeColor(layout.frameColor, '#D4AF6A') : null,
+      width: layout.frameWidth === undefined || layout.frameWidth === null ? null : num(layout.frameWidth, 1, 0, 20),
+      radius: layout.frameRadius === undefined || layout.frameRadius === null ? null : num(layout.frameRadius, 16, 0, 200),
+      inset: num(layout.frameInset, 9, 0, 60),
+    },
+    overlay:
+      layout.overlayColor && num(layout.overlayOpacity, 0, 0, 1) > 0
+        ? { color: safeColor(layout.overlayColor, '#000000'), opacity: num(layout.overlayOpacity, 0, 0, 1) }
+        : null,
+    highlightOffsetMs: num(design.highlightOffsetMs, 0, -1000, 1000),
     meta: {
       surahName: input.meta?.surahName ?? '',
       surahNumber: input.meta?.surahNumber ?? 0,
@@ -608,7 +650,8 @@ export function sceneKeyTimes(scene: Scene, fps: number, maxFrames = 6000): numb
       add(s);
       if (e.endMs !== null) add(e.endMs);
       if (e.animIn !== 'none') sample(s, s + 400, step);
-      if (e.type === 'progress_bar') sample(0, scene.durationMs, Math.max(step, 250));
+      if (e.type === 'progress_bar' || (e.type === 'timer' && (e.variant === 'bar' || e.variant === 'ring'))) sample(0, scene.durationMs, Math.max(step, 250));
+      else if (e.type === 'timer') sample(0, scene.durationMs, 1000);
     }
   };
 
@@ -677,10 +720,24 @@ function placeCss(x: number, y: number, rotation: number, a: AnimState, u: numbe
   ].join(';');
 }
 
-function frameBorderCss(border: string, u: number): string {
+/** CSS for a frame style (also used for the Design panel's frame thumbnails). */
+export function frameBorderCss(border: string, u: number, f?: Scene['frame']): string {
+  const css = frameBaseCss(border, u, f?.inset ?? 9);
+  if (!css || !f) return css;
+  const px = (v: number) => `${(v * u).toFixed(2)}px`;
+  // Later declarations override the style's own border colour / width / radius.
+  return (
+    css +
+    (f.color ? `;border-color:${f.color}` : '') +
+    (f.width !== null ? `;border-width:${px(f.width)}` : '') +
+    (f.radius !== null ? `;border-radius:${px(f.radius)}` : '')
+  );
+}
+
+function frameBaseCss(border: string, u: number, inset: number): string {
   const px = (v: number) => `${(v * u).toFixed(2)}px`;
   const gold = (a: number) => `rgba(212,175,106,${a})`;
-  const base = `position:absolute;left:${px(9)};right:${px(9)};top:${px(9)};bottom:${px(9)};pointer-events:none;z-index:1;`;
+  const base = `position:absolute;left:${px(inset)};right:${px(inset)};top:${px(inset)};bottom:${px(inset)};pointer-events:none;z-index:1;`;
   const r = (v: string) => `border-radius:${v};`;
   switch (border) {
     case 'none':
@@ -741,9 +798,43 @@ function svgMarkup(key: string, color: string, widthPx: number, flipX: boolean):
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 ${(100 * lib.aspect).toFixed(2)}" width="${widthPx.toFixed(2)}" height="${h.toFixed(2)}" style="display:block;color:${color};overflow:visible${flipX ? ';transform:scaleX(-1)' : ''}">${inner}</svg>`;
 }
 
-function elementInner(scene: Scene, e: SceneElement, u: number, t: number): string {
+function fmtClock(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function elementInner(scene: Scene, e: SceneElement, u: number, t: number, canvasW = 288 * u): string {
   const w = (base: number) => base * e.scale * u;
   switch (e.type) {
+    case 'text': {
+      if (!e.text || !e.text.content.trim()) return '';
+      const st = { ...e.text.style, fontSize: e.text.style.fontSize * e.scale };
+      return `<div dir="auto" style="width:${((st.widthPct / 100) * canvasW).toFixed(2)}px;max-width:none;${textCss(st, u, IDENTITY)};white-space:pre-wrap"><span style="${gradientCss(st)}">${escapeHtml(e.text.content)}</span></div>`;
+    }
+    case 'timer': {
+      const font = `font-family:'Inter',sans-serif;font-weight:700;color:${e.color};text-shadow:0 ${(1 * u).toFixed(2)}px ${(4 * u).toFixed(2)}px rgba(0,0,0,0.7);white-space:nowrap`;
+      const pct = Math.max(0, Math.min(1, t / scene.durationMs));
+      switch (e.variant) {
+        case 'remaining':
+          return `<div style="${font};font-size:${w(14).toFixed(2)}px">-${fmtClock(scene.durationMs - t)}</div>`;
+        case 'ring': {
+          const r = 42;
+          const c = 2 * Math.PI * r;
+          const size = w(40);
+          return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size.toFixed(2)}" height="${size.toFixed(2)}" style="display:block;color:${e.color}"><circle cx="50" cy="50" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="8"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(c * pct).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="22" fill="currentColor">${fmtClock(t)}</text></svg>`;
+        }
+        case 'ayah-counter': {
+          const active = activeAyahAt(scene, t);
+          const idx = active ? scene.ayahOrder.indexOf(active.ayah) + 1 : 1;
+          return `<div style="${font};font-size:${w(11).toFixed(2)}px;background:rgba(7,17,31,0.55);border:${(0.8 * u).toFixed(2)}px solid ${hexToRgba(e.color, 0.5)};border-radius:999px;padding:${w(2.5).toFixed(2)}px ${w(8).toFixed(2)}px">Ayah ${idx} / ${Math.max(1, scene.ayahOrder.length)}</div>`;
+        }
+        case 'bar':
+          return `<div style="width:${w(150).toFixed(2)}px;height:${w(3).toFixed(2)}px;border-radius:999px;background:rgba(255,255,255,0.2);overflow:hidden"><div style="height:100%;width:${(pct * 100).toFixed(2)}%;background:${e.color}"></div></div>`;
+        case 'elapsed':
+        default:
+          return `<div style="${font};font-size:${w(14).toFixed(2)}px">${fmtClock(t)} / ${fmtClock(scene.durationMs)}</div>`;
+      }
+    }
     case 'library':
       return svgMarkup(e.assetKey ?? '', e.color, w(getLibraryElement(e.assetKey)?.baseWidth ?? 60), e.flipX);
     case 'bismillah_banner':
@@ -913,6 +1004,11 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
     `<div class="qr-scene" style="position:relative;width:${size.width}px;height:${size.height}px;overflow:hidden;pointer-events:none">`,
   );
 
+  // Colour tint over the background (under everything else)
+  if (scene.overlay) {
+    out.push(`<div style="position:absolute;inset:0;z-index:0;background:${hexToRgba(scene.overlay.color, scene.overlay.opacity)}"></div>`);
+  }
+
   // Vignette (part of the overlay so editor and render match exactly)
   if (scene.vignette > 0) {
     const inner = Math.max(0.15, scene.vignette / 140);
@@ -929,7 +1025,7 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
     );
   }
 
-  const border = frameBorderCss(scene.frameBorder, u);
+  const border = frameBorderCss(scene.frameBorder, u, scene.frame);
   if (border) out.push(`<div style="${border}"></div>`);
 
   // Decorative elements
@@ -939,7 +1035,7 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
       const end = e.endMs ?? scene.durationMs;
       if (t < start || t > end) continue;
       const a = e.animIn !== 'none' && start > 0 ? windowAnim(t, start, end, e.animIn, 'none', 400) : IDENTITY;
-      const inner = elementInner(scene, e, u, t);
+      const inner = elementInner(scene, e, u, t, size.width);
       if (!inner) continue;
       out.push(
         `<div data-layer="el:${escapeHtml(e.id)}"${e.locked ? ' data-locked="1"' : ''} style="${placeCss(e.x, e.y, e.rotation, a, u, zOf(scene, `el:${e.id}`, 10), e.stretchX, e.stretchY)};opacity:${(e.opacity * a.opacity).toFixed(3)}">${inner}</div>`,
@@ -969,7 +1065,7 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
     // Arabic Quran text: canonical tokens verbatim, one span per word
     if (scene.arabic.visible) {
       const s = fitted.arabic;
-      const hlId = scene.arabic.autoWordHighlight ? activeWordId(scene, active.ayah, t) : null;
+      const hlId = scene.arabic.autoWordHighlight ? activeWordId(scene, active.ayah, t + scene.highlightOffsetMs) : null;
       const effect = scene.arabic.highlightEffect;
       const words = scene.words
         .filter((w) => w.ayahNumber === active.ayah)
@@ -1007,21 +1103,23 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
     );
   }
 
-  // Branding / watermark
+  // Branding / watermark (logo size / shape / opacity are adjustable)
   if (scene.branding.watermarkText || scene.branding.logoUrl) {
-    const pos = scene.branding.position;
-    const vert = pos.startsWith('top') ? `top:${(14 * u).toFixed(2)}px` : `bottom:${(14 * u).toFixed(2)}px`;
-    const horiz = pos.endsWith('left')
-      ? `left:${(14 * u).toFixed(2)}px`
-      : pos.endsWith('right')
-        ? `right:${(14 * u).toFixed(2)}px`
-        : 'left:50%;transform:translateX(-50%)';
+    const bd = scene.branding;
+    const pos = bd.position;
+    const m = (14 * u).toFixed(2);
+    const vert = pos.startsWith('top') ? `top:${m}px` : `bottom:${m}px`;
+    const horiz = pos.endsWith('left') ? `left:${m}px` : pos.endsWith('right') ? `right:${m}px` : 'left:50%;transform:translateX(-50%)';
+    const logoPx = (13 * bd.logoScale * u).toFixed(2);
+    const radius = bd.logoShape === 'circle' ? '999px' : bd.logoShape === 'rounded' ? `${(3 * bd.logoScale * u).toFixed(2)}px` : '0';
+    const fit = bd.logoShape === 'original' ? 'contain' : 'cover';
+    const logoOnly = !bd.watermarkText;
     out.push(
-      `<div style="position:absolute;${vert};${horiz};z-index:5000;display:flex;align-items:center;gap:${(5 * u).toFixed(2)}px;background:rgba(0,0,0,0.45);border-radius:${(5 * u).toFixed(2)}px;padding:${(2 * u).toFixed(2)}px ${(7 * u).toFixed(2)}px;font-family:'Inter',sans-serif;font-weight:600;font-size:${(8 * u).toFixed(2)}px;color:rgba(245,241,232,0.92)">` +
-        (scene.branding.logoUrl
-          ? `<img src="${scene.branding.logoUrl}" style="width:${(13 * u).toFixed(2)}px;height:${(13 * u).toFixed(2)}px;border-radius:999px;object-fit:cover" />`
+      `<div style="position:absolute;${vert};${horiz};z-index:5000;display:flex;align-items:center;gap:${(5 * u).toFixed(2)}px;opacity:${bd.opacity.toFixed(3)};${logoOnly ? '' : `background:rgba(0,0,0,0.45);border-radius:${(5 * u).toFixed(2)}px;padding:${(2 * u).toFixed(2)}px ${(7 * u).toFixed(2)}px;`}font-family:'Inter',sans-serif;font-weight:600;font-size:${(8 * u).toFixed(2)}px;color:rgba(245,241,232,0.92)">` +
+        (bd.logoUrl
+          ? `<img src="${bd.logoUrl}" style="width:${logoPx}px;height:${logoPx}px;border-radius:${radius};object-fit:${fit};opacity:${bd.logoOpacity.toFixed(3)}" />`
           : '') +
-        (scene.branding.watermarkText ? `<span>${escapeHtml(scene.branding.watermarkText)}</span>` : '') +
+        (bd.watermarkText ? `<span>${escapeHtml(bd.watermarkText)}</span>` : '') +
         '</div>',
     );
   }

@@ -11,6 +11,15 @@ import { getMysqlPool } from '../../database/mysql.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { getUsersAccessSettings } from '../../lib/settings.js';
 
+/** First validation problem as a readable sentence, e.g. "settings.design.branding.logoUrl: Too big". */
+function describeZodIssue(error: { issues: Array<{ path: PropertyKey[]; message: string }> }, fallback: string): string {
+  const issue = error.issues[0];
+  if (!issue) return fallback;
+  const field = issue.path.map(String).join('.');
+  if (field.endsWith('logoUrl')) return 'The logo image is too large. Please upload a smaller logo (it is resized automatically in the latest version).';
+  return `${fallback.replace(/\.$/, '')}: ${field ? `${field} – ` : ''}${issue.message}`;
+}
+
 export const projectsRouter = Router();
 projectsRouter.use(requireAuth);
 
@@ -367,7 +376,7 @@ projectsRouter.patch('/:projectId', async (req, res, next) => {
     const parsed = UpdateProjectRequestSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
-        error: { code: 'VALIDATION_ERROR', message: 'Invalid project update payload.' },
+        error: { code: 'VALIDATION_ERROR', message: describeZodIssue(parsed.error, 'Invalid project update payload.') },
       });
       return;
     }

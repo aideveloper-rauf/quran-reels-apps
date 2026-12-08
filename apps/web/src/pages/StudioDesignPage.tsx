@@ -40,17 +40,16 @@ import {
   type DesignQuickActionId,
 } from '../components/studio-design/DesignLayersOptionsPanel.tsx';
 import { DesignLivePreviewPanel } from '../components/studio-design/DesignLivePreviewPanel.tsx';
-import {
-  DesignBackgroundTabPanel,
-  DesignElementsTabPanel,
-  DesignTextStyleTabPanel,
-  ELEMENT_PRESETS,
-} from '../components/studio-design/DesignTabPanels.tsx';
 import { DesignStudioPanel, type DesignConfigSection } from '../components/studio-design/DesignStudioPanel.tsx';
 import { getTemplatePreviewImage } from '../components/studio-design/templateVisuals.ts';
 import { TemplateLibraryPanel } from '../components/studio-design/TemplateLibraryPanel.tsx';
 import { StepActionBar } from '../components/studio-setup/StepActionBar.tsx';
 import { LayersPanel } from '../components/scene/LayersPanel.tsx';
+import { AssetPickerModal, type PickerBackground, type PickerTab } from '../components/scene/AssetPickerModal.tsx';
+import { AiDesignAssistPanel } from '../components/studio-design/AiDesignAssistPanel.tsx';
+import { applyAiSuggestion } from '../components/studio-design/designPresets.ts';
+import { CURATED_BACKGROUNDS } from '../components/studio-design/templateVisuals.ts';
+import type { AiDesignSuggestion } from '../services/api.ts';
 import { ScenePropertiesPanel, type TextLayerPatch } from '../components/scene/ScenePropertiesPanel.tsx';
 import type { LayerAction } from '../components/scene/SceneCanvas.tsx';
 import {
@@ -188,82 +187,57 @@ export function StudioDesignPage({
     }
   }
 
+  /** Quick Actions open the asset picker on the matching tab (logo opens Branding). */
   function handleQuickAction(action: DesignQuickActionId) {
-    if (action === 'add_text') {
-      setActiveTab('text');
-    } else if (action === 'add_image' || action === 'add_video') {
-      setActiveTab('background');
-    } else if (action === 'add_logo') {
-      setActiveTab('branding');
-    } else if (action === 'add_shape' || action === 'add_icon' || action === 'add_dua' || action === 'add_timer') {
-      const presetIdx =
-        action === 'add_dua' ? 0 : action === 'add_timer' ? 4 : action === 'add_icon' ? 6 : 2;
-      const preset = ELEMENT_PRESETS[presetIdx];
-      if (action === 'add_shape' || action === 'add_icon') {
-        const key = action === 'add_shape' ? 'rounded-rect' : 'star-8';
-        addElementOnTop({
-          id: `el-${key}-${Date.now().toString(36)}`,
-          type: 'library',
-          assetKey: key,
-          label: action === 'add_shape' ? 'Rounded Box' : '8-Point Star',
-          enabled: true,
-          xPct: 50,
-          yPct: 50,
-          scale: 1,
-          opacity: 1,
-          color: '#D4AF6A',
-        });
-        return;
-      }
-      const existing = (design.elements ?? []).find((el) => el.type === preset.type);
-      if (existing) {
-        updateDesignWithHistory({
-          elements: (design.elements ?? []).map((el) =>
-            el.id === existing.id ? { ...el, enabled: true } : el,
-          ),
-        });
-        setSelectedLayer(`el:${existing.id}`);
-      } else {
-        addElementOnTop({
-          id: `el-${preset.type}-${Date.now().toString(36)}`,
-          type: preset.type,
-          label: preset.label,
-          enabled: true,
-          xPct: 50,
-          yPct: preset.defaultY,
-          scale: 1,
-          opacity: 1,
-          color: '#D4AF6A',
-        });
-      }
-    }
+    const map: Record<DesignQuickActionId, PickerTab | null> = {
+      add_text: 'text',
+      add_image: 'media',
+      add_video: 'media',
+      add_shape: 'shapes',
+      add_icon: 'icons',
+      add_dua: 'dua',
+      add_timer: 'timer',
+      add_logo: null,
+    };
+    const tab = map[action];
+    if (tab) setPicker({ open: true, tab });
+    else setActiveTab('branding');
   }
 
-  function handleAiAssist() {
-    updateDesignWithHistory({
-      themeColor: 'gold',
-      highlightEffect: 'glow',
-      animation: 'smooth-fade',
-      particlesEnabled: true,
-      layout: {
-        arabicX: 50,
-        arabicY: 45,
-        translationX: 50,
-        translationY: 72,
-        ayahBadgeX: 50,
-        ayahBadgeY: 18,
-        safeZoneGuides: false,
-        vignetteIntensity: 48,
-        backgroundBlur: 0,
-        kenBurnsZoom: true,
-        frameBorder: 'mihrab-dome',
-      },
+  // Throttled history for continuous controls (sliders / colour pickers): one undo step per burst.
+  const lastHistoryAt = useRef(0);
+  const updateDesignThrottled = useCallback((patch: Partial<ProjectDesignConfig>) => {
+    const now = Date.now();
+    const push = now - lastHistoryAt.current > 700;
+    lastHistoryAt.current = now;
+    setDesign((prev) => {
+      if (push) {
+        setDesignUndo((u) => [...u.slice(-29), prev]);
+        setDesignRedo([]);
+      }
+      return { ...prev, ...patch };
     });
+  }, []);
+
+  const aiBackgrounds = CURATED_BACKGROUNDS.map((b) => ({ id: b.id, name: b.name, category: b.category }));
+  function handleApplyAi(sugg: AiDesignSuggestion) {
+    updateDesignWithHistory(
+      applyAiSuggestion(design, sugg, (id) => {
+        const bg = CURATED_BACKGROUNDS.find((b) => b.id === id);
+        return bg ? bg.imageUrl ?? bg.gradientCss ?? null : null;
+      }),
+    );
+    if (sugg.backgroundId) setSelectedBackgroundMediaId(null);
   }
+
+
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [selectedBackgroundMediaId, setSelectedBackgroundMediaId] = useState<string | null>(null);
   const [backgroundMediaUrl, setBackgroundMediaUrl] = useState<string | null>(null);
   const [aspectRatio, setAspectRatio] = useState<'9:16' | '1:1' | '16:9'>('9:16');
+  const [resolution, setResolution] = useState<'720p' | '1080p' | '1440p' | '2160p'>('1080p');
+  const [fps, setFps] = useState<24 | 30 | 60>(30);
+  const [picker, setPicker] = useState<{ open: boolean; tab: PickerTab }>({ open: false, tab: 'shapes' });
   const [showTranslation, setShowTranslation] = useState(true);
   const [design, setDesign] = useState<ProjectDesignConfig>(DEFAULT_DESIGN);
 
@@ -312,15 +286,22 @@ export function StudioDesignPage({
 
   /** New elements always go on top so they are never hidden behind the Ayah. */
   function addElementOnTop(el: NonNullable<ProjectDesignConfig['elements']>[number]) {
-    const withEl = { ...design, elements: [...(design.elements ?? []), el] };
-    const order = fullLayerOrder(withEl).filter((x) => x !== `el:${el.id}`);
-    updateDesignWithHistory({
-      elements: withEl.elements,
-      layout: { ...(design.layout ?? DEFAULT_DESIGN.layout), layerOrder: [...order, `el:${el.id}`] } as ProjectDesignConfig['layout'],
+    // Functional update: several elements added in the same click (e.g. a Du'a and its meaning)
+    // must all survive, so each one builds on the latest design, not a stale snapshot.
+    setDesign((prev) => {
+      setDesignUndo((u) => [...u.slice(-29), prev]);
+      setDesignRedo([]);
+      const withEl = { ...prev, elements: [...(prev.elements ?? []), el] };
+      const order = fullLayerOrder(withEl).filter((x) => x !== `el:${el.id}`);
+      return {
+        ...withEl,
+        layout: { ...(prev.layout ?? DEFAULT_DESIGN.layout), layerOrder: [...order, `el:${el.id}`] } as ProjectDesignConfig['layout'],
+      };
     });
     setSelectedLayer(`el:${el.id}`);
     setInspectorTab('properties');
   }
+
 
   function handleTextChange(id: string, patch: TextLayerPatch) {
     if (id !== 'arabic' && id !== 'translation') return;
@@ -331,6 +312,16 @@ export function StudioDesignPage({
       typoPatch[`${id}${k.charAt(0).toUpperCase()}${k.slice(1)}`] = v;
     }
     updateDesignWithHistory({ typography: { ...(design.typography ?? {}), ...typoPatch } as ProjectDesignConfig['typography'] });
+  }
+
+  function handleTextChangeThrottled(id: 'arabic' | 'translation', patch: TextLayerPatch) {
+    const typoPatch: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) continue;
+      if (id === 'arabic' && (k === 'italic' || k === 'align')) continue;
+      typoPatch[`${id}${k.charAt(0).toUpperCase()}${k.slice(1)}`] = v;
+    }
+    updateDesignThrottled({ typography: { ...(design.typography ?? {}), ...typoPatch } as ProjectDesignConfig['typography'] });
   }
 
   // Keyboard on the Design step: Ctrl+Z / Ctrl+Y, Delete selected element, Esc deselect.
@@ -402,9 +393,13 @@ export function StudioDesignPage({
         setRecitationDurationMs(latestSync.project.recitationDurationMs);
 
         setSelectedTemplateId(proj.templateId || tplRes.templates[0]?.id || null);
+        // A template is already chosen: open on the Design tab (template list stays one click away).
+        if (proj.templateId) setActiveTab('design');
         setSelectedBackgroundMediaId(proj.backgroundMediaId || null);
 
         const s = (proj.settings ?? {}) as Record<string, unknown>;
+        if (s.resolution === '720p' || s.resolution === '1080p' || s.resolution === '1440p' || s.resolution === '2160p') setResolution(s.resolution);
+        if (s.fps === 24 || s.fps === 30 || s.fps === 60) setFps(s.fps);
         if (s.aspectRatio === '9:16' || s.aspectRatio === '1:1' || s.aspectRatio === '16:9') {
           setAspectRatio(s.aspectRatio);
         }
@@ -482,6 +477,8 @@ export function StudioDesignPage({
         backgroundMediaId: selectedBackgroundMediaId,
         settings: {
           aspectRatio,
+          resolution,
+          fps,
           showTranslation,
           design,
         },
@@ -497,7 +494,9 @@ export function StudioDesignPage({
     accessToken,
     aspectRatio,
     design,
+    fps,
     projectId,
+    resolution,
     selectedBackgroundMediaId,
     selectedTemplateId,
     showTranslation,
@@ -773,9 +772,9 @@ export function StudioDesignPage({
               </div>
             )}
             {/* Left: configuration for the active tab (always the same width, so nothing jumps) */}
-            <div className="min-w-0 space-y-3.5 md:col-span-2 xl:col-span-5">
+            <div className="min-w-0 space-y-3.5 md:col-span-2 xl:col-span-5 xl:h-[720px]">
             {activeTab === 'templates' && (
-              <div className="grid gap-3.5 lg:grid-cols-2">
+              <div className="grid gap-3.5 lg:grid-cols-2 xl:h-full [&>div]:min-h-0 [&>div]:overflow-y-auto">
                 <div>
                   <TemplateLibraryPanel
                     mode="templates"
@@ -814,65 +813,58 @@ export function StudioDesignPage({
               </div>
             )}
 
-            {(activeTab === 'design' ||
-              activeTab === 'animations' ||
-              activeTab === 'transitions' ||
-              activeTab === 'overlays' ||
-              activeTab === 'filters' ||
-              activeTab === 'branding' ||
-              activeTab === 'ai_tools') && (
-              <div>
+            {activeTab !== 'templates' && (
+              <div className="h-full">
                 <DesignStudioPanel
                   aspectRatio={aspectRatio}
                   showTranslation={showTranslation}
                   design={design}
                   initialSection={
-                    (activeTab === 'animations' || activeTab === 'transitions'
-                      ? 'effects'
-                      : activeTab === 'overlays'
-                        ? 'visualizer'
-                        : activeTab === 'filters'
-                          ? 'background'
-                          : activeTab === 'branding'
-                            ? 'branding'
-                            : activeTab === 'ai_tools'
-                              ? 'ai'
-                              : 'layout') as DesignConfigSection
+                    ({
+                      design: 'layout',
+                      elements: 'elements',
+                      background: 'background',
+                      text: 'quran_text',
+                      animations: 'effects',
+                      transitions: 'effects',
+                      overlays: 'visualizer',
+                      filters: 'background',
+                      branding: 'branding',
+                      ai_tools: 'ai',
+                    }[activeTab as string] ?? 'layout') as DesignConfigSection
                   }
                   onChangeAspectRatio={setAspectRatio}
                   onChangeShowTranslation={setShowTranslation}
-                  onChangeDesign={updateDesignWithHistory}
-                  onSelectPresetBackground={(url) =>
-                    updateDesignWithHistory({ presetBackgroundUrl: url })
-                  }
+                  onChangeDesign={updateDesignThrottled}
+                  onSelectPresetBackground={(url) => {
+                    updateDesignWithHistory({ presetBackgroundUrl: url });
+                    setSelectedBackgroundMediaId(null);
+                  }}
                   onResetDesign={() => updateDesignWithHistory(DEFAULT_DESIGN)}
+                  scene={previewScene}
+                  onTextChange={handleTextChangeThrottled}
+                  onOpenPicker={(tab) => setPicker({ open: true, tab })}
+                  resolution={resolution}
+                  onChangeResolution={setResolution}
+                  fps={fps}
+                  onChangeFps={setFps}
+                  previewImage={design.presetBackgroundUrl && !design.presetBackgroundUrl.includes('gradient(') ? design.presetBackgroundUrl : null}
+                  aiSlot={
+                    <AiDesignAssistPanel
+                      accessToken={accessToken}
+                      projectId={projectId}
+                      backgrounds={aiBackgrounds}
+                      onApply={handleApplyAi}
+                      onUndo={handleDesignUndo}
+                      canUndo={designUndo.length > 0}
+                    />
+                  }
                 />
               </div>
             )}
-
-            {activeTab === 'elements' && (
-              <DesignElementsTabPanel design={design} onChangeDesign={updateDesignWithHistory} />
-            )}
-
-            {activeTab === 'background' && (
-              <DesignBackgroundTabPanel
-                design={design}
-                mediaAssets={mediaAssets}
-                selectedBackgroundMediaId={selectedBackgroundMediaId}
-                uploadingMedia={uploadingMedia}
-                onSelectPresetBackground={(url) => updateDesignWithHistory({ presetBackgroundUrl: url })}
-                onSelectBackgroundMedia={setSelectedBackgroundMediaId}
-                onUploadBackground={(f) => void handleUploadBackground(f)}
-                onChangeDesign={updateDesignWithHistory}
-              />
-            )}
-
-            {activeTab === 'text' && (
-              <DesignTextStyleTabPanel design={design} onChangeDesign={updateDesignWithHistory} />
-            )}
             </div>
 
-            <div className="xl:col-span-3">
+            <div className="xl:col-span-3 xl:h-[720px]">
               <DesignLivePreviewPanel
                 aspectRatio={aspectRatio}
                 template={activeTemplate}
@@ -897,7 +889,7 @@ export function StudioDesignPage({
               />
             </div>
 
-            <div className="md:col-span-2 xl:col-span-4">
+            <div className="md:col-span-2 xl:col-span-4 xl:h-[720px]">
               <DesignLayersOptionsPanel
                 tab={inspectorTab}
                 onTabChange={setInspectorTab}
@@ -972,7 +964,17 @@ export function StudioDesignPage({
                 onToggleShowTranslation={setShowTranslation}
                 onChangeDesign={updateDesignWithHistory}
                 onQuickAction={handleQuickAction}
-                onGenerateWithAi={handleAiAssist}
+                aiSlot={
+                  <AiDesignAssistPanel
+                    compact
+                    accessToken={accessToken}
+                    projectId={projectId}
+                    backgrounds={aiBackgrounds}
+                    onApply={handleApplyAi}
+                    onUndo={handleDesignUndo}
+                    canUndo={designUndo.length > 0}
+                  />
+                }
               />
             </div>
           </div>
@@ -1051,6 +1053,44 @@ export function StudioDesignPage({
           hint={'Choose a template to continue.'}
         />
       </div>
+
+      <AssetPickerModal
+        open={picker.open}
+        initialTab={picker.tab}
+        accent={design.typography?.highlightColor || '#D4AF6A'}
+        onClose={() => setPicker((p) => ({ ...p, open: false }))}
+        onAdd={(el) => addElementOnTop({ ...el, id: `el-${el.type}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}` } as NonNullable<ProjectDesignConfig['elements']>[number])}
+        backgrounds={[
+          ...CURATED_BACKGROUNDS.map((b): PickerBackground => ({
+            id: `curated:${b.id}`,
+            name: b.name,
+            kind: b.gradientCss ? 'gradient' : 'image',
+            thumb: b.imageUrl,
+            gradient: b.gradientCss,
+            selected: !selectedBackgroundMediaId && design.presetBackgroundUrl === (b.imageUrl ?? b.gradientCss),
+          })),
+          ...mediaAssets
+            .filter((m) => m.assetType !== 'audio')
+            .map((m): PickerBackground => ({
+              id: m.id,
+              name: m.fileName || `${m.assetType} upload`,
+              kind: m.assetType === 'video' ? 'video' : 'image',
+              thumb: m.id === selectedBackgroundMediaId ? backgroundMediaUrl ?? undefined : undefined,
+              selected: m.id === selectedBackgroundMediaId,
+            })),
+        ]}
+        onPickBackground={(b) => {
+          if (b.id.startsWith('curated:')) {
+            const bg = CURATED_BACKGROUNDS.find((c) => `curated:${c.id}` === b.id);
+            updateDesignWithHistory({ presetBackgroundUrl: bg?.imageUrl ?? bg?.gradientCss ?? null });
+            setSelectedBackgroundMediaId(null);
+          } else {
+            setSelectedBackgroundMediaId(b.id);
+          }
+        }}
+        onUploadBackground={(f) => void handleUploadBackground(f)}
+        uploading={uploadingMedia}
+      />
 
       {/* Real Aspect-Ratio Fullscreen Preview Modal */}
       {fullscreenOpen && (

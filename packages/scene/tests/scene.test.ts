@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildScene, outputSize, renderSceneFrame, sceneKeyTimes, unitPx } from '../src/index.js';
+import { buildScene, ELEMENT_LIBRARY, getLibraryElement, outputSize, renderSceneFrame, sceneKeyTimes, unitPx } from '../src/index.js';
 
 const words = [
   { wordId: 1, ayahNumber: 1, token: 'قُلْ', startMs: 0, endMs: 500 },
@@ -128,4 +128,51 @@ test('locked layers are marked and element stretch is applied', () => {
   const html = renderSceneFrame(scene, 100, { width: 1080, height: 1920 });
   assert.match(html, /data-layer="el:e1" data-locked="1"[^>]*scale\(2\.0000,0\.5000\)/);
   assert.match(html, /data-layer="arabic" data-locked="1"/);
+});
+
+test('text, timer and icon elements render (and text is escaped)', () => {
+  const scene = buildScene({
+    ...base,
+    design: {
+      elements: [
+        { id: 't1', type: 'text', enabled: true, text: 'Share <b>this</b>', textStyle: { fontFamily: 'Poppins', fontSize: 14 } },
+        { id: 'tm', type: 'timer', variant: 'elapsed', enabled: true },
+        { id: 'ring', type: 'timer', variant: 'ring', enabled: true },
+        { id: 'ic', type: 'library', assetKey: 'icon-moon', enabled: true },
+      ],
+    },
+  });
+  const html = renderSceneFrame(scene, 1500, { width: 1080, height: 1920 });
+  assert.ok(html.includes('data-layer="el:t1"') && html.includes('Share &lt;b&gt;this&lt;/b&gt;'));
+  assert.match(html, /data-layer="el:tm"[\s\S]*0:01 \/ 0:04/);
+  assert.ok(html.includes('data-layer="el:ring"') && html.includes('stroke-dasharray'));
+  assert.ok(html.includes('data-layer="el:ic"') && html.includes('scale(4.1667)'));
+  // timers make the renderer capture frames over time
+  assert.ok(sceneKeyTimes(scene, 30).filter((t) => t > 2600).length >= 4);
+});
+
+test('frame overrides, tint, logo options and highlight offset are applied', () => {
+  const logo = 'data:image/png;base64,iVBORw0KGgo=';
+  const scene = buildScene({
+    ...base,
+    design: {
+      highlightOffsetMs: 600,
+      layout: { frameBorder: 'gold-thin', frameColor: '#ff0000', frameWidth: 4, frameRadius: 0, frameInset: 20, overlayColor: '#000000', overlayOpacity: 0.4 },
+      branding: { logoUrl: logo, logoScale: 2, logoShape: 'square', watermarkText: '' },
+    },
+  });
+  const size = { width: 1080, height: 1920 };
+  const html = renderSceneFrame(scene, 0, size);
+  const u = unitPx(1080, 1920);
+  assert.ok(html.includes('border-color:#ff0000') && html.includes(`border-width:${(4 * u).toFixed(2)}px`) && html.includes(`left:${(20 * u).toFixed(2)}px`));
+  assert.ok(html.includes('background:rgba(0,0,0,0.4)'));
+  assert.ok(html.includes(`width:${(26 * u).toFixed(2)}px`) && html.includes('border-radius:0'));
+  // word 2 starts at 500 ms: with +600 ms offset it is highlighted already at t=0
+  const hl = (h: string) => /<span style="[^"]*text-shadow:0 0[^"]*">([^<]+)<\/span>/.exec(h)?.[1];
+  assert.equal(hl(html), 'هُوَ');
+});
+
+test('element library includes the extra shapes and icons', () => {
+  assert.ok(ELEMENT_LIBRARY.length >= 200);
+  for (const key of ['hexagon', 'mihrab', 'khatam', 'divider-flourish', 'icon-moon', 'icon-book-open']) assert.ok(getLibraryElement(key), key);
 });

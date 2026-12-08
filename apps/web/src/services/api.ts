@@ -169,6 +169,30 @@ async function request<T>(path: string, options?: RequestInit, allowRetry = true
   return data as T;
 }
 
+export interface AiDesignSuggestion {
+  title: string;
+  rationale: string;
+  themeColor?: 'gold' | 'emerald' | 'teal' | 'sapphire' | 'ruby' | 'amethyst';
+  highlightEffect?: string;
+  highlightColor?: string;
+  arabicFont?: string;
+  translationFont?: string;
+  arabicColor?: string;
+  translationColor?: string;
+  textStylePreset?: string;
+  transition?: string;
+  transitionMs?: number;
+  filter?: string;
+  frameBorder?: string;
+  vignette?: number;
+  particles?: boolean;
+  layoutPreset?: 'center' | 'top' | 'bottom' | 'lower-third' | 'cinematic';
+  backgroundId?: string;
+  overlayColor?: string;
+  overlayOpacity?: number;
+  elements?: Array<{ assetKey: string; x: number; y: number; scale: number; color?: string }>;
+}
+
 export const api = {
   getHealth: () => request<HealthCheckResponse>('/health'),
 
@@ -1084,6 +1108,16 @@ export const api = {
       headers: { Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify(patch),
     }),
+
+  suggestDesignWithAi: (
+    accessToken: string,
+    projectId: string,
+    body: { prompt?: string; focus?: string; variation?: number; backgrounds?: Array<{ id: string; name: string; category: string }> },
+  ) =>
+    request<{ suggestion: AiDesignSuggestion; engine: 'ai' | 'rules'; provider?: string; model?: string; note?: string }>(
+      `/projects/${projectId}/design/ai`,
+      { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(body) },
+    ),
 
   listRenderHistory: (accessToken: string) =>
     request<{ renders: RenderHistoryItem[] }>('/render-jobs', {

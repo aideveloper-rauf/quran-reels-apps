@@ -1,3 +1,4 @@
+import { EXTRA_SHAPES, ICON_ELEMENTS } from './library-extra.js';
 /**
  * Asset catalogs shared by the editor UI and the renderer.
  * Everything here is data: rendering lives in scene.ts so both sides stay identical.
@@ -186,7 +187,9 @@ export function filterFfmpeg(f: FilterPreset | undefined): string[] {
 export interface LibraryElement {
   key: string;
   label: string;
-  category: 'shape' | 'ornament' | 'frame' | 'sticker' | 'divider';
+  category: 'shape' | 'ornament' | 'frame' | 'sticker' | 'divider' | 'icon';
+  /** Sub-group for large categories (icons). */
+  group?: string;
   /** Width in design units at scale 1 (canvas short side = 288 units). */
   baseWidth: number;
   aspect: number; // height / width
@@ -203,7 +206,7 @@ const star8 = (() => {
   return pts.join(' ');
 })();
 
-export const ELEMENT_LIBRARY: LibraryElement[] = [
+const BASE_LIBRARY: LibraryElement[] = [
   // Shapes
   { key: 'rect', label: 'Rectangle', category: 'shape', baseWidth: 80, aspect: 0.6, svg: '<rect x="2" y="2" width="96" height="56" fill="currentColor"/>' },
   { key: 'rounded-rect', label: 'Rounded Box', category: 'shape', baseWidth: 80, aspect: 0.6, svg: '<rect x="2" y="2" width="96" height="56" rx="10" fill="currentColor"/>' },
@@ -234,8 +237,12 @@ export const ELEMENT_LIBRARY: LibraryElement[] = [
   { key: 'heart', label: 'Heart', category: 'sticker', baseWidth: 34, aspect: 0.9, svg: '<path d="M50 88S4 60 4 30A22 22 0 0 1 50 18a22 22 0 0 1 46 12c0 30-46 58-46 58z" fill="currentColor"/>' },
 ];
 
+/** Every library item: base set + extra shapes / ornaments / frames + icons. */
+export const ELEMENT_LIBRARY: LibraryElement[] = [...BASE_LIBRARY, ...EXTRA_SHAPES, ...ICON_ELEMENTS];
+const LIBRARY_BY_KEY = new Map(ELEMENT_LIBRARY.map((e) => [e.key, e]));
+
 export function getLibraryElement(key: unknown): LibraryElement | undefined {
-  return ELEMENT_LIBRARY.find((e) => e.key === key);
+  return typeof key === 'string' ? LIBRARY_BY_KEY.get(key) : undefined;
 }
 
 /** One-click looks combining text styles, highlight, transition and filter. */

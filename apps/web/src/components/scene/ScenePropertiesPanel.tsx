@@ -147,7 +147,7 @@ function px1080(units: number): string {
   return `≈${Math.round(units * (1080 / 288))}px @1080`;
 }
 
-function TextControls({
+export function TextControls({
   style,
   fonts,
   onChange,
@@ -350,7 +350,48 @@ export function ScenePropertiesPanel({
           const lib = el.type === 'library' ? getLibraryElement(el.assetKey) : undefined;
           return (
             <>
-              <Group title={lib?.label ?? 'Element'}>
+              {el.type === 'text' && el.text && (
+                <Group title="Text">
+                  <textarea
+                    value={el.text.content}
+                    onChange={(e) => onElementChange(el.id, { text: e.target.value.slice(0, 500) })}
+                    rows={3}
+                    dir="auto"
+                    className={`${INPUT} resize-y`}
+                    aria-label="Text content"
+                  />
+                  <TextControls
+                    style={el.text.style}
+                    fonts={FONT_CATALOG}
+                    onChange={(p) => onElementChange(el.id, { textStyle: { ...el.text!.style, ...Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) } })}
+                  />
+                </Group>
+              )}
+              {el.type === 'timer' && (
+                <Group title="Timer style">
+                  <div className="grid grid-cols-2 gap-1">
+                    {(
+                      [
+                        ['elapsed', 'Elapsed 0:12 / 1:00'],
+                        ['remaining', 'Countdown -0:48'],
+                        ['ring', 'Progress ring'],
+                        ['bar', 'Progress bar'],
+                        ['ayah-counter', 'Ayah 2 / 7'],
+                      ] as const
+                    ).map(([v, l]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => onElementChange(el.id, { variant: v })}
+                        className={`rounded-lg border px-2 py-1.5 text-left text-[10px] ${el.variant === v ? 'border-[#D4AF6A] bg-[#D4AF6A]/15 text-[#F5F1E8]' : 'border-white/10 text-[#AAB5C3] hover:border-[#D4AF6A]/50'}`}
+                      >
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+                </Group>
+              )}
+              <Group title={el.type === 'text' ? 'Box' : el.type === 'timer' ? 'Timer' : lib?.label ?? 'Element'}>
                 <ColorField label="Colour" value={el.color} onChange={(v) => onElementChange(el.id, { color: v })} />
                 <Slider label="Size" value={el.scale} min={0.05} max={12} step={0.05} suffix="×" onChange={(v) => onElementChange(el.id, { scale: v })} />
                 <Slider label="Rotation" value={el.rotation} min={-180} max={180} suffix="°" onChange={(v) => onElementChange(el.id, { rotation: v })} />

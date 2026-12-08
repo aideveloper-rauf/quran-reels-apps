@@ -184,6 +184,8 @@ export const DesignElementSchema = z.object({
     'crescent_stars',
     'waveform_viz',
     'library',
+    'text',
+    'timer',
   ]),
   label: z.string().min(1).max(80),
   enabled: z.boolean().default(true),
@@ -205,6 +207,11 @@ export const DesignElementSchema = z.object({
   stretchY: z.number().min(0.1).max(10).optional(),
   /** Locked layers cannot be selected / moved on the canvas (Layers panel). */
   locked: z.boolean().optional(),
+  /** type 'text': the text (custom text, Du'a, caption) and its style (TextStyle fields). */
+  text: z.string().max(500).optional(),
+  textStyle: z.record(z.string(), z.unknown()).optional(),
+  /** type 'timer': elapsed | remaining | ring | ayah-counter | bar */
+  variant: z.string().max(32).optional(),
 });
 export type DesignElementItem = z.infer<typeof DesignElementSchema>;
 
@@ -222,6 +229,14 @@ export const DesignLayoutSchema = z.object({
   lockedLayers: z.array(z.string().max(80)).max(200).optional(),
   /** Layer stacking order, bottom → top ('arabic', 'translation', 'ayahBadge', 'el:<id>', 'clip:<id>'). */
   layerOrder: z.array(z.string().max(80)).max(300).optional(),
+  /** Frame overrides (apply to the selected frame style). */
+  frameColor: z.string().max(32).optional(),
+  frameWidth: z.number().min(0).max(20).optional(),
+  frameRadius: z.number().min(0).max(200).optional(),
+  frameInset: z.number().min(0).max(60).optional(),
+  /** Colour tint over the background (under the text). */
+  overlayColor: z.string().max(32).optional(),
+  overlayOpacity: z.number().min(0).max(1).optional(),
   safeZoneGuides: z.boolean().default(false),
   vignetteIntensity: z.number().min(0).max(100).default(45),
   backgroundBlur: z.number().min(0).max(40).default(0),
@@ -320,6 +335,8 @@ export const ProjectDesignConfigSchema = z.object({
   showAyahNumber: z.boolean().default(true),
   useArabicCalligraphy: z.boolean().default(false),
   cinematicEffects: z.boolean().default(true),
+  /** Shift the word highlight earlier (−) or later (+) than the synced timings, in ms. */
+  highlightOffsetMs: z.number().min(-1000).max(1000).optional(),
   /** Ayah-to-Ayah transition (scene TRANSITION_PRESETS id) and its duration. */
   transition: z.string().max(32).optional(),
   transitionMs: z.number().min(0).max(3000).optional(),
@@ -337,8 +354,12 @@ export const ProjectDesignConfigSchema = z.object({
     .object({
       watermarkText: z.string().max(64).default(''),
       logoUrl: z.string().max(500000).optional(),
+      logoScale: z.number().min(0.3).max(6).optional(),
+      logoShape: z.enum(['circle', 'rounded', 'square', 'original']).optional(),
+      logoOpacity: z.number().min(0).max(1).optional(),
+      watermarkOpacity: z.number().min(0).max(1).optional(),
       watermarkPosition: z
-        .enum(['top-left', 'top-right', 'bottom-left', 'bottom-right', 'bottom-center'])
+        .enum(['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-right', 'bottom-center'])
         .default('bottom-center'),
       showChannelBadge: z.boolean().default(false),
     })

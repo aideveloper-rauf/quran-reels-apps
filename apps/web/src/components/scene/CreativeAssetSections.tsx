@@ -58,6 +58,7 @@ export function ElementLibrarySection({
     ['frame', 'Frames'],
     ['divider', 'Dividers'],
     ['sticker', 'Stickers'],
+    ['icon', 'Icons'],
   ];
   return (
     <div>
