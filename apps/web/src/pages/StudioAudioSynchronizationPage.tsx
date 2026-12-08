@@ -81,6 +81,29 @@ export function StudioAudioSynchronizationPage({
   const [pageError, setPageError] = useState<string | null>(null);
 
   const pollTimerRef = useRef<number | null>(null);
+  const [istiadhaIntro, setIstiadhaIntro] = useState(false);
+  useEffect(() => {
+    if (!projectId) return;
+    let alive = true;
+    api
+      .getProject(accessToken, projectId)
+      .then((r) => alive && setIstiadhaIntro((r.project.settings as { istiadhaIntro?: boolean })?.istiadhaIntro === true))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [accessToken, projectId]);
+
+  async function handleToggleIstiadha(v: boolean) {
+    if (!projectId) return;
+    setIstiadhaIntro(v);
+    try {
+      await api.updateProject(accessToken, projectId, { settings: { istiadhaIntro: v } });
+    } catch (err) {
+      setIstiadhaIntro(!v);
+      setPageError(err instanceof ApiError ? err.message : 'Could not save this setting.');
+    }
+  }
   const [syncLoaded, setSyncLoaded] = useState(false);
 
   const loadLatestSyncState = useCallback(async () => {
@@ -536,6 +559,8 @@ export function StudioAudioSynchronizationPage({
                 retryingAyah={retryingAyah}
                 manualEditMode={manualEditMode}
                 onToggleManualEdit={() => setManualEditMode((m) => !m)}
+                istiadhaIntro={istiadhaIntro}
+                onToggleIstiadha={(v) => void handleToggleIstiadha(v)}
                 hasAlignmentJob={Boolean(alignmentJob)}
               />
             </div>

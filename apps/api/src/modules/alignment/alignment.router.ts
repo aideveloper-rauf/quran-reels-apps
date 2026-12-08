@@ -15,7 +15,17 @@ import {
   isLocalStorageDriver,
   resolveLocalObjectPath,
 } from '../../providers/object-storage/r2.js';
-import { requestAlignment } from './local-aligner.js';
+import { requestAlignment, requestAlignmentWithIntro } from './local-aligner.js';
+
+/** Whether the project's recitation starts with the Isti'adha (project setting). */
+function projectIstiadha(settingsJson: unknown): boolean {
+  try {
+    const s = (typeof settingsJson === 'string' ? JSON.parse(settingsJson) : settingsJson ?? {}) as { istiadhaIntro?: unknown };
+    return s.istiadhaIntro === true;
+  } catch {
+    return false;
+  }
+}
 
 /** Where the aligner reads the recitation audio: a local file, or a short-lived signed URL. */
 async function alignmentAudioSource(objectKey: unknown): Promise<{ audioPath?: string; audioUrl?: string }> {
@@ -127,7 +137,7 @@ alignmentRouter.post('/projects/:projectId/alignment', requireAuth, requirePermi
     const projectId = req.params.projectId;
 
     const [projRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT p.id, p.edition_id, p.recitation_id, qe.reading AS edition_reading
+      `SELECT p.id, p.edition_id, p.recitation_id, p.settings_json, qe.reading AS edition_reading
        FROM projects p
        INNER JOIN quran_editions qe ON qe.id = p.edition_id
        WHERE p.id = ? AND p.user_id = ?`,
@@ -177,7 +187,7 @@ alignmentRouter.post('/projects/:projectId/alignment', requireAuth, requirePermi
     }
 
     const [wordRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT qw.id AS word_id, qw.token_canonical
+      `SELECT qw.id AS word_id, qw.token_canonical, pv.sequence_order AS seq
        FROM project_verses pv
        INNER JOIN quran_ayahs qa
          ON qa.edition_id = ? AND qa.surah_number = pv.surah_number AND qa.ayah_number = pv.ayah_number
@@ -198,6 +208,8 @@ alignmentRouter.post('/projects/:projectId/alignment', requireAuth, requirePermi
       wordId: Number(w.word_id),
       tokenCanonical: String(w.token_canonical),
     }));
+    // Where each Ayah starts (word index), so boundaries can snap to real pauses.
+    const segmentStarts = wordRows.map((w, i) => (i > 0 && w.seq !== wordRows[i - 1].seq ? i : -1)).filter((i) => i > 0);
 
     // Call isolated Python alignment worker
     let workerResult: {
@@ -208,13 +220,14 @@ alignmentRouter.post('/projects/:projectId/alignment', requireAuth, requirePermi
     };
 
     try {
-      workerResult = await requestAlignment({
+      workerResult = await requestAlignmentWithIntro({
         editionId: String(project.edition_id),
         reading: String(project.edition_reading),
         audioDurationMs: Number(recitation.duration_ms),
         ...(await alignmentAudioSource(recitation.object_key)),
         words: canonicalWords,
-      });
+        segmentStarts,
+      }, projectIstiadha(project.settings_json));
     } catch (err) {
       res.status(503).json({
         error: {
@@ -665,7 +678,7 @@ alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, requir
     const projectId = String(req.params.projectId);
 
     const [projRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT p.id, p.edition_id, p.recitation_id, qe.reading AS edition_reading
+      `SELECT p.id, p.edition_id, p.recitation_id, p.settings_json, qe.reading AS edition_reading
        FROM projects p
        INNER JOIN quran_editions qe ON qe.id = p.edition_id
        WHERE p.id = ? AND p.user_id = ?`,
@@ -711,7 +724,7 @@ alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, requir
     }
 
     const [wordRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT qw.id AS word_id, qw.token_canonical
+      `SELECT qw.id AS word_id, qw.token_canonical, pv.sequence_order AS seq
        FROM project_verses pv
        INNER JOIN quran_ayahs qa
          ON qa.edition_id = ? AND qa.surah_number = pv.surah_number AND qa.ayah_number = pv.ayah_number
@@ -737,6 +750,8 @@ alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, requir
       wordId: Number(w.word_id),
       tokenCanonical: String(w.token_canonical),
     }));
+    // Where each Ayah starts (word index), so boundaries can snap to real pauses.
+    const segmentStarts = wordRows.map((w, i) => (i > 0 && w.seq !== wordRows[i - 1].seq ? i : -1)).filter((i) => i > 0);
 
     const jobId = crypto.randomUUID();
     await pool.query(
@@ -753,13 +768,14 @@ alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, requir
     // Run alignment asynchronously outside the HTTP request lifecycle (worker, or built-in fallback)
     setImmediate(async () => {
       try {
-        const workerResult = await requestAlignment({
+        const workerResult = await requestAlignmentWithIntro({
           editionId: String(project.edition_id),
           reading: String(project.edition_reading),
           audioDurationMs: Number(recitation.duration_ms),
           ...(await alignmentAudioSource(recitation.object_key)),
           words: canonicalWords,
-        });
+          segmentStarts,
+        }, projectIstiadha(project.settings_json));
 
         const validation = validateTimingSequence(
           workerResult.words,

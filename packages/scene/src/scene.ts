@@ -197,6 +197,8 @@ export interface Scene {
   overlay: { color: string; opacity: number } | null;
   /** Word highlight shift in ms (negative = earlier). */
   highlightOffsetMs: number;
+  /** Intro text shown from 0 until the first Ayah starts. */
+  intro: { text: string; end: number } | null;
   meta: { surahName: string; surahNumber: number; reciterName: string };
 }
 
@@ -214,7 +216,12 @@ export interface SceneInput {
   visibility?: { arabic?: boolean; translation?: boolean; ayahBadge?: boolean; elements?: boolean };
   durationMs: number;
   meta?: { surahName?: string; surahNumber?: number; reciterName?: string };
+  /** Text shown before Ayah 1 (the Isti'adha). Not an Ayah: no badge, no word highlight. */
+  intro?: { text: string } | null;
 }
+
+/** The Isti'adha as said before recitation (not part of the Mushaf text). */
+export const ISTIADHA_TEXT = 'أَعُوذُ بِٱللَّهِ مِنَ ٱلشَّيْطَٰنِ ٱلرَّجِيمِ';
 
 const THEME_ACCENTS: Record<string, string> = {
   gold: '#D4AF6A',
@@ -497,6 +504,10 @@ export function buildScene(input: SceneInput): Scene {
         ? { color: safeColor(layout.overlayColor, '#000000'), opacity: num(layout.overlayOpacity, 0, 0, 1) }
         : null,
     highlightOffsetMs: num(design.highlightOffsetMs, 0, -1000, 1000),
+    intro:
+      input.intro && typeof input.intro.text === 'string' && input.intro.text.trim() && ayahOrder.length && (ayahStartMs.get(ayahOrder[0]) ?? 0) > 300
+        ? { text: input.intro.text.slice(0, 200), end: ayahStartMs.get(ayahOrder[0]) ?? 0 }
+        : null,
     meta: {
       surahName: input.meta?.surahName ?? '',
       surahNumber: input.meta?.surahNumber ?? 0,
@@ -582,12 +593,14 @@ function windowAnim(
 /** The Ayah displayed at time t: shown from its start until the next Ayah starts. */
 export function activeAyahAt(scene: Scene, t: number): { ayah: number; start: number; end: number } | null {
   if (scene.ayahOrder.length === 0) return null;
+  // During the intro (Isti'adha) no Ayah is on screen yet.
+  if (scene.intro && t < scene.intro.end) return null;
   let idx = 0;
   for (let i = 0; i < scene.ayahOrder.length; i += 1) {
     if ((scene.ayahStartMs.get(scene.ayahOrder[i]) ?? 0) <= t) idx = i;
   }
   const ayah = scene.ayahOrder[idx];
-  const start = idx === 0 ? 0 : (scene.ayahStartMs.get(ayah) ?? 0);
+  const start = idx === 0 ? (scene.intro ? scene.intro.end : 0) : (scene.ayahStartMs.get(ayah) ?? 0);
   const next = scene.ayahOrder[idx + 1];
   const end = next !== undefined ? (scene.ayahStartMs.get(next) ?? scene.durationMs) : scene.durationMs;
   return { ayah, start, end };
@@ -628,6 +641,10 @@ export function sceneKeyTimes(scene: Scene, fps: number, maxFrames = 6000): numb
       add(w.endMs);
     }
     const tDur = scene.transition.durationMs;
+    if (scene.intro) {
+      add(scene.intro.end);
+      if (tDur > 0 && scene.transition.outAnim !== 'none') sample(Math.max(0, scene.intro.end - Math.min(tDur, scene.intro.end / 2)), scene.intro.end, step);
+    }
     for (const ayah of scene.ayahOrder) {
       const win = activeAyahAt(scene, scene.ayahStartMs.get(ayah) ?? 0);
       if (!win) continue;
@@ -1042,6 +1059,17 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
         `<div data-layer="el:${escapeHtml(e.id)}"${e.locked ? ' data-locked="1"' : ''} style="${placeCss(e.x, e.y, e.rotation, a, u, zOf(scene, `el:${e.id}`, 10), e.stretchX, e.stretchY)};opacity:${(e.opacity * a.opacity).toFixed(3)}">${inner}</div>`,
       );
     }
+  }
+
+  // Intro (Isti'adha): drawn in the Arabic text's place and style, before Ayah 1.
+  if (scene.intro && t < scene.intro.end && scene.arabic.visible) {
+    const tr = scene.transition;
+    const a = windowAnim(t, 0, scene.intro.end, 'none', tr.outAnim, tr.durationMs);
+    const s = scene.arabic.style;
+    out.push(
+      `<div data-intro="istiadha" dir="rtl" lang="ar" style="${placeCss(scene.arabic.x, scene.arabic.y, s.rotation, a, u, zOf(scene, 'arabic', 70))};width:${s.widthPct}%;${textCss(s, u, a)}">` +
+        `<span style="${gradientCss(s)}">${escapeHtml(scene.intro.text)}</span></div>`,
+    );
   }
 
   const active = activeAyahAt(scene, t);

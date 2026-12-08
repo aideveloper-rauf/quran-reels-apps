@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildScene, ELEMENT_LIBRARY, getLibraryElement, outputSize, renderSceneFrame, sceneKeyTimes, unitPx } from '../src/index.js';
+import { buildScene, ELEMENT_LIBRARY, ISTIADHA_TEXT, getLibraryElement, outputSize, renderSceneFrame, sceneKeyTimes, unitPx } from '../src/index.js';
 
 const words = [
   { wordId: 1, ayahNumber: 1, token: 'قُلْ', startMs: 0, endMs: 500 },
@@ -175,4 +175,17 @@ test('frame overrides, tint, logo options and highlight offset are applied', () 
 test('element library includes the extra shapes and icons', () => {
   assert.ok(ELEMENT_LIBRARY.length >= 200);
   for (const key of ['hexagon', 'mihrab', 'khatam', 'divider-flourish', 'icon-moon', 'icon-book-open']) assert.ok(getLibraryElement(key), key);
+});
+
+test("Isti'adha intro shows before Ayah 1 without an Ayah badge, and is skipped when not set", () => {
+  const late = words.map((w) => ({ ...w, startMs: w.startMs + 3000, endMs: w.endMs + 3000 }));
+  const withIntro = buildScene({ ...base, words: late, durationMs: 7000, intro: { text: ISTIADHA_TEXT } });
+  const early = renderSceneFrame(withIntro, 1000, { width: 1080, height: 1920 });
+  assert.ok(early.includes('data-intro="istiadha"') && early.includes('أَعُوذُ'));
+  assert.ok(!early.includes('data-layer="ayahBadge"') && !early.includes('data-layer="arabic"'));
+  const after = renderSceneFrame(withIntro, 3200, { width: 1080, height: 1920 });
+  assert.ok(!after.includes('data-intro') && after.includes('data-layer="arabic"'));
+  assert.ok(sceneKeyTimes(withIntro, 30).includes(3000));
+  const without = renderSceneFrame(buildScene({ ...base, words: late, durationMs: 7000 }), 1000, { width: 1080, height: 1920 });
+  assert.ok(!without.includes('data-intro') && without.includes('data-layer="arabic"'));
 });

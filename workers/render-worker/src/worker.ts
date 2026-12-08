@@ -9,7 +9,7 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 import { generateQuranAssScript, type AssOverlayItem } from './ass-generator.js';
-import { buildScene, filterFfmpeg, outputSize, unitPx } from '@quran-reels/scene';
+import { buildScene, filterFfmpeg, ISTIADHA_TEXT, outputSize, unitPx } from '@quran-reels/scene';
 import { renderSceneOverlayWithBrowser } from './overlay-renderer.js';
 
 const CATEGORY_IMAGE_MAP: Record<string, string> = {
@@ -575,6 +575,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       [job.recitation_id ?? ''],
     );
     const scene = buildScene({
+      intro: settings.istiadhaIntro === true ? { text: ISTIADHA_TEXT } : null,
       design: design as Record<string, unknown>,
       words: wordRows.map((w) => ({
         wordId: Number(w.word_id),

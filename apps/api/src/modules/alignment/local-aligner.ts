@@ -27,6 +27,8 @@ export interface AlignRequest {
   /** Signed http(s) URL (object storage); FFmpeg streams it directly. */
   audioUrl?: string;
   words: Array<{ wordId: number; tokenCanonical: string }>;
+  /** Word indices where a new Ayah (or the first Ayah after an intro) begins. */
+  segmentStarts?: number[];
 }
 
 export interface AlignResult {
@@ -92,6 +94,89 @@ async function analyzeAudioEnergy(source: string | undefined, windowStartMs: num
   return energies.length ? energies : null;
 }
 
+/** Distributes words over speech segments in proportion to their Arabic letter count. */
+function allocateWords(
+  words: AlignRequest['words'],
+  speechSegments: Array<[number, number]>,
+  windowStartMs: number,
+  windowEndMs: number,
+  energies: number[] | null,
+): AlignResult['words'] {
+  const peak = energies ? Math.max(...energies) || 1e-6 : 1;
+  const totalSpeechMs = speechSegments.reduce((sum, [s, e]) => sum + Math.max(10, e - s), 0);
+  const weights = words.map((w) => arabicCharWeight(String(w.tokenCanonical ?? '')));
+  const totalWeight = weights.reduce((a, b) => a + b, 0) || words.length;
+  const lastSeg = speechSegments[speechSegments.length - 1];
+
+  const speechOffsetToMs = (offsetMs: number): number => {
+    let rem = Math.max(0, Math.min(totalSpeechMs, offsetMs));
+    for (const seg of speechSegments) {
+      const segLen = Math.max(10, seg[1] - seg[0]);
+      if (rem <= segLen || seg === lastSeg) return Math.round(Math.min(seg[1], seg[0] + rem));
+      rem -= segLen;
+    }
+    return lastSeg[1];
+  };
+
+  const out: AlignResult['words'] = [];
+  let cursor = 0;
+  words.forEach((w, idx) => {
+    const share = totalSpeechMs * (weights[idx] / totalWeight);
+    let startMs = speechOffsetToMs(cursor);
+    let endMs = idx === words.length - 1 ? lastSeg[1] : speechOffsetToMs(cursor + share);
+    cursor += share;
+    if (endMs <= startMs) endMs = startMs + 1;
+    if (endMs > windowEndMs) {
+      endMs = windowEndMs;
+      if (startMs >= endMs) startMs = Math.max(0, endMs - 1);
+    }
+    let confidence = 0.65;
+    if (energies) {
+      const fStart = Math.max(0, Math.min(energies.length - 1, Math.floor((startMs - windowStartMs) / 20)));
+      const fEnd = Math.max(fStart + 1, Math.min(energies.length, Math.floor((endMs - windowStartMs) / 20) + 1));
+      let sum = 0;
+      for (let i = fStart; i < fEnd; i += 1) sum += energies[i];
+      const ratio = Math.min(1, sum / Math.max(1, fEnd - fStart) / peak);
+      confidence = Number((0.68 + 0.24 * ratio).toFixed(4));
+    }
+    out.push({ wordId: w.wordId, startMs, endMs, confidence });
+  });
+
+  return out;
+}
+
+/** End of the quietest ~240 ms stretch within ±radius of `aroundMs` (where speech resumes), if it is a real pause. */
+function findPauseNear(energies: number[], windowStartMs: number, aroundMs: number, radiusMs: number): number | null {
+  const win = 12; // 12 × 20 ms
+  const from = Math.max(0, Math.floor((aroundMs - radiusMs - windowStartMs) / 20));
+  const to = Math.min(energies.length - win, Math.floor((aroundMs + radiusMs - windowStartMs) / 20));
+  if (to <= from) return null;
+  const sorted = [...energies].sort((x, y) => x - y);
+  const median = sorted[Math.floor(sorted.length / 2)] || 1e-6;
+  let best = -1;
+  let bestVal = Infinity;
+  for (let i = from; i <= to; i += 1) {
+    let sum = 0;
+    for (let k = 0; k < win; k += 1) sum += energies[i + k];
+    const avg = sum / win;
+    // prefer pauses closer to the estimate when they are about equally quiet
+    const score = avg * (1 + Math.abs(i + win / 2 - (aroundMs - windowStartMs) / 20) / (radiusMs / 20) * 0.25);
+    if (score < bestVal) {
+      bestVal = score;
+      best = i;
+    }
+  }
+  if (best < 0) return null;
+  let avg = 0;
+  for (let k = 0; k < win; k += 1) avg += energies[best + k];
+  avg /= win;
+  if (avg > median * 0.45) return null; // not a real pause
+  // first frame after the quiet stretch where the voice comes back
+  let i = best + win;
+  while (i < energies.length && energies[i] < median * 0.45) i += 1;
+  return windowStartMs + i * 20;
+}
+
 export async function alignLocally(req: AlignRequest): Promise<AlignResult> {
   const words = req.words;
   const audioDurationMs = Math.round(req.audioDurationMs);
@@ -141,45 +226,33 @@ export async function alignLocally(req: AlignRequest): Promise<AlignResult> {
     speechSegments = [[effStart, effEnd]];
   }
 
-  const totalSpeechMs = speechSegments.reduce((sum, [s, e]) => sum + Math.max(10, e - s), 0);
-  const weights = words.map((w) => arabicCharWeight(String(w.tokenCanonical ?? '')));
-  const totalWeight = weights.reduce((a, b) => a + b, 0) || words.length;
-  const lastSeg = speechSegments[speechSegments.length - 1];
+  let out = allocateWords(words, speechSegments, windowStartMs, windowEndMs, energies);
 
-  const speechOffsetToMs = (offsetMs: number): number => {
-    let rem = Math.max(0, Math.min(totalSpeechMs, offsetMs));
-    for (const seg of speechSegments) {
-      const segLen = Math.max(10, seg[1] - seg[0]);
-      if (rem <= segLen || seg === lastSeg) return Math.round(Math.min(seg[1], seg[0] + rem));
-      rem -= segLen;
+  // Snap Ayah boundaries (and the end of an Isti'adha intro) to the nearest real pause, then
+  // spread each Ayah's words inside its own span. Much closer to the recitation than one global
+  // letter-count distribution.
+  if (energies && req.segmentStarts?.length) {
+    const starts = [...new Set(req.segmentStarts.filter((k) => k > 0 && k < words.length))].sort((x, y) => x - y);
+    const bounds: number[] = [out[0].startMs];
+    for (const k of starts) {
+      const est = out[k].startMs;
+      const dip = findPauseNear(energies, windowStartMs, est, 1800);
+      const prev = bounds[bounds.length - 1];
+      bounds.push(Math.max(prev + 200, dip ?? est));
     }
-    return lastSeg[1];
-  };
-
-  const peak = energies ? Math.max(...energies) || 1e-6 : 1;
-  const out: AlignResult['words'] = [];
-  let cursor = 0;
-  words.forEach((w, idx) => {
-    const share = totalSpeechMs * (weights[idx] / totalWeight);
-    let startMs = speechOffsetToMs(cursor);
-    let endMs = idx === words.length - 1 ? lastSeg[1] : speechOffsetToMs(cursor + share);
-    cursor += share;
-    if (endMs <= startMs) endMs = startMs + 1;
-    if (endMs > windowEndMs) {
-      endMs = windowEndMs;
-      if (startMs >= endMs) startMs = Math.max(0, endMs - 1);
+    bounds.push(windowEndMs);
+    const segIdx = [0, ...starts, words.length];
+    const next: AlignResult['words'] = [];
+    for (let i = 0; i < segIdx.length - 1; i += 1) {
+      const from = bounds[i];
+      const to = Math.max(from + 50, bounds[i + 1]);
+      const clipped = speechSegments
+        .map(([s0, e0]) => [Math.max(s0, from), Math.min(e0, to)] as [number, number])
+        .filter(([s0, e0]) => e0 - s0 >= 20);
+      next.push(...allocateWords(words.slice(segIdx[i], segIdx[i + 1]), clipped.length ? clipped : [[from, to]], windowStartMs, to, energies));
     }
-    let confidence = 0.65;
-    if (energies) {
-      const fStart = Math.max(0, Math.min(energies.length - 1, Math.floor((startMs - windowStartMs) / 20)));
-      const fEnd = Math.max(fStart + 1, Math.min(energies.length, Math.floor((endMs - windowStartMs) / 20) + 1));
-      let sum = 0;
-      for (let i = fStart; i < fEnd; i += 1) sum += energies[i];
-      const ratio = Math.min(1, sum / Math.max(1, fEnd - fStart) / peak);
-      confidence = Number((0.68 + 0.24 * ratio).toFixed(4));
-    }
-    out.push({ wordId: w.wordId, startMs, endMs, confidence });
-  });
+    if (next.length === words.length) out = next;
+  }
 
   const overall = Number((out.reduce((s, w) => s + w.confidence, 0) / Math.max(1, out.length)).toFixed(4));
   return {
@@ -217,4 +290,25 @@ export async function requestAlignment(req: AlignRequest): Promise<AlignResult &
     }
   }
   return { ...(await alignLocally(req)), engine: 'built-in' };
+}
+
+/** The Isti'adha said before recitation (not an Ayah), as tokens for timing only. */
+const ISTIADHA_TOKENS = ['أَعُوذُ', 'بِٱللَّهِ', 'مِنَ', 'ٱلشَّيْطَٰنِ', 'ٱلرَّجِيمِ'];
+
+/**
+ * Aligns, optionally accounting for an Isti'adha at the start of the recording: its words are
+ * aligned as placeholders (so its audio is not assigned to the first Ayah) and then removed, so
+ * only real Quran words are ever stored.
+ */
+export async function requestAlignmentWithIntro(req: AlignRequest, istiadha: boolean): Promise<AlignResult & { engine: 'worker' | 'built-in' }> {
+  if (!istiadha || (req.windowStartMs ?? 0) > 0) return requestAlignment(req);
+  const intro = ISTIADHA_TOKENS.map((tokenCanonical, i) => ({ wordId: -(i + 1), tokenCanonical }));
+  const result = await requestAlignment({
+    ...req,
+    words: [...intro, ...req.words],
+    segmentStarts: [intro.length, ...(req.segmentStarts ?? []).map((k) => k + intro.length)],
+  });
+  const words = result.words.filter((w) => w.wordId > 0);
+  const conf = words.length ? Number((words.reduce((a, w) => a + w.confidence, 0) / words.length).toFixed(4)) : result.overallConfidence;
+  return { ...result, words, overallConfidence: conf };
 }

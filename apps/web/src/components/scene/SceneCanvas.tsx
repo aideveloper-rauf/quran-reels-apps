@@ -282,7 +282,7 @@ export function SceneCanvas({
           // ignore malformed drag payloads
         }
       }}
-      className="qr-editable relative select-none outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]/60"
+      className="qr-editable relative isolate select-none outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]/60"
       style={{ width, height, touchAction: 'none' }}
     >
       {interactive && (

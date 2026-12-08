@@ -29,6 +29,9 @@ interface SyncAyahNavPanelProps {
   manualEditMode: boolean;
   onToggleManualEdit: () => void;
   hasAlignmentJob: boolean;
+  /** Recitation begins with the Isti'adha (not an Ayah). */
+  istiadhaIntro?: boolean;
+  onToggleIstiadha?: (v: boolean) => void;
 }
 
 function formatSec(ms: number): string {
@@ -55,6 +58,8 @@ export function SyncAyahNavPanel({
   manualEditMode,
   onToggleManualEdit,
   hasAlignmentJob,
+  istiadhaIntro = false,
+  onToggleIstiadha,
 }: SyncAyahNavPanelProps) {
   return (
     <div className="flex flex-col gap-3">
@@ -82,6 +87,24 @@ export function SyncAyahNavPanel({
         <p className="mt-1.5 text-center text-[10px] text-[#AAB5C3]">
           Automatically match recitation audio to every canonical Arabic word.
         </p>
+        {onToggleIstiadha && (
+          <label className="mt-2.5 flex cursor-pointer items-start gap-2 rounded-xl border border-[#D4AF6A]/25 bg-[#07111F]/70 p-2.5">
+            <input
+              type="checkbox"
+              checked={istiadhaIntro}
+              disabled={syncing}
+              onChange={(e) => onToggleIstiadha(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#0D806A]"
+            />
+            <span className="text-[10px] leading-snug text-[#D5DCE6]">
+              <span className="block text-[11px] font-semibold text-[#F5F1E8]">Recitation starts with the Isti’ādha</span>
+              <span dir="rtl" lang="ar" className="my-0.5 block font-['Amiri_Quran','Amiri',serif] text-sm text-[#F2D899]">
+                أَعُوذُ بِٱللَّهِ مِنَ ٱلشَّيْطَٰنِ ٱلرَّجِيمِ
+              </span>
+              It is not an Ayah: Auto Sync skips its audio and the video shows it as an intro before Ayah 1. Run Auto Sync after changing this.
+            </span>
+          </label>
+        )}
       </section>
 
       {/* Ayah Navigation */}

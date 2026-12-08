@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { buildScene, filterCss, unitPx } from '@quran-reels/scene';
+import { buildScene, filterCss, ISTIADHA_TEXT, unitPx } from '@quran-reels/scene';
 import { SceneCanvas, type GesturePhase, type LayerAction, type LayerTransformPatch } from '../components/scene/SceneCanvas.tsx';
 import { ScenePropertiesPanel, type TextLayerPatch } from '../components/scene/ScenePropertiesPanel.tsx';
 import type { TextPreset } from '../components/scene/CreativeAssetSections.tsx';
@@ -196,6 +196,7 @@ export function StudioEditorPage({
   const [activeTool, setActiveTool] = useState<string>('select');
   const [selectedCanvasTarget, setSelectedCanvasTarget] = useState<string | null>('arabic');
   const [rightPanelMode, setRightPanelMode] = useState<'layers' | 'layer' | 'project'>('layer');
+  const [istiadhaIntro, setIstiadhaIntro] = useState(false);
   const [canvasZoom, setCanvasZoom] = useState<number | 'fit'>('fit');
   const [previewOpen, setPreviewOpen] = useState(false);
   useEffect(() => {
@@ -255,6 +256,7 @@ export function StudioEditorPage({
         if (s.resolution === '720p' || s.resolution === '1080p' || s.resolution === '1440p' || s.resolution === '2160p') {
           setResolution(s.resolution);
         }
+        setIstiadhaIntro(s.istiadhaIntro === true);
         if (s.fps === 24 || s.fps === 30 || s.fps === 60) {
           setFps(s.fps);
         }
@@ -832,6 +834,7 @@ export function StudioEditorPage({
             }));
           })();
     return buildScene({
+      intro: istiadhaIntro ? { text: ISTIADHA_TEXT } : null,
       design: design as unknown as Record<string, unknown>,
       words: sourceWords.map((w) => ({
         wordId: w.wordId,
@@ -857,7 +860,7 @@ export function StudioEditorPage({
         reciterName: reciterName ?? '',
       },
     });
-  }, [ayahs, tracks, design, timings, clips, arabicTrackVisible, transTrackVisible, ayahBadgeVisible, elementsVisible, totalDurationMs, reciterName]);
+  }, [ayahs, tracks, design, timings, clips, arabicTrackVisible, transTrackVisible, ayahBadgeVisible, elementsVisible, totalDurationMs, reciterName, istiadhaIntro]);
 
   // Docked timeline height (desktop), persisted like an NLE panel layout.
   const [timelineHeight, setTimelineHeight] = useState<number>(() => {
@@ -2114,6 +2117,7 @@ export function StudioEditorPage({
           previewIsVideo={Boolean(backgroundMediaUrl && selectedMediaAsset?.assetType === 'video')}
           durationMs={totalDurationMs}
           watermarkText={design.branding?.watermarkText ?? ''}
+          scene={scene}
         />
       )}
     </div>

@@ -55,6 +55,7 @@ const DEFAULT_SETTINGS: ProjectSetupSettings = {
   showTranslation: true,
   highlightStyle: 'gold-glow',
   autosaveEnabled: true,
+  istiadhaIntro: false,
 };
 
 const DURATION_PRESETS = [30, 60, 90, 120, 180];

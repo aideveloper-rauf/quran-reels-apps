@@ -238,6 +238,7 @@ export function StudioDesignPage({
   const [aspectRatio, setAspectRatio] = useState<'9:16' | '1:1' | '16:9'>('9:16');
   const [resolution, setResolution] = useState<'720p' | '1080p' | '1440p' | '2160p'>('1080p');
   const [fps, setFps] = useState<24 | 30 | 60>(30);
+  const [istiadhaIntro, setIstiadhaIntro] = useState(false);
   const [picker, setPicker] = useState<{ open: boolean; tab: PickerTab }>({ open: false, tab: 'shapes' });
   // Signed preview links for uploaded images / videos shown in the picker (fetched once per asset).
   const [mediaThumbs, setMediaThumbs] = useState<Record<string, string>>({});
@@ -424,6 +425,7 @@ export function StudioDesignPage({
         const s = (proj.settings ?? {}) as Record<string, unknown>;
         if (s.resolution === '720p' || s.resolution === '1080p' || s.resolution === '1440p' || s.resolution === '2160p') setResolution(s.resolution);
         if (s.fps === 24 || s.fps === 30 || s.fps === 60) setFps(s.fps);
+        setIstiadhaIntro(s.istiadhaIntro === true);
         if (s.aspectRatio === '9:16' || s.aspectRatio === '1:1' || s.aspectRatio === '16:9') {
           setAspectRatio(s.aspectRatio);
         }
@@ -914,6 +916,7 @@ export function StudioDesignPage({
                 onLayerAction={handleDesignLayerAction}
                 onScene={setPreviewScene}
                 onGestureStart={pushDesignHistory}
+                istiadhaIntro={istiadhaIntro}
               />
             </div>
 

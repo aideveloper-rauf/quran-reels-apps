@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { outputSize } from '@quran-reels/scene';
+import { outputSize, type Scene } from '@quran-reels/scene';
+import { SceneCanvas } from '../scene/SceneCanvas.tsx';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -35,6 +36,8 @@ interface EditorExportModalProps {
   previewIsVideo?: boolean;
   durationMs?: number;
   watermarkText?: string;
+  /** Live scene from the editor: the preview shows the real composed frame. */
+  scene?: Scene | null;
 }
 
 type ExportTab = 'settings' | 'quality' | 'branding' | 'subtitles' | 'advanced';
@@ -69,6 +72,8 @@ export function EditorExportModal({
   previewIsVideo = false,
   durationMs = 21000,
   watermarkText: initialWatermark = '',
+
+  scene,
 }: EditorExportModalProps) {
   const [activeTab, setActiveTab] = useState<ExportTab>('settings');
   const [capabilities, setCapabilities] = useState<RendererCapabilities | null>(null);
@@ -237,6 +242,7 @@ export function EditorExportModal({
   const resolutions = capabilities?.resolutions ?? ['720p', '1080p'];
   const frameRates = capabilities?.frameRates ?? [24, 30, 60];
   const durationSec = Math.max(1, Math.round(durationMs / 1000));
+  const previewSize = aspectRatio === '16:9' ? { width: 240, height: 135 } : aspectRatio === '1:1' ? { width: 176, height: 176 } : { width: 124, height: 220 };
   const bitrateMbps = bitrateTier === 'ultra' ? 12 : bitrateTier === 'high' ? 8 : 5;
   const estSizeMb = Math.max(2, Math.round(((bitrateMbps * durationSec) / 8) * 1.15));
   const pixelDims = getExactPixelLabel(aspectRatio, resolution);
@@ -246,7 +252,7 @@ export function EditorExportModal({
       role="dialog"
       aria-modal="true"
       aria-label="Render and Export Configuration"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm"
     >
       <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#D4AF6A]/45 bg-[#07111F] p-5 text-[#F5F1E8] shadow-2xl">
         <div className="mb-3 flex items-center justify-between border-b border-[#D4AF6A]/20 pb-3">
@@ -555,7 +561,21 @@ export function EditorExportModal({
           <div className="space-y-3 lg:col-span-4">
             <div className="rounded-xl border border-[#D4AF6A]/25 bg-[#101C2C] p-3">
               <p className="mb-2 text-[11px] font-semibold text-[#D4AF6A]">Video Preview</p>
-              <div className="relative mx-auto flex aspect-[9/16] max-h-44 items-center justify-center overflow-hidden rounded-xl border border-[#D4AF6A]/35 bg-[#07111F]">
+              <div className="relative mx-auto flex items-center justify-center overflow-hidden rounded-xl border border-[#D4AF6A]/35 bg-[#07111F]" style={{ width: previewSize.width, height: previewSize.height }}>
+                {scene && (
+                  <div className="absolute inset-0 z-10">
+                    <SceneCanvas
+                      scene={scene}
+                      timeMs={Math.min(scene.durationMs - 1, (scene.ayahStartMs.get(scene.ayahOrder[0] ?? -1) ?? 0) + 900)}
+                      width={previewSize.width}
+                      height={previewSize.height}
+                      interactive={false}
+                      selectedId={null}
+                      onSelect={() => undefined}
+                      onTransform={() => undefined}
+                    />
+                  </div>
+                )}
                 {previewBgUrl ? (
                   previewIsVideo ? (
                     <video
@@ -572,8 +592,8 @@ export function EditorExportModal({
                 ) : (
                   <Film className="h-8 w-8 text-[#D4AF6A]/50" />
                 )}
-                <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[9px] text-[#F5F1E8]">
-                  00:{String(durationSec).padStart(2, '0')}
+                <span className="absolute bottom-1.5 right-1.5 z-20 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[9px] text-[#F5F1E8]">
+                  {String(Math.floor(durationSec / 60)).padStart(2, '0')}:{String(durationSec % 60).padStart(2, '0')}
                 </span>
               </div>
             </div>

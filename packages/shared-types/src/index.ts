@@ -385,6 +385,11 @@ export const ProjectSetupSettingsSchema = z.object({
   showTranslation: z.boolean().default(true),
   highlightStyle: z.enum(['gold-glow', 'emerald-fill', 'subtle-underline']).default('gold-glow'),
   autosaveEnabled: z.boolean().default(true),
+  /**
+   * The recitation begins with the Isti'adha (A'udhu billahi min ash-shaytan ir-rajim). It is not
+   * an Ayah: Auto Sync skips its audio, and the video shows it as an intro before Ayah 1.
+   */
+  istiadhaIntro: z.boolean().default(false),
   isFavorite: z.boolean().optional(),
   design: ProjectDesignConfigSchema.optional(),
 });

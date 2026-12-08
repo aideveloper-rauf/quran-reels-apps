@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { buildScene, filterCss, unitPx } from '@quran-reels/scene';
+import { buildScene, filterCss, ISTIADHA_TEXT, unitPx } from '@quran-reels/scene';
 import { SceneCanvas, type GesturePhase, type LayerAction, type LayerTransformPatch } from '../scene/SceneCanvas.tsx';
 import { applyDesignTransform, gestureStartFor, type GestureStart } from '../scene/designLayers.ts';
 import type { Scene } from '@quran-reels/scene';
@@ -36,6 +36,8 @@ interface DesignLivePreviewPanelProps {
   onScene?: (scene: Scene) => void;
   /** Called once when a canvas gesture starts (for undo history). */
   onGestureStart?: () => void;
+  /** Show the Isti'adha before Ayah 1 (project setting). */
+  istiadhaIntro?: boolean;
 }
 
 const THEME_ACCENTS: Record<ProjectDesignConfig['themeColor'], string> = {
@@ -86,6 +88,7 @@ export function DesignLivePreviewPanel({
   onLayerAction,
   onScene,
   onGestureStart,
+  istiadhaIntro = false,
 }: DesignLivePreviewPanelProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -192,6 +195,7 @@ export function DesignLivePreviewPanel({
       ? design
       : { ...design, layout: { ...(design.layout ?? layout), vignetteIntensity: 0 } };
     return buildScene({
+      intro: istiadhaIntro ? { text: ISTIADHA_TEXT } : null,
       design: visualDesign as unknown as Record<string, unknown>,
       words: previewWords(ayahs, timings, Math.max(1000, audioDurationMs || durationMs)),
       translations,
@@ -205,7 +209,7 @@ export function DesignLivePreviewPanel({
       meta: { surahName: ayahs[0]?.surahNameTransliteration ?? '', surahNumber: ayahs[0]?.surahNumber ?? 0 },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [design, ayahs, timings, showTranslation, layerMap, audioDurationMs, durationMs]);
+  }, [design, ayahs, timings, showTranslation, layerMap, audioDurationMs, durationMs, istiadhaIntro]);
 
   const screenRef = useRef<HTMLDivElement | null>(null);
   const [screen, setScreen] = useState({ w: 288, h: 512 });
