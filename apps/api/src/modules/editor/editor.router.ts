@@ -135,6 +135,24 @@ editorRouter.get('/projects/:projectId/editor', requireAuth, async (req, res, ne
       [projectId],
     );
 
+    // Keep the timeline in step with the real recitation length: clips that ran the full old
+    // length (e.g. 0–30 s from a wrong stored duration) are stretched, and nothing runs past the end.
+    const fullOld = clipRows.filter((c) => Number(c.start_ms) === 0).reduce((m, c) => Math.max(m, Number(c.end_ms)), 0);
+    if (fullOld > 0 && Math.abs(fullOld - totalDurationMs) > 250) {
+      for (const c of clipRows) {
+        const start = Number(c.start_ms);
+        const end = Number(c.end_ms);
+        let nextEnd = end;
+        if (start === 0 && end === fullOld) nextEnd = totalDurationMs;
+        else if (end > totalDurationMs) nextEnd = Math.max(start + 100, totalDurationMs);
+        if (nextEnd !== end && start < totalDurationMs) {
+          c.end_ms = nextEnd;
+          c.source_end_ms = Math.max(0, nextEnd - start);
+          await pool.query('UPDATE video_timeline_clips SET end_ms = ?, source_end_ms = ? WHERE id = ?', [nextEnd, c.source_end_ms, c.id]);
+        }
+      }
+    }
+
     const [revRows] = await pool.query<mysql.RowDataPacket[]>(
       `SELECT id, project_id, revision_number, summary, created_at
        FROM video_editor_revisions

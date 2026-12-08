@@ -1509,12 +1509,14 @@ export function StudioEditorPage({
                     const d = e.currentTarget.duration;
                     if (Number.isFinite(d) && d > 0) {
                       const actualMs = Math.round(d * 1000);
+                      const previousMs = totalDurationMs;
                       setTotalDurationMs(actualMs);
+                      // The audio file is the truth: full-length clips follow it (longer or shorter).
                       setClips((prev) =>
                         prev.map((c) => ({
                           ...c,
                           startMs: Math.min(c.startMs, Math.max(0, actualMs - 200)),
-                          endMs: c.endMs > actualMs ? actualMs : c.endMs,
+                          endMs: c.startMs === 0 && Math.abs(c.endMs - previousMs) < 50 ? actualMs : c.endMs > actualMs ? actualMs : c.endMs,
                         })),
                       );
                     }

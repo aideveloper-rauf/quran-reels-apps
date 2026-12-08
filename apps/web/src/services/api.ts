@@ -121,6 +121,8 @@ export function restoreSession(): Promise<AuthResponse | null> {
 }
 
 async function request<T>(path: string, options?: RequestInit, allowRetry = true): Promise<T> {
+  // Admin changes (reciters, editions, templates…) must be visible immediately.
+  if (options?.method && options.method !== 'GET' && path.startsWith('/admin')) clearStaticCache();
   const incomingHeaders = (options?.headers ?? {}) as Record<string, string>;
   const hasAuthHeader = Boolean(incomingHeaders.Authorization || incomingHeaders.authorization);
 
@@ -191,6 +193,28 @@ export interface AiDesignSuggestion {
   overlayColor?: string;
   overlayOpacity?: number;
   elements?: Array<{ assetKey: string; x: number; y: number; scale: number; color?: string }>;
+}
+
+/**
+ * In-memory cache for data that does not change while the app is open (Surahs, editions,
+ * translations, reciters, templates, Surah text). Moving between steps no longer re-downloads it.
+ * Failed requests are not cached.
+ */
+const STATIC_TTL_MS = 10 * 60 * 1000;
+const staticCache = new Map<string, { at: number; value: Promise<unknown> }>();
+function cachedStatic<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const hit = staticCache.get(key);
+  if (hit && Date.now() - hit.at < STATIC_TTL_MS) return hit.value as Promise<T>;
+  const value = load().catch((err) => {
+    staticCache.delete(key);
+    throw err;
+  });
+  staticCache.set(key, { at: Date.now(), value });
+  return value;
+}
+/** Drop cached catalogue data (e.g. after an admin edits recitations or templates). */
+export function clearStaticCache(): void {
+  staticCache.clear();
 }
 
 export const api = {
@@ -269,16 +293,16 @@ export const api = {
       headers: { Authorization: `Bearer ${accessToken}` },
     }),
 
-  getEditions: () => request<{ editions: QuranEdition[] }>('/quran/editions'),
-  getSurahs: () => request<{ surahs: QuranSurah[] }>('/quran/surahs'),
+  getEditions: () => cachedStatic('editions', () => request<{ editions: QuranEdition[] }>('/quran/editions')),
+  getSurahs: () => cachedStatic('surahs', () => request<{ surahs: QuranSurah[] }>('/quran/surahs')),
   getSurahAyahs: (surahNumber: number, editionId?: string, translationId?: string | null) => {
     const params = new URLSearchParams();
     if (editionId) params.set('editionId', editionId);
     if (translationId) params.set('translationId', translationId);
     const qs = params.toString();
-    return request<{ editionId: string; surahNumber: number; ayahs: QuranAyah[] }>(
-      `/quran/surahs/${surahNumber}/ayahs${qs ? `?${qs}` : ''}`,
-    );
+    const path = `/quran/surahs/${surahNumber}/ayahs${qs ? `?${qs}` : ''}`;
+    // Canonical Surah text never changes while the app is open.
+    return cachedStatic(path, () => request<{ editionId: string; surahNumber: number; ayahs: QuranAyah[] }>(path));
   },
 
   searchQuran: (q: string) =>
@@ -295,7 +319,7 @@ export const api = {
       }>;
     }>(`/quran/search?q=${encodeURIComponent(q)}`),
 
-  getReciters: () => request<{ reciters: Reciter[] }>('/reciters'),
+  getReciters: () => cachedStatic('reciters', () => request<{ reciters: Reciter[] }>('/reciters')),
   getRecitations: (
     params?: {
       surahNumber?: number;
@@ -484,7 +508,7 @@ export const api = {
     }),
 
   getRendererCapabilities: () =>
-    request<{ capabilities: RendererCapabilities }>('/rendering/capabilities'),
+    cachedStatic('capabilities', () => request<{ capabilities: RendererCapabilities }>('/rendering/capabilities')),
 
   runAlignment: (accessToken: string, projectId: string, recitationId?: string) =>
     request<{ jobId: string; status: string; wordCount: number }>(
@@ -556,7 +580,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  getTemplates: () => request<{ templates: TemplateItem[] }>('/templates'),
+  getTemplates: () => cachedStatic('templates', () => request<{ templates: TemplateItem[] }>('/templates')),
 
   verifyProject: (accessToken: string, projectId: string) =>
     request<{ report: VerificationReport }>(`/projects/${projectId}/verify`, {
@@ -1095,7 +1119,7 @@ export const api = {
       { headers: { Authorization: `Bearer ${accessToken}` } },
     ),
 
-  getTranslations: () => request<{ translations: TranslationItem[] }>('/translations'),
+  getTranslations: () => cachedStatic('translations', () => request<{ translations: TranslationItem[] }>('/translations')),
 
   listMedia: (accessToken: string) =>
     request<{ media: MediaAssetItem[] }>('/media', {

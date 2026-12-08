@@ -8,6 +8,32 @@ import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/
 import { api, restoreSession, setAuthSessionHandlers } from './services/api.ts';
 import { AppErrorBoundary, lazyPage } from './components/app/resilience.tsx';
 
+/**
+ * Downloads every studio step's code in the background once a user is signed in, so moving from
+ * step to step never waits for a page download (and a later redeploy cannot strand an open tab).
+ */
+let studioPrefetched = false;
+function prefetchStudioPages() {
+  if (studioPrefetched) return;
+  studioPrefetched = true;
+  const load = () => {
+    for (const imp of [
+      () => import('./pages/StudioHomePage.tsx'),
+      () => import('./pages/StudioSetupPage.tsx'),
+      () => import('./pages/StudioQuranSelectionPage.tsx'),
+      () => import('./pages/StudioAudioSelectionPage.tsx'),
+      () => import('./pages/StudioAudioSynchronizationPage.tsx'),
+      () => import('./pages/StudioDesignPage.tsx'),
+      () => import('./pages/StudioEditorPage.tsx'),
+    ]) {
+      void imp().catch(() => undefined);
+    }
+  };
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number };
+  if (w.requestIdleCallback) w.requestIdleCallback(load, { timeout: 3000 });
+  else window.setTimeout(load, 1500);
+}
+
 // Studio pages are code-split so the public landing page ships a much smaller bundle.
 const StudioAudioSelectionPage = lazyPage(() => import('./pages/StudioAudioSelectionPage.tsx'), 'StudioAudioSelectionPage');
 const StudioAudioSynchronizationPage = lazyPage(() => import('./pages/StudioAudioSynchronizationPage.tsx'), 'StudioAudioSynchronizationPage');
@@ -63,6 +89,7 @@ function RequireAuth({
   if (!user || !accessToken) {
     return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
+  prefetchStudioPages();
   return children({ user, accessToken });
 }
 

@@ -4,6 +4,7 @@ import type mysql from 'mysql2/promise';
 import type { VerificationCheckResult, VerificationReport } from '@quran-reels/shared-types';
 import { getMysqlPool } from '../../database/mysql.js';
 import { requireAuth } from '../../middleware/auth.js';
+import { storedObjectExists } from '../../lib/audio-probe.js';
 import { validateTimingSequence } from '../alignment/alignment.router.js';
 
 export const verificationRouter = Router();
@@ -545,14 +546,17 @@ verificationRouter.post('/projects/:projectId/validate-recitation', requireAuth,
     });
 
     // 3b. An actual audio file must exist (metadata-only catalogue entries cannot be synchronized)
-    const hasAudioFile = Boolean(rec.object_key || rec.external_stream_url);
+    const fileMissing = Boolean(rec.object_key) && !storedObjectExists(String(rec.object_key));
+    const hasAudioFile = Boolean(rec.object_key || rec.external_stream_url) && !fileMissing;
     checks.push({
       code: 'AUDIO_FILE_AVAILABLE',
       label: 'Audio File Available',
       passed: hasAudioFile,
       detail: hasAudioFile
         ? 'Audio file is available for playback and synchronization.'
-        : 'This catalogue entry has no audio file yet. Choose another recitation or upload your own audio.',
+        : fileMissing
+          ? 'The audio file of this recitation is missing from storage. Choose another recitation or upload it again.'
+          : 'This catalogue entry has no audio file yet. Choose another recitation or upload your own audio.',
     });
 
     // 4. Licensing & permitted usage

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { objectReadSource, probeMediaDurationMs } from '../../lib/audio-probe.js';
 import { Router } from 'express';
 import type mysql from 'mysql2/promise';
 import { z } from 'zod';
@@ -932,11 +933,10 @@ adminAdvancedRouter.post('/recitations/upload', async (req, res, next) => {
 
     const reciterId = parsed.data.qariName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || crypto.randomUUID().slice(0, 12);
     const recitationId = crypto.randomUUID();
-    let durationMs = parsed.data.durationMs && parsed.data.durationMs > 0 ? parsed.data.durationMs : 0;
-    if (durationMs === 0 && isLocalStorageDriver()) {
-      const probed = await probeAudioDurationMs(resolveLocalObjectPath(objectKey));
-      if (probed && probed > 0) durationMs = probed;
-    }
+    // The measured length of the uploaded file always wins over a value typed in the form.
+    const source = await objectReadSource(objectKey);
+    const probed = source ? await probeMediaDurationMs(source) : null;
+    let durationMs = probed ?? (parsed.data.durationMs && parsed.data.durationMs > 0 ? parsed.data.durationMs : 0);
     if (durationMs <= 0) durationMs = 30000;
 
     await pool.query(

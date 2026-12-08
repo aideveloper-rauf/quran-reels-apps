@@ -24,6 +24,7 @@ import {
 
 const execFileAsync = promisify(execFile);
 import { resolveMediaBin } from '../../lib/media-bin.js';
+import { measureRecitationDuration } from '../../lib/audio-probe.js';
 
 
 export const recitersRouter = Router();
@@ -305,28 +306,11 @@ recitersRouter.post('/recitations/:recitationId/complete', requireAuth, async (r
         return;
       }
 
-      // Isolated ffprobe inspection when available
-      try {
-        const { stdout } = await execFileAsync(
-          'ffprobe',
-          ['-v', 'quiet', '-print_format', 'json', '-show_format', localPath],
-          { timeout: 10000 },
-        );
-        const info = JSON.parse(stdout) as { format?: { duration?: string } };
-        if (info.format?.duration) {
-          const parsedMs = Math.round(Number(info.format.duration) * 1000);
-          if (parsedMs > 0) {
-            durationMs = parsedMs;
-            await pool.query('UPDATE recitations SET duration_ms = ? WHERE id = ?', [
-              durationMs,
-              req.params.recitationId,
-            ]);
-          }
-        }
-      } catch {
-        // ffprobe optional if not on PATH; magic signature already verified
-      }
     }
+
+    // Always store the real audio length (local file or object storage); never a guess.
+    const measured = await measureRecitationDuration(pool, { id: String(req.params.recitationId), object_key: objectKey });
+    if (measured) durationMs = measured;
 
     res.json({
       recitationId: req.params.recitationId,
