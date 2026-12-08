@@ -734,3 +734,170 @@ export interface RenderHistoryItem {
   createdAt: string;
   updatedAt: string;
 }
+
+// ---------------------------------------------------------------------------
+// Discover — Quran data from the free Qurani.ai (QuranHub) General APIs,
+// always proxied, validated and cached by our backend (/api/v1/discover/*).
+// ---------------------------------------------------------------------------
+
+/** Attribution that must be shown wherever Discover content is displayed. */
+export interface DiscoverSource {
+  provider: 'qurani.ai';
+  providerName: string;
+  providerUrl: string;
+  editionIdentifier: string | null;
+  editionName: string | null;
+  cached: boolean;
+  fetchedAt: string;
+}
+
+export interface DiscoverEdition {
+  identifier: string;
+  language: string;
+  name: string;
+  englishName: string;
+  format: 'text' | 'audio' | string;
+  /** quran | translation | tafsir | transliteration | surah | versebyverse | wordbyword | ... */
+  type: string;
+  direction: 'rtl' | 'ltr' | null;
+  narratorIdentifier: string | null;
+  imageUrl: string | null;
+}
+
+export interface DiscoverSurahRef {
+  number: number;
+  name: string;
+  englishName: string;
+  englishNameTranslation: string;
+  revelationType: string;
+  numberOfAyahs: number;
+}
+
+export interface DiscoverAyah {
+  /** Global ayah number, 1–6236. */
+  number: number;
+  numberInSurah: number;
+  surah: DiscoverSurahRef;
+  /** Text exactly as returned by the provider for the requested edition. */
+  text: string;
+  juz: number;
+  manzil: number;
+  page: number;
+  ruku: number;
+  hizbQuarter: number;
+  sajda: boolean;
+  /** Per-ayah recitation (audio editions only), allow-listed CDN URLs. */
+  audioUrl: string | null;
+  audioUrlLow: string | null;
+  /**
+   * For Arabic Quran editions: our own canonical text for this ayah (if our DB has it)
+   * and whether the provider text matches it after normalisation. Clients must prefer
+   * `canonicalText` when present — Quranic Arabic is never shown from a third party
+   * when we hold a verified edition.
+   */
+  canonicalText?: string | null;
+  canonicalMatch?: boolean | null;
+}
+
+export type DiscoverPassageKind = 'surah' | 'juz' | 'hizb' | 'hizbQuarter' | 'page' | 'manzil' | 'ruku' | 'sajda';
+
+export interface DiscoverPassage {
+  kind: DiscoverPassageKind;
+  number: number;
+  edition: DiscoverEdition | null;
+  /** Full-surah audio (surah passages with an audio edition only). */
+  audioUrl: string | null;
+  ayahs: DiscoverAyah[];
+  source: DiscoverSource;
+}
+
+export interface DiscoverAyahResult {
+  ayahs: Array<DiscoverAyah & { edition: DiscoverEdition }>;
+  source: DiscoverSource;
+}
+
+export interface DiscoverSearchHit extends DiscoverAyah {
+  relevanceScore: number | null;
+}
+
+export interface DiscoverSearchResult {
+  keyword: string;
+  normalizedKeyword: string;
+  isArabic: boolean;
+  exactSearch: boolean;
+  searchType: string;
+  count: number;
+  limit: number;
+  offset: number;
+  hits: DiscoverSearchHit[];
+  edition: DiscoverEdition | null;
+  source: DiscoverSource;
+}
+
+export interface DiscoverTajweedRule {
+  /** Rule class, e.g. ghunnah, qalqalah, idgham_*, ikhfa, madd_*, tafkheem, tarqeeq. */
+  cls: string;
+  span: string;
+  /** 0-based UTF-16 index of `span` inside the word text (converted and verified by the API). */
+  offset: number;
+  /** Length of `span` in UTF-16 code units. */
+  len: number;
+}
+
+export interface DiscoverTajweedWord {
+  position: number;
+  location: string;
+  text: string;
+  rules: DiscoverTajweedRule[];
+}
+
+export interface DiscoverTajweedResult {
+  surahNumber: number;
+  ayahNumber: number;
+  words: DiscoverTajweedWord[];
+  source: DiscoverSource;
+}
+
+export interface DiscoverReciter {
+  /** Base identifier, e.g. ar.alafasy.hafs (shared by the surah and verse-by-verse editions). */
+  identifier: string;
+  name: string;
+  englishName: string;
+  imageUrl: string | null;
+  description: { ar?: string; en?: string } | null;
+  nationality: { ar?: string; en?: string; code?: string } | null;
+  narratorIdentifier: string | null;
+  recitationType: string | null;
+  hasSurahAudio: boolean;
+  hasVerseByVerseAudio: boolean;
+  hasWordByWordAudio: boolean;
+}
+
+export interface DiscoverAudioTrack {
+  surahNumber: number;
+  ayahNumber: number;
+  globalNumber: number;
+  url: string;
+  urlLow: string | null;
+}
+
+export interface DiscoverAudioManifest {
+  reciter: string;
+  surahNumber: number;
+  fromAyah: number;
+  toAyah: number;
+  /** Whole-surah file when available (useful for continuous listening). */
+  surahAudioUrl: string | null;
+  tracks: DiscoverAudioTrack[];
+  source: DiscoverSource;
+}
+
+export interface DiscoverStatus {
+  enabled: boolean;
+  reason: string | null;
+  provider: { name: string; url: string; termsUrl: string; baseUrl: string };
+  circuitOpen: boolean;
+  cache: { entries: number; bytes: number; hits: number; misses: number };
+  lastError: string | null;
+  lastLatencyMs: number | null;
+}

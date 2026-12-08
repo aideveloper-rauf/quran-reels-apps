@@ -9,7 +9,6 @@ import type {
   UserProfile,
 } from '@quran-reels/shared-types';
 import { AuthPanel } from '../components/AuthPanel.tsx';
-import { QuranLibrary } from '../components/QuranLibrary.tsx';
 import { DemoAndPreviewModal } from '../components/home/DemoAndPreviewModal.tsx';
 import { TEMPLATE_CARDS, type TemplateCardSpec } from '../components/home/homeData.ts';
 import { MediaLibraryView } from '../components/studio/library/MediaLibraryView.tsx';
@@ -24,6 +23,7 @@ import { StudioHeader } from '../components/studio/StudioHeader.tsx';
 import { StudioSidebar, type StudioSectionKey } from '../components/studio/StudioSidebar.tsx';
 import { SystemSettingsPanel } from '../components/studio/SystemSettingsPanel.tsx';
 import { StudioWelcomeBanner } from '../components/studio/StudioWelcomeBanner.tsx';
+import { QuranExplorerSection } from '../components/studio-discover/QuranExplorerSection.tsx';
 import { api, ApiError } from '../services/api.ts';
 
 interface StudioHomePageProps {
@@ -250,7 +250,7 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
           )}
 
           {section === 'projects' && <MyProjectsView accessToken={accessToken} />}
-          {section === 'quran' && <QuranLibrary accessToken={accessToken} />}
+          {section === 'quran' && <QuranExplorerSection accessToken={accessToken} />}
           {section === 'recitations' && <RecitationLibraryView accessToken={accessToken} />}
           {section === 'templates' && <TemplateLibraryView />}
           {section === 'media' && <MediaLibraryView accessToken={accessToken} />}

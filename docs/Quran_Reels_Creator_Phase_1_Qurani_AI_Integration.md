@@ -606,3 +606,57 @@ infrastructure.
     https://qurani.ai/en/docs/1-general-apis/search/Search_the_text_of_the_Quran_by_Keyword_and_Surah_Number_and\_\_Edition_or_Language\_\_v1_search\_\_keyword\_\_get
 -   Terms of Service: https://qurani.ai/en/terms
 -   Privacy Policy: https://qurani.ai/en/privacy
+
+------------------------------------------------------------------------
+
+## 14. Implementation status (8 December 2026)
+
+Phase 1 is implemented for local development. The release gate is enforced in code:
+with `NODE_ENV=production` the integration stays off until `QURANI_ALLOW_PRODUCTION=true`
+is set, which must only happen after written permission from Misraj AI (QH-014).
+
+### What was built
+
+| Task | Where |
+|---|---|
+| QH-003 provider adapter | `apps/api/src/integrations/qurani/` — `qurani.client.ts` (HTTP, cache, breaker, gate), `qurani.schemas.ts` (validation/mapping), `qurani.service.ts` (the only file that knows Qurani.ai paths) |
+| QH-004/005/006/008 | `GET /api/v1/discover/ayah/:ref`, `/ayah/random`, `/surah|juz|hizb|hizb-quarter|page|manzil|ruku/:n`, `/sajdas` |
+| QH-007 | `GET /api/v1/discover/search` (exact/fuzzy, Arabic or any translation, surah filter, pagination) |
+| QH-009 | 64 MB byte-bounded LRU with TTLs (editions 24 h, text 7 days, search 1 h), stale-on-error, in-flight de-duplication, 1 retry, circuit breaker (5 failures → 60 s), per-IP limit 90/min on `/discover` in production, HTTP `Cache-Control` |
+| QH-010 | Every response carries `source` (provider, edition, cached, fetchedAt); UI shows it under each result plus a footer with the terms link |
+| QH-011 | `GET /api/v1/discover/tajweed/:ref` — offsets converted and verified per rule |
+| QH-012 | `GET /api/v1/discover/reciters`, `/audio` (per-ayah + whole-surah URLs, CDN allow-list) |
+| QH-013 | `.mcp.json` registers `https://mcp.qurani.ai/mcp` for Claude Code (developer use only) |
+| Extra | `GET /api/v1/discover/editions` (by type/format/language), `/languages`, `/status` |
+| UI | Studio → Quran Explorer → **Discover** tab (lazy-loaded chunk, ~9 KB gzip): Read & Browse, Search, Listen, ayah panel with translations, tafsir, tajweed colours and recitation |
+| Tests | `apps/api/tests/qurani-discover.test.ts` (16 tests, mocked provider) |
+
+### Verified against the live API (not just the docs)
+
+- Base URL `https://api.qurani.ai/gw/qh/v1`; envelope `{code, status, data}`.
+- Working: `ayah/{ref}[/{edition}]`, `ayah/{ref}/editions/{a,b}`, `ayah/{ref}/tajweed`, `ayah/random`,
+  `surah/{n}[/{edition}]`, `juz|hizb|hizbQuarter|page|manzil|ruku/{n}/{edition}`, `sajda/{edition}`,
+  `search/{keyword}`, `edition/language`, `edition/language/{lang}`, `edition/format/{text|audio}`, `edition/type/{type}`.
+- **Failing (HTTP 502 on every try):** `surah` (list), `edition` (list), `meta`. We use our local surah list instead.
+- `hizb-quarter` path is `hizbQuarter` (camelCase); `search` `limit` maximum is 20.
+- Counts on 2026-12-08: 343 text editions, 157 tafsir, 95 languages, 165 reciters (208 audio editions:
+  `surah`, `versebyverse`, `wordbyword`). Audio and reciter photos are served from `https://quranhub.b-cdn.net`
+  (128 kbps, 64 kbps secondary; supports HTTP range requests). CSP updated in `infrastructure/deploy/security-headers.conf`.
+- Sajda ayahs carry a sajda **number**, not `true`; hizb passages carry `hizb` instead of `hizbQuarter`.
+- Tajweed `offset` is a **1-based UTF-8 byte offset**; some spans name `ى` where the word has `ي`.
+  The API converts offsets to UTF-16 indexes and keeps a rule only if its letters match: 84/84 rules kept on the sampled ayahs.
+
+### Quran text integrity result
+
+All 6,236 ayahs of `quran-uthmani` were compared once with our canonical edition (letters only, with
+diacritics, alif/hamza forms and the Bismillah-prefix convention folded). **6,233 match; 3 differ:**
+2:127 (إبراهيم spelled with ا/ي instead of the Uthmani rasm), 12:39 and 12:41 (an extra ى in يَٰصَىٰحِبَىِ).
+The UI therefore always shows our canonical text (`canonicalText`) and labels provider text when no
+canonical edition is loaded. Tajweed colouring is offered only for ayahs whose provider letters match ours.
+
+### Not done yet
+
+- "Use in a reel" hand-off from Discover into the reel wizard (pre-filled surah/range/reciter).
+- Using provider audio inside reels/renders — blocked on audio rights (QH-012, QH-014).
+- Persistent (MySQL) cache; the in-memory cache is per API process.
+- QH-014 written permission and per-edition rights record.

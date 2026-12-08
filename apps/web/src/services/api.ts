@@ -1,5 +1,14 @@
 import type {
   AlignmentJobDetail,
+  DiscoverAudioManifest,
+  DiscoverAyahResult,
+  DiscoverEdition,
+  DiscoverPassage,
+  DiscoverReciter,
+  DiscoverSearchResult,
+  DiscoverSource,
+  DiscoverStatus,
+  DiscoverTajweedResult,
   AlignmentRevisionItem,
   AuthResponse,
   EditorClip,
@@ -292,6 +301,49 @@ export const api = {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${accessToken}` },
     }),
+
+  // --- Discover: Qurani.ai free General APIs, always via our backend (validated, cached, attributed) ---
+  discover: {
+    status: () => request<DiscoverStatus>('/discover/status'),
+    editions: (filter: { format?: 'text' | 'audio'; type?: string; language?: string }) => {
+      const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();
+      const path = `/discover/editions?${qs}`;
+      return cachedStatic(path, () => request<{ editions: DiscoverEdition[]; source: DiscoverSource }>(path));
+    },
+    reciters: () =>
+      cachedStatic('/discover/reciters', () => request<{ reciters: DiscoverReciter[]; source: DiscoverSource }>('/discover/reciters')),
+    ayah: (reference: string, editions: string[]) => {
+      const path = `/discover/ayah/${encodeURIComponent(reference)}?editions=${editions.map(encodeURIComponent).join(',')}`;
+      return cachedStatic(path, () => request<DiscoverAyahResult>(path));
+    },
+    randomAyah: (editions: string[]) =>
+      request<DiscoverAyahResult>(`/discover/ayah/random?editions=${editions.map(encodeURIComponent).join(',')}`),
+    passage: (kind: 'surah' | 'juz' | 'hizb' | 'hizb-quarter' | 'page' | 'manzil' | 'ruku' | 'sajdas', number: number, edition: string) => {
+      const path =
+        kind === 'sajdas'
+          ? `/discover/sajdas?edition=${encodeURIComponent(edition)}`
+          : `/discover/${kind}/${number}?edition=${encodeURIComponent(edition)}`;
+      return cachedStatic(path, () => request<DiscoverPassage>(path));
+    },
+    search: (params: { q: string; language?: string; edition?: string; surah?: number; exact: boolean; limit: number; offset: number }) => {
+      const qs = new URLSearchParams({ q: params.q, exact: String(params.exact), limit: String(params.limit), offset: String(params.offset) });
+      if (params.edition) qs.set('edition', params.edition);
+      else if (params.language) qs.set('language', params.language);
+      if (params.surah) qs.set('surah', String(params.surah));
+      return request<DiscoverSearchResult>(`/discover/search?${qs.toString()}`);
+    },
+    tajweed: (reference: string) => {
+      const path = `/discover/tajweed/${encodeURIComponent(reference)}`;
+      return cachedStatic(path, () => request<DiscoverTajweedResult>(path));
+    },
+    audio: (reciter: string, surah: number, from?: number, to?: number) => {
+      const qs = new URLSearchParams({ reciter, surah: String(surah) });
+      if (from) qs.set('from', String(from));
+      if (to) qs.set('to', String(to));
+      const path = `/discover/audio?${qs.toString()}`;
+      return cachedStatic(path, () => request<DiscoverAudioManifest>(path));
+    },
+  },
 
   getEditions: () => cachedStatic('editions', () => request<{ editions: QuranEdition[] }>('/quran/editions')),
   getSurahs: () => cachedStatic('surahs', () => request<{ surahs: QuranSurah[] }>('/quran/surahs')),

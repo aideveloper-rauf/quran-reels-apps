@@ -14,6 +14,7 @@ import { projectsRouter } from './modules/projects/projects.router.js';
 import { quranRouter } from './modules/quran/quran.router.js';
 import { recitersRouter } from './modules/reciters/reciters.router.js';
 import { renderingRouter } from './modules/rendering/rendering.router.js';
+import { discoverRouter } from './modules/discover/discover.router.js';
 import { designAiRouter } from './modules/design-ai/design-ai.router.js';
 import { templatesRouter } from './modules/templates/templates.router.js';
 import { translationsRouter } from './modules/translations/translations.router.js';
@@ -78,6 +79,15 @@ export function createApp() {
     legacyHeaders: false,
   });
 
+  // Discover proxies a free third-party service: keep per-IP traffic modest so we stay a fair user.
+  const discoverLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: env.NODE_ENV === 'production' ? 90 : 1000,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: { code: 'TOO_MANY_REQUESTS', message: 'Too many Quran lookups. Please wait a minute.' } },
+  });
+
   app.use('/api/v1', apiLimiter);
   app.use('/api/v1', healthRouter);
   app.use('/api/v1/auth/login', credentialLimiter);
@@ -89,6 +99,7 @@ export function createApp() {
   app.use('/api/v1/auth', authLimiter, authRouter);
   app.use('/api/v1', usersRouter);
   app.use('/api/v1/quran', quranRouter);
+  app.use('/api/v1/discover', discoverLimiter, discoverRouter);
   app.use('/api/v1/translations', translationsRouter);
   app.use('/api/v1', recitersRouter);
   app.use('/api/v1', designAiRouter);
@@ -133,6 +144,19 @@ export function createApp() {
           get: { summary: 'Get canonical Ayahs, word tokens, and translations for a Surah' },
         },
         '/api/v1/quran/search': { get: { summary: 'Search canonical Ayahs using normalized Arabic index' } },
+        '/api/v1/discover/status': { get: { summary: 'Qurani.ai integration status, cache stats and attribution' } },
+        '/api/v1/discover/editions': { get: { summary: 'List Qurani.ai editions by format (text|audio), type or language' } },
+        '/api/v1/discover/languages': { get: { summary: 'List languages that have editions' } },
+        '/api/v1/discover/reciters': { get: { summary: 'List reciters (audio editions grouped per reciter)' } },
+        '/api/v1/discover/ayah/{reference}': { get: { summary: 'One ayah (global number or surah:ayah) in up to 5 editions' } },
+        '/api/v1/discover/ayah/random': { get: { summary: 'Random ayah in the requested editions' } },
+        '/api/v1/discover/tajweed/{reference}': { get: { summary: 'Word-level tajweed rules for an ayah' } },
+        '/api/v1/discover/{kind}/{number}': {
+          get: { summary: 'Passage by surah | juz | hizb | hizb-quarter | page | manzil | ruku in one edition' },
+        },
+        '/api/v1/discover/sajdas': { get: { summary: 'All sajda (prostration) ayahs' } },
+        '/api/v1/discover/search': { get: { summary: 'Exact or fuzzy Quran text search (Arabic or translation), paginated' } },
+        '/api/v1/discover/audio': { get: { summary: 'Per-ayah and whole-surah audio URLs for a reciter and ayah range' } },
         '/api/v1/translations': { get: { summary: 'List approved attributed translations' } },
         '/api/v1/media': { get: { summary: 'List user temporary media assets' } },
         '/api/v1/exports': { get: { summary: 'List user rendered exports' } },

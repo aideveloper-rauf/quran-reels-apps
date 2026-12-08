@@ -45,6 +45,18 @@ const EnvSchema = z.object({
 
   // Public URL of the web app, used in password-reset / verification email links.
   APP_PUBLIC_URL: z.string().default('http://localhost:5173'),
+
+  // Qurani.ai (QuranHub by Misraj AI) free General APIs — server-to-server only.
+  QURANI_ENABLED: z.enum(['true', 'false']).default('true'),
+  QURANI_API_BASE_URL: z.string().url().default('https://api.qurani.ai/gw/qh/v1'),
+  QURANI_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
+  QURANI_CACHE_MAX_MB: z.coerce.number().int().positive().default(64),
+  /**
+   * Release gate: Qurani.ai's terms allow free personal/non-commercial use; public production
+   * use needs written permission from Misraj AI. Keep 'false' until that permission and each
+   * edition's rights are recorded (see docs/Quran_Reels_Creator_Phase_1_Qurani_AI_Integration.md §11).
+   */
+  QURANI_ALLOW_PRODUCTION: z.enum(['true', 'false']).default('false'),
 });
 
 export const env = EnvSchema.parse(process.env);

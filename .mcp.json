@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "quranhub": {
+      "type": "http",
+      "url": "https://mcp.qurani.ai/mcp"
+    }
+  }
+}
