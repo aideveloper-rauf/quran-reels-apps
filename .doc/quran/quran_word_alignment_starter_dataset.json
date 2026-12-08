@@ -1,0 +1,1496 @@
+{
+  "dataset_id": "quran-word-alignment-starter-v1",
+  "dataset_name": "Quran Word-Level Alignment Starter Dataset",
+  "version": "1.0.0",
+  "created_for": "Quran Alignment v2.1",
+  "format": "json",
+  "language": "ar",
+  "task": "forced_alignment_and_word_level_quran_recitation_validation",
+  "dataset_scope": {
+    "surahs_included": [
+      1,
+      112,
+      113,
+      114
+    ],
+    "ayah_count": 22,
+    "word_count": 87,
+    "coverage": "Starter subset only; not the complete 114-surah Quran."
+  },
+  "text_reference": {
+    "source": "Tanzil Project",
+    "edition": "Quran Text Uthmani, Version 1.1",
+    "url": "https://tanzil.net",
+    "license": "Creative Commons Attribution 3.0",
+    "copyright_notice": "Tanzil Quran Text (Uthmani, Version 1.1)\nCopyright (C) 2007-2026 Tanzil Project\nLicense: Creative Commons Attribution 3.0\nThis copy of the Quran text is carefully produced, highly verified and continuously monitored by a group of specialists at Tanzil Project.\nTERMS OF USE:\n- Permission is granted to copy and distribute verbatim copies of the text, but CHANGING IT IS NOT ALLOWED.\n- This Quran text can be used in any website or application, provided that its source (Tanzil Project) is clearly indicated, and a link is made to tanzil.net to enable users to keep track of changes.\n- This copyright notice shall be included in all verbatim copies of the text, and shall be reproduced appropriately in all files derived from or containing substantial portion of the text.\nPlease check updates at: http://tanzil.net/updates/",
+    "integrity_rule": "Do not normalize, rewrite, remove diacritics from, or otherwise modify canonical_ayah_text."
+  },
+  "alignment_label_policy": {
+    "time_unit": "milliseconds",
+    "interval_convention": "start_ms inclusive, end_ms exclusive",
+    "timestamps_must_be_monotonic": true,
+    "word_intervals_must_not_overlap": true,
+    "timestamps_must_be_measured_from_audio": true,
+    "synthetic_timestamps_allowed_for_training": false,
+    "low_confidence_requires_human_review": true,
+    "recommended_auto_approve_threshold": 0.9,
+    "recommended_max_word_drift_ms": 250,
+    "do_not_infer_timestamps_from_text": true
+  },
+  "supported_annotation_labels": {
+    "pronunciation_status": [
+      "correct",
+      "possible_mispronunciation",
+      "unclear_audio",
+      "missing_word",
+      "extra_word",
+      "substituted_word",
+      "not_evaluated"
+    ],
+    "review_status": [
+      "awaiting_audio_alignment",
+      "machine_aligned",
+      "human_verified",
+      "rejected",
+      "needs_manual_review"
+    ],
+    "alignment_status": [
+      "text_only_no_audio",
+      "machine_aligned_unverified",
+      "human_verified",
+      "rejected"
+    ]
+  },
+  "record_schema": {
+    "required_fields": [
+      "record_id",
+      "surah_number",
+      "ayah_number",
+      "qiraah",
+      "script",
+      "canonical_ayah_text",
+      "audio",
+      "words",
+      "alignment_status",
+      "training_eligible"
+    ],
+    "word_fields": [
+      "word_index",
+      "text",
+      "start_ms",
+      "end_ms",
+      "alignment_confidence",
+      "pronunciation_status",
+      "review_status"
+    ],
+    "training_rule": "A record becomes training_eligible only after a valid audio asset is attached, every word has measured start_ms/end_ms, timing checks pass, and a qualified human reviewer verifies the alignment."
+  },
+  "records": [
+    {
+      "record_id": "quran-001-001",
+      "surah_number": 1,
+      "surah_name_ar": "الفَاتِحَة",
+      "surah_name_en": "Al-Fatihah",
+      "ayah_number": 1,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "بِسْمِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "ٱللَّهِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "ٱلرَّحْمَـٰنِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "ٱلرَّحِيمِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-001-002",
+      "surah_number": 1,
+      "surah_name_ar": "الفَاتِحَة",
+      "surah_name_en": "Al-Fatihah",
+      "ayah_number": 2,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "ٱلْحَمْدُ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "لِلَّهِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "رَبِّ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "ٱلْعَـٰلَمِينَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-001-003",
+      "surah_number": 1,
+      "surah_name_ar": "الفَاتِحَة",
+      "surah_name_en": "Al-Fatihah",
+      "ayah_number": 3,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "ٱلرَّحْمَـٰنِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "ٱلرَّحِيمِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-001-004",
+      "surah_number": 1,
+      "surah_name_ar": "الفَاتِحَة",
+      "surah_name_en": "Al-Fatihah",
+      "ayah_number": 4,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "مَـٰلِكِ يَوْمِ ٱلدِّينِ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "مَـٰلِكِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "يَوْمِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "ٱلدِّينِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-001-005",
+      "surah_number": 1,
+      "surah_name_ar": "الفَاتِحَة",
+      "surah_name_en": "Al-Fatihah",
+      "ayah_number": 5,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "إِيَّاكَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "نَعْبُدُ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "وَإِيَّاكَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "نَسْتَعِينُ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-001-006",
+      "surah_number": 1,
+      "surah_name_ar": "الفَاتِحَة",
+      "surah_name_en": "Al-Fatihah",
+      "ayah_number": 6,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "ٱهْدِنَا",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "ٱلصِّرَٰطَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "ٱلْمُسْتَقِيمَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-001-007",
+      "surah_number": 1,
+      "surah_name_ar": "الفَاتِحَة",
+      "surah_name_en": "Al-Fatihah",
+      "ayah_number": 7,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "صِرَٰطَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "ٱلَّذِينَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "أَنْعَمْتَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "عَلَيْهِمْ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 5,
+          "text": "غَيْرِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 6,
+          "text": "ٱلْمَغْضُوبِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 7,
+          "text": "عَلَيْهِمْ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 8,
+          "text": "وَلَا",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 9,
+          "text": "ٱلضَّآلِّينَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-112-001",
+      "surah_number": 112,
+      "surah_name_ar": "الإخلاص",
+      "surah_name_en": "Al-Ikhlas",
+      "ayah_number": 1,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "قُلْ هُوَ ٱللَّهُ أَحَدٌ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "قُلْ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "هُوَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "ٱللَّهُ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "أَحَدٌ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-112-002",
+      "surah_number": 112,
+      "surah_name_ar": "الإخلاص",
+      "surah_name_en": "Al-Ikhlas",
+      "ayah_number": 2,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "ٱللَّهُ ٱلصَّمَدُ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "ٱللَّهُ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "ٱلصَّمَدُ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-112-003",
+      "surah_number": 112,
+      "surah_name_ar": "الإخلاص",
+      "surah_name_en": "Al-Ikhlas",
+      "ayah_number": 3,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "لَمْ يَلِدْ وَلَمْ يُولَدْ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "لَمْ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "يَلِدْ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "وَلَمْ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "يُولَدْ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-112-004",
+      "surah_number": 112,
+      "surah_name_ar": "الإخلاص",
+      "surah_name_en": "Al-Ikhlas",
+      "ayah_number": 4,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "وَلَمْ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "يَكُن",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "لَّهُۥ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "كُفُوًا",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 5,
+          "text": "أَحَدٌۢ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-113-001",
+      "surah_number": 113,
+      "surah_name_ar": "الفلق",
+      "surah_name_en": "Al-Falaq",
+      "ayah_number": 1,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "قُلْ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "أَعُوذُ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "بِرَبِّ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "ٱلْفَلَقِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-113-002",
+      "surah_number": 113,
+      "surah_name_ar": "الفلق",
+      "surah_name_en": "Al-Falaq",
+      "ayah_number": 2,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "مِن شَرِّ مَا خَلَقَ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "مِن",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "شَرِّ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "مَا",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "خَلَقَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-113-003",
+      "surah_number": 113,
+      "surah_name_ar": "الفلق",
+      "surah_name_en": "Al-Falaq",
+      "ayah_number": 3,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "وَمِن",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "شَرِّ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "غَاسِقٍ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "إِذَا",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 5,
+          "text": "وَقَبَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-113-004",
+      "surah_number": 113,
+      "surah_name_ar": "الفلق",
+      "surah_name_en": "Al-Falaq",
+      "ayah_number": 4,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "وَمِن شَرِّ ٱلنَّفَّـٰثَـٰتِ فِى ٱلْعُقَدِ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "وَمِن",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "شَرِّ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "ٱلنَّفَّـٰثَـٰتِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "فِى",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 5,
+          "text": "ٱلْعُقَدِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-113-005",
+      "surah_number": 113,
+      "surah_name_ar": "الفلق",
+      "surah_name_en": "Al-Falaq",
+      "ayah_number": 5,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "وَمِن",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "شَرِّ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "حَاسِدٍ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "إِذَا",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 5,
+          "text": "حَسَدَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-114-001",
+      "surah_number": 114,
+      "surah_name_ar": "الناس",
+      "surah_name_en": "An-Nas",
+      "ayah_number": 1,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "قُلْ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "أَعُوذُ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "بِرَبِّ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "ٱلنَّاسِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-114-002",
+      "surah_number": 114,
+      "surah_name_ar": "الناس",
+      "surah_name_en": "An-Nas",
+      "ayah_number": 2,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "مَلِكِ ٱلنَّاسِ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "مَلِكِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "ٱلنَّاسِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-114-003",
+      "surah_number": 114,
+      "surah_name_ar": "الناس",
+      "surah_name_en": "An-Nas",
+      "ayah_number": 3,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "إِلَـٰهِ ٱلنَّاسِ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "إِلَـٰهِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "ٱلنَّاسِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-114-004",
+      "surah_number": 114,
+      "surah_name_ar": "الناس",
+      "surah_name_en": "An-Nas",
+      "ayah_number": 4,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "مِن",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "شَرِّ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "ٱلْوَسْوَاسِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "ٱلْخَنَّاسِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-114-005",
+      "surah_number": 114,
+      "surah_name_ar": "الناس",
+      "surah_name_en": "An-Nas",
+      "ayah_number": 5,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "ٱلَّذِى",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "يُوَسْوِسُ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "فِى",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 4,
+          "text": "صُدُورِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 5,
+          "text": "ٱلنَّاسِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    },
+    {
+      "record_id": "quran-114-006",
+      "surah_number": 114,
+      "surah_name_ar": "الناس",
+      "surah_name_en": "An-Nas",
+      "ayah_number": 6,
+      "qiraah": "Hafs_an_Asim",
+      "script": "Uthmani",
+      "canonical_ayah_text": "مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ",
+      "audio": {
+        "asset_id": null,
+        "file_uri": null,
+        "reciter_id": null,
+        "sample_rate_hz": null,
+        "channels": null,
+        "duration_ms": null
+      },
+      "words": [
+        {
+          "word_index": 1,
+          "text": "مِنَ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 2,
+          "text": "ٱلْجِنَّةِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        },
+        {
+          "word_index": 3,
+          "text": "وَٱلنَّاسِ",
+          "start_ms": null,
+          "end_ms": null,
+          "alignment_confidence": null,
+          "pronunciation_status": "not_evaluated",
+          "review_status": "awaiting_audio_alignment"
+        }
+      ],
+      "alignment_status": "text_only_no_audio",
+      "label_source": "canonical_text_reference",
+      "training_eligible": false,
+      "review": {
+        "reviewer_id": null,
+        "verified_at": null,
+        "notes": "Add licensed recitation audio and manually or professionally verified word boundaries before training."
+      }
+    }
+  ],
+  "dataset_validation": {
+    "expected_ayah_records": 22,
+    "records_with_audio": 0,
+    "records_with_verified_word_timings": 0,
+    "records_training_eligible": 0,
+    "status": "TEXT_SEED_ONLY_NOT_READY_FOR_MODEL_TRAINING"
+  }
+}

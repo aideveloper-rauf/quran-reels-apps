@@ -23,3 +23,7 @@ Thumbs.db
 tmp/
 uploads/
 renders/
+
+# Large local Quran source media (kept on disk, too large for git / GitHub 100 MB limit)
+.doc/quran/full-quran/
+.doc/quran/*.pdf
