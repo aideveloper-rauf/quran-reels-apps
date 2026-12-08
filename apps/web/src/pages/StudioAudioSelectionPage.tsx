@@ -76,6 +76,7 @@ export function StudioAudioSelectionPage({
   // Recitation Data
   const [recitations, setRecitations] = useState<Recitation[]>([]);
   const [loadingList, setLoadingList] = useState(true);
+  const [projectLoaded, setProjectLoaded] = useState(false);
   const [selectedRecitationId, setSelectedRecitationId] = useState<string | null>(null);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(() => new Set(readIdList(FAV_STORAGE_KEY)));
   const [recentIds, setRecentIds] = useState<string[]>(() => readIdList(RECENT_STORAGE_KEY));
@@ -153,6 +154,8 @@ export function StudioAudioSelectionPage({
             err instanceof ApiError ? err.message : 'Unable to load project context.',
           );
         }
+      } finally {
+        if (!cancelled) setProjectLoaded(true);
       }
     }
 
@@ -429,6 +432,8 @@ export function StudioAudioSelectionPage({
 
   async function handleSaveDraft(): Promise<boolean> {
     if (!projectId) return false;
+    // Still loading the saved recitation: saving now would overwrite it with nothing.
+    if (!projectLoaded) return true;
     setSaveState('saving');
     setPageError(null);
     try {
@@ -614,6 +619,7 @@ export function StudioAudioSelectionPage({
           continueLabel="Continue to Synchronization"
           onContinue={() => void handleContinue()}
           continueDisabled={!selectedRecitationId || !compatibility?.compatible}
+          loading={!projectLoaded || loadingList || validating || (Boolean(selectedRecitationId) && compatibility === null)}
           hint={!selectedRecitationId ? 'Select a recitation to continue.' : 'The selected recitation does not cover your verses.'}
           error={pageError}
         />

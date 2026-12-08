@@ -31,6 +31,7 @@ import {
   Wand2,
   ZoomIn,
   ZoomOut,
+  Loader2,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type {
@@ -1444,7 +1445,25 @@ export function StudioEditorPage({
           )}
 
           {/* Top 3-Column Editor Workspace */}
-          <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-2">
+          <div className="relative grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-2">
+            {!hydrated && (
+              <div role="status" aria-live="polite" className="absolute inset-0 z-40 flex items-center justify-center rounded-2xl bg-[#07111F]/75 backdrop-blur-sm">
+                <span className="flex items-center gap-2 rounded-xl border border-[#D4AF6A]/30 bg-[#101C2C] px-4 py-2.5 text-sm text-[#F5F1E8]">
+                  {pageError ? (
+                    <>
+                      <span className="text-rose-200">{pageError}</span>
+                      <button type="button" onClick={() => window.location.reload()} className="rounded-lg bg-[#D4AF6A] px-3 py-1 text-xs font-bold text-[#07111F]">
+                        Reload
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin text-[#D4AF6A]" /> Loading your project…
+                    </>
+                  )}
+                </span>
+              </div>
+            )}
             <div className="lg:col-span-3 lg:min-h-0">
               <EditorLeftAssetsPanel
                 onAddLibraryElement={(key, label) => handleAddLibraryElement(key, label)}
@@ -2060,6 +2079,7 @@ export function StudioEditorPage({
           continueDisabled={false}
           continueIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
           error={pageError}
+          loading={!hydrated}
           hint={null}
         />
       </div>

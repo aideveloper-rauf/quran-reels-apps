@@ -19,6 +19,7 @@ import {
   Undo2,
   Wand2,
   X,
+  Loader2,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type {
@@ -368,6 +369,8 @@ export function StudioDesignPage({
   const [pageError, setPageError] = useState<string | null>(null);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const hydratedRef = useRef(false);
+  hydratedRef.current = hydrated;
   const autosaveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -469,6 +472,8 @@ export function StudioDesignPage({
 
   const persistDesign = useCallback(async (): Promise<boolean> => {
     if (!projectId) return false;
+    // Still loading the saved design: saving now would replace it with the defaults.
+    if (!hydratedRef.current) return true;
     setSaveState('saving');
     setPageError(null);
     try {
@@ -748,7 +753,25 @@ export function StudioDesignPage({
           )}
 
           {/* 4-Panel STU-006 Grid */}
-          <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-12">
+          <div className="relative grid gap-3.5 md:grid-cols-2 xl:grid-cols-12">
+            {!hydrated && (
+              <div role="status" aria-live="polite" className="absolute inset-0 z-40 flex items-center justify-center rounded-2xl bg-[#07111F]/75 backdrop-blur-sm">
+                <span className="flex items-center gap-2 rounded-xl border border-[#D4AF6A]/30 bg-[#101C2C] px-4 py-2.5 text-sm text-[#F5F1E8]">
+                  {pageError ? (
+                    <>
+                      <span className="text-rose-200">{pageError}</span>
+                      <button type="button" onClick={() => window.location.reload()} className="rounded-lg bg-[#D4AF6A] px-3 py-1 text-xs font-bold text-[#07111F]">
+                        Reload
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin text-[#D4AF6A]" /> Loading your project…
+                    </>
+                  )}
+                </span>
+              </div>
+            )}
             {/* Left: configuration for the active tab (always the same width, so nothing jumps) */}
             <div className="min-w-0 space-y-3.5 md:col-span-2 xl:col-span-5">
             {activeTab === 'templates' && (
@@ -1024,6 +1047,7 @@ export function StudioDesignPage({
           onContinue={() => void handleContinue()}
           continueDisabled={!selectedTemplateId}
           error={pageError}
+          loading={!hydrated}
           hint={'Choose a template to continue.'}
         />
       </div>

@@ -106,6 +106,18 @@ On the **UI/UX** side, the main defect was that **refreshing any Studio page log
 
 **API / DB:** migration `010_media_library_and_exports.sql` (media original name + favourite, export favourite); `GET /render-jobs` (render history with Surah range, reciter, format and export); `PATCH /media/:id` (rename / favourite, owner only); `PATCH /exports/:id` (favourite, owner only).
 
+## 1d. Round 5: Step navigation reliability (full re-check)
+
+| # | Reported / found | Root cause | Fix |
+|---|---|---|---|
+| R23 | Step 3 does not appear until a hard refresh | No error boundary: when a code-split page fails to download (app rebuilt / redeployed / hot-updated while the tab is open), React unmounted everything → blank screen | `lazyPage()` retries the download, then reloads once for the new build; `vite:preloadError` handled; an app-wide error boundary shows "Reload / Studio home" instead of a blank page |
+| R24 | Continue "does nothing" right after arriving on a step | While a step was still loading its saved data, Continue counted as blocked; the warning was cleared a moment later | Step bar has a `loading` state ("Loading your project…"); a click during loading is queued and carried out when the data is ready |
+| R25 | Back during loading could wipe data | Back saves first, and saving before the step loaded wrote an empty Ayah selection / empty recitation / default design over the project | Every step's save is skipped until its data has loaded |
+| R26 | Elements added right after opening the editor disappeared | Edits made before the saved project finished loading were overwritten by the load | Editor and Design workspaces are covered by a loading screen until loaded (with Reload on failure) |
+| R27 | Security headers missing on the HTML page and assets (nginx) | nginx drops server-level `add_header` in any `location` with its own `add_header` | Headers moved to `infrastructure/deploy/security-headers.conf`, included in every location; `index.html` sent `no-store` so new deploys are picked up |
+
+**End-to-end test** (`npm run test:e2e -- <baseUrl> <email> <password> <projectId>`, `scripts/e2e-smoke.mts`): drives real Chrome through the landing page, login, every studio section, steps 1→6 with Continue, 6→1 with Back, step-number jumps, and editor actions (add / delete with keyboard, Space playback, full view, Layers, export dialog), without page reloads, and fails on any JavaScript error or failed request. Result: **31/31 passed, 0 errors, 0 failed requests.** The stale-build case was reproduced against a production build by deleting a page chunk: the app reloaded once and then showed the recovery screen instead of a blank page.
+
 ## 2. Architecture reviewed
 
 - **API**: Express 4 modular monolith at `/api/v1` with 14 routers, MySQL 8 (`mysql2`), Cloudflare R2 (S3 presigned URLs), and a local-disk driver for development only.
@@ -231,7 +243,7 @@ All routes were read and checked for auth, ownership, validation and error handl
 ## 6. Go-live checklist
 
 1. `NODE_ENV=production`, a 64-character random `JWT_SECRET`, a separate random `SETTINGS_ENCRYPTION_KEY`, `APP_PUBLIC_URL=https://your-domain`, `CORS_ORIGIN=https://your-domain`, `STORAGE_DRIVER=r2` with R2 credentials, and `TRUST_PROXY=true` behind a proxy. Serve the web app and `/api` from the **same site** so the SameSite=Strict cookie works (see `infrastructure/deploy/nginx.conf.example`).
-2. `npm run build`, then run the migrations (`db:migrate`) and the seed.
+2. `npm run build`, then run the migrations (`db:migrate`) and the seed. Copy `infrastructure/deploy/security-headers.conf` to `/etc/nginx/snippets/quran-reels-security-headers.conf` before reloading nginx.
 3. Register your own account on the website, then run `npm --workspace=@quran-reels/api run db:create-admin -- you@domain.com`, then sign out and back in to see **Admin Panel**.
 4. In Admin Panel → AI & LLM, enter provider keys (they are stored encrypted and shown masked). Remove the unused keys from `.env`.
 4b. In Admin Panel → SMTP, configure and enable SMTP so password-reset and verification emails are delivered. Optionally turn on "Require email verification".

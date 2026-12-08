@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactElement } from 'react';
+import { Suspense, useEffect, useState, type ComponentType, type ReactElement } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { AuthResponse, UserProfile } from '@quran-reels/shared-types';
 import { AuthPanel } from './components/AuthPanel.tsx';
@@ -6,15 +6,22 @@ import { HomePage } from './pages/HomePage.tsx';
 import { LegalPage } from './pages/LegalPage.tsx';
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/AccountRecoveryPages.tsx';
 import { api, restoreSession, setAuthSessionHandlers } from './services/api.ts';
+import { AppErrorBoundary, lazyPage } from './components/app/resilience.tsx';
 
 // Studio pages are code-split so the public landing page ships a much smaller bundle.
-const StudioAudioSelectionPage = lazy(() => import('./pages/StudioAudioSelectionPage.tsx').then((m) => ({ default: m.StudioAudioSelectionPage })));
-const StudioAudioSynchronizationPage = lazy(() => import('./pages/StudioAudioSynchronizationPage.tsx').then((m) => ({ default: m.StudioAudioSynchronizationPage })));
-const StudioDesignPage = lazy(() => import('./pages/StudioDesignPage.tsx').then((m) => ({ default: m.StudioDesignPage })));
-const StudioEditorPage = lazy(() => import('./pages/StudioEditorPage.tsx').then((m) => ({ default: m.StudioEditorPage })));
-const StudioHomePage = lazy(() => import('./pages/StudioHomePage.tsx').then((m) => ({ default: m.StudioHomePage })));
-const StudioQuranSelectionPage = lazy(() => import('./pages/StudioQuranSelectionPage.tsx').then((m) => ({ default: m.StudioQuranSelectionPage })));
-const StudioSetupPage = lazy(() => import('./pages/StudioSetupPage.tsx').then((m) => ({ default: m.StudioSetupPage })));
+const StudioAudioSelectionPage = lazyPage(() => import('./pages/StudioAudioSelectionPage.tsx'), 'StudioAudioSelectionPage');
+const StudioAudioSynchronizationPage = lazyPage(() => import('./pages/StudioAudioSynchronizationPage.tsx'), 'StudioAudioSynchronizationPage');
+const StudioDesignPage = lazyPage(() => import('./pages/StudioDesignPage.tsx'), 'StudioDesignPage');
+const StudioEditorPage = lazyPage(() => import('./pages/StudioEditorPage.tsx'), 'StudioEditorPage');
+const StudioHomePage = lazyPage(() => import('./pages/StudioHomePage.tsx'), 'StudioHomePage');
+const StudioQuranSelectionPage = lazyPage(() => import('./pages/StudioQuranSelectionPage.tsx'), 'StudioQuranSelectionPage');
+const StudioSetupPage = lazyPage(() => import('./pages/StudioSetupPage.tsx'), 'StudioSetupPage');
+
+/** Error boundary that resets when the route changes (needs to live inside the router). */
+function RoutedErrorBoundary({ children }: { children: ReactElement }) {
+  const location = useLocation();
+  return <AppErrorBoundary resetKey={location.pathname + location.search}>{children}</AppErrorBoundary>;
+}
 
 interface StudioPageProps {
   user: UserProfile;
@@ -166,6 +173,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      <RoutedErrorBoundary>
       <Routes>
         <Route path="/" element={<HomePage isAuthenticated={Boolean(user)} />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -210,6 +218,7 @@ export default function App() {
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </RoutedErrorBoundary>
     </BrowserRouter>
   );
 }

@@ -19,6 +19,11 @@ interface StepActionBarProps {
   continueIcon?: ReactNode;
   /** Optional reason shown when Continue is disabled. */
   hint?: string | null;
+  /**
+   * The step is still loading its saved data. Continue shows "Loading…", and a click made now
+   * is remembered and carried out as soon as loading finishes (never silently dropped).
+   */
+  loading?: boolean;
   /** Latest page error (e.g. the server refused to continue). Shown right above the bar. */
   error?: string | null;
 }
@@ -42,7 +47,9 @@ export function StepActionBar({
   continueIcon,
   hint,
   error,
+  loading = false,
 }: StepActionBarProps) {
+  const [pendingContinue, setPendingContinue] = useState(false);
   // A blocked Continue still responds: it explains what is missing instead of doing nothing.
   const [blockedMsg, setBlockedMsg] = useState<string | null>(null);
   useEffect(() => {
@@ -65,12 +72,26 @@ export function StepActionBar({
 
   function handleContinue() {
     if (continueBusy) return;
+    if (loading) {
+      setPendingContinue(true);
+      return;
+    }
     if (continueDisabled) {
       setBlockedMsg(hint || 'Complete this step before continuing.');
       return;
     }
     onContinue();
   }
+
+  // Run a click that happened while loading once the step is ready.
+  useEffect(() => {
+    if (!pendingContinue || loading) return;
+    setPendingContinue(false);
+    if (continueDisabled) setBlockedMsg(hint || 'Complete this step before continuing.');
+    else onContinue();
+  }, [pendingContinue, loading, continueDisabled, hint, onContinue]);
+
+  const busy = continueBusy || (loading && pendingContinue);
 
   return (
     <div className="relative shrink-0">
@@ -124,7 +145,11 @@ export function StepActionBar({
             />
           ))}
         </span>
-        {hint && continueDisabled && <span className="truncate text-[10px] text-amber-300/90">{hint}</span>}
+        {loading ? (
+          <span className="flex items-center gap-1 text-[10px] text-[#AAB5C3]"><Loader2 className="h-3 w-3 animate-spin" /> Loading your project…</span>
+        ) : (
+          hint && continueDisabled && <span className="truncate text-[10px] text-amber-300/90">{hint}</span>
+        )}
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
@@ -147,14 +172,15 @@ export function StepActionBar({
         <button
           type="button"
           onClick={handleContinue}
-          aria-disabled={continueDisabled || continueBusy}
+          aria-disabled={continueDisabled || continueBusy || loading}
+          aria-busy={busy}
           disabled={continueBusy}
           title={continueDisabled && hint ? hint : undefined}
           className={`inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#E5C17B] to-[#C99B49] px-4 py-2 text-xs font-bold text-[#07111F] shadow-lg transition hover:brightness-105 disabled:cursor-wait sm:px-5 ${
-            continueDisabled ? 'opacity-55 saturate-50' : ''
+            continueDisabled && !loading ? 'opacity-55 saturate-50' : ''
           }`}
         >
-          {continueBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+          {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
           <span className="hidden sm:inline">{continueLabel}</span>
           <span className="sm:hidden">{step === 6 ? 'Export' : 'Next'}</span>
           {continueIcon ?? <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}

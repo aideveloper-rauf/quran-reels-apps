@@ -81,6 +81,7 @@ export function StudioAudioSynchronizationPage({
   const [pageError, setPageError] = useState<string | null>(null);
 
   const pollTimerRef = useRef<number | null>(null);
+  const [syncLoaded, setSyncLoaded] = useState(false);
 
   const loadLatestSyncState = useCallback(async () => {
     if (!projectId) return;
@@ -129,6 +130,8 @@ export function StudioAudioSynchronizationPage({
       }
     } catch (err) {
       setPageError(err instanceof ApiError ? err.message : 'Failed to load synchronization data.');
+    } finally {
+      setSyncLoaded(true);
     }
   }, [accessToken, projectId]);
 
@@ -590,6 +593,7 @@ export function StudioAudioSynchronizationPage({
           continueLabel="Continue to Design"
           onContinue={() => void handleContinue()}
           continueDisabled={!alignmentJob || timings.length === 0 || syncing}
+          loading={!syncLoaded}
           hint={syncing ? 'Auto Sync is running…' : 'Run Auto Sync (AI) first.'}
           error={pageError}
         />

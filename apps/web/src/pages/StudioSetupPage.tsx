@@ -158,6 +158,7 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
 
   const persistProject = useCallback(async (): Promise<string | null> => {
     if (!isFormValid || !editions[0]) return null;
+    if (initialProjectId && !hydratedRef.current) return null; // existing project not loaded yet
     setSaveState('saving');
     setError(null);
 
@@ -720,6 +721,7 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
           continueLabel="Continue to Quran Selection"
           onContinue={() => void handleContinue()}
           continueDisabled={!isFormValid}
+          loading={loadingProject}
           hint={'Enter a project name and a valid duration.'}
           error={error}
         />

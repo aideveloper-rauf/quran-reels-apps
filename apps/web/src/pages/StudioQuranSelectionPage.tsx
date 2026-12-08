@@ -279,6 +279,8 @@ export function StudioQuranSelectionPage({
 
   async function handleSaveDraft(): Promise<boolean> {
     if (!projectId) return false;
+    // Still loading the saved selection: nothing new to save, and saving now would wipe it.
+    if (loadingInitial) return true;
     setSaveState('saving');
     setPageError(null);
     try {
@@ -451,6 +453,7 @@ export function StudioQuranSelectionPage({
           continueLabel="Continue to Recitation"
           onContinue={() => void handleContinue()}
           continueDisabled={selectedVerses.length === 0}
+          loading={loadingInitial}
           hint={'Select at least one Ayah to continue.'}
           error={pageError}
         />
