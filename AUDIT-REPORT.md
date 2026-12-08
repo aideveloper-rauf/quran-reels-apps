@@ -115,6 +115,7 @@ On the **UI/UX** side, the main defect was that **refreshing any Studio page log
 | R25 | Back during loading could wipe data | Back saves first, and saving before the step loaded wrote an empty Ayah selection / empty recitation / default design over the project | Every step's save is skipped until its data has loaded |
 | R26 | Elements added right after opening the editor disappeared | Edits made before the saved project finished loading were overwritten by the load | Editor and Design workspaces are covered by a loading screen until loaded (with Reload on failure) |
 | R27 | Security headers missing on the HTML page and assets (nginx) | nginx drops server-level `add_header` in any `location` with its own `add_header` | Headers moved to `infrastructure/deploy/security-headers.conf`, included in every location; `index.html` sent `no-store` so new deploys are picked up |
+| R28 | Auto Sync: "Alignment Failed – fetch failed" | The API sent audio to a separate Python alignment worker (`ALIGNMENT_WORKER_URL`, port 5050) that nothing starts; when it is not running the request fails | The same algorithm now also runs inside the API (`modules/alignment/local-aligner.ts`, a port of `workers/alignment-worker/server.py`). The worker is used when reachable, otherwise the built-in aligner (down worker remembered for 60 s). Object-storage audio is analysed through a signed URL. FFmpeg is located the same way everywhere (`lib/media-bin.ts`). Tested with generated speech audio and end-to-end in the browser |
 
 **End-to-end test** (`npm run test:e2e -- <baseUrl> <email> <password> <projectId>`, `scripts/e2e-smoke.mts`): drives real Chrome through the landing page, login, every studio section, steps 1→6 with Continue, 6→1 with Back, step-number jumps, and editor actions (add / delete with keyboard, Space playback, full view, Layers, export dialog), without page reloads, and fails on any JavaScript error or failed request. Result: **31/31 passed, 0 errors, 0 failed requests.** The stale-build case was reproduced against a production build by deleting a page chunk: the app reloaded once and then showed the recovery screen instead of a blank page.
 
@@ -230,7 +231,7 @@ All routes were read and checked for auth, ownership, validation and error handl
 
 **Verification performed**
 - `npm run typecheck`: passes (shared-types, api, web).
-- `npm test`: **42/42 pass** (31 API + 11 scene-engine tests for size parity, determinism, verbatim Quran tokens, injection safety, frame timing, elements, thumbnail frame, Ayah auto-fit, layer order, lock / stretch), including:
+- `npm test`: **45/45 pass** (34 API + 11 scene-engine tests for size parity, determinism, verbatim Quran tokens, injection safety, frame timing, elements, thumbnail frame, Ayah auto-fit, layer order, lock / stretch), including:
   - `security.test.ts`: guards, path traversal, forged and `alg=none` JWTs, a DB-revoked identity, malformed JSON.
   - `account-flows.test.ts` (DB-backed): HttpOnly cookie, rotation and multi-tab grace, settings PATCH preservation, no enumeration, single-use reset that revokes sessions, email verification, change password.
 - Cookie session verified end to end through the Vite proxy.

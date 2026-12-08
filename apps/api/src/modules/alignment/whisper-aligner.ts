@@ -6,6 +6,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import type mysql from 'mysql2/promise';
 import { env } from '../../config/env.js';
+import { resolveMediaBin } from '../../lib/media-bin.js';
 import { normalizeArabicForSearch } from '../../database/seed.js';
 
 const execFileAsync = promisify(execFile);
@@ -97,7 +98,7 @@ async function prepareAudioForWhisper(audioPath: string): Promise<{ buf: Buffer;
 
   // Downsample >24MB audio to 16kHz mono 32kbps MP3 so it fits Groq/OpenAI 25MB limit
   const tmpOut = path.join(os.tmpdir(), `whisper-${crypto.randomUUID()}.mp3`);
-  await execFileAsync('ffmpeg', ['-y', '-v', 'error', '-i', audioPath, '-ac', '1', '-ar', '16000', '-b:a', '32k', tmpOut], {
+  await execFileAsync(await resolveMediaBin('ffmpeg'), ['-y', '-v', 'error', '-i', audioPath, '-ac', '1', '-ar', '16000', '-b:a', '32k', tmpOut], {
     timeout: 30000,
   });
   return {

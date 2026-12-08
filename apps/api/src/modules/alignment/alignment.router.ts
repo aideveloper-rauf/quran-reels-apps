@@ -8,10 +8,27 @@ import {
   type SyncCanonicalAyah,
   type WordTimingEntry,
 } from '@quran-reels/shared-types';
-import { env } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
 import { requireAuth, requirePermission } from '../../middleware/auth.js';
-import { isLocalStorageDriver, resolveLocalObjectPath } from '../../providers/object-storage/r2.js';
+import {
+  createPresignedDownloadUrl,
+  isLocalStorageDriver,
+  resolveLocalObjectPath,
+} from '../../providers/object-storage/r2.js';
+import { requestAlignment } from './local-aligner.js';
+
+/** Where the aligner reads the recitation audio: a local file, or a short-lived signed URL. */
+async function alignmentAudioSource(objectKey: unknown): Promise<{ audioPath?: string; audioUrl?: string }> {
+  if (!objectKey) return {};
+  const key = String(objectKey);
+  if (isLocalStorageDriver()) return { audioPath: resolveLocalObjectPath(key) };
+  try {
+    const { url } = await createPresignedDownloadUrl({ objectKey: key, expiresInSeconds: 900 });
+    return { audioUrl: url };
+  } catch {
+    return {};
+  }
+}
 
 export const alignmentRouter = Router();
 
@@ -140,7 +157,7 @@ alignmentRouter.post('/projects/:projectId/alignment', requireAuth, requirePermi
     }
 
     const [recRows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, reading, duration_ms FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',
+      'SELECT id, reading, duration_ms, object_key FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',
       [recitationId, req.authUser!.userId],
     );
     if (recRows.length === 0) {
@@ -191,28 +208,18 @@ alignmentRouter.post('/projects/:projectId/alignment', requireAuth, requirePermi
     };
 
     try {
-      const workerRes = await fetch(`${env.ALIGNMENT_WORKER_URL}/align`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          editionId: String(project.edition_id),
-          reading: String(project.edition_reading),
-          audioDurationMs: Number(recitation.duration_ms),
-          words: canonicalWords,
-        }),
+      workerResult = await requestAlignment({
+        editionId: String(project.edition_id),
+        reading: String(project.edition_reading),
+        audioDurationMs: Number(recitation.duration_ms),
+        ...(await alignmentAudioSource(recitation.object_key)),
+        words: canonicalWords,
       });
-      if (!workerRes.ok) {
-        throw new Error(`Worker HTTP ${workerRes.status}`);
-      }
-      workerResult = (await workerRes.json()) as typeof workerResult;
     } catch (err) {
       res.status(503).json({
         error: {
-          code: 'ALIGNMENT_WORKER_UNAVAILABLE',
-          message:
-            err instanceof Error
-              ? `Alignment service unavailable: ${err.message}`
-              : 'Alignment service unavailable.',
+          code: 'ALIGNMENT_FAILED',
+          message: `Auto Sync could not analyse this recitation: ${err instanceof Error ? err.message : 'unknown error'}.`,
         },
       });
       return;
@@ -743,35 +750,16 @@ alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, requir
       projectId,
     ]);
 
-    const audioPath =
-      isLocalStorageDriver() && recitation.object_key
-        ? resolveLocalObjectPath(String(recitation.object_key))
-        : undefined;
-
-    // Run isolated worker alignment asynchronously outside the HTTP request lifecycle
+    // Run alignment asynchronously outside the HTTP request lifecycle (worker, or built-in fallback)
     setImmediate(async () => {
       try {
-        const workerRes = await fetch(`${env.ALIGNMENT_WORKER_URL}/align`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            editionId: String(project.edition_id),
-            reading: String(project.edition_reading),
-            audioDurationMs: Number(recitation.duration_ms),
-            audioPath,
-            words: canonicalWords,
-          }),
+        const workerResult = await requestAlignment({
+          editionId: String(project.edition_id),
+          reading: String(project.edition_reading),
+          audioDurationMs: Number(recitation.duration_ms),
+          ...(await alignmentAudioSource(recitation.object_key)),
+          words: canonicalWords,
         });
-        if (!workerRes.ok) {
-          throw new Error(`Worker HTTP ${workerRes.status}`);
-        }
-        const workerResult = (await workerRes.json()) as {
-          modelVersion: string;
-          alignmentMethod?: string;
-          overallConfidence: number;
-          status: 'needs_review' | 'approved';
-          words: Array<{ wordId: number; startMs: number; endMs: number; confidence: number }>;
-        };
 
         const validation = validateTimingSequence(
           workerResult.words,
@@ -902,30 +890,15 @@ alignmentRouter.post('/alignment/:jobId/retry-ayah', requireAuth, requirePermiss
       tokenCanonical: String(allTimings[idx].token_canonical),
     }));
 
-    const audioPath =
-      isLocalStorageDriver() && job.object_key
-        ? resolveLocalObjectPath(String(job.object_key))
-        : undefined;
-
-    const workerRes = await fetch(`${env.ALIGNMENT_WORKER_URL}/align`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        editionId: String(job.edition_id),
-        reading: String(job.reading),
-        audioDurationMs: durationMs,
-        windowStartMs: minBound,
-        windowEndMs: Math.max(minBound + ayahWords.length * 10, maxBound),
-        audioPath,
-        words: ayahWords,
-      }),
+    const workerResult = await requestAlignment({
+      editionId: String(job.edition_id),
+      reading: String(job.reading),
+      audioDurationMs: durationMs,
+      windowStartMs: minBound,
+      windowEndMs: Math.max(minBound + ayahWords.length * 10, maxBound),
+      ...(await alignmentAudioSource(job.object_key)),
+      words: ayahWords,
     });
-    if (!workerRes.ok) {
-      throw new Error(`Alignment worker HTTP ${workerRes.status}`);
-    }
-    const workerResult = (await workerRes.json()) as {
-      words: Array<{ wordId: number; startMs: number; endMs: number; confidence: number }>;
-    };
 
     const conn = await pool.getConnection();
     try {
