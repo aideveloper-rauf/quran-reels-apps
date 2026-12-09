@@ -21,6 +21,8 @@ export function juzOf(surah: number, ayah: number): number {
 }
 
 export const DEFAULT_RECITER = 'ar.alafasy.hafs';
+/** Our own Recitation Library audio is served by the Studio server (Phase 2); hidden without it. */
+export const LIBRARY_AVAILABLE = import.meta.env.VITE_STUDIO_ENABLED !== 'false';
 /** One translation is shown at a time (kept as a list for stored preferences). */
 export const DEFAULT_TRANSLATIONS = ['en.sahih'];
 export const DEFAULT_TAFSIR = 'en.ibnkathir';

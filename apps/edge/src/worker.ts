@@ -1,0 +1,358 @@
+/**
+ * Quran Studio on Cloudflare (Phase 1: public reader, no server).
+ *
+ * Static assets (the built website) are served by Cloudflare directly; this Worker only runs for
+ * /api/*. It answers the public reader's API with:
+ *   - /_data files exported from our database and sync pipeline (apps/edge/scripts/export-data.mjs):
+ *     verified Quran text, surah list, ayah and word timings for the prepared reciters;
+ *   - the same Qurani.ai service code the Node API uses (validated, mapped, attributed) for
+ *     translations, tafsir, tajweed, search, reciter audio and MP3 download.
+ * Everything else under /api (sign-in, Studio, rendering) answers "coming soon" until the
+ * Phase 2 server exists.
+ */
+import { SURAHS_114 } from '../../api/src/database/surahs-data.js';
+import { QuraniProviderError } from '../../api/src/integrations/qurani/qurani.client.js';
+import {
+  DEFAULT_QURAN_EDITION,
+  DiscoverInputError,
+  getAudioManifest,
+  getAyah,
+  getDiscoverStatus,
+  getPassage,
+  getRandomAyah,
+  getTajweed,
+  listEditions,
+  listLanguages,
+  listReciters,
+  parseEditionList,
+  search,
+} from '../../api/src/integrations/qurani/qurani.service.js';
+import type { DiscoverPassageKind } from '@quran-reels/shared-types';
+import { setEdgeQuranSource } from '../stubs/mysql.ts';
+
+interface Env {
+  ASSETS: { fetch(input: Request | string): Promise<Response> };
+}
+
+const CACHE = {
+  long: 'public, max-age=86400, stale-while-revalidate=604800',
+  medium: 'public, max-age=3600, stale-while-revalidate=86400',
+  short: 'public, max-age=300',
+  none: 'no-store',
+} as const;
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function json(body: unknown, status = 200, cache: string = CACHE.none): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache },
+  });
+}
+
+function errorResponse(err: unknown): Response {
+  if (err instanceof HttpError) return json({ error: { code: err.code, message: err.message } }, err.status);
+  if (err instanceof DiscoverInputError) return json({ error: { code: err.code, message: err.message } }, 400);
+  if (err instanceof QuraniProviderError) return json({ error: { code: err.code, message: err.message } }, err.httpStatus);
+  console.error('[edge] unhandled', err);
+  return json({ error: { code: 'INTERNAL_ERROR', message: 'Something went wrong. Please try again.' } }, 500);
+}
+
+// ---------------------------------------------------------------------------
+// Exported data (/_data/*)
+// ---------------------------------------------------------------------------
+
+async function dataFile(env: Env, origin: string, rel: string): Promise<Response | null> {
+  const res = await env.ASSETS.fetch(new Request(`${origin}/_data/${rel}`));
+  if (!res.ok) return null;
+  // Asset 404s fall back to the SPA page; only real JSON counts.
+  if (!(res.headers.get('content-type') ?? '').includes('json')) return null;
+  return res;
+}
+
+async function dataJson<T>(env: Env, origin: string, rel: string): Promise<T | null> {
+  const res = await dataFile(env, origin, rel);
+  return res ? ((await res.json()) as T) : null;
+}
+
+function passThrough(res: Response, cache: string): Response {
+  return new Response(res.body, {
+    status: 200,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache },
+  });
+}
+
+let preparedPromise: Promise<Set<string>> | null = null;
+function preparedReciters(env: Env, origin: string): Promise<Set<string>> {
+  preparedPromise ??= dataJson<{ reciters: string[] }>(env, origin, 'prepared.json').then(
+    (p) => new Set(p?.reciters ?? []),
+    () => new Set<string>(),
+  );
+  return preparedPromise;
+}
+
+// Our verified text for the shared code's integrity check (canonicalMatch, e.g. tajweed colouring).
+const surahTextCache = new Map<number, Promise<Map<number, string> | null>>();
+function surahText(env: Env, origin: string, n: number): Promise<Map<number, string> | null> {
+  if (!Number.isInteger(n) || n < 1 || n > 114) return Promise.resolve(null);
+  let p = surahTextCache.get(n);
+  if (!p) {
+    p = dataJson<{ ayahs: Array<{ ayahNumber: number; textCanonical: string }> }>(env, origin, `quran/ayahs/${n}.json`).then((d) =>
+      d ? new Map(d.ayahs.map((a) => [a.ayahNumber, a.textCanonical])) : null,
+    );
+    p.then((m) => m ?? surahTextCache.delete(n), () => surahTextCache.delete(n));
+    surahTextCache.set(n, p);
+  }
+  return p;
+}
+
+let editionPromise: Promise<string | null> | null = null;
+function verifiedEditionId(env: Env, origin: string): Promise<string | null> {
+  editionPromise ??= dataJson<{ editions: Array<{ id: string; isApproved: boolean; isActive: boolean }> }>(env, origin, 'quran/editions.json').then(
+    (d) => d?.editions.find((e) => e.isApproved && e.isActive)?.id ?? null,
+  );
+  editionPromise.then((id) => id ?? (editionPromise = null), () => (editionPromise = null));
+  return editionPromise;
+}
+
+// ---------------------------------------------------------------------------
+// Verified-text search (mirrors /quran/search in the Node API)
+// ---------------------------------------------------------------------------
+
+/** Same as normalizeArabicForSearch in apps/api/src/database/seed.ts (search column only). */
+function normalizeArabicForSearch(text: string): string {
+  return text
+    .replace(/[ؐ-ًؚ-ٰٟۖ-ۭ]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .trim();
+}
+
+type IndexRow = { id: number; editionId: string; surahNumber: number; ayahNumber: number; textCanonical: string; norm: string };
+let indexPromise: Promise<IndexRow[]> | null = null;
+
+function searchIndex(env: Env, origin: string): Promise<IndexRow[]> {
+  indexPromise ??= (async () => {
+    // Built by build.mjs from the exported ayah files: [id, editionId, surah, ayah, textCanonical].
+    const data = await dataJson<Array<[number, string, number, number, string]>>(env, origin, 'quran/search-index.json');
+    const rows: IndexRow[] = (data ?? []).map(([id, editionId, surahNumber, ayahNumber, textCanonical]) => ({
+      id,
+      editionId,
+      surahNumber,
+      ayahNumber,
+      textCanonical,
+      norm: normalizeArabicForSearch(textCanonical),
+    }));
+    if (rows.length === 0) throw new Error('search index is empty');
+    return rows;
+  })();
+  indexPromise.catch(() => (indexPromise = null));
+  return indexPromise;
+}
+
+async function quranSearch(env: Env, origin: string, q: string): Promise<Response> {
+  const query = q.trim();
+  if (query.length < 2) throw new HttpError(400, 'INVALID_QUERY', 'Search query q must be at least 2 characters.');
+  const needle = normalizeArabicForSearch(query);
+  const rows = await searchIndex(env, origin);
+  const results = rows
+    .filter((r) => r.norm.includes(needle))
+    .slice(0, 25)
+    .map((r) => {
+      const meta = SURAHS_114[r.surahNumber - 1];
+      return {
+        ayahId: r.id,
+        editionId: r.editionId,
+        surahNumber: r.surahNumber,
+        ayahNumber: r.ayahNumber,
+        surahNameArabic: meta.arabic,
+        surahNameTransliteration: meta.translit,
+        textCanonical: r.textCanonical,
+      };
+    });
+  return json({ query, results }, 200, CACHE.short);
+}
+
+// ---------------------------------------------------------------------------
+// Routing
+// ---------------------------------------------------------------------------
+
+const PASSAGE_KINDS: Record<string, Exclude<DiscoverPassageKind, 'sajda'>> = {
+  surah: 'surah',
+  juz: 'juz',
+  hizb: 'hizb',
+  'hizb-quarter': 'hizbQuarter',
+  page: 'page',
+  manzil: 'manzil',
+  ruku: 'ruku',
+};
+
+function int(v: string | null, field: string, min: number, max: number): number {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < min || n > max) throw new HttpError(400, 'INVALID_QUERY', `${field} must be ${min}–${max}.`);
+  return n;
+}
+
+function reciterParam(v: string | null): string {
+  if (!v || !/^[\w.-]{1,96}$/.test(v)) throw new HttpError(400, 'INVALID_RECITER', 'Choose a reciter.');
+  return v;
+}
+
+const COMING_SOON = new HttpError(
+  503,
+  'STUDIO_COMING_SOON',
+  'Quran Studio video creation is coming soon. Reading and listening are available now.',
+);
+
+async function downloadAudio(url: URL): Promise<Response> {
+  const reciter = reciterParam(url.searchParams.get('reciter'));
+  const surah = int(url.searchParams.get('surah'), 'surah', 1, 114);
+  const manifest = await getAudioManifest(reciter, surah, 1, SURAHS_114[surah - 1].ayahs);
+  if (!manifest.surahAudioUrl) throw new HttpError(404, 'AUDIO_NOT_FOUND', 'This reciter has no recording of this surah.');
+  const upstream = await fetch(manifest.surahAudioUrl);
+  if (!upstream.ok || !upstream.body) {
+    throw new HttpError(502, 'PROVIDER_UNAVAILABLE', 'The recording could not be downloaded right now. Please try again.');
+  }
+  const meta = SURAHS_114[surah - 1];
+  const fileName = `${String(surah).padStart(3, '0')}-${meta.translit.replace(/[^a-z0-9]+/gi, '-')}-${reciter.replace(/[^a-z0-9.]+/gi, '-')}.mp3`;
+  const headers = new Headers({
+    'Content-Type': upstream.headers.get('content-type') ?? 'audio/mpeg',
+    'Content-Disposition': `attachment; filename="${fileName}"`,
+    'Cache-Control': 'public, max-age=86400',
+  });
+  const length = upstream.headers.get('content-length');
+  if (length) headers.set('Content-Length', length);
+  return new Response(upstream.body, { status: 200, headers });
+}
+
+async function route(url: URL, env: Env): Promise<Response> {
+  const origin = url.origin;
+  const p = url.pathname.replace(/^\/api\/v1/, '').replace(/\/+$/, '');
+  const q = url.searchParams;
+  let m: RegExpMatchArray | null;
+
+  // --- Verified Quran text (exported from our database) ---
+  if (p === '/quran/surahs' || p === '/quran/editions') {
+    const res = await dataFile(env, origin, `${p.slice(1)}.json`);
+    if (!res) throw new HttpError(503, 'DATA_UNAVAILABLE', 'Quran data is not available right now.');
+    return passThrough(res, CACHE.long);
+  }
+  if ((m = p.match(/^\/quran\/surahs\/(\d{1,3})\/ayahs$/))) {
+    const n = int(m[1], 'surah', 1, 114);
+    if (q.get('translationId')) throw new HttpError(404, 'TRANSLATION_UNAVAILABLE', 'Use the Translation panel for translations.');
+    const res = await dataFile(env, origin, `quran/ayahs/${n}.json`);
+    if (!res) throw new HttpError(503, 'DATA_UNAVAILABLE', 'Quran data is not available right now.');
+    return passThrough(res, CACHE.long);
+  }
+  if (p === '/quran/search') return quranSearch(env, origin, q.get('q') ?? '');
+
+  // --- Discover (Qurani.ai via the shared service code) ---
+  if (p === '/discover/status') return json(getDiscoverStatus());
+  if (p === '/discover/editions') {
+    const type = q.get('type');
+    const language = q.get('language');
+    const format = q.get('format') === 'audio' ? 'audio' : 'text';
+    const filter = type ? ({ by: 'type', value: type } as const) : language ? ({ by: 'language', value: language } as const) : ({ by: 'format', value: format } as const);
+    return json(await listEditions(filter), 200, CACHE.long);
+  }
+  if (p === '/discover/languages') return json(await listLanguages(), 200, CACHE.long);
+  if (p === '/discover/reciters') {
+    // Every Arabic Quran recitation with whole-surah audio. Reciters with prepared timings come
+    // first and carry syncReady (word-by-word highlighting); the rest play audio only for now.
+    const [all, ready] = await Promise.all([listReciters(), preparedReciters(env, origin)]);
+    const order = [...ready];
+    const rank = (id: string) => (ready.has(id) ? order.indexOf(id) : order.length);
+    const reciters = all.reciters
+      .filter((r) => r.language === 'ar' && r.wholeSurahAudio)
+      .map((r) => ({ ...r, syncReady: ready.has(r.identifier) }))
+      .sort((a, b) => rank(a.identifier) - rank(b.identifier) || a.englishName.localeCompare(b.englishName));
+    return json({ ...all, reciters }, 200, CACHE.medium);
+  }
+  if (p === '/discover/ayah/random') {
+    return json(await getRandomAyah(parseEditionList(q.get('editions') ?? undefined, [DEFAULT_QURAN_EDITION])));
+  }
+  if ((m = p.match(/^\/discover\/ayah\/([^/]+)$/))) {
+    return json(await getAyah(decodeURIComponent(m[1]), parseEditionList(q.get('editions') ?? undefined, [DEFAULT_QURAN_EDITION])), 200, CACHE.long);
+  }
+  if ((m = p.match(/^\/discover\/tajweed\/([^/]+)$/))) return json(await getTajweed(decodeURIComponent(m[1])), 200, CACHE.long);
+  if (p === '/discover/sajdas') return json(await getPassage('sajda', null, q.get('edition') || DEFAULT_QURAN_EDITION), 200, CACHE.long);
+  if (p === '/discover/search') {
+    const keyword = q.get('q') ?? '';
+    if (!keyword) throw new HttpError(400, 'INVALID_QUERY', 'Enter something to search for.');
+    const surah = q.get('surah');
+    return json(
+      await search({
+        keyword,
+        language: q.get('language') ?? undefined,
+        edition: q.get('edition') ?? undefined,
+        surah: surah ? Number(surah) : undefined,
+        exact: q.get('exact') === 'true',
+        limit: Number(q.get('limit') ?? 10) || 10,
+        offset: Number(q.get('offset') ?? 0) || 0,
+      }),
+      200,
+      CACHE.short,
+    );
+  }
+  if (p === '/discover/timings' || p === '/discover/word-timings') {
+    const reciter = reciterParam(q.get('reciter'));
+    const surah = int(q.get('surah'), 'surah', 1, 114);
+    const res = await dataFile(env, origin, `${p.slice('/discover/'.length)}/${reciter}/${surah}.json`);
+    if (!res) throw new HttpError(404, 'TIMINGS_NOT_READY', 'Highlighting is not available for this reciter yet.');
+    return passThrough(res, CACHE.long);
+  }
+  if (p === '/discover/audio-download') return downloadAudio(url);
+  if (p === '/discover/audio') {
+    const reciter = reciterParam(q.get('reciter'));
+    const surah = int(q.get('surah'), 'surah', 1, 114);
+    const last = SURAHS_114[surah - 1].ayahs;
+    const from = q.get('from') ? int(q.get('from'), 'from', 1, last) : 1;
+    const to = q.get('to') ? int(q.get('to'), 'to', 1, last) : last;
+    return json(await getAudioManifest(reciter, surah, from, to), 200, CACHE.long);
+  }
+  if ((m = p.match(/^\/discover\/([a-z-]+)\/(\d+)$/)) && PASSAGE_KINDS[m[1]]) {
+    return json(await getPassage(PASSAGE_KINDS[m[1]], Number(m[2]), q.get('edition') || DEFAULT_QURAN_EDITION), 200, CACHE.long);
+  }
+
+  if (p === '/health') return json({ ok: true, mode: 'edge' });
+  // Sign-in, Studio, library audio, rendering: Phase 2 server.
+  throw COMING_SOON;
+}
+
+export default {
+  async fetch(request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+
+    if (request.method !== 'GET' && request.method !== 'HEAD') return errorResponse(COMING_SOON);
+
+    // Edge cache for public GETs (not the MP3 stream, which is large and cached by the provider's CDN).
+    const cacheable = !url.pathname.endsWith('/audio-download');
+    const cache = (globalThis as unknown as { caches: { default: Cache } }).caches.default;
+    if (cacheable) {
+      const hit = await cache.match(request);
+      if (hit) return hit;
+    }
+    let res: Response;
+    try {
+      const editionId = await verifiedEditionId(env, url.origin);
+      setEdgeQuranSource(editionId ? { editionId, surahText: (n) => surahText(env, url.origin, n) } : null);
+      res = await route(url, env);
+    } catch (err) {
+      return errorResponse(err);
+    }
+    if (cacheable && res.status === 200 && (res.headers.get('Cache-Control') ?? '').startsWith('public')) {
+      ctx.waitUntil(cache.put(request, res.clone()));
+    }
+    return res;
+  },
+};

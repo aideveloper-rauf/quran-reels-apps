@@ -21,10 +21,22 @@
     <meta name="author" content="Quran Studio" />
     <meta name="format-detection" content="telephone=no" />
     <!-- Fonts are self-hosted (see src/main.tsx); no third-party font requests. -->
-    <style>#root>main a{color:#E9C46A;text-decoration:underline}</style>
+    <style>
+      #root>main a{color:#E9C46A;text-decoration:underline}
+      /* Branded loading screen over the search-engine text until the app starts (main.tsx removes it).
+         CSS-only fallback: it hides itself after 10 s even if the app never starts. */
+      #boot{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:radial-gradient(900px 500px at 50% 35%,rgba(13,128,106,.22),transparent),#050C16;transition:opacity .35s ease;animation:boot-out 0s 10s forwards}
+      #boot img{width:96px;height:96px;animation:boot-pulse 1.8s ease-in-out infinite}
+      #boot i{width:120px;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,#D4AF6A,transparent);background-size:200% 100%;animation:boot-bar 1.2s linear infinite}
+      @keyframes boot-pulse{50%{transform:scale(1.06);filter:drop-shadow(0 0 18px rgba(212,175,106,.45))}}
+      @keyframes boot-bar{from{background-position:200% 0}to{background-position:-200% 0}}
+      @keyframes boot-out{to{opacity:0;visibility:hidden}}
+    </style>
+    <noscript><style>#boot{display:none}</style></noscript>
   </head>
   <body class="bg-[#07111F] text-[#F5F1E8] antialiased selection:bg-[#D4AF6A]/30 selection:text-[#F5F1E8]">
     <div id="root"></div>
+    <div id="boot" aria-hidden="true"><img src="/brand/quran-studio-mark.webp" alt="" width="96" height="96" /><i></i></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

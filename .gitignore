@@ -27,3 +27,11 @@ renders/
 # Large local Quran source media (kept on disk, too large for git / GitHub 100 MB limit)
 .doc/quran/full-quran/
 .doc/quran/*.pdf
+
+# Cloudflare edge: exported data and build output (regenerate with apps/edge scripts)
+apps/edge/data/
+apps/edge/.site/
+apps/edge/.wrangler/
+apps/edge/export*.log
+apps/edge/.site-worker/
+apps/edge/.wrangler-local.jsonc

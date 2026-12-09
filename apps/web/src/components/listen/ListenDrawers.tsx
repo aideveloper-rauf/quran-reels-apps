@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bookmark, Clock, History, ListMusic, Loader2, Moon, Play, Plus, Search, Trash2, X } from 'lucide-react';
 import type { DiscoverSearchHit, QuranSurah } from '@quran-reels/shared-types';
+import { BrandSelect } from '../BrandSelect.tsx';
 import { api, ApiError } from '../../services/api.ts';
 import type { Bookmark as BookmarkItem, Playlist, ReadingProgress } from './listenData.ts';
 
@@ -227,24 +228,20 @@ export function PlaylistsDrawer({
               })}
             </ol>
             {adding === p.id ? (
-              <select
-                autoFocus
-                value=""
-                aria-label="Add surah"
-                onChange={(e) => {
-                  if (e.target.value) update(p.id, (x) => ({ ...x, items: [...x.items, { surah: Number(e.target.value), reciter: currentReciter }] }));
-                  setAdding(null);
-                }}
-                onBlur={() => setAdding(null)}
-                className="mt-2 w-full rounded-lg border border-slate-700 bg-[#07111F] px-2 py-1.5 text-sm text-[#F5F1E8]"
-              >
-                <option value="">Choose a surah…</option>
-                {surahs.map((s) => (
-                  <option key={s.surahNumber} value={s.surahNumber}>
-                    {s.surahNumber}. {s.nameTransliteration}
-                  </option>
-                ))}
-              </select>
+              <div className="mt-2">
+                <BrandSelect
+                  autoOpen
+                  value=""
+                  ariaLabel="Add surah"
+                  placeholder="Search surah name or number…"
+                  onChange={(v) => {
+                    if (v) update(p.id, (x) => ({ ...x, items: [...x.items, { surah: Number(v), reciter: currentReciter }] }));
+                    setAdding(null);
+                  }}
+                  onClose={() => setAdding(null)}
+                  options={surahs.map((s) => ({ value: String(s.surahNumber), label: `${s.surahNumber}. ${s.nameTransliteration}`, hint: s.nameArabic }))}
+                />
+              </div>
             ) : (
               <div className="mt-2 flex gap-3 text-xs">
                 <button type="button" onClick={() => update(p.id, (x) => ({ ...x, items: [...x.items, { surah: currentSurah, reciter: currentReciter }] }))} className="text-[#34D399]">

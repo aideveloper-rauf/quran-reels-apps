@@ -3,6 +3,7 @@
  * verified reciters with word-by-word / ayah-by-ayah synchronization, translations, tafsir,
  * tajweed, repeat, memorization, playlists, bookmarks and reading progress.
  */
+import { IosInstallSheet, useInstallApp } from '../components/InstallApp.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { List, X } from 'lucide-react';
@@ -21,10 +22,6 @@ import { LANGUAGE_PRESETS, listenStorage, type Bookmark, type ListenPrefs, type 
 import { LIBRARY_RECITER, useCurrentAyah, useListenPlayer, type ListenPlayer } from '../components/listen/useListenPlayer.ts';
 
 type Overlay = null | 'search' | 'reciters' | 'playlists' | 'library' | 'more' | 'surahs';
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-}
 
 const REPEAT_CYCLE: RepeatMode[] = ['none', 'ayah', 'surah'];
 
@@ -45,8 +42,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
   const [activePlaylist, setActivePlaylist] = useState<{ id: string; index: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
-  const installPrompt = useRef<BeforeInstallPromptEvent | null>(null);
-  const [canInstall, setCanInstall] = useState(false);
+  const installApp = useInstallApp();
 
   const [surahs, setSurahs] = useState<QuranSurah[]>([]);
   const [verses, setVerses] = useState<{ surah: number; ayahs: QuranAyah[] } | null>(null);
@@ -250,16 +246,9 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
   /* ---------------- PWA install, fullscreen, keyboard ---------------- */
 
   useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      installPrompt.current = e as BeforeInstallPromptEvent;
-      setCanInstall(true);
-    };
     const onFs = () => setFullscreen(Boolean(document.fullscreenElement));
-    window.addEventListener('beforeinstallprompt', onPrompt);
     document.addEventListener('fullscreenchange', onFs);
     return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt);
       document.removeEventListener('fullscreenchange', onFs);
     };
   }, []);
@@ -329,7 +318,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
   );
 
   return (
-    <div className="min-h-screen bg-[#050D18] pb-24 text-[#F5F1E8]" style={{ backgroundImage: 'radial-gradient(1200px 500px at 70% -10%, rgba(13,128,106,0.18), transparent), radial-gradient(800px 400px at 0% 100%, rgba(212,175,106,0.06), transparent)' }}>
+    <div className="min-h-screen bg-[#050D18] pb-36 text-[#F5F1E8] sm:pb-24" style={{ backgroundImage: 'radial-gradient(1200px 500px at 70% -10%, rgba(13,128,106,0.18), transparent), radial-gradient(800px 400px at 0% 100%, rgba(212,175,106,0.06), transparent)' }}>
       <ListenHeader
         active={prefs.memorize ? 'learn' : 'quran'}
         isAuthenticated={isAuthenticated}
@@ -533,14 +522,15 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
             savePlaylists(playlists.map((p) => (p.id === id ? { ...p, items: [...p.items, { surah: surahNumber, reciter: prefs.reciter }] } : p)));
             flash('Added to playlist');
           }}
-          canInstall={canInstall}
+          canInstall={installApp.available}
           onInstall={() => {
-            void installPrompt.current?.prompt();
-            setCanInstall(false);
+            setOverlay(null);
+            void installApp.install();
           }}
           onClose={() => setOverlay(null)}
         />
       )}
+      <IosInstallSheet open={installApp.iosHelp} onClose={installApp.closeIosHelp} />
     </div>
   );
 }

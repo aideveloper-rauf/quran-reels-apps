@@ -1,0 +1,22 @@
+// Quran Studio on Cloudflare Workers (static assets + /api Worker). Build with `node build.mjs`.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "quranstudio",
+  "main": ".site-worker/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "no_bundle": true,
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": ".site",
+    "binding": "ASSETS",
+    // /quran/36 serves /quran/36/index.html; unknown paths get the app shell (index.html).
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // The site's own domain (Cloudflare creates the DNS record and HTTPS certificate).
+  "routes": [{ "pattern": "quranstudio.org", "custom_domain": true }],
+  "observability": { "enabled": true }
+}

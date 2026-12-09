@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { Menu, Play, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BrandLogo } from '../BrandLogo.tsx';
+import { InstallAppButton } from '../InstallApp.tsx';
 
 interface NavbarProps {
   isAuthenticated: boolean;
 }
 
 const NAV_LINKS = [
-  { label: 'Home', href: '#top', isRoute: false },
   { label: 'Listen & Read', href: '/quran', isRoute: true },
   { label: 'Features', href: '#features', isRoute: false },
   { label: 'How It Works', href: '#how-it-works', isRoute: false },
@@ -27,7 +27,7 @@ export function Navbar({ isAuthenticated }: NavbarProps) {
         {/* Brand */}
         <Link to="/" aria-label="Quran Studio home" className="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A] rounded-lg">
           <BrandLogo className="h-11 sm:h-12" />
-          <span className="rounded bg-[#0D806A] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#F5F1E8]">
+          <span className="rounded bg-[#0D806A] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#F5F1E8] lg:hidden xl:inline">
             FREE
           </span>
         </Link>
@@ -35,18 +35,13 @@ export function Navbar({ isAuthenticated }: NavbarProps) {
         {/* Desktop Links */}
         <nav aria-label="Primary Navigation" className="hidden items-center gap-1 lg:flex xl:gap-2">
           {NAV_LINKS.map((item) => {
-            const active = item.label === 'Home';
-            const cls = `relative rounded-xl px-3.5 py-2 text-sm font-medium transition ${
-              active
-                ? 'bg-gradient-to-b from-[#0D806A]/45 to-[#0D806A]/10 font-semibold text-white shadow-[inset_0_0_0_1px_rgba(16,185,129,0.35)] after:absolute after:inset-x-4 after:-bottom-[9px] after:h-[3px] after:rounded-full after:bg-[#10B981] after:shadow-[0_0_12px_#10B981]'
-                : 'text-[#CBD5E1] hover:text-[#D4AF6A]'
-            }`;
+            const cls = 'relative whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium text-[#CBD5E1] transition hover:text-[#D4AF6A] xl:px-3.5';
             return item.isRoute ? (
               <Link key={item.label} to={item.href} className={cls}>
                 {item.label}
               </Link>
             ) : (
-              <a key={item.label} href={item.href} aria-current={active ? 'page' : undefined} className={cls}>
+              <a key={item.label} href={item.href} className={cls}>
                 {item.label}
               </a>
             );
@@ -55,9 +50,13 @@ export function Navbar({ isAuthenticated }: NavbarProps) {
 
         {/* Desktop action (the Studio asks guests to sign in first) */}
         <div className="hidden items-center gap-3 lg:flex">
+          <InstallAppButton
+            label="Install"
+            className="hidden items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#10B981]/50 bg-[#0D806A]/20 px-3 py-2.5 text-sm font-semibold text-[#A7F3D0] transition hover:bg-[#0D806A]/35 xl:inline-flex"
+          />
           <Link
             to="/app/studio"
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#F5D27A] to-[#D4AF6A] px-5 py-2.5 text-sm font-bold text-[#07111F] shadow-[0_0_20px_rgba(212,175,106,0.35)] transition hover:brightness-110"
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-b from-[#F5D27A] to-[#D4AF6A] px-5 py-2.5 text-sm font-bold text-[#07111F] shadow-[0_0_20px_rgba(212,175,106,0.35)] transition hover:brightness-110"
           >
             <Play className="h-4 w-4 fill-current" /> Open Studio
           </Link>
@@ -101,6 +100,10 @@ export function Navbar({ isAuthenticated }: NavbarProps) {
               ),
             )}
             <div className="mt-2 flex flex-col gap-2 border-t border-[#D4AF6A]/20 pt-3">
+              <InstallAppButton
+                label="Install the Quran Studio app"
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#10B981]/50 bg-[#0D806A]/20 px-4 py-2.5 text-sm font-semibold text-[#A7F3D0]"
+              />
               {isAuthenticated ? (
                 <Link
                   to="/app/studio"

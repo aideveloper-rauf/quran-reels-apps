@@ -6,7 +6,7 @@
  *   stale-while-revalidate, so surahs read once open offline.
  * Never cached: anything with credentials, audio, uploads, renders and every other API call.
  */
-const VERSION = 'qlr-v2';
+const VERSION = 'qlr-v3';
 const SHELL = `${VERSION}-shell`;
 const STATIC = `${VERSION}-static`;
 const DATA = `${VERSION}-data`;

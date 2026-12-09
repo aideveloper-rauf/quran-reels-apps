@@ -9,7 +9,6 @@ import {
   Clapperboard,
   Globe,
   GraduationCap,
-  Home,
   ListMusic,
   Maximize,
   Minimize,
@@ -31,7 +30,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import type { DiscoverReciter } from '@quran-reels/shared-types';
-import { formatClock, LANGUAGE_PRESETS, type RepeatMode } from './listenData.ts';
+import { formatClock, LANGUAGE_PRESETS, LIBRARY_AVAILABLE, type RepeatMode } from './listenData.ts';
 import { useClockValue, type ListenPlayer } from './useListenPlayer.ts';
 
 export const card = 'rounded-2xl border border-[#D4AF6A]/25 bg-[#0A1624]/90 shadow-[0_0_30px_rgba(0,0,0,0.25)]';
@@ -68,9 +67,6 @@ export function ListenHeader({ active, isAuthenticated, language, onLanguage, on
     }`;
   const nav = (
     <>
-      <Link to="/" className={item(false)}>
-        <Home className="h-4 w-4" /> Home
-      </Link>
       <Link to="/quran" className={item(active === 'quran')} aria-current={active === 'quran' ? 'page' : undefined}>
         <BookOpenText className="h-4 w-4" /> Quran
       </Link>
@@ -91,7 +87,7 @@ export function ListenHeader({ active, isAuthenticated, language, onLanguage, on
   return (
     <header className="sticky top-0 z-40 border-b border-[#D4AF6A]/15 bg-[#050D18]/90 backdrop-blur">
       <div className="mx-auto flex max-w-[1680px] items-center gap-3 px-3 py-2.5 sm:px-5">
-        <Link to="/quran" aria-label="Quran Studio — Listen & Read" className="flex min-w-0 shrink-0 items-center">
+        <Link to="/" aria-label="Quran Studio home" className="flex min-w-0 shrink-0 items-center">
           <BrandLogo className="h-10 sm:h-12" />
         </Link>
         <nav className="mx-auto hidden items-center gap-1 xl:flex" aria-label="Quran navigation">
@@ -129,7 +125,7 @@ export function ListenHeader({ active, isAuthenticated, language, onLanguage, on
               </div>
             )}
           </div>
-          {isAuthenticated ? (
+          {!LIBRARY_AVAILABLE ? null : isAuthenticated ? (
             <Link to="/app/studio" className="hidden rounded-xl border border-[#10B981]/70 px-3.5 py-2 text-sm font-semibold text-[#6EE7B7] hover:bg-[#0D806A]/20 sm:inline-flex">
               Open Studio
             </Link>
@@ -282,7 +278,12 @@ export function ListenPlayerBar(p: PlayerBarProps) {
   const ctrl = 'rounded-full p-2 text-[#CBD5E1] transition hover:bg-white/5 hover:text-white';
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#D4AF6A]/20 bg-[#060E1A]/95 backdrop-blur" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div className="mx-auto flex max-w-[1680px] items-center gap-2 px-3 py-2 sm:gap-4 sm:px-5">
+      {/* Phones: full-width progress on its own row. */}
+      <div className="flex items-center gap-3 px-4 pt-2 sm:hidden">
+        <Waveform seed={p.surah} player={p.player} />
+        <TimeLabel player={p.player} />
+      </div>
+      <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-2 px-3 pb-2 pt-1 sm:justify-start sm:gap-4 sm:px-5 sm:py-2">
         <button
           type="button"
           onClick={p.onReciter}
@@ -293,8 +294,8 @@ export function ListenPlayerBar(p: PlayerBarProps) {
           <ChevronDown className="hidden h-4 w-4 text-[#AAB5C3] sm:block" />
         </button>
 
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <button type="button" aria-label={p.shuffle ? 'Shuffle on' : 'Shuffle off'} aria-pressed={p.shuffle} onClick={p.onShuffle} className={`${ctrl} hidden sm:block ${p.shuffle ? 'text-[#34D399]' : ''}`}>
+        <div className="flex flex-1 items-center justify-evenly gap-1 sm:flex-none sm:justify-start sm:gap-2">
+          <button type="button" aria-label={p.shuffle ? 'Shuffle on' : 'Shuffle off'} aria-pressed={p.shuffle} onClick={p.onShuffle} className={`${ctrl} ${p.shuffle ? 'text-[#34D399]' : ''}`}>
             <Shuffle className="h-5 w-5" />
           </button>
           <button type="button" aria-label="Previous surah" onClick={p.onPrev} className={ctrl}>
@@ -322,14 +323,16 @@ export function ListenPlayerBar(p: PlayerBarProps) {
             aria-label={`Repeat: ${p.repeat}`}
             title={p.repeat === 'none' ? 'No repeat' : p.repeat === 'ayah' ? 'Repeat ayah' : p.repeat === 'surah' ? 'Repeat surah' : 'Repeat range'}
             onClick={p.onRepeat}
-            className={`${ctrl} hidden sm:block ${p.repeat !== 'none' ? 'text-[#34D399]' : ''}`}
+            className={`${ctrl} ${p.repeat !== 'none' ? 'text-[#34D399]' : ''}`}
           >
             {p.repeat === 'ayah' ? <Repeat1 className="h-5 w-5" /> : <Repeat className="h-5 w-5" />}
           </button>
         </div>
 
-        <Waveform seed={p.surah} player={p.player} />
-        <TimeLabel player={p.player} />
+        <div className="hidden min-w-0 flex-1 items-center gap-4 sm:flex">
+          <Waveform seed={p.surah} player={p.player} />
+          <TimeLabel player={p.player} />
+        </div>
 
         <div className="hidden shrink-0 items-center gap-2 md:flex">
           <button

@@ -3,6 +3,10 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react
 import type { AuthResponse, UserProfile } from '@quran-reels/shared-types';
 import { AuthPanel } from './components/AuthPanel.tsx';
 import { HomePage } from './pages/HomePage.tsx';
+import { StudioComingSoonPage } from './pages/StudioComingSoonPage.tsx';
+
+/** False while the site runs on Cloudflare alone (Phase 1): sign-in and Studio show "coming soon". */
+const STUDIO_ENABLED = import.meta.env.VITE_STUDIO_ENABLED !== 'false';
 import { LegalPage } from './pages/LegalPage.tsx';
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/AccountRecoveryPages.tsx';
 import { api, restoreSession, setAuthSessionHandlers } from './services/api.ts';
@@ -171,6 +175,12 @@ export default function App() {
     });
 
     // The refresh token is an HttpOnly cookie; ask the API to turn it into an access token.
+    if (!STUDIO_ENABLED) {
+      setAuthReady(true);
+      return () => {
+        cancelled = true;
+      };
+    }
     void restoreSession().finally(() => {
       if (!cancelled) setAuthReady(true);
     });
@@ -215,13 +225,13 @@ export default function App() {
             }
           />
         ))}
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        {STUDIO_ENABLED && <Route path="/forgot-password" element={<ForgotPasswordPage />} />}
+        {STUDIO_ENABLED && <Route path="/reset-password" element={<ResetPasswordPage />} />}
+        {STUDIO_ENABLED && <Route path="/verify-email" element={<VerifyEmailPage />} />}
         <Route path="/privacy" element={<LegalPage doc="privacy" />} />
         <Route path="/terms" element={<LegalPage doc="terms" />} />
         <Route path="/content-policy" element={<LegalPage doc="content-policy" />} />
-        {(['login', 'register'] as const).map((mode) => (
+        {STUDIO_ENABLED && (['login', 'register'] as const).map((mode) => (
           <Route
             key={mode}
             path={`/${mode}`}
@@ -236,7 +246,7 @@ export default function App() {
             }
           />
         ))}
-        {STUDIO_ROUTES.map(({ path, Page }) => (
+        {STUDIO_ENABLED && STUDIO_ROUTES.map(({ path, Page }) => (
           <Route
             key={path}
             path={path}
@@ -251,10 +261,16 @@ export default function App() {
             }
           />
         ))}
-        <Route
-          path="/studio"
-          element={<Navigate to={user && accessToken ? '/app/studio' : '/login'} replace />}
-        />
+        {STUDIO_ENABLED && (
+          <Route
+            path="/studio"
+            element={<Navigate to={user && accessToken ? '/app/studio' : '/login'} replace />}
+          />
+        )}
+        {!STUDIO_ENABLED &&
+          ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email', '/studio', '/app/*'].map((path) => (
+            <Route key={`soon-${path}`} path={path} element={<StudioComingSoonPage />} />
+          ))}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </RoutedErrorBoundary>

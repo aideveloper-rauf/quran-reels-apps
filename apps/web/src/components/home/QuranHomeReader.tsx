@@ -34,9 +34,10 @@ import {
 import type { DiscoverEdition, DiscoverReciter, QuranAyah, QuranSurah } from '@quran-reels/shared-types';
 import { api, ApiError, surahAudioDownloadUrl } from '../../services/api.ts';
 import { ShareSheet } from '../listen/ShareSheet.tsx';
+import { BrandSelect, type SelectOption } from '../BrandSelect.tsx';
 import { createReelUrl } from '../studio-discover/reelPrefill.ts';
 import { AyahBlock, centerAyah, QURAN_FONT, useBasmalaWords, usePassage } from '../listen/ReaderPanel.tsx';
-import { formatClock, listenStorage, type ListenMode, type ListenPrefs } from '../listen/listenData.ts';
+import { formatClock, LIBRARY_AVAILABLE, listenStorage, type ListenMode, type ListenPrefs } from '../listen/listenData.ts';
 import { LIBRARY_RECITER, useClockValue, useCurrentAyah, useCurrentWord, useInBismillah, useListenPlayer, type ListenPlayer } from '../listen/useListenPlayer.ts';
 
 type SyncMode = Exclude<ListenMode, 'audio'>;
@@ -105,6 +106,14 @@ const Ornament = ({ className = '' }: { className?: string }) => (
 );
 
 /* ------------------------------------------------------------------------------------------- */
+
+function languageLabel(code: string): string {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
 
 export default function QuranHomeReader() {
   const [prefsState, setPrefsState] = useState<ListenPrefs>(() => listenStorage.prefs());
@@ -352,15 +361,33 @@ export default function QuranHomeReader() {
   const progressPct = duration > 0 && ours ? Math.min(100, (time / duration) * 100) : 0;
   const volume = muted ? 0 : prefsState.volume;
   const sortedEditions = useMemo(() => [...editions].sort((a, b) => a.language.localeCompare(b.language) || a.englishName.localeCompare(b.englishName)), [editions]);
+  const surahOptions = useMemo<SelectOption[]>(
+    () =>
+      (surahs.length ? surahs : Array.from({ length: 114 }, (_, i) => ({ surahNumber: i + 1 }) as QuranSurah)).map((s) => ({
+        value: String(s.surahNumber),
+        label: `${s.surahNumber}. ${s.nameTransliteration ?? `Surah ${s.surahNumber}`}${s.nameEnglish ? ` – ${s.nameEnglish}` : ''}`,
+        hint: s.nameArabic,
+      })),
+    [surahs],
+  );
+  const reciterOptions = useMemo<SelectOption[]>(() => {
+    const list: SelectOption[] = [...reciters]
+      .sort((a, b) => Number(b.syncReady ?? false) - Number(a.syncReady ?? false) || a.englishName.localeCompare(b.englishName))
+      .map((r) => ({
+        value: r.identifier,
+        label: `${r.englishName}${r.recitationType === 'mujawwad' ? ' (Mujawwad)' : ''}`,
+        hint: r.syncReady === true ? '✓ Word-by-word highlighting' : r.syncReady === false ? 'Audio · highlighting coming soon' : undefined,
+      }));
+    if (!reciter && prefsState.reciter !== LIBRARY_RECITER) list.unshift({ value: prefsState.reciter, label: reciterName });
+    if (LIBRARY_AVAILABLE) list.unshift({ value: LIBRARY_RECITER, label: 'Recitation Library', hint: 'Our own verified recordings' });
+    return list;
+  }, [reciters, reciter, prefsState.reciter, reciterName]);
   const edition = editions.find((e) => e.identifier === translationId);
-  const languageLabel = (code: string) => {
-    try {
-      return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
-    } catch {
-      return code;
-    }
-  };
-
+  const translationOptions = useMemo<SelectOption[]>(() => {
+    const list: SelectOption[] = sortedEditions.map((x) => ({ value: x.identifier, label: `${languageLabel(x.language)} — ${x.englishName}` }));
+    if (!edition) list.push({ value: translationId, label: translationId });
+    return list;
+  }, [sortedEditions, edition, translationId]);
   const quick = (label: string, Icon: typeof Bookmark, onClick: () => void, on = false) => (
     <button
       key={label}
@@ -461,22 +488,16 @@ export default function QuranHomeReader() {
               <button type="button" aria-label="Previous surah" onClick={() => go(surahNumber - 1)} disabled={surahNumber <= 1} className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-500/70 text-[#E2E8F0] transition hover:border-[#D4AF6A] disabled:opacity-30">
                 <ChevronLeft className="h-5 w-5" />
               </button>
-              <label className="relative min-w-0 flex-1 sm:max-w-[300px]">
-                <span className="sr-only">Choose a surah</span>
-                <select
-                  value={surahNumber}
-                  onChange={(e) => go(Number(e.target.value))}
-                  className="w-full appearance-none truncate rounded-full border border-slate-500/70 bg-[#06141A] py-2.5 pl-5 pr-10 text-sm font-semibold text-[#F5F1E8] focus:border-[#D4AF6A] focus:outline-none"
-                >
-                  {(surahs.length ? surahs : Array.from({ length: 114 }, (_, i) => ({ surahNumber: i + 1 }) as QuranSurah)).map((s) => (
-                    <option key={s.surahNumber} value={s.surahNumber} className="bg-[#0B1726]">
-                      {s.surahNumber}. {s.nameTransliteration ?? `Surah ${s.surahNumber}`}
-                      {s.nameEnglish ? ` – ${s.nameEnglish}` : ''}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#CBD5E1]" />
-              </label>
+              <div className="min-w-0 flex-1 sm:max-w-[300px]">
+                <BrandSelect
+                  ariaLabel="Choose a surah"
+                  placeholder="Search surah name or number…"
+                  value={String(surahNumber)}
+                  onChange={(v) => go(Number(v))}
+                  options={surahOptions}
+                  className="flex w-full min-w-0 items-center gap-2 rounded-full border border-slate-500/70 bg-[#06141A] py-2.5 pl-5 pr-4 text-left text-sm font-semibold text-[#F5F1E8] transition hover:border-[#D4AF6A] focus:outline-none focus-visible:border-[#D4AF6A]"
+                />
+              </div>
               <button type="button" aria-label="Next surah" onClick={() => go(surahNumber + 1)} disabled={surahNumber >= 114} className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-500/70 text-[#E2E8F0] transition hover:border-[#D4AF6A] disabled:opacity-30">
                 <ChevronRight className="h-5 w-5" />
               </button>
@@ -596,31 +617,20 @@ export default function QuranHomeReader() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <div className="flex min-w-0 items-center gap-2">
-                    <label className="relative min-w-0">
-                      <span className="sr-only">Reciter</span>
-                      <span className="flex items-center gap-1 truncate font-semibold text-[#F5F1E8]">
-                        <span className="truncate">{reciterName}</span>
-                        <ChevronDown className="h-4 w-4 shrink-0 text-[#CBD5E1]" />
-                      </span>
-                      <select
-                        value={prefsState.reciter}
-                        onChange={(e) => {
-                          armed.current = false;
-                          updatePrefs({ reciter: e.target.value });
-                        }}
-                        className="absolute inset-0 cursor-pointer opacity-0"
-                      >
-                        <option value={LIBRARY_RECITER}>Recitation Library</option>
-                        {!reciter && prefsState.reciter !== LIBRARY_RECITER && <option value={prefsState.reciter}>{reciterName}</option>}
-                        {[...reciters]
-                          .sort((a, b) => a.englishName.localeCompare(b.englishName))
-                          .map((r) => (
-                            <option key={r.identifier} value={r.identifier}>
-                              {r.englishName}
-                            </option>
-                          ))}
-                      </select>
-                    </label>
+                    <BrandSelect
+                      ariaLabel="Reciter"
+                      placeholder="Search reciters…"
+                      value={prefsState.reciter}
+                      onChange={(v) => {
+                        armed.current = false;
+                        updatePrefs({ reciter: v });
+                      }}
+                      options={reciterOptions}
+                      className="flex min-w-0 items-center gap-1 rounded-lg font-semibold text-[#F5F1E8] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]/50"
+                    >
+                      <span className="truncate">{reciterName}</span>
+                      <ChevronDown className="h-4 w-4 shrink-0 text-[#CBD5E1]" />
+                    </BrandSelect>
                     <span className="hidden truncate border-l border-slate-600 pl-2 text-[#AAB5C3] sm:inline">{meta?.nameTransliteration ?? `Surah ${surahNumber}`}</span>
                   </div>
                   <span className="shrink-0 font-mono text-xs text-[#CBD5E1]">
@@ -687,20 +697,19 @@ export default function QuranHomeReader() {
                 <p className="min-h-[72px] text-[15px] leading-relaxed text-[#F5F1E8]" dir={edition?.direction === 'rtl' ? 'rtl' : 'ltr'}>
                   {translation ? translation.get(hereAyah) || '—' : <span className="text-sm text-[#8FA0B5]">Loading translation…</span>}
                 </p>
-                <label className="relative mt-3 inline-flex max-w-full items-center gap-1 text-xs text-[#AAB5C3]">
+                <BrandSelect
+                  ariaLabel="Translation"
+                  placeholder="Search language or translator…"
+                  value={translationId}
+                  onChange={(v) => updatePrefs({ translations: [v], showTranslation: true })}
+                  options={translationOptions}
+                  className="mt-3 inline-flex max-w-full items-center gap-1 rounded-md text-left text-xs text-[#AAB5C3] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]/50"
+                >
                   <span className="truncate">
                     — {edition ? `${languageLabel(edition.language)} (${edition.englishName})` : 'English (Saheeh International)'}
                   </span>
                   <ChevronDown className="h-3.5 w-3.5 shrink-0" />
-                  <select value={translationId} onChange={(e) => updatePrefs({ translations: [e.target.value], showTranslation: true })} aria-label="Translation" className="absolute inset-0 cursor-pointer opacity-0">
-                    {sortedEditions.map((x) => (
-                      <option key={x.identifier} value={x.identifier}>
-                        {languageLabel(x.language)} — {x.englishName}
-                      </option>
-                    ))}
-                    {!edition && <option value={translationId}>{translationId}</option>}
-                  </select>
-                </label>
+                </BrandSelect>
               </div>
               <div className="mt-4 grid gap-2.5">
                 <Link to={tafsirHref} className="flex items-center gap-3 rounded-xl bg-gradient-to-b from-[#10B981] to-[#0D806A] px-4 py-3 text-sm font-semibold text-white shadow-[0_0_20px_rgba(16,185,129,0.3)] transition hover:brightness-110">

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { DiscoverEdition, DiscoverReciter } from '@quran-reels/shared-types';
 import { card, ReciterAvatar } from './ListenChrome.tsx';
+import { BrandSelect, type SelectOption } from '../BrandSelect.tsx';
 import type { ListenMode, ListenPrefs, RepeatMode } from './listenData.ts';
 import type { ListenPlayer } from './useListenPlayer.ts';
 
@@ -77,15 +78,12 @@ function Toggle({ label, icon: Icon, on, onChange }: { label: string; icon?: typ
 }
 
 const selectCls =
-  'w-full appearance-none rounded-xl border border-slate-700/80 bg-[#07111F] px-3 py-2 pr-8 text-sm text-[#F5F1E8] focus:border-[#10B981]/60 focus:outline-none';
+  'flex w-full min-w-0 items-center gap-2 rounded-xl border border-slate-700/80 bg-[#07111F] px-3 py-2 text-left text-sm text-[#F5F1E8] transition hover:border-[#10B981]/60 focus:outline-none focus-visible:border-[#10B981]/60';
 
-function Select({ value, onChange, children, label }: { value: string; onChange: (v: string) => void; children: ReactNode; label: string }) {
+function Select({ value, onChange, options, label }: { value: string; onChange: (v: string) => void; options: SelectOption[]; label: string }) {
   return (
-    <div className="relative min-w-0 flex-1">
-      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} className={selectCls}>
-        {children}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8FA0B5]" />
+    <div className="min-w-0 flex-1">
+      <BrandSelect value={value} onChange={onChange} options={options} ariaLabel={label} className={selectCls} />
     </div>
   );
 }
@@ -153,14 +151,15 @@ export function ListenSettingsPanel({ prefs, player, reciter, reciterLabel, tran
 
       <Section title="Translation" icon={Languages}>
         <div className="flex items-center gap-2">
-          <Select value={primary} label="Translation" onChange={(v) => onPrefs({ translations: [v], showTranslation: true })}>
-            {sorted.map((e) => (
-              <option key={e.identifier} value={e.identifier}>
-                {e.language.toUpperCase()} – {e.englishName}
-              </option>
-            ))}
-            {!sorted.some((e) => e.identifier === primary) && <option value={primary}>{primary}</option>}
-          </Select>
+          <Select
+            value={primary}
+            label="Translation"
+            onChange={(v) => onPrefs({ translations: [v], showTranslation: true })}
+            options={[
+              ...sorted.map((e) => ({ value: e.identifier, label: `${e.language.toUpperCase()} – ${e.englishName}` })),
+              ...(sorted.some((e) => e.identifier === primary) ? [] : [{ value: primary, label: primary }]),
+            ]}
+          />
         </div>
       </Section>
 
@@ -190,24 +189,27 @@ export function ListenSettingsPanel({ prefs, player, reciter, reciterLabel, tran
         </div>
         <div className="mt-3 flex items-center justify-between gap-3 text-sm text-[#CBD5E1]">
           <span>Repeat</span>
-          <div className="relative w-44">
-            <Repeat className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#AAB5C3]" />
-            <select
+          <div className="w-44">
+            <BrandSelect
               value={prefs.repeat}
-              aria-label="Repeat"
-              onChange={(e) => {
-                const r = e.target.value as RepeatMode;
+              ariaLabel="Repeat"
+              onChange={(v) => {
+                const r = v as RepeatMode;
                 if (r === 'range' && !range) player.setRange(1, Math.min(surahAyahCount, 5));
                 onPrefs({ repeat: r });
               }}
-              className={`${selectCls} pl-8`}
+              options={[
+                { value: 'none', label: 'No Repeat' },
+                { value: 'ayah', label: 'Repeat Ayah' },
+                { value: 'range', label: 'Repeat Range' },
+                { value: 'surah', label: 'Repeat Surah' },
+              ]}
+              className={selectCls}
             >
-              <option value="none">No Repeat</option>
-              <option value="ayah">Repeat Ayah</option>
-              <option value="range">Repeat Range</option>
-              <option value="surah">Repeat Surah</option>
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8FA0B5]" />
+              <Repeat className="h-4 w-4 shrink-0 text-[#AAB5C3]" />
+              <span className="min-w-0 flex-1 truncate">{{ none: 'No Repeat', ayah: 'Repeat Ayah', range: 'Repeat Range', surah: 'Repeat Surah' }[prefs.repeat]}</span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-[#8FA0B5]" />
+            </BrandSelect>
           </div>
         </div>
         {prefs.repeat === 'range' && (
@@ -249,13 +251,12 @@ export function ListenSettingsPanel({ prefs, player, reciter, reciterLabel, tran
             <div className="flex items-center justify-between gap-3 py-1.5 text-sm text-[#CBD5E1]">
               <span>Repeat each ayah</span>
               <div className="w-24">
-                <Select value={String(prefs.memorizeRepeats)} label="Repeat each ayah" onChange={(v) => onPrefs({ memorizeRepeats: Number(v) })}>
-                  {[2, 3, 5, 7, 10, 20].map((n) => (
-                    <option key={n} value={n}>
-                      {n}×
-                    </option>
-                  ))}
-                </Select>
+                <Select
+                  value={String(prefs.memorizeRepeats)}
+                  label="Repeat each ayah"
+                  onChange={(v) => onPrefs({ memorizeRepeats: Number(v) })}
+                  options={[2, 3, 5, 7, 10, 20].map((n) => ({ value: String(n), label: `${n}×` }))}
+                />
               </div>
             </div>
             <Toggle label="Hide text (test yourself)" on={prefs.memorizeHide} onChange={(v) => onPrefs({ memorizeHide: v })} />

@@ -8,6 +8,7 @@ import { TEMPLATE_CARDS, type TemplateCardSpec } from '../components/home/homeDa
 import { HowItWorksSection } from '../components/home/HowItWorksSection.tsx';
 import { IntegritySection } from '../components/home/IntegritySection.tsx';
 import { Navbar } from '../components/home/Navbar.tsx';
+import { InstallBanner } from '../components/InstallApp.tsx';
 import { PlatformsAndFaqSection } from '../components/home/PlatformsAndFaqSection.tsx';
 import { TemplatesSection } from '../components/home/TemplatesSection.tsx';
 import { api } from '../services/api.ts';
@@ -95,6 +96,7 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
     <div className="min-h-screen bg-[#07111F] text-[#F5F1E8]">
       {/* 1. Navigation */}
       <Navbar isAuthenticated={isAuthenticated} />
+      <InstallBanner />
 
       <main>
         {/* 1b. Read & listen to the Quran straight away, no account needed */}

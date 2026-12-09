@@ -6,6 +6,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpenText, ChevronDown, Eye, EyeOff, Info, Languages, List, Loader2, Sparkles } from 'lucide-react';
 import type { DiscoverEdition, DiscoverReciter, DiscoverTajweedWord, QuranAyah, QuranSurah } from '@quran-reels/shared-types';
+import { BrandSelect } from '../BrandSelect.tsx';
 import { api, ApiError } from '../../services/api.ts';
 import { TajweedText } from '../studio-discover/discoverShared.tsx';
 import { card, ReciterAvatar } from './ListenChrome.tsx';
@@ -522,21 +523,20 @@ function TranslationTab({ surah, ayah, prefs, editions, onPrefs, revealed, onTog
     <div className="rounded-xl bg-[#0A1624] p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <AyahBadge n={ayah} />
-        <span className="relative min-w-0">
-          <select
+        <span className="min-w-0 max-w-[240px] sm:max-w-[320px]">
+          <BrandSelect
             value={edition}
-            onChange={(ev) => onPrefs({ translations: [ev.target.value] })}
-            aria-label="Translation"
-            className="max-w-[240px] appearance-none truncate rounded-lg border border-slate-700 bg-[#07111F] py-1 pl-2 pr-7 text-xs text-[#CBD5E1] sm:max-w-[320px]"
-          >
-            {[...editions].sort((a, b) => a.language.localeCompare(b.language) || a.englishName.localeCompare(b.englishName)).map((x) => (
-              <option key={x.identifier} value={x.identifier} className="bg-[#0B1726]">
-                {languageName(x.language)} — {x.englishName}
-              </option>
-            ))}
-            {!e && <option value={edition}>{edition}</option>}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8FA0B5]" />
+            onChange={(v) => onPrefs({ translations: [v] })}
+            ariaLabel="Translation"
+            placeholder="Search language or translator…"
+            options={[
+              ...[...editions]
+                .sort((a, b) => a.language.localeCompare(b.language) || a.englishName.localeCompare(b.englishName))
+                .map((x) => ({ value: x.identifier, label: `${languageName(x.language)} — ${x.englishName}` })),
+              ...(e ? [] : [{ value: edition, label: edition }]),
+            ]}
+            className={MINI_SELECT}
+          />
         </span>
         {prefs.memorize && prefs.memorizeHide && (
           <button type="button" onClick={onToggleReveal} className="inline-flex items-center gap-1 rounded-lg border border-[#D4AF6A]/40 px-2 py-1 text-xs text-[#F5E6BE]">
@@ -559,14 +559,21 @@ function TafsirTab({ surah, ayah, prefs, editions, onPrefs }: { surah: number; a
     <div className="rounded-xl bg-[#0A1624] p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <AyahBadge n={ayah} />
-        <select value={prefs.tafsir} onChange={(ev) => onPrefs({ tafsir: ev.target.value })} aria-label="Tafsir" className="rounded-lg border border-slate-700 bg-[#07111F] px-2 py-1 text-xs text-[#CBD5E1]">
-          {[...editions].sort((a, b) => a.language.localeCompare(b.language) || a.englishName.localeCompare(b.englishName)).map((x) => (
-            <option key={x.identifier} value={x.identifier}>
-              {x.language.toUpperCase()} — {x.englishName}
-            </option>
-          ))}
-          {!e && <option value={prefs.tafsir}>{editionLabel(editions, prefs.tafsir)}</option>}
-        </select>
+        <span className="min-w-0 max-w-[260px] sm:max-w-[340px]">
+          <BrandSelect
+            value={prefs.tafsir}
+            onChange={(v) => onPrefs({ tafsir: v })}
+            ariaLabel="Tafsir"
+            placeholder="Search tafsir…"
+            options={[
+              ...[...editions]
+                .sort((a, b) => a.language.localeCompare(b.language) || a.englishName.localeCompare(b.englishName))
+                .map((x) => ({ value: x.identifier, label: `${x.language.toUpperCase()} — ${x.englishName}` })),
+              ...(e ? [] : [{ value: prefs.tafsir, label: editionLabel(editions, prefs.tafsir) }]),
+            ]}
+            className={MINI_SELECT}
+          />
+        </span>
       </div>
       {error ? (
         <p className="text-xs text-rose-300">{error}</p>
@@ -621,6 +628,9 @@ function WordsTab({ surah, ayah, verse, player }: { surah: number; ayah: number;
     </div>
   );
 }
+
+const MINI_SELECT =
+  'flex w-full min-w-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#07111F] py-1 pl-2 pr-2 text-left text-xs text-[#CBD5E1] transition hover:border-[#D4AF6A]/60 focus:outline-none focus-visible:border-[#D4AF6A]';
 
 function TajweedTab({ surah, ayah }: { surah: number; ayah: number }) {
   const ref = `${surah}:${ayah}`;

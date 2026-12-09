@@ -231,7 +231,7 @@ function cachedStatic<T>(key: string, load: () => Promise<T>): Promise<T> {
   staticCache.set(key, { at: Date.now(), value });
   return value;
 }
-const RECITERS_SCHEMA = 2;
+const RECITERS_SCHEMA = 3;
 
 /** Fills coverage fields missing from an older/cached /discover/reciters response. */
 export function normalizeReciter(r: DiscoverReciter): DiscoverReciter {

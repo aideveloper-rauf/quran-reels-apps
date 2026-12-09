@@ -891,6 +891,12 @@ export interface DiscoverReciter {
   perAyahAudio: boolean;
   /** Verified on the CDN: a whole-surah file for all 114 surahs. */
   wholeSurahAudio: boolean;
+  /**
+   * Set by the public edge site: ayah and word timings are prepared for this reciter, so
+   * word-by-word highlighting works. False = audio plays, highlighting comes later.
+   * Absent from the full API, where timings are computed on demand.
+   */
+  syncReady?: boolean;
 }
 
 export interface DiscoverAudioTrack {

@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { reloadForNewBuild } from './components/app/resilience.tsx';
+import { initInstallCapture } from './components/InstallApp.tsx';
 // Self-hosted fonts: the exact files the render worker uses, so editor text == rendered text.
 import '@quran-reels/scene/fonts.css';
 import '@fontsource/plus-jakarta-sans/400.css';
@@ -21,7 +22,20 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
+// Fade out the loading screen (index.html) once the app has painted its first frame.
+requestAnimationFrame(() =>
+  window.setTimeout(() => {
+    const boot = document.getElementById('boot');
+    if (!boot) return;
+    boot.style.opacity = '0';
+    window.setTimeout(() => boot.remove(), 400);
+  }, 120),
+);
+
 // Installable app + offline reading (production builds only; dev keeps Vite's live reload untouched).
+// The install prompt can fire before any page mounts: capture it now.
+initInstallCapture();
+
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => undefined);

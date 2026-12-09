@@ -98,6 +98,9 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
   const [sleepEndsAt, setSleepEndsAt] = useState<number | 'surah' | null>(null);
 
   const loadToken = useRef(0);
+  const retriedSrc = useRef<string | null>(null);
+  const isPlayingRef = useRef(false);
+  isPlayingRef.current = isPlaying;
   const pendingAyah = useRef<{ ayah: number; autoplay: boolean } | null>(null);
   const latest = useRef({ prefs, onSurahEnd, onNextTrack, onPrevTrack, ayahTimings, range, sleepEndsAt });
   latest.current = { prefs, onSurahEnd, onNextTrack, onPrevTrack, ayahTimings, range, sleepEndsAt };
@@ -269,6 +272,18 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
     const onTime = () => clock.set({ time: audio.currentTime });
     const onError = () => {
       if (!audio.error || !audio.currentSrc) return;
+      // One automatic retry: a dropped connection or a CDN hiccup usually succeeds the second time.
+      if (retriedSrc.current !== audio.currentSrc) {
+        retriedSrc.current = audio.currentSrc;
+        const at = audio.currentTime;
+        const resume = !audio.paused || isPlayingRef.current;
+        window.setTimeout(() => {
+          audio.load();
+          if (at > 0) audio.addEventListener('loadedmetadata', () => (audio.currentTime = at), { once: true });
+          if (resume) void audio.play().catch(() => undefined);
+        }, 800);
+        return;
+      }
       setIsPlaying(false);
       setLoading(false);
       setError('The recitation could not be played (network or file problem). Please try again or choose another reciter.');

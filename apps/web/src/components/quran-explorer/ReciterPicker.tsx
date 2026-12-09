@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronDown, Library, Search, UserRound, X } from 'lucide-react';
 import type { DiscoverReciter } from '@quran-reels/shared-types';
+import { LIBRARY_AVAILABLE } from '../listen/listenData.ts';
 
 function Avatar({ reciter, size = 'h-10 w-10' }: { reciter: DiscoverReciter | null; size?: string }) {
   if (reciter?.imageUrl) {
@@ -14,6 +15,17 @@ function Avatar({ reciter, size = 'h-10 w-10' }: { reciter: DiscoverReciter | nu
 }
 
 function CoverageBadge({ reciter }: { reciter: DiscoverReciter }) {
+  // Public edge site: timings are prepared per reciter (see apps/edge).
+  if (reciter.syncReady === true) {
+    return (
+      <span className="rounded-full border border-emerald-400/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">
+        Word-by-word highlight
+      </span>
+    );
+  }
+  if (reciter.syncReady === false) {
+    return <span className="rounded-full border border-sky-400/40 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-200">Audio · highlight coming soon</span>;
+  }
   return reciter.perAyahAudio ? (
     <span className="rounded-full border border-emerald-400/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">
       Exact ayah highlight
@@ -72,7 +84,12 @@ export function ReciterPickerModal({ reciters, selectedId, onSelect, onClose }: 
       .filter(
         (r) => !q || r.englishName.toLowerCase().includes(q) || r.name.includes(query.trim()) || (r.nationality?.en ?? '').toLowerCase().includes(q),
       )
-      .sort((a, b) => Number(b.perAyahAudio) - Number(a.perAyahAudio) || a.englishName.localeCompare(b.englishName));
+      .sort(
+        (a, b) =>
+          Number(b.syncReady ?? false) - Number(a.syncReady ?? false) ||
+          Number(b.perAyahAudio) - Number(a.perAyahAudio) ||
+          a.englishName.localeCompare(b.englishName),
+      );
   }, [reciters, query, filter]);
 
   const chip = (key: Filter, label: string) => (
@@ -160,7 +177,7 @@ export function ReciterPickerModal({ reciters, selectedId, onSelect, onClose }: 
           {chip('mujawwad', 'Mujawwad')}
         </div>
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
-          {!query && filter === 'all' && card('', null)}
+          {LIBRARY_AVAILABLE && !query && filter === 'all' && card('', null)}
           {shown.map((r) => card(r.identifier, r))}
           {shown.length === 0 && <p className="col-span-full p-6 text-center text-sm text-[#8FA0B5]">No reciter matches.</p>}
         </div>
