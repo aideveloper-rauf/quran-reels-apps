@@ -26,6 +26,7 @@ import type { RenderHistoryItem } from '@quran-reels/shared-types';
 import { outputSize } from '@quran-reels/scene';
 import { api, ApiError } from '../../../services/api.ts';
 import { getTemplatePreviewImage } from '../../studio-design/templateVisuals.ts';
+import { friendlyRenderError } from '../../../services/renderMessages.ts';
 import { Chip, DetailRow, FilterSelect, LibraryHeader, Pager, ViewToggle, formatBytes, formatDuration } from './LibraryUi.tsx';
 
 type StatusTab = 'all' | 'processing' | 'completed' | 'failed' | 'favorites';
@@ -464,7 +465,7 @@ export function MyExportsView({ accessToken }: { accessToken: string }) {
                 <DetailRow icon={Clock} label="Exported At" value={new Date(selected.updatedAt).toLocaleString()} />
                 {selected.exportExpiresAt && <DetailRow icon={Calendar} label="Download until" value={new Date(selected.exportExpiresAt).toLocaleString()} />}
               </div>
-              {selected.errorMessage && selected.status === 'failed' && <p className="rounded-lg bg-rose-500/10 p-2 text-[11px] text-rose-200">{selected.errorMessage}</p>}
+              {selected.errorMessage && selected.status === 'failed' && <p className="rounded-lg bg-rose-500/10 p-2 text-[11px] text-rose-200">{friendlyRenderError(selected.errorMessage)}</p>}
               <div className="flex gap-2">
                 {selected.status === 'completed' ? (
                   <>

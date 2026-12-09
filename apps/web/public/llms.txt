@@ -1,0 +1,31 @@
+# Quran Studio
+
+> Quran Studio is a free website to read and listen to the Holy Quran online — all 114 surahs in the verified Uthmani Arabic script, with word-by-word highlighted recitation, translations in many languages, tafsir, bookmarks, a memorization (hifz) mode and MP3 downloads. No sign-in and no ads. Signed-in users can also turn ayahs into vertical Quran videos for Instagram Reels, TikTok and YouTube Shorts.
+
+Quranic Arabic on Quran Studio is served read-only from an approved, versioned Uthmani text database; it is never generated or edited by AI. Recitations, translations and tafsir come from verified sources (Qurani.ai) and are attributed on the page.
+
+## Read and listen
+
+- [Home — read & listen now]({{SITE_URL}}/): opens a reader that starts the recitation straight away.
+- [All 114 surahs]({{SITE_URL}}/quran): surah and juz list, search, reciters, translations, tafsir, playlists, bookmarks, repeat and memorization.
+- [Surah Al-Fatihah (1)]({{SITE_URL}}/quran/1)
+- [Surah Al-Baqarah (2)]({{SITE_URL}}/quran/2)
+- [Surah Al-Kahf (18)]({{SITE_URL}}/quran/18)
+- [Surah Ya-Sin (36)]({{SITE_URL}}/quran/36)
+- [Surah Ar-Rahman (55)]({{SITE_URL}}/quran/55)
+- [Surah Al-Mulk (67)]({{SITE_URL}}/quran/67)
+- Any surah: {{SITE_URL}}/quran/{surah number 1–114}; a specific ayah: {{SITE_URL}}/quran/{surah}?ayah={ayah}, e.g. {{SITE_URL}}/quran/2?ayah=255 (Ayat al-Kursi).
+
+## Features
+
+- Word-by-word or ayah-by-ayah synchronized highlighting; tap a word to hear it.
+- Reciters including Mishary Rashid Alafasy, Mahmoud Khalil Al-Husary and Mohamed Siddiq Al-Minshawi.
+- Translations (English, Tamil, Sinhala, Urdu, Indonesian, French, Turkish, Bengali and more) and tafsir such as Ibn Kathir.
+- Speed control, repeat ayah / range / surah, auto-play next surah, sleep timer, bookmarks, reading progress.
+- Installable as an app on phones and desktops.
+
+## Optional
+
+- [Privacy policy]({{SITE_URL}}/privacy)
+- [Terms]({{SITE_URL}}/terms)
+- [Content policy]({{SITE_URL}}/content-policy)

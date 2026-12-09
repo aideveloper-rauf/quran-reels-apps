@@ -36,12 +36,11 @@ const STEPS = [
 
 export function HowItWorksSection() {
   return (
-    <section id="how-it-works" className="border-b border-[#D4AF6A]/15 bg-[#081322] py-14 md:py-16">
+    <section id="how-it-works" className="bg-[#081322] py-14 md:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <div className="flex items-center justify-center gap-4">
             <span className="hidden items-center sm:flex" aria-hidden="true">
-              <span className="h-px w-20 bg-gradient-to-r from-transparent to-[#D4AF6A]/70" />
               <span className="h-1.5 w-1.5 rotate-45 bg-[#D4AF6A]" />
             </span>
             <h2 className="font-display text-2xl font-bold text-[#F5F1E8] sm:text-3xl">
@@ -49,7 +48,6 @@ export function HowItWorksSection() {
             </h2>
             <span className="hidden items-center sm:flex" aria-hidden="true">
               <span className="h-1.5 w-1.5 rotate-45 bg-[#D4AF6A]" />
-              <span className="h-px w-20 bg-gradient-to-l from-transparent to-[#D4AF6A]/70" />
             </span>
           </div>
           <p className="mt-2 text-sm text-[#AAB5C3]">

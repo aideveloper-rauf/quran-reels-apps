@@ -259,6 +259,10 @@ quranRouter.get('/surahs/:surahNumber/audio', async (req, res, next) => {
 
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Accept-Ranges', 'bytes');
+    if (req.query.download) {
+      // "Download" on the Quran reader: save the file instead of playing it.
+      res.setHeader('Content-Disposition', `attachment; filename="${String(surahNumber).padStart(3, '0')}-surah-${surahNumber}-recitation-library.mp3"`);
+    }
     res.setHeader('Cache-Control', 'public, max-age=86400');
 
     if (range) {

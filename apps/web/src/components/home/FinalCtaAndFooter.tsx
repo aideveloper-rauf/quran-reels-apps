@@ -1,15 +1,23 @@
 import {
   ArrowRight,
-  BookOpen,
-  Camera,
-  Music2,
   Play,
-  Send,
-  Share2,
   ShieldCheck,
-  Video,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { BrandLogo } from '../BrandLogo.tsx';
+import { BrandTile, type Brand } from '../brandIcons.tsx';
+
+const SOCIAL_LINKS = (
+  [
+    ['YouTube', 'youtube', import.meta.env.VITE_SOCIAL_YOUTUBE_URL],
+    ['TikTok', 'tiktok', import.meta.env.VITE_SOCIAL_TIKTOK_URL],
+    ['Instagram', 'instagram', import.meta.env.VITE_SOCIAL_INSTAGRAM_URL],
+    ['Facebook', 'facebook', import.meta.env.VITE_SOCIAL_FACEBOOK_URL],
+    ['Telegram', 'telegram', import.meta.env.VITE_SOCIAL_TELEGRAM_URL],
+  ] as Array<[string, Brand, string | undefined]>
+)
+  .filter(([, , href]) => Boolean(href))
+  .map(([label, brand, href]) => ({ label, brand, href: href as string }));
 
 
 const HAS_SOCIAL_LINKS = Boolean(
@@ -24,7 +32,7 @@ export function FinalCtaAndFooter() {
   return (
     <>
       {/* Section 9: Final CTA with Panoramic Mosque Sunset */}
-      <section className="relative overflow-hidden border-b border-[#D4AF6A]/25 bg-[#07111F] py-14 text-center md:py-16">
+      <section className="relative overflow-hidden bg-[#07111F] py-14 text-center md:py-16">
         <img
           src="/images/hero-mosque.jpg"
           alt="Mosque skyline at dusk"
@@ -62,12 +70,7 @@ export function FinalCtaAndFooter() {
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-6">
             <div className="space-y-3 lg:col-span-2">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#D4AF6A]/50 bg-[#101C2C] text-[#D4AF6A]">
-                  <BookOpen className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <span className="font-display text-lg font-bold text-[#F5F1E8]">
-                  AI Quran Reels Creator
-                </span>
+                <BrandLogo className="h-16" />
                 <span className="rounded bg-[#0D806A] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#F5F1E8]">
                   FREE
                 </span>
@@ -163,57 +166,17 @@ export function FinalCtaAndFooter() {
                 Follow Us
               </h3>
               <div className="mt-3 flex flex-wrap gap-2">
-                {import.meta.env.VITE_SOCIAL_YOUTUBE_URL && (<a
-                  href={import.meta.env.VITE_SOCIAL_YOUTUBE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="YouTube"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FF0000] text-white transition hover:opacity-85"
-                >
-                  <Video className="h-4 w-4" aria-hidden="true" />
-                </a>)}
-                {import.meta.env.VITE_SOCIAL_TIKTOK_URL && (<a
-                  href={import.meta.env.VITE_SOCIAL_TIKTOK_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="TikTok"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-pink-500/60 bg-black text-cyan-300 transition hover:opacity-85"
-                >
-                  <Music2 className="h-4 w-4" aria-hidden="true" />
-                </a>)}
-                {import.meta.env.VITE_SOCIAL_INSTAGRAM_URL && (<a
-                  href={import.meta.env.VITE_SOCIAL_INSTAGRAM_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Instagram"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white transition hover:opacity-85"
-                >
-                  <Camera className="h-4 w-4" aria-hidden="true" />
-                </a>)}
-                {import.meta.env.VITE_SOCIAL_FACEBOOK_URL && (<a
-                  href={import.meta.env.VITE_SOCIAL_FACEBOOK_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Facebook"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1877F2] text-white transition hover:opacity-85"
-                >
-                  <Share2 className="h-4 w-4" aria-hidden="true" />
-                </a>)}
-                {import.meta.env.VITE_SOCIAL_TELEGRAM_URL && (<a
-                  href={import.meta.env.VITE_SOCIAL_TELEGRAM_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Telegram"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#229ED9] text-white transition hover:opacity-85"
-                >
-                  <Send className="h-4 w-4" aria-hidden="true" />
-                </a>)}
+                {SOCIAL_LINKS.map((l) => (
+                  <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" aria-label={l.label} className="transition hover:-translate-y-0.5 hover:opacity-90">
+                    <BrandTile brand={l.brand} size={34} rounded="rounded-xl" />
+                  </a>
+                ))}
               </div>
             </div>)}
           </div>
 
           <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[#D4AF6A]/15 pt-6 text-xs">
-            <p>&copy; {new Date().getFullYear()} AI Quran Reels Creator. All rights reserved.</p>
+            <p>&copy; {new Date().getFullYear()} Quran Studio. All rights reserved.</p>
             <div className="flex items-center gap-3 text-[#AAB5C3]">
               <span className="inline-flex items-center gap-1 text-[#6ee7b7]">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />

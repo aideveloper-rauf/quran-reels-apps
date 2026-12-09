@@ -1,6 +1,31 @@
+# Quran Studio — public Quran reading and listening pages are open to every crawler,
+# including AI answer engines. Private studio areas and the API are not for indexing.
 User-agent: *
 Allow: /
 Disallow: /app/
 Disallow: /studio
+Disallow: /api/
+Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
 
-Sitemap: https://quranreels.app/sitemap.xml
+# AI search and answer engines (explicitly welcome)
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Bingbot
+User-agent: CCBot
+User-agent: meta-externalagent
+Allow: /
+Disallow: /app/
+Disallow: /api/
+
+Sitemap: {{SITE_URL}}/sitemap.xml

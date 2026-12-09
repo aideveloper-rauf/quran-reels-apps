@@ -101,10 +101,40 @@ export interface FaqItem {
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
+    id: 'faq-read-online',
+    question: 'Can I read and listen to the Quran online for free without an account?',
+    answer:
+      'Yes. All 114 surahs can be read and listened to free on Quran Studio, with no sign-in and no ads. Open the home page or the Quran Listen & Read page, choose a surah and press play.',
+  },
+  {
+    id: 'faq-word-by-word',
+    question: 'Does the Quran reader highlight each word as it is recited?',
+    answer:
+      'Yes. Choose Word by Word to see every Arabic word highlighted in time with the recitation, or Ayah by Ayah to follow verse by verse. Tap any word or ayah number to listen from that point.',
+  },
+  {
+    id: 'faq-reciters',
+    question: 'Which reciters and translations are available?',
+    answer:
+      'You can listen to well-known reciters such as Mishary Rashid Alafasy, Mahmoud Khalil Al-Husary and Mohamed Siddiq Al-Minshawi, and read translations in many languages, including English, Tamil, Sinhala, Urdu, Indonesian, French, Turkish and Bengali, plus tafsir such as Ibn Kathir.',
+  },
+  {
+    id: 'faq-download',
+    question: 'Can I download a surah recitation as MP3?',
+    answer:
+      'Yes. Press Download under Quick Actions to save the whole surah recitation by the reciter you selected as an MP3 file.',
+  },
+  {
+    id: 'faq-memorize',
+    question: 'Can I use Quran Studio to memorize the Quran (hifz)?',
+    answer:
+      'Yes. The full reader has a memorization mode that repeats each ayah as many times as you choose and can hide the text to test yourself, plus repeat-ayah, repeat-range, speed control, bookmarks and a sleep timer.',
+  },
+  {
     id: 'faq-free',
     question: 'Is it really free?',
     answer:
-      'Yes. AI Quran Reels Creator is a 100% free public service. To keep the platform sustainable for everyone worldwide, uploads and rendered exports use temporary 24-hour storage with fair-use limits.',
+      'Yes. Quran Studio is a 100% free public service. To keep the platform sustainable for everyone worldwide, uploads and rendered exports use temporary 24-hour storage with fair-use limits.',
   },
   {
     id: 'faq-authentic',

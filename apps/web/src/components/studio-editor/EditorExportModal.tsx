@@ -22,6 +22,7 @@ import type {
   RendererCapabilities,
 } from '@quran-reels/shared-types';
 import { api, ApiError } from '../../services/api.ts';
+import { friendlyRenderError } from '../../services/renderMessages.ts';
 
 interface EditorExportModalProps {
   open: boolean;
@@ -53,6 +54,38 @@ const RESOLUTION_LABEL: Record<OutputResolution, string> = {
   '1440p': '2K QHD',
   '2160p': '4K Ultra HD',
 };
+
+const RENDER_STATUS_LABEL: Record<string, string> = {
+  queued: 'Waiting to start',
+  processing: 'Creating your video',
+  verifying: 'Final check',
+  completed: 'Ready',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+};
+
+const VALIDATION_LABEL: Record<string, string> = {
+  READY: 'Ready to export',
+  REVIEW_REQUIRED: 'Please review',
+};
+
+/** A plain-language message for the render's current step (no server details). */
+function renderStepMessage(job: RenderJobStatusResponse, elapsedSec: number): string {
+  if (job.status === 'queued') {
+    if (job.queuePosition && job.queuePosition > 0) {
+      return job.queuePosition === 1
+        ? 'One video is ahead of yours. Yours starts as soon as it finishes.'
+        : `${job.queuePosition} videos are ahead of yours. Yours starts as soon as they finish.`;
+    }
+    if (elapsedSec < 30) return 'Getting ready to create your video…';
+    return 'Your video is taking longer than usual to start. You can close this window: it will appear in My Exports when it is ready.';
+  }
+  if (job.status === 'verifying') return 'Checking the finished video…';
+  if (job.progressPct < 20) return 'Preparing the background and recitation…';
+  if (job.progressPct < 70) return 'Drawing the verses and highlights…';
+  if (job.progressPct < 95) return 'Encoding the video…';
+  return 'Saving your video…';
+}
 
 function getExactPixelLabel(ratio: '9:16' | '1:1' | '16:9', res: OutputResolution): string {
   const { width, height } = outputSize(ratio, res);
@@ -644,7 +677,7 @@ export function EditorExportModal({
                       : 'bg-rose-950/50 text-rose-300'
                 }`}
               >
-                {validation.state}
+                {VALIDATION_LABEL[validation.state] ?? 'Not ready yet'}
               </span>
             )}
           </div>
@@ -677,8 +710,8 @@ export function EditorExportModal({
         {renderJob && (
           <div className="mb-4 rounded-xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3 text-xs">
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="font-semibold capitalize">
-                Render Status: <span className="text-[#D4AF6A]">{renderJob.status}</span>
+              <span className="font-semibold">
+                <span className="text-[#D4AF6A]">{RENDER_STATUS_LABEL[renderJob.status] ?? 'Working'}</span>
               </span>
               <span className="font-mono">{renderJob.progressPct}%</span>
             </div>
@@ -688,19 +721,15 @@ export function EditorExportModal({
                 style={{ width: `${renderJob.progressPct}%` }}
               />
             </div>
-            {renderJob.errorMessage && (
-              <p className="mt-2 text-[11px] text-rose-300">{renderJob.errorMessage}</p>
+            {renderJob.errorMessage && renderJob.status === 'failed' && (
+              <p className="mt-2 text-[11px] text-rose-300">{friendlyRenderError(renderJob.errorMessage)}</p>
             )}
             {(renderJob.status === 'queued' || renderJob.status === 'processing' || renderJob.status === 'verifying') && (
               <p className="mt-2 text-[11px] text-[#AAB5C3]">
-                {Math.floor(elapsedSec / 60)}:{String(elapsedSec % 60).padStart(2, '0')} ·{' '}
-                {renderJob.status === 'queued'
-                  ? elapsedSec < 45
-                    ? 'Starting the render engine…'
-                    : 'Still waiting for the render engine to start. If this does not change, the render worker is not running on the server (development: npm run dev:worker).'
-                  : renderJob.status === 'verifying'
-                    ? 'Checking the finished video…'
-                    : 'Rendering your video. A 1-minute reel takes about 2–4 minutes (longer in 4K). You can close this window; it will appear in My Exports.'}
+                <span className="font-mono text-[#8FA0B5]">
+                  {Math.floor(elapsedSec / 60)}:{String(elapsedSec % 60).padStart(2, '0')}
+                </span>{' '}
+                &middot; {renderStepMessage(renderJob, elapsedSec)}
               </p>
             )}
           </div>

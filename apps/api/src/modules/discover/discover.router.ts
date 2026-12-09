@@ -4,13 +4,15 @@
  * Read endpoints are public (no account needed, same as /api/v1/quran); importing a reciter
  * as a project recitation (POST /recitations) needs a signed-in creator.
  */
+import { Readable } from 'node:stream';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { Router, type NextFunction, type Response } from 'express';
 import { z } from 'zod';
 import type { DiscoverPassageKind } from '@quran-reels/shared-types';
 import { SURAHS_114 } from '../../database/surahs-data.js';
 import { QuraniProviderError } from '../../integrations/qurani/qurani.client.js';
 import { importQuraniRecitation } from '../../integrations/qurani/qurani-recitation.js';
-import { getAyahTimings } from '../../integrations/qurani/ayah-timings.js';
+import { getAyahTimings, getWordTimings } from '../../integrations/qurani/ayah-timings.js';
 import { requireAuth } from '../../middleware/auth.js';
 import {
   DEFAULT_QURAN_EDITION,
@@ -238,6 +240,59 @@ discoverRouter.get('/timings', async (req, res, next) => {
     res.setHeader('Cache-Control', result.method !== 'estimated' ? CACHE.long : CACHE.short);
     res.json(result);
   } catch (err) {
+    handleError(err, res, next);
+  }
+});
+
+/** Word start/end times in a whole-surah recording (word-by-word highlighting). */
+discoverRouter.get('/word-timings', async (req, res, next) => {
+  try {
+    const q = TimingsQuery.parse(req.query);
+    const result = await getWordTimings(q.reciter, q.surah);
+    res.setHeader('Cache-Control', result.method !== 'estimated' ? CACHE.long : CACHE.short);
+    res.json(result);
+  } catch (err) {
+    handleError(err, res, next);
+  }
+});
+
+/**
+ * Saves a whole-surah recording as a file. The provider's CDN is another origin, where browsers
+ * ignore the "download" attribute, so the file is streamed through here with an attachment
+ * header. Only URLs on the provider's allow-listed media hosts are fetched (see safeMediaUrl).
+ */
+const DownloadQuery = z.object({ reciter: z.string().min(1).max(80), surah: z.coerce.number().int().min(1).max(114) });
+discoverRouter.get('/audio-download', async (req, res, next) => {
+  try {
+    const q = DownloadQuery.parse(req.query);
+    const manifest = await getAudioManifest(q.reciter, q.surah, 1, SURAHS_114[q.surah - 1].ayahs);
+    const url = manifest.surahAudioUrl;
+    if (!url) {
+      res.status(404).json({ error: { code: 'AUDIO_NOT_FOUND', message: 'This reciter has no recording of this surah.' } });
+      return;
+    }
+    const abort = new AbortController();
+    req.on('close', () => abort.abort());
+    const upstream = await fetch(url, { signal: abort.signal });
+    if (!upstream.ok || !upstream.body) {
+      res.status(502).json({ error: { code: 'PROVIDER_UNAVAILABLE', message: 'The recording could not be downloaded right now. Please try again.' } });
+      return;
+    }
+    const meta = SURAHS_114[q.surah - 1];
+    const reciterSlug = q.reciter.replace(/[^a-z0-9.]+/gi, '-');
+    const fileName = `${String(q.surah).padStart(3, '0')}-${meta.translit.replace(/[^a-z0-9]+/gi, '-')}-${reciterSlug}.mp3`;
+    res.setHeader('Content-Type', upstream.headers.get('content-type') ?? 'audio/mpeg');
+    const length = upstream.headers.get('content-length');
+    if (length) res.setHeader('Content-Length', length);
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    Readable.fromWeb(upstream.body as unknown as NodeReadableStream).on('error', () => res.destroy()).pipe(res);
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      res.status(400).json({ error: { code: 'INVALID_QUERY', message: 'Choose a reciter and a surah (1–114).' } });
+      return;
+    }
+    if ((err as Error).name === 'AbortError') return;
     handleError(err, res, next);
   }
 });

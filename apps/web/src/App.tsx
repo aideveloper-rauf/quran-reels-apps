@@ -39,6 +39,7 @@ const StudioAudioSelectionPage = lazyPage(() => import('./pages/StudioAudioSelec
 const StudioAudioSynchronizationPage = lazyPage(() => import('./pages/StudioAudioSynchronizationPage.tsx'), 'StudioAudioSynchronizationPage');
 const StudioDesignPage = lazyPage(() => import('./pages/StudioDesignPage.tsx'), 'StudioDesignPage');
 const StudioEditorPage = lazyPage(() => import('./pages/StudioEditorPage.tsx'), 'StudioEditorPage');
+const QuranListenPage = lazyPage(() => import('./pages/QuranListenPage.tsx'), 'QuranListenPage');
 const StudioHomePage = lazyPage(() => import('./pages/StudioHomePage.tsx'), 'StudioHomePage');
 const StudioQuranSelectionPage = lazyPage(() => import('./pages/StudioQuranSelectionPage.tsx'), 'StudioQuranSelectionPage');
 const StudioSetupPage = lazyPage(() => import('./pages/StudioSetupPage.tsx'), 'StudioSetupPage');
@@ -203,6 +204,17 @@ export default function App() {
       <RoutedErrorBoundary>
       <Routes>
         <Route path="/" element={<HomePage isAuthenticated={Boolean(user)} />} />
+        {['/quran', '/quran/:surah'].map((path) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <Suspense fallback={<FullScreenLoader label="Loading the Quran…" />}>
+                <QuranListenPage isAuthenticated={Boolean(user)} />
+              </Suspense>
+            }
+          />
+        ))}
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />

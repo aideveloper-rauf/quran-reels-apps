@@ -54,6 +54,8 @@ server {
         include /etc/nginx/snippets/quran-reels-security-headers.conf;
         # index.html must never be cached, or browsers keep asking for old page chunks after a deploy.
         add_header Cache-Control "no-cache, no-store, must-revalidate" always;
-        try_files $uri /index.html;
+        # Public pages (/, /quran, /quran/1-114) are pre-built HTML for search engines (apps/web/seo);
+        # every other path is the single-page app.
+        try_files $uri $uri/index.html /index.html;
     }
 }

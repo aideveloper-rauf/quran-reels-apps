@@ -100,7 +100,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
   const content = DOCS[doc];
 
   useEffect(() => {
-    document.title = `${content.title} — AI Quran Reels Creator`;
+    document.title = `${content.title} — Quran Studio`;
   }, [content.title]);
 
   return (

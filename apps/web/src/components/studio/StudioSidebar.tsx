@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Download,
   FolderKanban,
+  Headphones,
   Home,
   Image as ImageIcon,
   Layers,
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { BrandLogo } from '../BrandLogo.tsx';
 
 export type StudioSectionKey =
   | 'home'
@@ -68,24 +70,12 @@ export function StudioSidebar({
         <div className="flex items-center justify-between px-1.5 pb-5">
           <Link
             to="/"
-            className="flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A] rounded-lg"
+            aria-label="Quran Studio home"
+            className="flex min-w-0 items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A] rounded-lg"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#D4AF6A]/55 bg-[#101C2C] text-[#D4AF6A]">
-              <BookOpen className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div className="leading-tight">
-              <span className="block font-display text-sm font-bold text-[#F5F1E8]">
-                AI Quran
-              </span>
-              <span className="block text-[11px] font-medium text-[#D4AF6A]">
-                Reels Creator
-              </span>
-            </div>
+            <BrandLogo className="h-14 max-w-full" />
           </Link>
           <div className="flex items-center gap-1.5">
-            <span className="rounded bg-[#0D806A] px-2 py-0.5 text-[10px] font-bold text-[#F5F1E8]">
-              Studio
-            </span>
             <button
               type="button"
               aria-label="Close navigation drawer"
@@ -98,6 +88,15 @@ export function StudioSidebar({
         </div>
 
         {/* Navigation Links */}
+        {/* Public Quran reader: first in the list, above Studio Home */}
+        <Link
+          to="/quran"
+          onClick={onCloseMobile}
+          className="mb-1 flex w-full items-center gap-3 rounded-xl border border-[#10B981]/35 bg-[#0D806A]/15 px-3 py-2.5 text-left text-sm font-semibold text-[#F5F1E8] transition hover:border-[#10B981]/70 hover:bg-[#0D806A]/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]"
+        >
+          <Headphones className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
+          <span>Quran Listen &amp; Read</span>
+        </Link>
         <nav aria-label="Studio Navigation" className="space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;

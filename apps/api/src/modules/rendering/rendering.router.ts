@@ -13,7 +13,7 @@ import { getMysqlPool } from '../../database/mysql.js';
 import { ARABIC_FONTS } from '@quran-reels/scene';
 import { requireAuth } from '../../middleware/auth.js';
 import { createPresignedDownloadUrl } from '../../providers/object-storage/r2.js';
-import { ensureRenderWorker } from '../../lib/render-supervisor.js';
+import { ensureRenderWorker, renderWorkerAlive } from '../../lib/render-supervisor.js';
 
 /** Resolutions above Full HD require the `export_4k` permission. */
 export const HIGH_RES_RESOLUTIONS = new Set(['1440p', '2160p']);
@@ -194,7 +194,7 @@ renderingRouter.get('/render-jobs/:jobId', requireAuth, async (req, res, next) =
     }
 
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT rj.id, rj.project_id, rj.status, rj.progress_pct, rj.error_message, rj.updated_at,
+      `SELECT rj.id, rj.project_id, rj.status, rj.progress_pct, rj.error_message, rj.updated_at, rj.created_at,
               e.id AS export_id, e.expires_at AS export_expires_at
        FROM render_jobs rj
        INNER JOIN projects p ON p.id = rj.project_id AND p.user_id = ?
@@ -208,6 +208,18 @@ renderingRouter.get('/render-jobs/:jobId', requireAuth, async (req, res, next) =
     }
 
     const r = rows[0];
+    let queuePosition: number | null = null;
+    let renderEngineOnline = true;
+    if (r.status === 'queued') {
+      const [ahead] = await pool.query<mysql.RowDataPacket[]>(
+        `SELECT COUNT(*) AS n FROM render_jobs WHERE status = 'queued' AND created_at < ?`,
+        [r.created_at],
+      );
+      queuePosition = Number(ahead[0]?.n ?? 0);
+      renderEngineOnline = await renderWorkerAlive(pool).catch(() => false);
+      // Waiting with no engine: start one (development / autostart setups).
+      if (!renderEngineOnline) void ensureRenderWorker();
+    }
     const payload: RenderJobStatusResponse = {
       id: String(r.id),
       projectId: String(r.project_id),
@@ -217,6 +229,8 @@ renderingRouter.get('/render-jobs/:jobId', requireAuth, async (req, res, next) =
       exportId: r.export_id ? String(r.export_id) : null,
       exportExpiresAt: r.export_expires_at ? new Date(r.export_expires_at).toISOString() : null,
       updatedAt: new Date(r.updated_at).toISOString(),
+      queuePosition,
+      renderEngineOnline,
     };
 
     res.json({ renderJob: payload });

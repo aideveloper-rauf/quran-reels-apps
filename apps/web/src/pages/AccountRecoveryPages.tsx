@@ -9,7 +9,7 @@ const BUTTON_CLASS =
 
 function Shell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   useEffect(() => {
-    document.title = `${title} — AI Quran Reels Creator`;
+    document.title = `${title} — Quran Studio`;
   }, [title]);
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#07111F] px-4 py-10 text-[#F5F1E8]">

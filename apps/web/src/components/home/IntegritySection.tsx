@@ -9,7 +9,7 @@ const INTEGRITY_POINTS = [
 
 export function IntegritySection() {
   return (
-    <section id="about" className="border-b border-[#D4AF6A]/15 bg-[#07111F] py-12 md:py-16">
+    <section id="about" className="bg-[#07111F] py-12 md:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="relative overflow-hidden rounded-2xl border border-[#D4AF6A]/40 bg-gradient-to-r from-[#0A1E24] via-[#101C2C] to-[#0E1826] p-6 sm:p-8 lg:p-10">
           <div className="grid items-center gap-8 lg:grid-cols-12">

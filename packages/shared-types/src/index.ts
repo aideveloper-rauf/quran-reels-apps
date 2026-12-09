@@ -675,6 +675,10 @@ export interface RenderJobStatusResponse {
   exportId: string | null;
   exportExpiresAt: string | null;
   updatedAt: string;
+  /** While queued: how many videos are ahead of this one (0 = next). */
+  queuePosition?: number | null;
+  /** Whether a render engine has reported in recently. */
+  renderEngineOnline?: boolean;
 }
 
 // --- Phase 4: Translations, Media Library & Exports ---
@@ -927,6 +931,21 @@ export interface DiscoverAyahTimings {
   method: 'exact' | 'aligned' | 'estimated';
   durationMs: number;
   ayahs: Array<{ ayah: number; startMs: number; endMs: number }>;
+  /** The opening Bismillah recited before Ayah 1 (not an Ayah outside Al-Fatihah), when detected. */
+  bismillah?: { startMs: number; endMs: number };
+}
+
+/**
+ * GET /api/v1/discover/word-timings — each verified word's time in a whole-surah recording,
+ * placed inside its ayah's bounds by our sync engine. wordId = quran_words.id of our edition.
+ */
+export interface DiscoverWordTimings {
+  reciter: string;
+  surahNumber: number;
+  durationMs: number;
+  ayahMethod: DiscoverAyahTimings['method'];
+  method: 'aligned' | 'estimated';
+  words: Array<{ wordId: number; ayah: number; position: number; startMs: number; endMs: number }>;
 }
 
 /** POST /api/v1/discover/recitations — a Qurani.ai reciter turned into a project recitation. */

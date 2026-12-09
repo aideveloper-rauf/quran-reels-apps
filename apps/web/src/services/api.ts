@@ -2,6 +2,7 @@ import type {
   AlignmentJobDetail,
   DiscoverAudioManifest,
   DiscoverAyahTimings,
+  DiscoverWordTimings,
   DiscoverRecitationImport,
   DiscoverAyahResult,
   DiscoverEdition,
@@ -40,6 +41,13 @@ import type {
 } from '@quran-reels/shared-types';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+
+/** Link that saves a whole-surah recording as a file ('' = our Recitation Library). */
+export function surahAudioDownloadUrl(reciter: string, surah: number): string {
+  return reciter
+    ? `${API_BASE}/discover/audio-download?reciter=${encodeURIComponent(reciter)}&surah=${surah}`
+    : `${API_BASE}/quran/surahs/${surah}/audio?download=1`;
+}
 /** Legacy key (tokens used to live in localStorage). Only read once to migrate, then removed. */
 const LEGACY_AUTH_STORAGE_KEY = 'quran_reels_auth';
 const AUTH_HEADERS = { 'X-Auth-Transport': 'cookie' };
@@ -368,8 +376,13 @@ export const api = {
     },
     /** Ayah start/end times in a whole-surah recording ("library" = our own recording). */
     timings: (reciter: string, surah: number) => {
-      const path = `/discover/timings?reciter=${encodeURIComponent(reciter)}&surah=${surah}&v=1`;
+      const path = `/discover/timings?reciter=${encodeURIComponent(reciter)}&surah=${surah}&v=4`;
       return cachedStatic(path, () => request<DiscoverAyahTimings>(path));
+    },
+    /** Each verified word's time in a whole-surah recording (word-by-word highlighting). */
+    wordTimings: (reciter: string, surah: number) => {
+      const path = `/discover/word-timings?reciter=${encodeURIComponent(reciter)}&surah=${surah}&v=8`;
+      return cachedStatic(path, () => request<DiscoverWordTimings>(path));
     },
     /** Builds a project recitation from a Qurani.ai Hafs reciter (exact ayah bounds for Auto Sync). */
     importRecitation: (accessToken: string, body: { reciter: string; surah: number; from: number; to: number }) =>

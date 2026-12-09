@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { BookOpen, Menu, X } from 'lucide-react';
+import { Menu, Play, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { BrandLogo } from '../BrandLogo.tsx';
 
 interface NavbarProps {
   isAuthenticated: boolean;
@@ -8,6 +9,7 @@ interface NavbarProps {
 
 const NAV_LINKS = [
   { label: 'Home', href: '#top', isRoute: false },
+  { label: 'Listen & Read', href: '/quran', isRoute: true },
   { label: 'Features', href: '#features', isRoute: false },
   { label: 'How It Works', href: '#how-it-works', isRoute: false },
   { label: 'Templates', href: '#templates', isRoute: false },
@@ -21,70 +23,44 @@ export function Navbar({ isAuthenticated }: NavbarProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#D4AF6A]/20 bg-[#07111F]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2 sm:px-6 lg:px-8">
         {/* Brand */}
-        <Link to="/" className="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A] rounded-lg">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#D4AF6A]/50 bg-[#101C2C] text-[#D4AF6A]">
-            <BookOpen className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="font-display text-base font-bold tracking-tight text-[#F5F1E8] sm:text-lg">
-              AI Quran Reels Creator
-            </span>
-            <span className="rounded bg-[#0D806A] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#F5F1E8]">
-              FREE
-            </span>
-          </div>
+        <Link to="/" aria-label="Quran Studio home" className="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A] rounded-lg">
+          <BrandLogo className="h-11 sm:h-12" />
+          <span className="rounded bg-[#0D806A] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#F5F1E8]">
+            FREE
+          </span>
         </Link>
 
         {/* Desktop Links */}
-        <nav aria-label="Primary Navigation" className="hidden items-center gap-6 lg:flex">
-          {NAV_LINKS.map((item) =>
-            item.isRoute ? (
-              <Link
-                key={item.label}
-                to={item.href}
-                className="text-sm font-medium text-[#AAB5C3] transition hover:text-[#D4AF6A]"
-              >
+        <nav aria-label="Primary Navigation" className="hidden items-center gap-1 lg:flex xl:gap-2">
+          {NAV_LINKS.map((item) => {
+            const active = item.label === 'Home';
+            const cls = `relative rounded-xl px-3.5 py-2 text-sm font-medium transition ${
+              active
+                ? 'bg-gradient-to-b from-[#0D806A]/45 to-[#0D806A]/10 font-semibold text-white shadow-[inset_0_0_0_1px_rgba(16,185,129,0.35)] after:absolute after:inset-x-4 after:-bottom-[9px] after:h-[3px] after:rounded-full after:bg-[#10B981] after:shadow-[0_0_12px_#10B981]'
+                : 'text-[#CBD5E1] hover:text-[#D4AF6A]'
+            }`;
+            return item.isRoute ? (
+              <Link key={item.label} to={item.href} className={cls}>
                 {item.label}
               </Link>
             ) : (
-              <a
-                key={item.label}
-                href={item.href}
-                className="text-sm font-medium text-[#AAB5C3] transition hover:text-[#D4AF6A]"
-              >
+              <a key={item.label} href={item.href} aria-current={active ? 'page' : undefined} className={cls}>
                 {item.label}
               </a>
-            ),
-          )}
+            );
+          })}
         </nav>
 
-        {/* Desktop Auth Actions */}
+        {/* Desktop action (the Studio asks guests to sign in first) */}
         <div className="hidden items-center gap-3 lg:flex">
-          {isAuthenticated ? (
-            <Link
-              to="/app/studio"
-              className="rounded-lg bg-[#D4AF6A] px-4 py-2 text-sm font-semibold text-[#07111F] transition hover:bg-[#e2c285]"
-            >
-              Open Studio
-            </Link>
-          ) : (
-            <>
-              <Link
-                to="/login"
-                className="rounded-lg border border-[#D4AF6A]/40 bg-[#101C2C] px-4 py-2 text-sm font-medium text-[#F5F1E8] transition hover:border-[#D4AF6A] hover:text-[#D4AF6A]"
-              >
-                Login
-              </Link>
-              <Link
-                to="/register"
-                className="rounded-lg bg-[#D4AF6A] px-4 py-2 text-sm font-semibold text-[#07111F] transition hover:bg-[#e2c285]"
-              >
-                Get Started Free
-              </Link>
-            </>
-          )}
+          <Link
+            to="/app/studio"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#F5D27A] to-[#D4AF6A] px-5 py-2.5 text-sm font-bold text-[#07111F] shadow-[0_0_20px_rgba(212,175,106,0.35)] transition hover:brightness-110"
+          >
+            <Play className="h-4 w-4 fill-current" /> Open Studio
+          </Link>
         </div>
 
         {/* Mobile Toggle */}
@@ -127,7 +103,7 @@ export function Navbar({ isAuthenticated }: NavbarProps) {
             <div className="mt-2 flex flex-col gap-2 border-t border-[#D4AF6A]/20 pt-3">
               {isAuthenticated ? (
                 <Link
-                  to="/studio"
+                  to="/app/studio"
                   onClick={() => setMobileOpen(false)}
                   className="rounded-lg bg-[#D4AF6A] px-4 py-2.5 text-center text-sm font-semibold text-[#07111F]"
                 >

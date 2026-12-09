@@ -7,6 +7,7 @@
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderSceneFrame, sceneKeyTimes, type Scene } from '@quran-reels/scene';
@@ -17,6 +18,8 @@ const FONTSOURCE_DIR = path.join(REPO_ROOT, 'node_modules', '@fontsource');
 export interface SceneOverlayResult {
   concatPath: string;
   frameCount: number;
+  /** Frames include the background (finished frames, JPEG); otherwise transparent PNG overlays. */
+  opaque: boolean;
 }
 
 async function findBrowserBinary(): Promise<string | null> {
@@ -80,17 +83,23 @@ async function buildFontFaceCss(families: string[]): Promise<string> {
   return blocks.join('\n');
 }
 
-export async function renderSceneOverlayWithBrowser(
-  workDir: string,
-  opts: { scene: Scene; width: number; height: number; fps: number },
-): Promise<SceneOverlayResult | null> {
-  const browserBin = await findBrowserBinary();
-  if (!browserBin) return null;
+interface BrowserPage {
+  /** Shows the frame HTML and returns an image of the whole canvas (PNG with alpha, or JPEG). */
+  capture(html: string): Promise<Buffer>;
+  close(): void;
+}
 
-  const { scene, width, height } = opts;
-  const userDataDir = path.join(workDir, 'chrome-profile');
-  await fs.mkdir(userDataDir, { recursive: true });
-
+/** Starts one headless browser with a page sized to the output, fonts loaded. */
+async function openBrowserPage(
+  browserBin: string,
+  profileDir: string,
+  width: number,
+  height: number,
+  fontCss: string,
+  families: string[],
+  backgroundDataUrl: string | null,
+): Promise<BrowserPage> {
+  await fs.mkdir(profileDir, { recursive: true });
   const proc = spawn(
     browserBin,
     [
@@ -100,13 +109,26 @@ export async function renderSceneOverlayWithBrowser(
       '--disable-dev-shm-usage',
       '--hide-scrollbars',
       '--force-color-profile=srgb',
+      '--disable-extensions',
+      '--disable-background-timer-throttling',
+      '--disable-renderer-backgrounding',
+      '--disable-backgrounding-occluded-windows',
       '--remote-debugging-port=0',
-      `--user-data-dir=${userDataDir}`,
+      `--user-data-dir=${profileDir}`,
       `--window-size=${width},${height}`,
       'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
+  let ws: WebSocket | null = null;
+  const close = () => {
+    try {
+      ws?.close();
+    } catch {
+      // already closed
+    }
+    proc.kill();
+  };
 
   try {
     const wsUrl = await new Promise<string>((resolve, reject) => {
@@ -120,6 +142,10 @@ export async function renderSceneOverlayWithBrowser(
           resolve(match[1]);
         }
       });
+      proc.on('error', (err) => {
+        clearTimeout(timeout);
+        reject(err);
+      });
       proc.on('exit', (code) => {
         clearTimeout(timeout);
         reject(new Error(`Browser exited early (${code})`));
@@ -131,88 +157,157 @@ export async function renderSceneOverlayWithBrowser(
     const pageWsUrl = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl)?.webSocketDebuggerUrl;
     if (!pageWsUrl) throw new Error('No page target found in headless browser');
 
-    const ws = new WebSocket(pageWsUrl);
+    const socket = new WebSocket(pageWsUrl);
+    ws = socket;
     await new Promise<void>((resolve, reject) => {
-      ws.addEventListener('open', () => resolve());
-      ws.addEventListener('error', (e) => reject(e));
+      socket.addEventListener('open', () => resolve());
+      socket.addEventListener('error', (e) => reject(e));
     });
 
     let msgId = 1;
+    const pending = new Map<number, { resolve: (v: Record<string, unknown>) => void; reject: (e: Error) => void }>();
+    socket.addEventListener('message', (ev: MessageEvent) => {
+      const data = JSON.parse(String(ev.data)) as { id?: number; result?: Record<string, unknown>; error?: { message: string } };
+      if (data.id === undefined) return;
+      const waiter = pending.get(data.id);
+      if (!waiter) return;
+      pending.delete(data.id);
+      if (data.error) waiter.reject(new Error(data.error.message));
+      else waiter.resolve(data.result ?? {});
+    });
     const sendCdp = (method: string, params: Record<string, unknown> = {}) =>
       new Promise<Record<string, unknown>>((resolve, reject) => {
         const id = msgId++;
-        const onMsg = (ev: MessageEvent) => {
-          const data = JSON.parse(String(ev.data)) as { id?: number; result?: Record<string, unknown>; error?: { message: string } };
-          if (data.id === id) {
-            ws.removeEventListener('message', onMsg);
-            if (data.error) reject(new Error(data.error.message));
-            else resolve(data.result ?? {});
-          }
-        };
-        ws.addEventListener('message', onMsg);
-        ws.send(JSON.stringify({ id, method, params }));
+        pending.set(id, { resolve, reject });
+        socket.send(JSON.stringify({ id, method, params }));
       });
 
-    try {
-      await sendCdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-      await sendCdp('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
-
-      const families = sceneFontFamilies(scene);
-      const fontCss = await buildFontFaceCss(families);
-      const htmlShell = `<!doctype html><html><head><meta charset="utf-8"><style>${fontCss}
-html,body{margin:0;padding:0;background:transparent;width:${width}px;height:${height}px;overflow:hidden;-webkit-font-smoothing:antialiased}
+    await sendCdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await sendCdp('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+    const htmlShell = `<!doctype html><html><head><meta charset="utf-8"><style>${fontCss}
+html,body{margin:0;padding:0;background:${backgroundDataUrl ? `#000 url(${backgroundDataUrl}) 0 0/${width}px ${height}px no-repeat` : 'transparent'};width:${width}px;height:${height}px;overflow:hidden;-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box}</style></head><body><div id="root"></div></body></html>`;
+    const frameTree = (await sendCdp('Page.getFrameTree')) as { frameTree: { frame: { id: string } } };
+    await sendCdp('Page.setDocumentContent', { frameId: frameTree.frameTree.frame.id, html: htmlShell });
+    // Force-load every family used, for both Arabic and Latin glyph ranges.
+    await sendCdp('Runtime.evaluate', {
+      expression: `Promise.all(${JSON.stringify(families)}.flatMap(f => ['400','700'].map(w => document.fonts.load(w + ' 40px "' + f + '"', 'بسم Aa')))).then(() => document.fonts.ready).then(() => true)`,
+      awaitPromise: true,
+    });
 
-      const frameTree = (await sendCdp('Page.getFrameTree')) as { frameTree: { frame: { id: string } } };
-      await sendCdp('Page.setDocumentContent', { frameId: frameTree.frameTree.frame.id, html: htmlShell });
-      // Force-load every family used, for both Arabic and Latin glyph ranges.
-      await sendCdp('Runtime.evaluate', {
-        expression: `Promise.all(${JSON.stringify(families)}.flatMap(f => ['400','700'].map(w => document.fonts.load(w + ' 40px "' + f + '"', 'بسم Aa')))).then(() => document.fonts.ready).then(() => true)`,
-        awaitPromise: true,
-      });
-
-      const times = sceneKeyTimes(scene, opts.fps);
-      const tStart = Date.now();
-      const frames: Array<{ file: string; startMs: number }> = [];
-      let prevHtml = '';
-      for (const t of times) {
-        const html = renderSceneFrame(scene, t, { width, height });
-        if (html === prevHtml) continue; // unchanged frame: the previous one simply lasts longer
-        prevHtml = html;
+    return {
+      async capture(html: string) {
         await sendCdp('Runtime.evaluate', {
           expression: `document.getElementById('root').innerHTML = ${JSON.stringify(html)}; document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => r(true))))`,
           awaitPromise: true,
         });
         const shot = (await sendCdp('Page.captureScreenshot', {
-          format: 'png',
-          optimizeForSpeed: true, // faster PNG encoding; still lossless with alpha
+          // Finished frames: JPEG is ~4x faster to capture than PNG. Overlays need PNG alpha.
+          ...(backgroundDataUrl ? { format: 'jpeg', quality: 95 } : { format: 'png' }),
+          optimizeForSpeed: true,
           clip: { x: 0, y: 0, width, height, scale: 1 },
         })) as { data: string };
-        const file = `frame_${String(frames.length).padStart(5, '0')}.png`;
-        await fs.writeFile(path.join(workDir, file), Buffer.from(shot.data, 'base64'));
-        frames.push({ file, startMs: t });
-      }
-
-      if (process.env.RENDER_DEBUG) {
-        console.info(`[overlay] ${frames.length} frames in ${Date.now() - tStart}ms (${width}x${height})`);
-      }
-      if (frames.length === 0) return null;
-
-      // ffconcat list: each frame lasts until the next key time; the last one until the end.
-      const lines = ['ffconcat version 1.0'];
-      for (let i = 0; i < frames.length; i += 1) {
-        const end = i + 1 < frames.length ? frames[i + 1].startMs : scene.durationMs;
-        const dur = Math.max(0.001, (end - frames[i].startMs) / 1000);
-        lines.push(`file '${frames[i].file}'`, `duration ${dur.toFixed(3)}`);
-      }
-      lines.push(`file '${frames[frames.length - 1].file}'`); // makes the last duration apply
-      const concatPath = path.join(workDir, 'overlay.ffconcat');
-      await fs.writeFile(concatPath, lines.join('\n') + '\n');
-      return { concatPath, frameCount: frames.length };
-    } finally {
-      ws.close();
-    }
-  } finally {
-    proc.kill();
+        return Buffer.from(shot.data, 'base64');
+      },
+      close,
+    };
+  } catch (err) {
+    close();
+    throw err;
   }
+}
+
+/**
+ * How many browsers capture frames at once. Each screenshot is CPU-bound (software raster +
+ * PNG encoding), so several browsers in parallel cut the overlay time almost linearly.
+ * RENDER_OVERLAY_CONCURRENCY overrides it.
+ */
+function overlayConcurrency(frameCount: number): number {
+  const fromEnv = Number(process.env.RENDER_OVERLAY_CONCURRENCY);
+  const auto = Math.max(1, Math.min(6, Math.floor(os.cpus().length / 2)));
+  const n = Number.isInteger(fromEnv) && fromEnv > 0 ? fromEnv : auto;
+  // Starting a browser costs ~1 s: not worth it for a handful of frames.
+  return Math.max(1, Math.min(n, Math.ceil(frameCount / 8)));
+}
+
+export async function renderSceneOverlayWithBrowser(
+  workDir: string,
+  opts: {
+    scene: Scene;
+    width: number;
+    height: number;
+    fps: number;
+    /** Prepared still background: frames are rendered complete (opaque) instead of as overlays. */
+    backgroundDataUrl?: string | null;
+    onProgress?: (done: number, total: number) => void;
+  },
+): Promise<SceneOverlayResult | null> {
+  const browserBin = await findBrowserBinary();
+  if (!browserBin) return null;
+  const { scene, width, height } = opts;
+  const tStart = Date.now();
+  const bgUrl = opts.backgroundDataUrl ?? null;
+  const opaque = Boolean(bgUrl);
+
+  // Every distinct frame, in time order (an unchanged frame simply lasts longer).
+  const frames: Array<{ file: string; startMs: number; html: string }> = [];
+  let prevHtml = '';
+  for (const t of sceneKeyTimes(scene, opts.fps)) {
+    const html = renderSceneFrame(scene, t, { width, height });
+    if (html === prevHtml) continue;
+    prevHtml = html;
+    frames.push({ file: `frame_${String(frames.length).padStart(5, '0')}.${opaque ? 'jpg' : 'png'}`, startMs: t, html });
+  }
+  if (frames.length === 0) return null;
+
+  const families = sceneFontFamilies(scene);
+  const fontCss = await buildFontFaceCss(families);
+  const workers = overlayConcurrency(frames.length);
+  const pages = await Promise.allSettled(
+    Array.from({ length: workers }, (_, k) =>
+      openBrowserPage(browserBin, path.join(workDir, `chrome-profile-${k}`), width, height, fontCss, families, bgUrl),
+    ),
+  );
+  const ready = pages.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  if (ready.length === 0) {
+    const first = pages.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    throw first?.reason ?? new Error('No headless browser could be started');
+  }
+
+  try {
+    let next = 0;
+    let done = 0;
+    let reported = 0;
+    await Promise.all(
+      ready.map(async (page) => {
+        while (next < frames.length) {
+          const frame = frames[next++];
+          await fs.writeFile(path.join(workDir, frame.file), await page.capture(frame.html));
+          done += 1;
+          if (opts.onProgress && done - reported >= Math.max(1, Math.floor(frames.length / 10))) {
+            reported = done;
+            opts.onProgress(done, frames.length);
+          }
+        }
+      }),
+    );
+  } finally {
+    for (const page of ready) page.close();
+  }
+
+  if (process.env.RENDER_DEBUG) {
+    console.info(`[overlay] ${frames.length} frames in ${Date.now() - tStart}ms with ${ready.length} browser(s) (${width}x${height}${opaque ? ', finished JPEG frames' : ', PNG overlay'})`);
+  }
+
+  // ffconcat list: each frame lasts until the next key time; the last one until the end.
+  const lines = ['ffconcat version 1.0'];
+  for (let i = 0; i < frames.length; i += 1) {
+    const end = i + 1 < frames.length ? frames[i + 1].startMs : scene.durationMs;
+    const dur = Math.max(0.001, (end - frames[i].startMs) / 1000);
+    lines.push(`file '${frames[i].file}'`, `duration ${dur.toFixed(3)}`);
+  }
+  lines.push(`file '${frames[frames.length - 1].file}'`); // makes the last duration apply
+  const concatPath = path.join(workDir, 'overlay.ffconcat');
+  await fs.writeFile(concatPath, lines.join('\n') + '\n');
+  return { concatPath, frameCount: frames.length, opaque };
 }

@@ -18,15 +18,13 @@ export function TemplatesSection({ ayahsByRef, onPreviewTemplate }: TemplatesSec
   }
 
   return (
-    <section id="templates" className="border-b border-[#D4AF6A]/15 bg-[#07111F] py-14 md:py-16">
+    <section id="templates" className="bg-[#07111F] py-14 md:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <div className="flex items-center justify-center gap-4">
-            <span className="gold-divider hidden w-16 sm:block" aria-hidden="true" />
             <h2 className="font-display text-2xl font-bold text-[#F5F1E8] sm:text-3xl">
               Beautiful Quran Video Templates
             </h2>
-            <span className="gold-divider hidden w-16 sm:block" aria-hidden="true" />
           </div>
           <p className="mt-2.5 text-sm text-[#AAB5C3]">
             Start instantly with our professional, ready-made templates.

@@ -58,7 +58,8 @@ const SajdaSchema = z.union([z.boolean(), z.number(), z.looseObject({}), z.null(
 
 export const AyahSchema = z.looseObject({
   number: z.number().int().min(1).max(6236),
-  text: z.string(),
+  // Tafsir editions return null where one commentary covers several ayahs (e.g. Ibn Kathir 2:251).
+  text: z.string().nullable().transform((v) => v ?? ''),
   numberInSurah: z.number().int().min(1).max(286),
   surah: SurahRefSchema.optional(),
   edition: EditionSchema.optional(),

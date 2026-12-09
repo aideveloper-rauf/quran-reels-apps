@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { QuranAyah } from '@quran-reels/shared-types';
 import { DemoAndPreviewModal } from '../components/home/DemoAndPreviewModal.tsx';
 import { FeaturesSection } from '../components/home/FeaturesSection.tsx';
@@ -11,6 +11,10 @@ import { Navbar } from '../components/home/Navbar.tsx';
 import { PlatformsAndFaqSection } from '../components/home/PlatformsAndFaqSection.tsx';
 import { TemplatesSection } from '../components/home/TemplatesSection.tsx';
 import { api } from '../services/api.ts';
+import { setPageSeo } from '../seo.ts';
+
+// The Quran reader shares the full reader's player and sync engine; loaded in its own chunk.
+const QuranHomeReader = lazy(() => import('../components/home/QuranHomeReader.tsx'));
 
 interface HomePageProps {
   isAuthenticated: boolean;
@@ -20,9 +24,18 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
   const [ayahsByRef, setAyahsByRef] = useState<Record<string, QuranAyah>>({});
   const [editionLabel, setEditionLabel] = useState('tanzil-uthmani-v1');
   const [modalOpen, setModalOpen] = useState(false);
-  const [modalTitle, setModalTitle] = useState('AI Quran Reels Creator — Live Demo');
+  const [modalTitle, setModalTitle] = useState('Quran Studio — Live Demo');
   const [modalCard, setModalCard] = useState<TemplateCardSpec | null>(null);
   const [modalAyah, setModalAyah] = useState<QuranAyah | null>(null);
+
+  useEffect(() => {
+    setPageSeo({
+      title: 'Quran Studio — Read & Listen to the Holy Quran Online Free | Word-by-Word Audio',
+      description:
+        'Read and listen to the Holy Quran online free — all 114 surahs with verified Uthmani text, word-by-word highlighted recitation, translations, tafsir and MP3 downloads. No sign-in, no ads. Create Quran videos too.',
+      path: '/',
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -65,7 +78,7 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
   const heroAyah = ayahsByRef['94:6'] ?? ayahsByRef['1:2'] ?? null;
 
   function handleWatchDemo() {
-    setModalTitle('AI Quran Reels Creator — Live Word-by-Word Demo');
+    setModalTitle('Quran Studio — Live Word-by-Word Demo');
     setModalCard(TEMPLATE_CARDS[3]);
     setModalAyah(heroAyah);
     setModalOpen(true);
@@ -84,6 +97,11 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
       <Navbar isAuthenticated={isAuthenticated} />
 
       <main>
+        {/* 1b. Read & listen to the Quran straight away, no account needed */}
+        <Suspense fallback={<div className="h-[620px] bg-[#050D18]" aria-hidden="true" />}>
+          <QuranHomeReader />
+        </Suspense>
+
         {/* 2. Hero */}
         <HeroSection
           heroAyah={heroAyah}

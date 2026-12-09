@@ -80,15 +80,15 @@ export function findPauses(levels: number[], minMs = 180): Pause[] {
  * Picks N-1 pauses as ayah boundaries. Returns each ayah's [start, end] in ms, or null when the
  * recording does not have enough pauses to split it reliably.
  */
-export function segmentByPauses(
+export function segmentByPausesScored(
   pauses: Pause[],
   letters: number[],
   durationMs: number,
   speechStartMs: number,
   speechEndMs: number,
-): Array<{ startMs: number; endMs: number }> | null {
+): { segs: Array<{ startMs: number; endMs: number }>; score: number } | null {
   const n = letters.length;
-  if (n === 1) return [{ startMs: 0, endMs: durationMs }];
+  if (n === 1) return { segs: [{ startMs: 0, endMs: durationMs }], score: 0 };
   const candidates = pauses.filter((p) => p.startMs > speechStartMs && p.endMs < speechEndMs);
   if (candidates.length < n - 1) return null;
 
@@ -149,7 +149,20 @@ export function segmentByPauses(
     if (k > 0 && g < 0) return null;
   }
   const starts = [0, ...picks.map((g) => Math.round(at[g]))];
-  return starts.map((s, i) => ({ startMs: s, endMs: i === starts.length - 1 ? durationMs : starts[i + 1] }));
+  return {
+    segs: starts.map((s, i) => ({ startMs: s, endMs: i === starts.length - 1 ? durationMs : starts[i + 1] })),
+    score: bestScore,
+  };
+}
+
+export function segmentByPauses(
+  pauses: Pause[],
+  letters: number[],
+  durationMs: number,
+  speechStartMs: number,
+  speechEndMs: number,
+): Array<{ startMs: number; endMs: number }> | null {
+  return segmentByPausesScored(pauses, letters, durationMs, speechStartMs, speechEndMs)?.segs ?? null;
 }
 
 /** First and last voiced moments (ms) of the recording. */

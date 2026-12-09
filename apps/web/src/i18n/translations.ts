@@ -20,7 +20,7 @@ export const UI_TEXT: Record<
   }
 > = {
   en: {
-    appTitle: 'AI Quran Reels Creator',
+    appTitle: 'Quran Studio',
     phaseBadge: 'Phase 5 · Beta-Ready Studio',
     principleTitle: 'Non-Negotiable Quran Integrity Principle',
     principleBody:

@@ -427,7 +427,7 @@ export function SystemSettingsPanel({ user, accessToken }: SystemSettingsPanelPr
             <h2 className="font-display text-xl font-bold text-[#F5F1E8]">System Settings</h2>
             <p className="text-xs text-[#AAB5C3]">
               Configure AI models, synchronization, training, integrations and platform settings for
-              AI Quran Reels Creator.
+              Quran Studio.
             </p>
           </div>
         </div>

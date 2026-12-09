@@ -10,7 +10,7 @@ import {
   setQuraniClientForTests,
   type FetchLike,
 } from '../src/integrations/qurani/qurani.client.js';
-import { arabicComparisonKey, safeMediaUrl, sameAyahText } from '../src/integrations/qurani/qurani.schemas.js';
+import { arabicComparisonKey, PassageSchema, safeMediaUrl, sameAyahText } from '../src/integrations/qurani/qurani.schemas.js';
 import { parseAyahReference } from '../src/integrations/qurani/qurani.service.js';
 
 after(async () => {
@@ -90,6 +90,18 @@ test('parseAyahReference accepts global numbers and surah:ayah, rejects out-of-r
   assert.throws(() => parseAyahReference('2:287'));
   assert.throws(() => parseAyahReference('115:1'));
   assert.throws(() => parseAyahReference('abc'));
+});
+
+test('PassageSchema accepts tafsir ayahs with no text of their own (commentary shared with neighbours)', () => {
+  const parsed = PassageSchema.safeParse({
+    number: 2,
+    ayahs: [
+      { number: 257, text: 'Commentary on 2:250 and 2:251', numberInSurah: 250 },
+      { number: 258, text: null, numberInSurah: 251 },
+    ],
+  });
+  assert.ok(parsed.success);
+  assert.deepEqual(parsed.data.ayahs.map((a) => a.text), ['Commentary on 2:250 and 2:251', '']);
 });
 
 test('safeMediaUrl only allows https URLs on the provider CDN', () => {
@@ -569,7 +581,7 @@ test('audio catalogue: verified coverage distinguishes per-ayah from whole-surah
 
 // --- Ayah timings for whole-surah recordings (pause segmentation) ---
 import { findPauses, segmentByPauses, speechSpan } from '../src/integrations/qurani/pause-segmenter.js';
-import { ayahBoundsByLength } from '../src/integrations/qurani/ayah-timings.js';
+import { ayahBoundsByLength, basmalaRecitedInAyah1 } from '../src/integrations/qurani/ayah-timings.js';
 
 /** 20 ms frames: speech at -20 dB, silence at -60 dB. */
 function synthLevels(parts: Array<['s' | 'p', number]>): number[] {
@@ -601,4 +613,23 @@ test('pause segmentation gives up when there are fewer pauses than ayah boundari
 test('length-based ayah timing covers the whole recording in order', () => {
   const bounds = ayahBoundsByLength([{ ayah: 1, letters: 10 }, { ayah: 2, letters: 30 }], 4000);
   assert.deepEqual(bounds, [{ ayah: 1, startMs: 0, endMs: 1000 }, { ayah: 2, startMs: 1000, endMs: 4000 }]);
+});
+
+test('Bismillah words: detects whether a recording recites the Bismillah in Ayah 1', () => {
+  // Ayah 1 = 4 Bismillah words (19 letters) + 4 words (16 letters); ayahs 2–3 have 20 letters each.
+  const words = [
+    ...['بسم', 'الله', 'الرحمن', 'الرحيم'].map((t) => ({ ayah_number: 1, token_canonical: t.padEnd(5, 'ـ') })),
+    ...['قل', 'هو', 'الله', 'احد'].map((t) => ({ ayah_number: 1, token_canonical: t.padEnd(4, 'ـ') })),
+    ...Array.from({ length: 4 }, () => ({ ayah_number: 2, token_canonical: 'ـــــ' })),
+    ...Array.from({ length: 4 }, () => ({ ayah_number: 3, token_canonical: 'ـــــ' })),
+  ];
+  // 100 ms per letter elsewhere: 2000 ms per ayah.
+  const later = [
+    { ayah: 2, startMs: 0, endMs: 2000 },
+    { ayah: 3, startMs: 2000, endMs: 4000 },
+  ];
+  const recited = { ayahs: [{ ayah: 1, startMs: 0, endMs: 3600 }, ...later] };
+  const silent = { ayahs: [{ ayah: 1, startMs: 0, endMs: 1600 }, ...later] };
+  assert.equal(basmalaRecitedInAyah1(words, 4, recited), true);
+  assert.equal(basmalaRecitedInAyah1(words, 4, silent), false);
 });

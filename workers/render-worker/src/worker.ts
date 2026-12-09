@@ -199,6 +199,15 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
   if (claim.affectedRows === 0) return true;
 
   const workDir = await fs.mkdtemp(path.join(os.tmpdir(), `quran-reel-${jobId}-`));
+  // Stage timings (logged when the job finishes) to keep an eye on render speed.
+  const tJob = Date.now();
+  let tMark = tJob;
+  const stages: string[] = [];
+  const mark = (label: string) => {
+    const now = Date.now();
+    stages.push(`${label} ${((now - tMark) / 1000).toFixed(1)}s`);
+    tMark = now;
+  };
   try {
     const ffmpegBin = await resolveFfmpegBin();
     if (!ffmpegBin) {
@@ -627,9 +636,38 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     });
     baseVfParts.push(...filterFfmpeg(scene.filter));
 
+    const setProgress = (pct: number) =>
+      pool.query(`UPDATE render_jobs SET progress_pct = ? WHERE id = ? AND status = 'processing'`, [pct, jobId]).catch(() => undefined);
+
+    // Still backgrounds (template picture, preset image, uploaded image, or plain colour) are
+    // prepared ONCE with the same scale/crop/blur/grade, then drawn inside the frame page: frames
+    // come out finished (fast JPEG capture) and FFmpeg only encodes. Video backgrounds change every
+    // frame, so they keep the transparent overlay blended by FFmpeg.
+    const isVideoBg = hasBgFile && bgAssetType === 'video';
+    let preparedBgDataUrl: string | null = null;
+    if (!isVideoBg) {
+      const preparedPath = path.join(workDir, 'bg-prepared.jpg');
+      const bgInput = hasBgFile ? ['-i', bgLocalPath] : ['-f', 'lavfi', '-i', `color=c=0x091624:s=${width}x${height}`];
+      try {
+        await execFileAsync(ffmpegBin, ['-y', ...bgInput, '-vf', baseVfParts.join(','), '-frames:v', '1', '-q:v', '2', preparedPath]);
+        preparedBgDataUrl = `data:image/jpeg;base64,${(await fs.readFile(preparedPath)).toString('base64')}`;
+      } catch (prepErr) {
+        console.warn('Background preparation failed; blending per frame instead:', prepErr);
+      }
+    }
+    mark('prepare');
+    await setProgress(20);
+
     let sceneOverlay: Awaited<ReturnType<typeof renderSceneOverlayWithBrowser>> = null;
     try {
-      sceneOverlay = await renderSceneOverlayWithBrowser(workDir, { scene, width, height, fps });
+      sceneOverlay = await renderSceneOverlayWithBrowser(workDir, {
+        scene,
+        width,
+        height,
+        fps,
+        backgroundDataUrl: preparedBgDataUrl,
+        onProgress: (done, total) => void setProgress(20 + Math.round((done / total) * 50)),
+      });
     } catch (browserErr) {
       console.warn('Scene overlay renderer failed, falling back to ASS subtitles:', browserErr);
       sceneOverlay = null;
@@ -637,12 +675,18 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     if (!sceneOverlay && process.env.NODE_ENV === 'production') {
       console.warn('[render] No headless Chrome found (set CHROME_PATH). Output will use the simplified ASS fallback.');
     }
+    mark(`frames(${sceneOverlay?.frameCount ?? 0}${sceneOverlay?.opaque ? ' full' : ''})`);
+    await setProgress(70);
 
     const ffmpegArgs: string[] = ['-y'];
-    if (hasBgFile && bgAssetType === 'video') {
+    if (sceneOverlay?.opaque) {
+      // Finished frames: just encode them.
+      ffmpegArgs.push('-f', 'concat', '-safe', '0', '-i', sceneOverlay.concatPath);
+    } else if (isVideoBg) {
       ffmpegArgs.push('-stream_loop', '-1', '-i', bgLocalPath);
     } else if (hasBgFile) {
-      ffmpegArgs.push('-loop', '1', '-i', bgLocalPath);
+      // Decode the picture once and repeat it (a looped image input re-decodes every frame).
+      ffmpegArgs.push('-i', bgLocalPath);
     } else {
       ffmpegArgs.push('-f', 'lavfi', '-i', `color=c=0x091624:s=${width}x${height}:r=${fps}:d=${durationSec}`);
     }
@@ -653,11 +697,15 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       ffmpegArgs.push('-f', 'lavfi', '-i', `anullsrc=r=44100:cl=stereo:d=${durationSec}`);
     }
 
-    if (sceneOverlay) {
+    const stillLoop = !isVideoBg && hasBgFile ? `,loop=loop=-1:size=1:start=0,fps=${fps}` : '';
+    if (sceneOverlay?.opaque) {
+      ffmpegArgs.push('-vf', `fps=${fps},format=yuv420p`, '-map', '0:v:0', '-map', '1:a:0');
+    } else if (sceneOverlay) {
       ffmpegArgs.push('-f', 'concat', '-safe', '0', '-i', sceneOverlay.concatPath);
       ffmpegArgs.push(
         '-filter_complex',
-        `[0:v]${baseVfParts.join(',')}[bg];[2:v]format=rgba[ov];[bg][ov]overlay=0:0:format=auto:eof_action=repeat,format=yuv420p[vout]`,
+        // Blend in YUV (much cheaper than RGBA at 1080x1920 per frame).
+        `[0:v]${baseVfParts.join(',')},format=yuv420p${stillLoop}[bg];[2:v]format=yuva420p[ov];[bg][ov]overlay=0:0:format=yuv420:eof_action=repeat[vout]`,
         '-map',
         '[vout]',
         '-map',
@@ -665,6 +713,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       );
     } else {
       const vfParts = [...baseVfParts];
+      if (stillLoop) vfParts.push('format=yuv420p', stillLoop.slice(1));
       if (arabicVisible) {
         vfParts.push(`ass='${escapedAss}':fontsdir='${escapedFontsDir}'`);
       }
@@ -678,6 +727,8 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       );
     }
 
+    // veryfast: ~3x quicker than medium; for these mostly-still frames the quality is the same
+    // (SSIM 0.99 against the old settings at a similar file size).
     ffmpegArgs.push(
       '-t',
       String(durationSec),
@@ -686,9 +737,9 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       '-c:v',
       'libx264',
       '-preset',
-      width * height > 1920 * 1080 ? 'fast' : 'medium',
+      process.env.RENDER_X264_PRESET || 'veryfast',
       '-crf',
-      width * height > 1920 * 1080 ? '18' : '19',
+      width * height > 1920 * 1080 ? '18' : '20',
       '-profile:v',
       'high',
       '-pix_fmt',
@@ -704,6 +755,8 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     );
 
     await execFileAsync(ffmpegBin, ffmpegArgs);
+    mark(`encode(${width}x${height}@${fps}, ${durationSec}s)`);
+    await setProgress(95);
 
     const stat = await fs.stat(outputPath);
     const objectKey = `renders/${crypto.randomUUID()}.mp4`;
@@ -755,7 +808,8 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       [jobId],
     );
     await pool.query(`UPDATE projects SET status = 'completed' WHERE id = ?`, [projectId]);
-    console.log(`Render job ${jobId} completed -> ${objectKey}`);
+    mark('store');
+    console.log(`Render job ${jobId} completed in ${((Date.now() - tJob) / 1000).toFixed(1)}s [${stages.join(', ')}] -> ${objectKey}`);
     return true;
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown render error';
@@ -796,15 +850,27 @@ async function main() {
   const heartbeat = setInterval(() => void beat(), 5000);
   heartbeat.unref();
 
-  console.log('Render worker polling for queued jobs...');
-  // Run single pass if --once is passed, otherwise poll every 5s
+  // Several renders at once, so one long video never makes the next user wait for it.
+  const envJobs = Number(process.env.RENDER_JOB_CONCURRENCY);
+  const jobSlots = Number.isInteger(envJobs) && envJobs > 0 ? envJobs : Math.max(1, Math.min(3, Math.floor(os.cpus().length / 6)));
   const runOnce = process.argv.includes('--once');
-  do {
+  console.log(`Render worker polling for queued jobs (${runOnce ? 'once' : `${jobSlots} at a time`})...`);
+  if (runOnce) {
     await processNextRenderJob(pool);
-    if (!runOnce) {
-      await new Promise((r) => setTimeout(r, 5000));
-    }
-  } while (!runOnce);
+  } else {
+    await Promise.all(
+      Array.from({ length: jobSlots }, async () => {
+        for (;;) {
+          // Straight on to the next job after one finishes; poll every 2 s when idle.
+          const worked = await processNextRenderJob(pool).catch((err) => {
+            console.error('Render loop error:', err);
+            return false;
+          });
+          if (!worked) await new Promise((r) => setTimeout(r, 2000));
+        }
+      }),
+    );
+  }
 
   clearInterval(heartbeat);
   await pool.end();

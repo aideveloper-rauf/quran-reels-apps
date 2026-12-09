@@ -78,11 +78,11 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
             100% Free Quran Video Creator
           </span>
 
-          <h1 className="font-display text-4xl font-bold leading-[1.12] tracking-tight text-[#F5F1E8] sm:text-5xl lg:text-[3.25rem]">
+          <h2 className="font-display text-4xl font-bold leading-[1.12] tracking-tight text-[#F5F1E8] sm:text-5xl lg:text-[3.25rem]">
             Create Beautiful
             <br />
             <span className="text-[#D4AF6A]">Quran Videos</span> in Minutes
-          </h1>
+          </h2>
 
           <p className="max-w-xl text-base leading-relaxed text-[#CBD5E1]">
             AI-assisted, Quran-accurate video creation for Instagram Reels, TikTok, Facebook Reels,
@@ -229,35 +229,6 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
         </div>
       </div>
 
-      {/* Curved Gold Arch Divider with Corner Geometric Lattice Spandrels */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-0.5 left-0 right-0 z-20 h-16 overflow-hidden"
-      >
-        <svg viewBox="0 0 1440 80" preserveAspectRatio="none" className="h-full w-full">
-          <defs>
-            <pattern id="gold-lattice" width="24" height="24" patternUnits="userSpaceOnUse">
-              <path
-                d="M12 0 L24 12 L12 24 L0 12 Z M12 4 L20 12 L12 20 L4 12 Z"
-                fill="none"
-                stroke="rgba(212,175,106,0.38)"
-                strokeWidth="0.9"
-              />
-            </pattern>
-          </defs>
-          {/* Left & Right Lattice Spandrels */}
-          <path d="M0,0 L260,0 Q120,25 0,80 Z" fill="url(#gold-lattice)" />
-          <path d="M1440,0 L1180,0 Q1320,25 1440,80 Z" fill="url(#gold-lattice)" />
-          {/* Curved Section Fill & Gold Arch Stroke */}
-          <path d="M0,80 Q720,-12 1440,80 L1440,80 L0,80 Z" fill="#07111F" />
-          <path
-            d="M0,80 Q720,-12 1440,80"
-            fill="none"
-            stroke="rgba(212,175,106,0.75)"
-            strokeWidth="2"
-          />
-        </svg>
-      </div>
     </section>
   );
 }
