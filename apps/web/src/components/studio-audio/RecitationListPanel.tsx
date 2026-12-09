@@ -386,7 +386,15 @@ export function RecitationListPanel({
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  {/* Clean Initial / Mic Avatar (no fabricated portraits) */}
+                  {/* Real reciter photo (Qurani.ai), otherwise initials / mic avatar */}
+                  {rec.reciterImageUrl ? (
+                    <img
+                      src={rec.reciterImageUrl}
+                      alt=""
+                      loading="lazy"
+                      className="h-10 w-10 shrink-0 rounded-xl border border-[#D4AF6A]/30 object-cover"
+                    />
+                  ) : (
                   <div
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-xs font-bold ${
                       rec.isUserUpload
@@ -400,6 +408,7 @@ export function RecitationListPanel({
                       initials || <Volume2 className="h-4 w-4" />
                     )}
                   </div>
+                  )}
 
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -414,7 +423,17 @@ export function RecitationListPanel({
                           {rec.reciterNameArabic}
                         </span>
                       )}
-                      {!rec.isUserUpload ? (
+                      {rec.quraniReciter ? (
+                        rec.exactAyahTiming ? (
+                          <span className="rounded-full border border-emerald-400/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-200">
+                            Exact ayah timing
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-sky-400/40 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-200">
+                            Whole surah
+                          </span>
+                        )
+                      ) : !rec.isUserUpload ? (
                         <span className="inline-flex items-center gap-0.5 rounded-full border border-[#0D806A]/45 bg-[#0D806A]/20 px-1.5 py-0.5 text-[10px] font-medium text-[#7ee8d2]">
                           <CheckCircle2 className="h-2.5 w-2.5" aria-hidden="true" />
                           Verified
@@ -443,8 +462,14 @@ export function RecitationListPanel({
                       >
                         {COVERAGE_BADGE[coverage].label}
                       </span>
+                      {rec.reciterCountry && (
+                        <>
+                          <span>•</span>
+                          <span>{rec.reciterCountry}</span>
+                        </>
+                      )}
                       <span>•</span>
-                      <span>{rec.licenseType}</span>
+                      <span>{rec.quraniReciter ? 'Qurani.ai' : rec.licenseType}</span>
                     </div>
                   </div>
                 </div>
@@ -452,7 +477,7 @@ export function RecitationListPanel({
                 <div className="flex shrink-0 items-center gap-1.5">
                   <span className="hidden items-center gap-1 rounded-md border border-[#D4AF6A]/20 bg-[#101C2C] px-2 py-0.5 text-[11px] text-[#AAB5C3] sm:inline-flex">
                     <Clock className="h-3 w-3 text-[#D4AF6A]" aria-hidden="true" />
-                    {formatDuration(rec.durationMs)}
+                    {rec.durationMs > 0 ? formatDuration(rec.durationMs) : '—'}
                   </span>
 
                   <button

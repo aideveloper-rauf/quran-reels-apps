@@ -86,8 +86,19 @@ async function runCleanup() {
       await pool.query(`UPDATE render_jobs SET status = 'expired' WHERE id = ?`, [exp.render_job_id]);
     }
 
+    // Third-party content cache: keep expired rows 7 days as an outage fallback, then delete.
+    let purgedCache = 0;
+    try {
+      const [res] = await pool.query<mysql.ResultSetHeader>(
+        'DELETE FROM content_cache WHERE expires_at < (UTC_TIMESTAMP(3) - INTERVAL 7 DAY)',
+      );
+      purgedCache = res.affectedRows;
+    } catch (err) {
+      if ((err as { code?: string }).code !== 'ER_NO_SUCH_TABLE') throw err;
+    }
+
     console.log(
-      `Cleanup complete: ${expiredMedia.length} expired media_assets, ${expiredExports.length} expired exports.`,
+      `Cleanup complete: ${expiredMedia.length} expired media_assets, ${expiredExports.length} expired exports, ${purgedCache} content_cache rows.`,
     );
   } finally {
     await pool.end();

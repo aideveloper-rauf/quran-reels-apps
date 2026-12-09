@@ -49,7 +49,7 @@ import type {
 import { StudioHeader } from '../components/studio/StudioHeader.tsx';
 import { StudioSidebar } from '../components/studio/StudioSidebar.tsx';
 import { ELEMENT_PRESETS } from '../components/studio-design/DesignTabPanels.tsx';
-import { getTemplatePreviewImage } from '../components/studio-design/templateVisuals.ts';
+import { templateImage } from '../components/studio-design/templateDefaults.ts';
 import { LayersPanel } from '../components/scene/LayersPanel.tsx';
 import {
   applyDesignTransform,
@@ -782,7 +782,7 @@ export function StudioEditorPage({
   const previewBg =
     backgroundMediaUrl ||
     design.presetBackgroundUrl ||
-    getTemplatePreviewImage(activeTemplate?.id, activeTemplate?.category);
+    templateImage(activeTemplate);
   const firstSurah = ayahs[0];
 
   const layout = design.layout ?? {
@@ -1346,10 +1346,7 @@ export function StudioEditorPage({
                           src={previewBg}
                           alt="Composition background"
                           onError={(e) => {
-                            e.currentTarget.src = getTemplatePreviewImage(
-                              activeTemplate?.id,
-                              activeTemplate?.category,
-                            );
+                            e.currentTarget.src = templateImage(activeTemplate);
                           }}
                           className="absolute inset-0 h-full w-full object-cover"
                           style={{

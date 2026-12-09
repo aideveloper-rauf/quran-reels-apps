@@ -121,7 +121,7 @@ export function TemplatesSection({ ayahsByRef, onPreviewTemplate }: TemplatesSec
                   <div className="flex flex-col gap-2 border-t border-[#D4AF6A]/20 p-3">
                     <h3 className="truncate text-xs font-semibold text-[#F5F1E8]">{card.name}</h3>
                     <Link
-                      to={`/studio?tab=wizard&template=${encodeURIComponent(card.templateId)}&surah=${card.surahNumber}`}
+                      to={`/app/studio/new?method=template&template=${encodeURIComponent(card.templateId)}`}
                       className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0D806A] px-3 py-1.5 text-xs font-semibold text-[#F5F1E8] transition hover:bg-[#0f967d]"
                     >
                       <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />

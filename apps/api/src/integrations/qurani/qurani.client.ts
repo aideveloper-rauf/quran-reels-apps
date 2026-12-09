@@ -3,6 +3,7 @@
  *
  * Server-to-server only — the browser never calls Qurani.ai directly. This layer adds:
  *  - a byte-bounded in-memory TTL/LRU cache (serves stale data when the provider is down),
+ *  - an optional shared MySQL tier (content_cache) so cached content survives restarts,
  *  - in-flight request de-duplication (one upstream call per key at a time),
  *  - per-request timeout and a single retry on 502/503/504/network errors,
  *  - a circuit breaker so a provider outage doesn't slow every request down,
@@ -11,6 +12,7 @@
  * Provider envelope: { code: number, status: 'OK' | 'Error', data: unknown }.
  */
 import { env } from '../../config/env.js';
+import { MysqlContentCache, type PersistentCache } from './content-cache.store.js';
 
 export const QURANI_PROVIDER = {
   name: 'Qurani.ai — QuranHub API by Misraj AI',
@@ -33,6 +35,7 @@ export class QuraniProviderError extends Error {
       | 'PROVIDER_UNAVAILABLE'
       | 'PROVIDER_NOT_FOUND'
       | 'PROVIDER_BAD_REQUEST'
+      | 'NUMBERING_DIFFERS'
       | 'PROVIDER_INVALID_RESPONSE',
     public readonly httpStatus: number,
     message: string,
@@ -108,6 +111,8 @@ export interface QuraniClientOptions {
   fetchImpl?: FetchLike;
   now?: () => number;
   retryDelayMs?: number;
+  /** Second-tier cache shared across processes and restarts (MySQL in production code). */
+  persistent?: PersistentCache | null;
 }
 
 export interface QuraniGetResult {
@@ -139,6 +144,11 @@ export class QuraniClient {
     return this.opts.disabledReason;
   }
 
+  get persistentStats() {
+    const p = this.opts.persistent;
+    return { enabled: Boolean(p?.enabled), hits: p?.hits ?? 0 };
+  }
+
   get baseUrl() {
     return this.opts.baseUrl;
   }
@@ -153,7 +163,8 @@ export class QuraniClient {
 
   /**
    * GET `path` (relative to the base URL, already URL-encoded) and return the envelope's `data`.
-   * Cached for `ttlMs`. On provider failure a stale cached copy is returned when available.
+   * Lookup order: memory → shared MySQL tier → provider. Cached for `ttlMs`. On provider failure
+   * a stale copy from either tier is returned when available.
    */
   async get(path: string, ttlMs: number): Promise<QuraniGetResult> {
     if (!this.opts.enabled) {
@@ -172,17 +183,33 @@ export class QuraniClient {
     if (pending) return pending;
 
     const promise = (async () => {
+      let stale: { value: unknown; storedAt: number } | null = hit ? { value: hit.value, storedAt: hit.storedAt } : null;
+
+      const persistent = this.opts.persistent;
+      if (persistent?.enabled) {
+        const row = await persistent.get(key);
+        if (row && row.expiresAt > this.now()) {
+          persistent.hits++;
+          const json = JSON.stringify(row.value);
+          this.cache.set(key, row.value, json.length * 2, row.expiresAt - this.now());
+          return { data: row.value, cached: true, fetchedAt: new Date(row.storedAt).toISOString() };
+        }
+        if (row && (!stale || row.storedAt > stale.storedAt)) stale = { value: row.value, storedAt: row.storedAt };
+      }
+
       try {
         const data = await this.fetchWithBreaker(path);
         const json = JSON.stringify(data);
+        const now = this.now();
         this.cache.set(key, data, json.length * 2, ttlMs);
-        return { data, cached: false, fetchedAt: new Date(this.now()).toISOString() };
+        if (persistent?.enabled) void persistent.set(key, data, json, ttlMs, now);
+        return { data, cached: false, fetchedAt: new Date(now).toISOString() };
       } catch (err) {
         const retriable =
           err instanceof QuraniProviderError &&
           ['PROVIDER_UNAVAILABLE', 'PROVIDER_TIMEOUT', 'PROVIDER_CIRCUIT_OPEN', 'PROVIDER_INVALID_RESPONSE'].includes(err.code);
-        if (retriable && hit) {
-          return { data: hit.value, cached: true, fetchedAt: new Date(hit.storedAt).toISOString() };
+        if (retriable && stale) {
+          return { data: stale.value, cached: true, fetchedAt: new Date(stale.storedAt).toISOString() };
         }
         throw err;
       } finally {
@@ -284,8 +311,7 @@ function resolveGate(): { enabled: boolean; reason: string | null } {
   if (env.NODE_ENV === 'production' && env.QURANI_ALLOW_PRODUCTION !== 'true') {
     return {
       enabled: false,
-      reason:
-        'Qurani.ai content is not enabled in production until written permission from Misraj AI is recorded (QURANI_ALLOW_PRODUCTION).',
+      reason: 'Qurani.ai content is switched off in production (QURANI_ALLOW_PRODUCTION=false).',
     };
   }
   return { enabled: true, reason: null };
@@ -302,6 +328,7 @@ export function getQuraniClient(): QuraniClient {
       cacheMaxBytes: env.QURANI_CACHE_MAX_MB * 1024 * 1024,
       enabled: gate.enabled,
       disabledReason: gate.reason,
+      persistent: new MysqlContentCache('qurani.ai'),
     });
   }
   return singleton;

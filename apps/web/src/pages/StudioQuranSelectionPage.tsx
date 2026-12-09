@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { prefillLabel, readReelPrefill, type ReelPrefill } from '../components/studio-discover/reelPrefill.ts';
 import type {
   ProjectSummary,
   QuranAyah,
@@ -44,6 +45,9 @@ export function StudioQuranSelectionPage({
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('projectId');
+  // Surah/ayah range handed over from Discover -> setup ("Make a reel").
+  const [prefill] = useState<ReelPrefill | null>(() => readReelPrefill(searchParams));
+  const [prefillNotice, setPrefillNotice] = useState<string | null>(null);
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -189,6 +193,32 @@ export function StudioQuranSelectionPage({
           }
           setSelectedVerses(sortCanonical(restored));
           setSelectedSurahNumber(projRes.project.verses[0].surahNumber);
+        } else if (prefill && activeEdId) {
+          // New project opened from Discover: pre-select the range from OUR canonical edition.
+          const list = await api
+            .getSurahAyahs(prefill.surah, activeEdId, activeTransId)
+            .then((r) => r.ayahs)
+            .catch(() => [] as QuranAyah[]);
+          if (!active) return;
+          const surahMeta = surahRes.surahs.find((x) => x.surahNumber === prefill.surah);
+          const picked: SelectedVerseRef[] = list
+            .filter((x) => x.ayahNumber >= prefill.from && x.ayahNumber <= prefill.to)
+            .map((x) => ({
+              surahNumber: x.surahNumber,
+              ayahNumber: x.ayahNumber,
+              surahNameArabic: surahMeta?.nameArabic ?? '',
+              surahNameTransliteration: surahMeta?.nameTransliteration ?? `Surah ${x.surahNumber}`,
+              textCanonical: x.textCanonical,
+              wordCount: x.words.length,
+            }));
+          setSelectedSurahNumber(prefill.surah);
+          const label = `${surahMeta?.nameTransliteration ?? `Surah ${prefill.surah}`} (${prefillLabel(prefill)})`;
+          if (picked.length > 0) {
+            setSelectedVerses(sortCanonical(picked));
+            setPrefillNotice(`Pre-selected ${label} from Discover. Review the ayahs, then continue.`);
+          } else {
+            setPrefillNotice(`${label} is not available in the active Quran edition. Please choose the ayahs manually.`);
+          }
         }
       } catch (err) {
         if (active) {
@@ -202,7 +232,7 @@ export function StudioQuranSelectionPage({
     return () => {
       active = false;
     };
-  }, [accessToken, navigate, projectId]);
+  }, [accessToken, navigate, projectId, prefill]);
 
   // Load Ayahs when Surah, Edition, or Translation changes
   useEffect(() => {
@@ -374,6 +404,12 @@ export function StudioQuranSelectionPage({
               </span>
             )}
           </div>
+
+          {prefillNotice && (
+            <div role="status" className="rounded-xl border border-[#D4AF6A]/40 bg-[#D4AF6A]/10 p-3 text-sm text-[#F5F1E8]">
+              {prefillNotice}
+            </div>
+          )}
 
           {pageError && (
             <div

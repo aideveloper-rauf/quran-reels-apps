@@ -115,6 +115,8 @@ recitersRouter.get('/recitations', async (req, res, next) => {
       params.push(userId);
     } else {
       conditions.push('r.uploaded_by_user_id IS NULL');
+      // Placeholder rows without an audio file cannot be previewed, synced or rendered: hide them.
+      conditions.push('(r.object_key IS NOT NULL OR r.external_stream_url IS NOT NULL)');
     }
 
     if (req.query.surahNumber && Number.isInteger(Number(req.query.surahNumber))) {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -22,12 +22,25 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  DiscoverAudioManifest,
+  DiscoverEdition,
+  DiscoverReciter,
   QuranAyah,
   QuranEdition,
   QuranSurah,
   TranslationItem,
 } from '@quran-reels/shared-types';
 import { api, ApiError } from '../services/api.ts';
+import { ReciterPickerButton, ReciterPickerModal } from './quran-explorer/ReciterPicker.tsx';
+
+// Qurani.ai-backed views load on demand so the Studio's first load stays small.
+const DiscoverSearchTab = lazy(() => import('./studio-discover/DiscoverSearchTab.tsx').then((m) => ({ default: m.DiscoverSearchTab })));
+const DiscoverBrowseTab = lazy(() => import('./studio-discover/DiscoverBrowseTab.tsx').then((m) => ({ default: m.DiscoverBrowseTab })));
+const AyahDetailPanel = lazy(() => import('./studio-discover/AyahDetailPanel.tsx').then((m) => ({ default: m.AyahDetailPanel })));
+
+/** Translations offered from Qurani.ai are stored in the translation menu as "qurani:<edition>". */
+const QURANI_TRANSLATION_PREFIX = 'qurani:';
+const LAZY_FALLBACK = <div className="h-32 animate-pulse rounded-xl bg-slate-800/40" />;
 
 interface QuranLibraryProps {
   accessToken?: string | null;
@@ -230,6 +243,22 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
   const [audioDurationSec, setAudioDurationSec] = useState<number>(0);
   const [audioCurrentSec, setAudioCurrentSec] = useState<number>(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  // Listening: our library recitation (default) or any Qurani.ai Hafs reciter. A Qurani.ai
+  // reciter plays ayah by ayah from per-ayah files, so the highlighted ayah is always exact.
+  const [quraniTranslations, setQuraniTranslations] = useState<DiscoverEdition[]>([]);
+  const [tafsirEditions, setTafsirEditions] = useState<DiscoverEdition[]>([]);
+  const [tafsirId, setTafsirId] = useState(() => localStorage.getItem('quran-library-tafsir') ?? 'en.ibnkathir');
+  const [tafsirByAyah, setTafsirByAyah] = useState<{ key: string; map: Map<number, string> } | null>(null);
+  const [tafsirError, setTafsirError] = useState<string | null>(null);
+  const [searchScope, setSearchScope] = useState<'verified' | 'any'>('verified');
+  const [detailRef, setDetailRef] = useState<string | null>(null);
+  const [reciterPickerOpen, setReciterPickerOpen] = useState(false);
+  const pendingAyahRef = useRef<number | null>(null);
+  const [quraniReciters, setQuraniReciters] = useState<DiscoverReciter[]>([]);
+  const [reciterId, setReciterId] = useState<string>(() => localStorage.getItem('quran-library-reciter') ?? '');
+  const [reciterManifest, setReciterManifest] = useState<DiscoverAudioManifest | null>(null);
+  const [reciterNotice, setReciterNotice] = useState<string | null>(null);
+  const [trackIndex, setTrackIndex] = useState(0);
   const ayahStopSecRef = useRef<number | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -307,14 +336,26 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
     async function loadAyahs() {
       setLoadingAyahs(true);
       try {
-        const res = await api.getSurahAyahs(
-          selectedSurah,
-          selectedEditionId,
-          selectedTranslationId || null,
-        );
+        const ourTranslation =
+          selectedTranslationId && !selectedTranslationId.startsWith(QURANI_TRANSLATION_PREFIX) ? selectedTranslationId : null;
+        const res = await api.getSurahAyahs(selectedSurah, selectedEditionId, ourTranslation);
+        let list = res.ayahs;
+        if (selectedTranslationId.startsWith(QURANI_TRANSLATION_PREFIX)) {
+          // A Qurani.ai translation: shown beside our verified Arabic, matched by ayah number.
+          try {
+            const passage = await api.discover.passage('surah', selectedSurah, selectedTranslationId.slice(QURANI_TRANSLATION_PREFIX.length));
+            const byAyah = new Map(passage.ayahs.map((a) => [a.numberInSurah, a.text]));
+            list = list.map((a) => ({ ...a, translationText: byAyah.get(a.ayahNumber) ?? null }));
+          } catch {
+            /* translation unavailable: Arabic still shows */
+          }
+        }
         if (!cancelled) {
-          setAyahs(res.ayahs);
-          setSelectedAyahNumbers(res.ayahs.slice(0, 4).map((a) => a.ayahNumber));
+          setAyahs(list);
+          const target = pendingAyahRef.current;
+          setSelectedAyahNumbers(
+            target && list.some((a) => a.ayahNumber === target) ? [target] : list.slice(0, 4).map((a) => a.ayahNumber),
+          );
           setPlayingAyahNum(null);
           setPlayingSurah(false);
         }
@@ -393,9 +434,149 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
     setPlayingAyahNum(null);
   }, [selectedSurah]);
 
+  useEffect(() => {
+    setTrackIndex(0);
+  }, [selectedSurah]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const priority = ['en', 'ur', 'bn', 'id', 'tr', 'fr', 'ms', 'es', 'de', 'ru', 'fa', 'hi'];
+    const rank = (l: string) => (priority.indexOf(l) < 0 ? 99 : priority.indexOf(l));
+    api.discover
+      .editions({ type: 'translation' })
+      .then((r) => {
+        if (!cancelled)
+          setQuraniTranslations(
+            r.editions.slice().sort((a, b) => rank(a.language) - rank(b.language) || a.language.localeCompare(b.language) || a.englishName.localeCompare(b.englishName)),
+          );
+      })
+      .catch(() => undefined);
+    api.discover
+      .editions({ type: 'tafsir' })
+      .then((r) => !cancelled && setTafsirEditions(r.editions))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (centerTab !== 'tafsir' || !tafsirId) return;
+    const key = `${selectedSurah}|${tafsirId}`;
+    if (tafsirByAyah?.key === key) return;
+    let cancelled = false;
+    setTafsirError(null);
+    localStorage.setItem('quran-library-tafsir', tafsirId);
+    api.discover
+      .passage('surah', selectedSurah, tafsirId)
+      .then((p) => !cancelled && setTafsirByAyah({ key, map: new Map(p.ayahs.map((a) => [a.numberInSurah, a.text])) }))
+      .catch((err) => !cancelled && setTafsirError(err instanceof ApiError ? err.message : 'Tafsir could not be loaded.'));
+    return () => {
+      cancelled = true;
+    };
+  }, [centerTab, selectedSurah, tafsirId, tafsirByAyah?.key]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.discover
+      .reciters()
+      .then((r) => {
+        if (!cancelled) setQuraniReciters(r.reciters.filter((x) => x.isQuranRecitation && (x.perAyahAudio || x.wholeSurahAudio)));
+      })
+      .catch(() => {
+        /* Qurani.ai unavailable: the library recitation still plays */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('quran-library-reciter', reciterId);
+    setReciterManifest(null);
+    setReciterNotice(null);
+    if (!reciterId) return;
+    let cancelled = false;
+    api.discover
+      .audio(reciterId, selectedSurah)
+      .then((m) => {
+        if (cancelled) return;
+        if (m.numberingNotice || (m.tracks.length === 0 && !m.surahAudioUrl)) {
+          setReciterNotice(m.numberingNotice ?? 'No recording of this surah is available from this reciter. Playing the library recitation instead.');
+          return;
+        }
+        setReciterManifest(m);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setReciterNotice(
+            `${err instanceof ApiError ? err.message : 'Qurani.ai is not responding.'} Playing the library recitation instead — choose another reciter or try again later.`,
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reciterId, selectedSurah]);
+
+  const reciterTracks = reciterManifest?.surahNumber === selectedSurah ? reciterManifest.tracks : [];
+  const usingQuraniReciter = reciterTracks.length > 0;
+  /** Whole-surah reciters: their surah file plays with estimated highlighting, like our library audio. */
+  const quraniSurahUrl =
+    !usingQuraniReciter && reciterManifest?.surahNumber === selectedSurah ? reciterManifest.surahAudioUrl : null;
+
+  /** Opens a reference such as "2:255" (from search or juz browsing) in the reader. */
+  function goToAyah(ref: string) {
+    const [sNum, aNum] = ref.split(':').map(Number);
+    if (!sNum || !aNum) return;
+    pendingAyahRef.current = aNum;
+    if (sNum === selectedSurah) {
+      setSelectedAyahNumbers([aNum]);
+    }
+    selectSurah(sNum);
+    setTimeout(scrollToPendingAyah, 150);
+  }
+
+  function scrollToPendingAyah() {
+    const n = pendingAyahRef.current;
+    if (!n) return;
+    const el = document.getElementById(`lib-ayah-${n}`);
+    if (el) {
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      pendingAyahRef.current = null;
+    }
+  }
+  const activeQuraniReciter = quraniReciters.find((r) => r.identifier === reciterId) ?? null;
+
+  /** Plays Qurani.ai track i (one ayah) and highlights exactly that ayah. */
+  function playTrack(i: number) {
+    const audio = audioRef.current;
+    const track = reciterTracks[i];
+    if (!audio || !track) return;
+    setTrackIndex(i);
+    if (audio.src !== track.url) audio.src = track.url; // same ayah: resume where it was paused
+    setPlayingSurah(true);
+    setPlayingAyahNum(track.ayahNumber);
+    void audio.play().catch(() => {
+      setPlayingSurah(false);
+      setPlayingAyahNum(null);
+      setReciterNotice(`${activeQuraniReciter?.englishName ?? 'This reciter'}'s audio could not be played. Choose another reciter or use the library recitation.`);
+    });
+  }
+
   function handlePlaySurahToggle() {
     const audio = audioRef.current;
     if (!audio) return;
+    if (usingQuraniReciter) {
+      if (playingSurah) {
+        audio.pause();
+        setPlayingSurah(false);
+        setPlayingAyahNum(null);
+      } else {
+        playTrack(audio.ended ? 0 : trackIndex);
+      }
+      return;
+    }
     if (playingSurah) {
       audio.pause();
       setPlayingSurah(false);
@@ -417,6 +598,17 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
   function handlePlayAyahToggle(ayahNumber: number) {
     const audio = audioRef.current;
     if (!audio) return;
+    if (usingQuraniReciter) {
+      if (playingAyahNum === ayahNumber && playingSurah) {
+        audio.pause();
+        setPlayingSurah(false);
+        setPlayingAyahNum(null);
+        return;
+      }
+      const i = reciterTracks.findIndex((t) => t.ayahNumber === ayahNumber);
+      if (i >= 0) playTrack(i);
+      return;
+    }
     if (playingAyahNum === ayahNumber && playingSurah) {
       audio.pause();
       setPlayingSurah(false);
@@ -548,7 +740,7 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
       const created = await api.createProject(accessToken, {
         title,
         editionId: selectedEditionId,
-        translationId: selectedTranslationId || null,
+        translationId: selectedTranslationId && !selectedTranslationId.startsWith(QURANI_TRANSLATION_PREFIX) ? selectedTranslationId : null,
         targetDurationSec: Math.max(
           15,
           ayahs
@@ -557,7 +749,7 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
         ),
         settings: {
           creationMethod: 'quran',
-          showTranslation: Boolean(selectedTranslationId),
+          showTranslation: Boolean(selectedTranslationId) && !selectedTranslationId.startsWith(QURANI_TRANSLATION_PREFIX),
         },
         verses: chosenNums.map((ayahNumber) => ({
           surahNumber: selectedSurah,
@@ -580,6 +772,15 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
   const activeEdition = editions.find((e) => e.id === selectedEditionId);
   const activeTranslation = translations.find((t) => t.id === selectedTranslationId);
   const currentSurah = surahs.find((s) => s.surahNumber === selectedSurah);
+  // Keep the highlighted ayah in view while listening; land on a "go to ayah" target once loaded.
+  useEffect(() => {
+    if (playingAyahNum === null || playingAyahNum < 1 || centerTab !== 'ayahs') return;
+    document.getElementById(`lib-ayah-${playingAyahNum}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [playingAyahNum, centerTab]);
+  useEffect(() => {
+    if (!loadingAyahs && ayahs.length > 0) scrollToPendingAyah();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadingAyahs, ayahs]);
 
   const makkiCount = useMemo(
     () => surahs.filter((s) => s.revelationPlace === 'makkah').length,
@@ -707,7 +908,7 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
         {[
           { key: 'browse' as ExplorerMode, label: 'Browse Quran', icon: BookOpen },
           { key: 'search' as ExplorerMode, label: 'Search Quran', icon: Search },
-          { key: 'juz' as ExplorerMode, label: "By Juz' (Para)", icon: Layers },
+          { key: 'juz' as ExplorerMode, label: "Juz' · Hizb · Page", icon: Layers },
           { key: 'theme' as ExplorerMode, label: 'By Theme', icon: Sparkles },
           {
             key: 'bookmarks' as ExplorerMode,
@@ -801,8 +1002,8 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
               ))}
             </div>
 
-            <div className="space-y-1.5">
-              {pagedSurahs.map((s) => {
+            <div className="max-h-[72vh] space-y-1.5 overflow-y-auto pr-1">
+              {filteredSurahs.map((s) => {
                 const isSelected = s.surahNumber === selectedSurah;
                 const surahBookmarked = bookmarks.some((b) => b.surahNumber === s.surahNumber);
                 return (
@@ -853,64 +1054,37 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
             </div>
           </div>
 
-          {/* Surah List Pagination */}
-          {totalSurahPages > 1 && (
-            <div className="mt-3 flex items-center justify-between gap-1 border-t border-slate-800 pt-2.5 text-[11px]">
-              <button
-                type="button"
-                aria-label="Previous Surahs"
-                disabled={safeSurahPage <= 1}
-                onClick={() => setSurahPage((p) => Math.max(1, p - 1))}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-700 bg-[#07111F] text-[#AAB5C3] disabled:opacity-40"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </button>
-
-              <div className="flex items-center gap-1">
-                {Array.from({ length: totalSurahPages }, (_, i) => i + 1)
-                  .filter(
-                    (n) =>
-                      n === 1 ||
-                      n === totalSurahPages ||
-                      Math.abs(n - safeSurahPage) <= 1,
-                  )
-                  .map((n, idx, arr) => (
-                    <span key={n} className="flex items-center gap-1">
-                      {idx > 0 && arr[idx - 1] !== n - 1 && (
-                        <span className="px-0.5 text-[#7E8EA1]">...</span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setSurahPage(n)}
-                        className={`flex h-7 min-w-[26px] items-center justify-center rounded-lg border px-1.5 font-semibold ${
-                          n === safeSurahPage
-                            ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
-                            : 'border-slate-700 bg-[#07111F] text-[#AAB5C3]'
-                        }`}
-                      >
-                        {n}
-                      </button>
-                    </span>
-                  ))}
-              </div>
-
-              <button
-                type="button"
-                aria-label="Next Surahs"
-                disabled={safeSurahPage >= totalSurahPages}
-                onClick={() => setSurahPage((p) => Math.min(totalSurahPages, p + 1))}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-700 bg-[#07111F] text-[#AAB5C3] disabled:opacity-40"
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
         </aside>
 
         {/* CENTER COLUMN: Surah Reader / Search / Juz / Theme / Bookmarks / Recent */}
         <section className="space-y-3.5 rounded-2xl border border-slate-700/70 bg-[#0B1726]/95 p-4 xl:col-span-6">
           {mode === 'search' && (
             <div className="space-y-4">
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { key: 'verified' as const, label: 'Arabic — verified text' },
+                  { key: 'any' as const, label: 'Any language — 160+ translations' },
+                ].map((o) => (
+                  <button
+                    key={o.key}
+                    type="button"
+                    onClick={() => setSearchScope(o.key)}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                      searchScope === o.key
+                        ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
+                        : 'border-slate-700/80 bg-[#07111F] text-[#AAB5C3] hover:text-white'
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              {searchScope === 'any' ? (
+                <Suspense fallback={LAZY_FALLBACK}>
+                  <DiscoverSearchTab surahs={surahs} translations={quraniTranslations} onOpenAyah={goToAyah} />
+                </Suspense>
+              ) : (
+              <>
               <div className="flex gap-2">
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8FA0B5]" />
@@ -962,26 +1136,15 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                   ))}
                 </div>
               )}
+              </>
+              )}
             </div>
           )}
 
           {mode === 'juz' && (
-            <div className="space-y-3">
-              <h2 className="text-sm font-bold text-[#F5F1E8]">Browse by Juz&apos; (1 – 30)</h2>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {JUZ_START_SURAH.map((item) => (
-                  <button
-                    key={item.juz}
-                    type="button"
-                    onClick={() => selectSurah(item.surah)}
-                    className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#07111F] px-3 py-2.5 text-left transition hover:border-emerald-400/60"
-                  >
-                    <span className="text-xs font-bold text-[#D4AF6A]">Juz&apos; {item.juz}</span>
-                    <span className="text-[11px] text-[#AAB5C3]">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <Suspense fallback={LAZY_FALLBACK}>
+              <DiscoverBrowseTab surahs={surahs} translations={quraniTranslations} onOpenAyah={goToAyah} />
+            </Suspense>
           )}
 
           {mode === 'theme' && (
@@ -1111,10 +1274,12 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
 
                   <div className="flex flex-col items-end gap-2">
                     <audio
+                      key={usingQuraniReciter ? `qurani-${reciterId}-${selectedSurah}` : (quraniSurahUrl ?? 'library')}
                       ref={audioRef}
-                      src={surahAudioUrl}
+                      src={usingQuraniReciter ? undefined : (quraniSurahUrl ?? surahAudioUrl)}
                       preload="metadata"
                       onLoadedMetadata={(e) => {
+                        if (usingQuraniReciter) return; // per-ayah files: ayahs are timed exactly, not estimated
                         const dur = e.currentTarget.duration;
                         if (Number.isFinite(dur) && dur > 0) setAudioDurationSec(dur);
                       }}
@@ -1127,17 +1292,23 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                           setPlayingAyahNum(null);
                           return;
                         }
+                        if (usingQuraniReciter) return;
                         if (playingSurah && ayahTimeRanges.length > 0) {
                           const active = ayahTimeRanges.find((r) => t >= r.startSec && t < r.endSec);
                           if (active) setPlayingAyahNum(active.ayahNumber);
                         }
                       }}
                       onEnded={() => {
+                        if (usingQuraniReciter && playingSurah && trackIndex < reciterTracks.length - 1) {
+                          playTrack(trackIndex + 1);
+                          return;
+                        }
                         setPlayingSurah(false);
                         setPlayingAyahNum(null);
                         ayahStopSecRef.current = null;
                       }}
                     />
+                    <ReciterPickerButton reciter={activeQuraniReciter} onClick={() => setReciterPickerOpen(true)} />
                     <button
                       type="button"
                       onClick={handlePlaySurahToggle}
@@ -1158,10 +1329,14 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
 
                     <div className="flex items-center gap-2 text-[11px]">
                       <span className="text-[#AAB5C3]">
-                        {playingSurah || audioCurrentSec > 0
-                          ? `${formatSec(Math.floor(audioCurrentSec))} / `
-                          : ''}
-                        {formatSec(Math.round(audioDurationSec || totalSurahDurationSec))}
+                        {usingQuraniReciter ? (
+                          `Ayah ${reciterTracks[trackIndex]?.ayahNumber ?? 1} / ${reciterTracks.length}`
+                        ) : (
+                          <>
+                            {playingSurah || audioCurrentSec > 0 ? `${formatSec(Math.floor(audioCurrentSec))} / ` : ''}
+                            {formatSec(Math.round(audioDurationSec || totalSurahDurationSec))}
+                          </>
+                        )}
                       </span>
                       <span className="rounded-full border border-slate-600 bg-[#0B1726]/90 px-2.5 py-0.5 text-[#F5F1E8]">
                         {currentSurah?.ayahCount ?? ayahs.length} Ayahs
@@ -1184,6 +1359,31 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                 )}
               </div>
 
+              {reciterNotice && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                  <div className="flex-1">
+                    <p className="font-semibold">{activeQuraniReciter?.englishName ?? 'Reciter'} can’t follow this surah ayah by ayah</p>
+                    <p className="text-amber-100/80">{reciterNotice}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReciterId(quraniReciters.some((r) => r.identifier === 'ar.alafasy.hafs') && reciterId !== 'ar.alafasy.hafs' ? 'ar.alafasy.hafs' : '')}
+                    className="shrink-0 rounded-lg border border-amber-400/50 px-2 py-1 text-[11px] font-semibold hover:bg-amber-500/20"
+                  >
+                    {reciterId !== 'ar.alafasy.hafs' && quraniReciters.some((r) => r.identifier === 'ar.alafasy.hafs') ? 'Switch to Alafasy' : 'Use library recitation'}
+                  </button>
+                </div>
+              )}
+              {(usingQuraniReciter || quraniSurahUrl) && activeQuraniReciter && (
+                <p className="text-[10px] text-[#8FA0B5]">
+                  Recitation: {activeQuraniReciter.englishName} · audio via{' '}
+                  <a href="https://qurani.ai" target="_blank" rel="noreferrer" className="underline hover:text-[#D4AF6A]">
+                    Qurani.ai
+                  </a>
+                </p>
+              )}
+
               {/* Center Sub-Tabs & Select All/None */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1191,7 +1391,7 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                     { key: 'ayahs' as CenterTab, label: `Ayahs (${ayahs.length})` },
                     { key: 'info' as CenterTab, label: 'Surah Info' },
                     { key: 'translation' as CenterTab, label: 'Translation' },
-                    { key: 'tafsir' as CenterTab, label: 'Tafsir (Optional)' },
+                    { key: 'tafsir' as CenterTab, label: 'Tafsir' },
                   ].map((t) => (
                     <button
                       key={t.key}
@@ -1386,7 +1586,8 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                     return (
                       <div
                         key={ayah.id}
-                        className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition ${
+                        id={`lib-ayah-${ayah.ayahNumber}`}
+                        className={`flex scroll-mt-24 items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition ${
                           isPlaying
                             ? 'border-[#D4AF6A] bg-[#D4AF6A]/10'
                             : isChecked
@@ -1449,6 +1650,15 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                             <span className="w-9 text-right text-[11px] text-[#8FA0B5]">
                               {formatSec(displaySec)}
                             </span>
+                            <button
+                              type="button"
+                              aria-label={`Tafsir, tajweed and translations for ayah ${ayah.ayahNumber}`}
+                              title="Tafsir · Tajweed · Translations"
+                              onClick={() => setDetailRef(`${selectedSurah}:${ayah.ayahNumber}`)}
+                              className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-600 bg-[#0B1726] text-[#D4AF6A] transition hover:border-[#D4AF6A]"
+                            >
+                              <Info className="h-3.5 w-3.5" />
+                            </button>
                           </div>
                         </div>
                       </div>
@@ -1510,37 +1720,46 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                   ))}
                 </div>
               ) : (
-                <div className="space-y-2.5 rounded-xl border border-slate-800 bg-[#07111F] p-4 text-xs">
-                  <div className="flex items-center gap-2 text-[#D4AF6A]">
-                    <Volume2 className="h-4 w-4" />
-                    <span className="font-semibold">Canonical Word-by-Word Breakdown</span>
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-[#07111F] p-3 text-xs">
+                    <BookOpen className="h-4 w-4 text-[#D4AF6A]" />
+                    <span className="font-semibold text-[#F5F1E8]">Tafsir</span>
+                    <select
+                      aria-label="Tafsir"
+                      value={tafsirId}
+                      onChange={(e) => setTafsirId(e.target.value)}
+                      className="ml-auto max-w-[260px] rounded-lg border border-slate-700 bg-[#0B1726] px-2 py-1.5 text-xs text-[#F5F1E8]"
+                    >
+                      {(tafsirEditions.length ? tafsirEditions : [{ identifier: tafsirId, englishName: tafsirId, language: '' } as DiscoverEdition]).map((t) => (
+                        <option key={t.identifier} value={t.identifier}>
+                          {t.language ? `${t.language.toUpperCase()} · ` : ''}
+                          {t.englishName}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  <p className="text-[#8FA0B5]">
-                    Each Ayah below displays its verified canonical word tokens ready for
-                    recitation alignment in the Studio.
-                  </p>
-                  <div className="space-y-2 pt-1">
-                    {ayahs.map((ayah) => (
-                      <div
-                        key={ayah.id}
-                        className="rounded-lg border border-slate-800 bg-[#0B1726] p-3"
-                      >
+                  {tafsirError && <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs text-rose-200">{tafsirError}</p>}
+                  {!tafsirError && tafsirByAyah?.key !== `${selectedSurah}|${tafsirId}` && (
+                    <div className="h-24 animate-pulse rounded-xl border border-slate-800 bg-[#07111F]/70" />
+                  )}
+                  {tafsirByAyah?.key === `${selectedSurah}|${tafsirId}` &&
+                    ayahs.map((ayah) => (
+                      <div key={ayah.id} className="rounded-xl border border-slate-800 bg-[#07111F] p-3.5">
                         <p className="text-[11px] font-semibold text-[#D4AF6A]">
-                          Ayah {ayah.ayahNumber} ({ayah.words.length} canonical words)
+                          {currentSurah?.nameTransliteration} {selectedSurah}:{ayah.ayahNumber}
                         </p>
-                        <div dir="rtl" className="mt-2 flex flex-wrap gap-1.5">
-                          {ayah.words.map((w) => (
-                            <span
-                              key={w.id}
-                              className="rounded-md border border-slate-700 bg-[#07111F] px-2 py-0.5 font-['Amiri',serif] text-base text-[#F5F1E8]"
-                            >
-                              {w.tokenCanonical}
-                            </span>
-                          ))}
-                        </div>
+                        <p dir="rtl" className="mt-1 font-['Amiri',serif] text-xl leading-loose text-[#F5F1E8]">
+                          {ayah.textCanonical}
+                        </p>
+                        <p
+                          dir={tafsirEditions.find((t) => t.identifier === tafsirId)?.direction ?? 'auto'}
+                          className="mt-2 whitespace-pre-line text-xs leading-relaxed text-[#CBD5E1]"
+                        >
+                          {tafsirByAyah.map.get(ayah.ayahNumber) ?? 'No tafsir for this ayah in this edition.'}
+                        </p>
                       </div>
                     ))}
-                  </div>
+                  <p className="text-[10px] text-[#8FA0B5]">Tafsir via Qurani.ai (QuranHub by Misraj AI).</p>
                 </div>
               )}
             </>
@@ -1604,12 +1823,31 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
                 <option value="" className="bg-[#0B1726]">
                   No Translation
                 </option>
-                {translations.map((tr) => (
-                  <option key={tr.id} value={tr.id} className="bg-[#0B1726]">
-                    {tr.languageCode.toUpperCase()} — {tr.name}
-                  </option>
-                ))}
+                {translations.length > 0 && (
+                  <optgroup label="Verified library translations">
+                    {translations.map((tr) => (
+                      <option key={tr.id} value={tr.id} className="bg-[#0B1726]">
+                        {tr.languageCode.toUpperCase()} — {tr.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {quraniTranslations.length > 0 && (
+                  <optgroup label={`More translations (${quraniTranslations.length}, Qurani.ai)`}>
+                    {quraniTranslations.map((tr) => (
+                      <option key={tr.identifier} value={`${QURANI_TRANSLATION_PREFIX}${tr.identifier}`} className="bg-[#0B1726]">
+                        {tr.language.toUpperCase()} — {tr.englishName}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
+              {selectedTranslationId.startsWith(QURANI_TRANSLATION_PREFIX) && (
+                <p className="text-[11px] text-[#8FA0B5]">
+                  {quraniTranslations.find((t) => `${QURANI_TRANSLATION_PREFIX}${t.identifier}` === selectedTranslationId)?.englishName} · via Qurani.ai
+                  (for reading; reels use your verified library translations).
+                </p>
+              )}
               {activeTranslation && (
                 <div className="space-y-0.5 text-[11px] text-[#8FA0B5]">
                   <p>Translator: {activeTranslation.translatorName}</p>
@@ -1672,6 +1910,33 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
           </button>
         </aside>
       </div>
+
+      {reciterPickerOpen && (
+        <ReciterPickerModal
+          reciters={quraniReciters}
+          selectedId={reciterId}
+          onClose={() => setReciterPickerOpen(false)}
+          onSelect={(id) => {
+            audioRef.current?.pause();
+            setPlayingSurah(false);
+            setPlayingAyahNum(null);
+            setTrackIndex(0);
+            setAudioDurationSec(0);
+            setAudioCurrentSec(0);
+            setReciterId(id);
+          }}
+        />
+      )}
+
+      {detailRef && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={() => setDetailRef(null)} role="dialog" aria-modal="true">
+          <div className="h-full w-full max-w-md overflow-y-auto bg-[#0B1726] p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <Suspense fallback={LAZY_FALLBACK}>
+              <AyahDetailPanel reference={detailRef} translations={quraniTranslations} onClose={() => setDetailRef(null)} />
+            </Suspense>
+          </div>
+        </div>
+      )}
 
       {/* Preview Selection Modal */}
       {showPreviewModal && (

@@ -407,3 +407,198 @@ test('GET /discover/status reports the gate, cache and attribution', async () =>
     assert.equal((await blocked.json()).error.code, 'PROVIDER_DISABLED');
   });
 });
+
+// ---------------------------------------------------------------------------
+// Persistent (MySQL) tier
+// ---------------------------------------------------------------------------
+
+class FakePersistent {
+  rows = new Map<string, { value: unknown; storedAt: number; expiresAt: number }>();
+  writes = 0;
+  hits = 0;
+  enabled = true;
+  async get(key: string) {
+    return this.rows.get(key) ?? null;
+  }
+  async set(key: string, value: unknown, _json: string, ttlMs: number, now: number) {
+    this.writes++;
+    this.rows.set(key, { value, storedAt: now, expiresAt: now + ttlMs });
+  }
+}
+
+test('QuraniClient serves fresh rows from the persistent tier without calling the provider', async () => {
+  let now = 1_000;
+  const calls: string[] = [];
+  const persistent = new FakePersistent();
+  persistent.rows.set('edition/language', { value: ['ar', 'ur'], storedAt: 500, expiresAt: 5_000 });
+  const client = makeClient(mockFetch([], calls), { persistent, now: () => now });
+  const res = await client.get('edition/language', 60_000);
+  assert.deepEqual(res.data, ['ar', 'ur']);
+  assert.equal(res.cached, true);
+  assert.equal(calls.length, 0);
+  assert.equal(persistent.hits, 1);
+  // Promoted to memory: a second read doesn't touch the persistent tier.
+  persistent.rows.clear();
+  assert.deepEqual((await client.get('edition/language', 60_000)).data, ['ar', 'ur']);
+});
+
+test('QuraniClient writes provider responses to the persistent tier and falls back to its stale rows', async () => {
+  let now = 1_000;
+  let down = false;
+  const persistent = new FakePersistent();
+  const fetchImpl: FetchLike = async () =>
+    down ? { status: 502, ok: false, text: async () => '' } : { status: 200, ok: true, text: async () => envelope(['en']) };
+  const client = makeClient(fetchImpl, { persistent, now: () => now });
+  await client.get('edition/language', 100);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(persistent.writes, 1);
+
+  // A fresh process (empty memory) while the provider is down: stale persistent row is served.
+  const restarted = makeClient(fetchImpl, { persistent, now: () => now });
+  now = 10_000; // row expired
+  down = true;
+  const res = await restarted.get('edition/language', 100);
+  assert.deepEqual(res.data, ['en']);
+  assert.equal(res.cached, true);
+});
+
+test('MysqlContentCache disables itself when the content_cache table is missing', async () => {
+  const { MysqlContentCache } = await import('../src/integrations/qurani/content-cache.store.js');
+  let queries = 0;
+  const fakePool = {
+    query: async () => {
+      queries++;
+      throw Object.assign(new Error("Table 'content_cache' doesn't exist"), { code: 'ER_NO_SUCH_TABLE' });
+    },
+  };
+  const store = new MysqlContentCache('qurani.ai', () => fakePool as never);
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal(store.enabled, true);
+    assert.equal(await store.get('x'), null);
+    assert.equal(store.enabled, false);
+    await store.set('x', 1, '1', 1000, Date.now());
+    assert.equal(queries, 1, 'no further queries once disabled');
+  } finally {
+    console.warn = warn;
+  }
+});
+
+function surahBody(edition: Record<string, unknown>, count: number, surahAudio: string | null) {
+  return envelope({
+    number: 78,
+    name: 'سورة النبإ',
+    englishName: "An-Naba'",
+    englishNameTranslation: 'The Announcement',
+    revelationType: 'Meccan',
+    numberOfAyahs: count,
+    audio: surahAudio,
+    ayahs: Array.from({ length: count }, (_, i) => ({
+      number: 5673 + i,
+      text: 'x',
+      numberInSurah: i + 1,
+      audio: `https://quranhub.b-cdn.net/quran/audio/versebyverse/128/${edition.identifier}/${5673 + i}.mp3`,
+      audioSecondary: [],
+    })),
+    edition,
+  });
+}
+
+test('A recording in another riwayah (different ayah count) falls back to the whole surah with a clear notice', async () => {
+  const duri = { identifier: 'ar.husary.aldouri', language: 'ar', name: 'الحصري', englishName: 'Mahmoud Khalil Al-Husary', format: 'audio', type: 'surah', direction: null, narratorIdentifier: 'quran-aldouri' };
+  const textEd = { identifier: 'quran-aldouri-text', language: 'ar', name: 'x', englishName: 'Duri text', format: 'text', type: 'quran', direction: 'rtl', narratorIdentifier: 'quran-aldouri' };
+  setQuraniClientForTests(
+    makeClient(
+      mockFetch(
+        [
+          (u) => (u.endsWith('/surah/78/ar.husary.aldouri') ? { status: 200, body: surahBody(duri, 41, 'https://quranhub.b-cdn.net/quran/audio/surah/128/ar.husary.aldouri/78.mp3') } : null),
+          (u) => (u.endsWith('/surah/78/quran-aldouri-text') ? { status: 200, body: surahBody(textEd, 41, null) } : null),
+        ],
+        [],
+      ),
+    ),
+  );
+  await withServer(async (base) => {
+    const res = await fetch(`${base}/audio?reciter=ar.husary.aldouri&surah=78`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.deepEqual(body.tracks, [], 'no per-ayah tracks: numbering differs from our Hafs text');
+    assert.equal(body.surahAudioUrl, 'https://quranhub.b-cdn.net/quran/audio/surah/128/ar.husary.aldouri/78.mp3');
+    assert.equal(body.narration, 'quran-aldouri');
+    assert.match(body.numberingNotice, /the aldouri riwayah.*41 ayahs.*has 40/);
+
+    const text = await fetch(`${base}/surah/78?edition=quran-aldouri-text`);
+    assert.equal(text.status, 422);
+    assert.equal((await text.json()).error.code, 'NUMBERING_DIFFERS');
+  });
+});
+
+test('ayahTimingsFromDurations scales per-ayah lengths onto the joined file exactly', async () => {
+  const { ayahTimingsFromDurations, parseAyahTimings } = await import('../src/integrations/qurani/qurani-recitation.js');
+  const t = ayahTimingsFromDurations([5, 6, 7], [1000, 2000, 1000], 4040);
+  assert.deepEqual(t, [
+    { ayah: 5, startMs: 0, endMs: 1010 },
+    { ayah: 6, startMs: 1010, endMs: 3030 },
+    { ayah: 7, startMs: 3030, endMs: 4040 },
+  ]);
+  assert.deepEqual(parseAyahTimings(JSON.stringify(t)), t);
+  assert.equal(parseAyahTimings('[{"ayah":1,"startMs":5,"endMs":2}]'), null, 'end before start is rejected');
+  assert.equal(parseAyahTimings(null), null);
+});
+
+test('fitWordsToSegmentBounds keeps each ayah inside its exact bounds', async () => {
+  const { fitWordsToSegmentBounds } = await import('../src/modules/alignment/local-aligner.js');
+  const w = (wordId: number, startMs: number, endMs: number) => ({ wordId, startMs, endMs, confidence: 0.9 });
+  // Ayah 1 = words 0-1 (already inside 0–1000), ayah 2 = words 2-3 (spill before its 1000–3000 bounds).
+  const out = fitWordsToSegmentBounds([w(1, 100, 400), w(2, 400, 900), w(3, 800, 1200), w(4, 1200, 1600)], [2], [
+    { startMs: 0, endMs: 1000 },
+    { startMs: 1000, endMs: 3000 },
+  ]);
+  assert.deepEqual(out.slice(0, 2).map((x) => [x.startMs, x.endMs]), [[100, 400], [400, 900]], 'ayah already inside: untouched');
+  assert.deepEqual(out.slice(2).map((x) => [x.startMs, x.endMs]), [[1000, 2000], [2000, 3000]], 'ayah mapped into its bounds');
+});
+
+test('audio catalogue: verified coverage distinguishes per-ayah from whole-surah-only reciters', async () => {
+  const { PER_AYAH_AUDIO, WHOLE_SURAH_AUDIO } = await import('../src/integrations/qurani/audio-catalog.js');
+  assert.ok(PER_AYAH_AUDIO.has('ar.alafasy.hafs') && WHOLE_SURAH_AUDIO.has('ar.alafasy.hafs'));
+  assert.ok(!PER_AYAH_AUDIO.has('ar.abdullahkhayat.hafs'), 'Abdullah Khayat has whole-surah files only');
+  assert.ok(WHOLE_SURAH_AUDIO.has('ar.abdullahkhayat.hafs'));
+  assert.ok(WHOLE_SURAH_AUDIO.size >= 130);
+});
+
+// --- Ayah timings for whole-surah recordings (pause segmentation) ---
+import { findPauses, segmentByPauses, speechSpan } from '../src/integrations/qurani/pause-segmenter.js';
+import { ayahBoundsByLength } from '../src/integrations/qurani/ayah-timings.js';
+
+/** 20 ms frames: speech at -20 dB, silence at -60 dB. */
+function synthLevels(parts: Array<['s' | 'p', number]>): number[] {
+  const out: number[] = [];
+  for (const [kind, ms] of parts) for (let i = 0; i < ms / 20; i += 1) out.push(kind === 's' ? -20 : -60);
+  return out;
+}
+
+test('pause segmentation splits at the real ayah pauses, ignoring short breaths', () => {
+  // 3 ayahs (letters 10, 20, 10): speech 2s | pause 600ms | speech 2s, breath 200ms, speech 2s | pause 700ms | speech 2s
+  const levels = synthLevels([['p', 300], ['s', 2000], ['p', 600], ['s', 2000], ['p', 200], ['s', 2000], ['p', 700], ['s', 2000], ['p', 300]]);
+  const durationMs = levels.length * 20;
+  const span = speechSpan(levels);
+  const segs = segmentByPauses(findPauses(levels), [10, 20, 10], durationMs, span.startMs, span.endMs);
+  assert.ok(segs);
+  assert.equal(segs.length, 3);
+  assert.equal(segs[0].startMs, 0);
+  assert.ok(Math.abs(segs[1].startMs - 2900) <= 150, `ayah 2 starts near 2.9s, got ${segs[1].startMs}`);
+  assert.ok(Math.abs(segs[2].startMs - 7800) <= 150, `ayah 3 starts near 7.8s, got ${segs[2].startMs}`);
+  assert.equal(segs[2].endMs, durationMs);
+});
+
+test('pause segmentation gives up when there are fewer pauses than ayah boundaries', () => {
+  const levels = synthLevels([['p', 300], ['s', 4000], ['p', 300]]);
+  const span = speechSpan(levels);
+  assert.equal(segmentByPauses(findPauses(levels), [5, 5, 5], levels.length * 20, span.startMs, span.endMs), null);
+});
+
+test('length-based ayah timing covers the whole recording in order', () => {
+  const bounds = ayahBoundsByLength([{ ayah: 1, letters: 10 }, { ayah: 2, letters: 30 }], 4000);
+  assert.deepEqual(bounds, [{ ayah: 1, startMs: 0, endMs: 1000 }, { ayah: 2, startMs: 1000, endMs: 4000 }]);
+});

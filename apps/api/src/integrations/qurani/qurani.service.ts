@@ -19,6 +19,7 @@ import type {
 import { z } from 'zod';
 import { getMysqlPool } from '../../database/mysql.js';
 import { SURAHS_114 } from '../../database/surahs-data.js';
+import { PER_AYAH_AUDIO, WHOLE_SURAH_AUDIO } from './audio-catalog.js';
 import { QURANI_PROVIDER, QuraniProviderError, getQuraniClient } from './qurani.client.js';
 import {
   AyahSchema,
@@ -200,6 +201,7 @@ export function getDiscoverStatus(): DiscoverStatus {
     provider: { name: QURANI_PROVIDER.name, url: QURANI_PROVIDER.url, termsUrl: QURANI_PROVIDER.termsUrl, baseUrl: client.baseUrl },
     circuitOpen: client.isCircuitOpen(),
     cache: client.cache.stats(),
+    persistentCache: client.persistentStats,
     lastError: client.lastError,
     lastLatencyMs: client.lastLatencyMs,
   };
@@ -232,7 +234,17 @@ export async function listLanguages(): Promise<{ languages: string[]; source: Di
 export async function listReciters(): Promise<{ reciters: DiscoverReciter[]; source: DiscoverSource }> {
   const { data, cached, fetchedAt } = await getQuraniClient().get('edition/format/audio', TTL.editions);
   const raw = parseOrThrow(z.array(EditionSchema), data, 'audio edition list');
-  return { reciters: groupReciters(raw), source: source(null, cached, fetchedAt) };
+  // Coverage comes from the CDN survey (audio-catalog.ts); editions added since then fall back
+  // to what the provider advertises.
+  const reciters = groupReciters(raw).map((r) => {
+    const known = WHOLE_SURAH_AUDIO.has(r.identifier) || PER_AYAH_AUDIO.has(r.identifier);
+    return {
+      ...r,
+      perAyahAudio: known ? PER_AYAH_AUDIO.has(r.identifier) : r.hasVerseByVerseAudio,
+      wholeSurahAudio: known ? WHOLE_SURAH_AUDIO.has(r.identifier) : r.hasSurahAudio,
+    };
+  });
+  return { reciters, source: source(null, cached, fetchedAt) };
 }
 
 /** One ayah in one or more editions (e.g. Arabic + translation + tafsir). */
@@ -289,8 +301,12 @@ export async function getPassage(kind: DiscoverPassageKind, n: number | null, ed
     });
   }
   const ayahs = raw.ayahs.map((a) => mapAyah(a, fallbackSurah));
-  if (kind === 'surah' && ayahs.length !== SURAHS_114[Number(n) - 1].ayahs) {
-    throw new QuraniProviderError('PROVIDER_INVALID_RESPONSE', 502, `Qurani.ai returned an incomplete surah ${n}.`);
+  const expected = kind === 'surah' ? SURAHS_114[Number(n) - 1].ayahs : 0;
+  // Recordings in other riwayat (e.g. al-Duri: 41 ayahs in surah 78) use another counting school.
+  // Audio editions are still returned (getAudioManifest falls back to the whole-surah file);
+  // a text edition that does not match our Hafs numbering cannot be shown beside it.
+  if (kind === 'surah' && ayahs.length !== expected && ed?.format !== 'audio') {
+    throw new QuraniProviderError('NUMBERING_DIFFERS', 422, numberingMessage(ed, Number(n), ayahs.length, expected));
   }
   await attachCanonical(ayahs, ed);
   return {
@@ -375,6 +391,13 @@ export async function getTajweed(reference: string): Promise<DiscoverTajweedResu
 }
 
 /** Per-ayah audio URLs for a range inside one surah (plus the whole-surah file when available). */
+/** User-facing explanation of a riwayah ayah-count difference. */
+export function numberingMessage(ed: DiscoverEdition | null, surah: number, got: number, expected: number): string {
+  const riwayah = ed?.narratorIdentifier ? `the ${ed.narratorIdentifier.replace(/^quran-/, '')} riwayah` : 'a different riwayah';
+  const name = ed?.englishName ?? 'This edition';
+  return `${name} follows ${riwayah}, which counts Surah ${surah} as ${got} ayahs; our verified text (Hafs) has ${expected}. Ayah-by-ayah highlighting is not possible — choose a Hafs reciter for that.`;
+}
+
 export async function getAudioManifest(
   reciter: string,
   surahNumber: number,
@@ -391,7 +414,15 @@ export async function getAudioManifest(
   if (passage.edition?.format !== 'audio') {
     throw new DiscoverInputError('NOT_AN_AUDIO_EDITION', `"${reciter}" is not an audio edition.`);
   }
-  const tracks = passage.ayahs
+  // The surah endpoint omits the riwayah; the (cached) reciter directory has it.
+  const narration =
+    passage.edition?.narratorIdentifier ??
+    (await listReciters().catch(() => null))?.reciters.find((r) => r.identifier === reciter)?.narratorIdentifier ??
+    null;
+  const edition = passage.edition ? { ...passage.edition, narratorIdentifier: narration } : null;
+  const numberingNotice =
+    passage.ayahs.length !== count ? numberingMessage(edition, surahNumber, passage.ayahs.length, count) : null;
+  const tracks = (numberingNotice ? [] : passage.ayahs)
     .filter((a) => a.numberInSurah >= fromAyah && a.numberInSurah <= toAyah && a.audioUrl)
     .map((a) => ({
       surahNumber,
@@ -407,6 +438,8 @@ export async function getAudioManifest(
     toAyah,
     surahAudioUrl: passage.audioUrl,
     tracks,
+    narration,
+    numberingNotice,
     source: passage.source,
   };
 }

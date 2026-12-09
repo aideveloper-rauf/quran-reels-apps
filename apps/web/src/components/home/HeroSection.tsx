@@ -28,10 +28,10 @@ const HIGHLIGHTS = [
 ];
 
 const QUICK_STEPS = [
-  { icon: BookOpen, label: 'Select Quran Verses', to: '/studio?tab=wizard' },
-  { icon: Mic, label: 'Choose Recitation (or Upload Your Own)', to: '/studio?tab=alignment' },
-  { icon: Layers, label: 'Apply Template & Customize', to: '/studio?tab=wizard' },
-  { icon: Share2, label: 'Export & Share (Reels, TikTok, etc.)', to: '/studio?tab=render' },
+  { icon: BookOpen, label: 'Select Quran Verses', to: '/app/studio/new?method=quran' },
+  { icon: Mic, label: 'Choose Recitation (or Upload Your Own)', to: '/app/studio?section=recitations' },
+  { icon: Layers, label: 'Apply Template & Customize', to: '/app/studio?section=templates' },
+  { icon: Share2, label: 'Export & Share (Reels, TikTok, etc.)', to: '/app/studio?section=exports' },
 ];
 
 const WAVEFORM_BARS = [30, 60, 40, 85, 50, 95, 70, 40, 80, 60, 90, 45, 75, 35, 60, 30];

@@ -164,6 +164,13 @@ export interface Recitation {
   attributionText: string | null;
   isUserUpload: boolean;
   hasAudioStream: boolean;
+  /** Web-only extras for Qurani.ai reciters shown in the Recitation Library. */
+  reciterImageUrl?: string | null;
+  reciterCountry?: string | null;
+  /** Qurani.ai edition id when this entry is a Qurani.ai reciter (prepared when chosen). */
+  quraniReciter?: string | null;
+  /** Ayah boundaries are exact (built from per-ayah files). */
+  exactAyahTiming?: boolean;
 }
 
 export const DesignLayerSchema = z.object({
@@ -868,9 +875,18 @@ export interface DiscoverReciter {
   nationality: { ar?: string; en?: string; code?: string } | null;
   narratorIdentifier: string | null;
   recitationType: string | null;
+  /** As advertised by the provider's edition list. */
   hasSurahAudio: boolean;
   hasVerseByVerseAudio: boolean;
   hasWordByWordAudio: boolean;
+  /** Language of the recording: "ar" for Quran recitation; others are translation audio. */
+  language: string;
+  /** A Hafs Quran recitation in Arabic — what our verified text and the reel tools can use. */
+  isQuranRecitation: boolean;
+  /** Verified on the CDN: a file for every ayah of all 114 surahs (exact ayah timing). */
+  perAyahAudio: boolean;
+  /** Verified on the CDN: a whole-surah file for all 114 surahs. */
+  wholeSurahAudio: boolean;
 }
 
 export interface DiscoverAudioTrack {
@@ -889,7 +905,37 @@ export interface DiscoverAudioManifest {
   /** Whole-surah file when available (useful for continuous listening). */
   surahAudioUrl: string | null;
   tracks: DiscoverAudioTrack[];
+  /** Riwayah of the recording, e.g. "quran-hafs". */
+  narration: string | null;
+  /**
+   * Set when the recording numbers this surah's ayahs differently from our verified Hafs text
+   * (other riwayat use other counting schools). Only the whole-surah file is offered then.
+   */
+  numberingNotice: string | null;
   source: DiscoverSource;
+}
+
+/**
+ * GET /api/v1/discover/timings — where each ayah starts/ends in a whole-surah recording.
+ * "aligned": computed from the audio (pauses) against our verified words; "estimated": by ayah
+ * length (the audio could not be analysed). Reciters with per-ayah files are played ayah by ayah
+ * instead (exact) and do not need this.
+ */
+export interface DiscoverAyahTimings {
+  reciter: string;
+  surahNumber: number;
+  method: 'exact' | 'aligned' | 'estimated';
+  durationMs: number;
+  ayahs: Array<{ ayah: number; startMs: number; endMs: number }>;
+}
+
+/** POST /api/v1/discover/recitations — a Qurani.ai reciter turned into a project recitation. */
+export interface DiscoverRecitationImport {
+  recitation: Recitation;
+  /** True when an identical earlier import was reused. */
+  reused: boolean;
+  /** True when ayah boundaries are exact (built from per-ayah files), so Auto Sync uses them. */
+  exactAyahTimings: boolean;
 }
 
 export interface DiscoverStatus {
@@ -898,6 +944,8 @@ export interface DiscoverStatus {
   provider: { name: string; url: string; termsUrl: string; baseUrl: string };
   circuitOpen: boolean;
   cache: { entries: number; bytes: number; hits: number; misses: number };
+  /** Shared MySQL tier (content_cache): survives restarts, shared by all API processes. */
+  persistentCache: { enabled: boolean; hits: number };
   lastError: string | null;
   lastLatencyMs: number | null;
 }

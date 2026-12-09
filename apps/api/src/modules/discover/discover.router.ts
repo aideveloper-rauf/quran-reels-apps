@@ -1,13 +1,17 @@
 /**
  * /api/v1/discover — Quran browsing, search, tafsir, tajweed and reciter audio backed by the
  * free Qurani.ai General APIs, proxied through our backend (validated, cached, attributed).
- * Public read-only endpoints: no account needed, same as /api/v1/quran.
+ * Read endpoints are public (no account needed, same as /api/v1/quran); importing a reciter
+ * as a project recitation (POST /recitations) needs a signed-in creator.
  */
 import { Router, type NextFunction, type Response } from 'express';
 import { z } from 'zod';
 import type { DiscoverPassageKind } from '@quran-reels/shared-types';
 import { SURAHS_114 } from '../../database/surahs-data.js';
 import { QuraniProviderError } from '../../integrations/qurani/qurani.client.js';
+import { importQuraniRecitation } from '../../integrations/qurani/qurani-recitation.js';
+import { getAyahTimings } from '../../integrations/qurani/ayah-timings.js';
+import { requireAuth } from '../../middleware/auth.js';
 import {
   DEFAULT_QURAN_EDITION,
   DiscoverInputError,
@@ -85,7 +89,8 @@ discoverRouter.get('/languages', async (_req, res, next) => {
 discoverRouter.get('/reciters', async (_req, res, next) => {
   try {
     const result = await listReciters();
-    res.setHeader('Cache-Control', CACHE.long);
+    // One hour: the list carries coverage flags that change when the audio catalogue is refreshed.
+    res.setHeader('Cache-Control', CACHE.medium);
     res.json(result);
   } catch (err) {
     handleError(err, res, next);
@@ -195,6 +200,46 @@ const AudioQuery = z.object({
   surah: z.coerce.number().int(),
   from: z.coerce.number().int().optional(),
   to: z.coerce.number().int().optional(),
+});
+
+const ImportBody = z.object({
+  reciter: z.string().min(1).max(96),
+  surah: z.coerce.number().int().min(1).max(114),
+  from: z.coerce.number().int().min(1),
+  to: z.coerce.number().int().min(1),
+});
+
+/** Builds a project recitation from a Qurani.ai Hafs reciter's per-ayah audio (exact ayah bounds). */
+discoverRouter.post('/recitations', requireAuth, async (req, res, next) => {
+  try {
+    const parsed = ImportBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'reciter, surah, from and to are required.' } });
+      return;
+    }
+    const result = await importQuraniRecitation({ userId: req.authUser!.userId, ...parsed.data });
+    res.setHeader('Cache-Control', CACHE.none);
+    res.status(result.reused ? 200 : 201).json(result);
+  } catch (err) {
+    handleError(err, res, next);
+  }
+});
+
+const TimingsQuery = z.object({
+  reciter: z.string().min(1).max(96),
+  surah: z.coerce.number().int().min(1).max(114),
+});
+
+/** Ayah start/end times in a whole-surah recording (reciter "library" = our own recording). */
+discoverRouter.get('/timings', async (req, res, next) => {
+  try {
+    const q = TimingsQuery.parse(req.query);
+    const result = await getAyahTimings(q.reciter, q.surah);
+    res.setHeader('Cache-Control', result.method !== 'estimated' ? CACHE.long : CACHE.short);
+    res.json(result);
+  } catch (err) {
+    handleError(err, res, next);
+  }
 });
 
 discoverRouter.get('/audio', async (req, res, next) => {

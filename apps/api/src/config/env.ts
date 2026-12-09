@@ -52,11 +52,13 @@ const EnvSchema = z.object({
   QURANI_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
   QURANI_CACHE_MAX_MB: z.coerce.number().int().positive().default(64),
   /**
-   * Release gate: Qurani.ai's terms allow free personal/non-commercial use; public production
-   * use needs written permission from Misraj AI. Keep 'false' until that permission and each
-   * edition's rights are recorded (see docs/Quran_Reels_Creator_Phase_1_Qurani_AI_Integration.md §11).
+   * Production switch. Qurani.ai's terms allow free personal and non-commercial use; the product
+   * owner decided on 2026-12-08 that this free app uses the free General APIs in production
+   * (docs/Quran_Reels_Creator_Phase_1_Qurani_AI_Integration.md §14). Set 'false' to turn the
+   * integration off in production, e.g. if the app ever becomes a paid/for-profit service before
+   * written permission from Misraj AI is obtained.
    */
-  QURANI_ALLOW_PRODUCTION: z.enum(['true', 'false']).default('false'),
+  QURANI_ALLOW_PRODUCTION: z.enum(['true', 'false']).default('true'),
 });
 
 export const env = EnvSchema.parse(process.env);

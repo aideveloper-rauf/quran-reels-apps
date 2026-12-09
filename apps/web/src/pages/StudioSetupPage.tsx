@@ -15,6 +15,7 @@ import {
   Settings2,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { prefillLabel, readReelPrefill, reelPrefillQuery } from '../components/studio-discover/reelPrefill.ts';
 import type {
   ProjectSetupSettings,
   ProjectSummary,
@@ -33,6 +34,13 @@ import {
   ProjectSummaryCard,
 } from '../components/studio-setup/ProjectSummaryCard.tsx';
 import { api, ApiError } from '../services/api.ts';
+import {
+  formatTemplateDuration,
+  templateDesign,
+  templateDurationSec,
+  templateImage,
+  templateSetup,
+} from '../components/studio-design/templateDefaults.ts';
 
 interface StudioSetupPageProps {
   user: UserProfile;
@@ -87,7 +95,10 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
 
   // Form state
   const [projectId, setProjectId] = useState<string | null>(initialProjectId);
-  const [title, setTitle] = useState('Untitled Quran Video');
+  // Surah/ayah range handed over from Discover ("Make a reel"); only for new projects.
+  const [prefill] = useState(() => (initialProjectId ? null : readReelPrefill(searchParams)));
+  const defaultTitle = prefill ? `Quran Reel ${prefillLabel(prefill)}` : 'Untitled Quran Video';
+  const [title, setTitle] = useState(defaultTitle);
   const [durationSec, setDurationSec] = useState<number>(60);
   const [customDurationMode, setCustomDurationMode] = useState(false);
   const [templateId, setTemplateId] = useState<string | null>(initialTemplateParam);
@@ -105,6 +116,8 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
   const [error, setError] = useState<string | null>(null);
 
   const hydratedRef = useRef(false);
+  /** Template whose defaults were last applied to this form (new projects only). */
+  const appliedTemplateRef = useRef<string | null>(null);
   const creatingPromiseRef = useRef<Promise<string> | null>(null);
 
   useEffect(() => {
@@ -122,6 +135,15 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
         setEditions(edRes.editions);
         setTemplates(tplRes.templates);
         setProjects(projListRes.projects);
+
+        if (prefill) {
+          const surahList = await api.getSurahs().catch(() => null);
+          const meta = surahList?.surahs.find((x) => x.surahNumber === prefill.surah);
+          if (active && meta) {
+            const range = prefill.from === prefill.to ? `${prefill.from}` : `${prefill.from}–${prefill.to}`;
+            setTitle((cur) => (cur === defaultTitle ? `${meta.nameTransliteration} ${range}` : cur));
+          }
+        }
 
         if (initialProjectId) {
           const existing = await api.getProject(accessToken, initialProjectId);
@@ -149,6 +171,36 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
       active = false;
     };
   }, [accessToken, initialProjectId]);
+
+  /** Applies a template's own duration, canvas, frame rate and design to the form. */
+  const applyTemplateDefaults = useCallback(
+    (tpl: TemplateItem) => {
+      appliedTemplateRef.current = tpl.id;
+      const dur = Math.min(capabilities.maxDurationSec, Math.max(capabilities.minDurationSec, templateDurationSec(tpl)));
+      setDurationSec(dur);
+      setCustomDurationMode(!DURATION_PRESETS.includes(dur));
+      const canvas = templateSetup(tpl);
+      setSettings((s) => ({
+        ...s,
+        creationMethod: 'template',
+        aspectRatio: capabilities.aspectRatios.includes(canvas.aspectRatio) ? canvas.aspectRatio : s.aspectRatio,
+        resolution: capabilities.resolutions.includes(canvas.resolution) ? canvas.resolution : s.resolution,
+        fps: capabilities.frameRates.includes(canvas.fps) ? canvas.fps : s.fps,
+        // Typography/colours of the template; the Design step starts from these.
+        design: templateDesign(tpl) as ProjectSetupSettings['design'],
+      }));
+    },
+    [capabilities],
+  );
+
+  // "Use this template" (?template=…): a new project starts with that template's settings.
+  useEffect(() => {
+    if (initialProjectId || !templateId || appliedTemplateRef.current === templateId) return;
+    const tpl = templates.find((t) => t.id === templateId);
+    if (tpl) applyTemplateDefaults(tpl);
+  }, [applyTemplateDefaults, initialProjectId, templateId, templates]);
+
+  const activeTemplate = templates.find((t) => t.id === templateId) ?? null;
 
   const isTitleValid = title.trim().length >= 1 && title.trim().length <= 255;
   const isDurationValid =
@@ -223,7 +275,9 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
     }
     const savedId = await persistProject();
     if (savedId) {
-      navigate(`/app/studio/quran?projectId=${encodeURIComponent(savedId)}`);
+      navigate(
+        `/app/studio/quran?projectId=${encodeURIComponent(savedId)}${prefill ? `&${reelPrefillQuery(prefill)}` : ''}`,
+      );
     }
   }
 
@@ -250,7 +304,9 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
           onSelectProject={(id) => navigate(`/app/studio/new?projectId=${id}`)}
           onSelectTemplate={(tplId) => {
             setTemplateId(tplId);
-            setSettings((s) => ({ ...s, creationMethod: 'template', aspectRatio: '9:16' }));
+            const tpl = templates.find((t) => t.id === tplId);
+            if (tpl) applyTemplateDefaults(tpl);
+            else setSettings((s) => ({ ...s, creationMethod: 'template' }));
           }}
           onOpenSettings={() => navigate('/app/studio?section=settings')}
           onLogout={onLogout}
@@ -260,6 +316,30 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
           <CreationProgressStepper currentStep={1} 
                 projectId={projectId}
               />
+
+          {activeTemplate && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#D4AF6A]/35 bg-[#D4AF6A]/5 p-2.5 text-xs text-[#CBD5E1]">
+              <img src={templateImage(activeTemplate)} alt="" className="h-12 w-9 shrink-0 rounded-md object-cover" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-[#F5F1E8]">Template: {activeTemplate.name}</p>
+                <p className="text-[#8FA0B5]">
+                  Template settings applied: {formatTemplateDuration(templateDurationSec(activeTemplate))} &middot;{' '}
+                  {templateSetup(activeTemplate).aspectRatio} &middot; {templateSetup(activeTemplate).resolution} &middot;{' '}
+                  {templateSetup(activeTemplate).fps} fps &middot; {String(activeTemplate.spec?.arabicFont ?? 'Amiri')}. You can still change
+                  any of them below.
+                </p>
+              </div>
+              {!initialProjectId && (
+                <button
+                  type="button"
+                  onClick={() => applyTemplateDefaults(activeTemplate)}
+                  className="rounded-lg border border-[#D4AF6A]/50 px-2.5 py-1 font-semibold text-[#D4AF6A] hover:bg-[#D4AF6A]/10"
+                >
+                  Reset to template
+                </button>
+              )}
+            </div>
+          )}
 
           {error && (
             <div
@@ -448,8 +528,7 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
                         ] as const
                       ).map((item) => {
                         const supported =
-                          capabilities.aspectRatios.includes(item.ratio) &&
-                          (!templateId || item.ratio === '9:16');
+                          capabilities.aspectRatios.includes(item.ratio);
                         const selected = settings.aspectRatio === item.ratio;
                         return (
                           <button

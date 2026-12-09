@@ -25,7 +25,7 @@ import {
 import type { ProjectDesignConfig, TemplateItem } from '@quran-reels/shared-types';
 import { buildScene } from '@quran-reels/scene';
 import { api, ApiError } from '../../../services/api.ts';
-import { getTemplatePreviewImage } from '../../studio-design/templateVisuals.ts';
+import { formatTemplateDuration, templateDesign, templateDurationSec, templateImage, templateSetup } from '../../studio-design/templateDefaults.ts';
 import { SceneCanvas } from '../../scene/SceneCanvas.tsx';
 import { CategoryTiles, Chip, DetailRow, FilterSelect, LibraryHeader, Pager, ViewToggle, useLocalFavorites, type CategoryTile } from './LibraryUi.tsx';
 
@@ -68,21 +68,9 @@ function readCustomTemplates(): CustomTemplate[] {
   }
 }
 
-/** Design defaults derived from a template's spec, for the live preview. */
+/** Exactly the design a project made from this template starts with (see templateDefaults.ts). */
 function designFromSpec(t: TemplateItem): Record<string, unknown> {
-  const spec = t.spec ?? {};
-  return {
-    themeColor: 'gold',
-    highlightEffect: 'glow',
-    typography: {
-      arabicFontFamily: typeof spec.arabicFont === 'string' ? spec.arabicFont : 'Amiri',
-      arabicColor: typeof spec.arabicColor === 'string' ? spec.arabicColor : '#F5F1E8',
-      highlightColor: typeof spec.highlightColor === 'string' ? spec.highlightColor : '#D4AF6A',
-      arabicFontSize: 30,
-      translationFontSize: 12,
-    },
-    layout: { ayahBadgeY: 22, arabicY: 46, translationY: 64, frameBorder: 'gold-thin', vignetteIntensity: 40 },
-  };
+  return { themeColor: 'gold', highlightEffect: 'glow', ...templateDesign(t) };
 }
 
 export function TemplateLibraryView() {
@@ -256,7 +244,7 @@ export function TemplateLibraryView() {
                     className={`group overflow-hidden rounded-2xl border bg-[#101C2C] text-left transition ${on ? 'border-[#34D399] shadow-[0_0_20px_rgba(52,211,153,0.35)]' : 'border-[#D4AF6A]/20 hover:border-[#D4AF6A]/60'}`}
                   >
                     <div className="relative aspect-[4/5] overflow-hidden">
-                      <img src={getTemplatePreviewImage(t.id, t.category)} alt="" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                      <img src={templateImage(t)} alt="" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#07111F]/80 via-transparent to-transparent" />
                       <button
                         type="button"
@@ -296,7 +284,7 @@ export function TemplateLibraryView() {
                   onKeyDown={(e) => e.key === 'Enter' && setSelectedId(t.id)}
                   className={`flex items-center gap-3 border-b border-white/5 px-3 py-2 last:border-0 ${t.id === selectedId ? 'bg-[#0D806A]/15' : 'bg-[#101C2C] hover:bg-[#13233a]'}`}
                 >
-                  <img src={getTemplatePreviewImage(t.id, t.category)} alt="" className="h-12 w-9 rounded-md object-cover" />
+                  <img src={templateImage(t)} alt="" className="h-12 w-9 rounded-md object-cover" />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#F5F1E8]">{t.name}</span>
                   <Chip>{catLabel(t.category)}</Chip>
                   <Chip>{t.aspectRatio}</Chip>
@@ -394,7 +382,7 @@ function TemplatePreviewCard({ template, favorite, onFavorite, onUse }: { templa
             selectedId={null}
             onSelect={() => undefined}
             onTransform={() => undefined}
-            background={<img src={getTemplatePreviewImage(template.id, template.category)} alt="" className="h-full w-full object-cover" />}
+            background={<img src={templateImage(template)} alt="" className="h-full w-full object-cover" />}
           />
         </div>
         <div className="mt-2 flex items-center gap-2 px-1">
@@ -418,8 +406,8 @@ function TemplatePreviewCard({ template, favorite, onFavorite, onUse }: { templa
       </div>
       <div>
         <DetailRow icon={Monitor} label="Aspect Ratio" value={`${template.aspectRatio} (changeable)`} />
-        <DetailRow icon={Gem} label="Resolution" value="720p – 4K" />
-        <DetailRow icon={Clock} label="Duration" value="Up to 3 minutes" />
+        <DetailRow icon={Gem} label="Resolution" value={`${templateSetup(template).resolution} · ${templateSetup(template).fps} fps (changeable)`} />
+        <DetailRow icon={Clock} label="Duration" value={`${formatTemplateDuration(templateDurationSec(template))} (changeable, up to 3:00)`} />
         <DetailRow icon={Layers} label="Layers" value="Quran Text, Translation, Ayah, Background" />
         <DetailRow icon={Sparkles} label="Animation" value="Fade, Glow, Word highlight" />
       </div>

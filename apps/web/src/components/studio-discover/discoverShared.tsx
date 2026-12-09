@@ -132,17 +132,19 @@ export function ArabicAyahText({
   );
 }
 
+// Order matters: the first match wins (e.g. "idgham_ghunnah_noon" is idgham, not plain ghunnah).
+// Class names as served by Qurani.ai (checked on a 60-ayah sample, 35 distinct classes).
 const TAJWEED_COLOURS: Array<[RegExp, string, string]> = [
-  [/madd/, '#F87171', 'Madd (prolongation)'],
+  [/^madd/, '#F87171', 'Madd (prolongation)'],
+  [/^idgham/, '#A78BFA', 'Idgham (merging)'],
+  [/^ikha?fa/, '#A3E635', 'Ikhfa (concealment)'],
+  [/^iqlab/, '#60A5FA', 'Iqlab (conversion)'],
   [/ghunn/, '#34D399', 'Ghunnah (nasalisation)'],
-  [/ikhfa/, '#A3E635', 'Ikhfa (concealment)'],
-  [/idgham|idghaam/, '#A78BFA', 'Idgham (merging)'],
-  [/iqlab/, '#60A5FA', 'Iqlab (conversion)'],
-  [/qalqal/, '#22D3EE', 'Qalqalah (echo)'],
-  [/izhar/, '#FBBF24', 'Izhar (clear)'],
-  [/tafkheem|tafkhim/, '#3B82F6', 'Tafkheem (heavy)'],
-  [/tarqeeq|tarqiq/, '#93C5FD', 'Tarqeeq (light)'],
-  [/ham_wasl|slnt|silent|lam_shamsiyyah/, '#64748B', 'Silent / connecting letter'],
+  [/^qalqal/, '#22D3EE', 'Qalqalah (echo)'],
+  [/^izhar/, '#FBBF24', 'Izhar (clear)'],
+  [/^tafkh/, '#3B82F6', 'Tafkheem (heavy)'],
+  [/^tarq/, '#93C5FD', 'Tarqeeq (light)'],
+  [/^(ham_wasl|slnt|la+m_shams)/, '#64748B', 'Silent / connecting letter'],
 ];
 
 export function tajweedStyle(cls: string): { colour: string; label: string } {

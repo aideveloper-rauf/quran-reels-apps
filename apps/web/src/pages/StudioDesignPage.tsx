@@ -41,7 +41,7 @@ import {
 } from '../components/studio-design/DesignLayersOptionsPanel.tsx';
 import { DesignLivePreviewPanel } from '../components/studio-design/DesignLivePreviewPanel.tsx';
 import { DesignStudioPanel, type DesignConfigSection } from '../components/studio-design/DesignStudioPanel.tsx';
-import { getTemplatePreviewImage } from '../components/studio-design/templateVisuals.ts';
+import { templateDesign, templateImage } from '../components/studio-design/templateDefaults.ts';
 import { TemplateLibraryPanel } from '../components/studio-design/TemplateLibraryPanel.tsx';
 import { StepActionBar } from '../components/studio-setup/StepActionBar.tsx';
 import { LayersPanel } from '../components/scene/LayersPanel.tsx';
@@ -435,6 +435,9 @@ export function StudioDesignPage({
         if (s.design && typeof s.design === 'object') {
           setDesign({ ...DEFAULT_DESIGN, ...(s.design as Partial<ProjectDesignConfig>) });
         } else {
+          // No saved design yet: start from the project's template (as its card shows it).
+          const tpl = proj.templateId ? tplRes.templates.find((t) => t.id === proj.templateId) : null;
+          if (tpl) setDesign({ ...DEFAULT_DESIGN, ...templateDesign(tpl) });
           // A custom template chosen in the Template Library is applied to the new project once.
           try {
             const pending = window.sessionStorage.getItem('qr.pendingDesign');
@@ -811,7 +814,7 @@ export function StudioDesignPage({
                     selectedTemplateId={selectedTemplateId}
                     onSelectTemplate={(tpl) => {
                       setSelectedTemplateId(tpl.id);
-                      setDesign((prev) => ({ ...prev, presetBackgroundUrl: null }));
+                      setDesign((prev) => ({ ...prev, ...templateDesign(tpl), presetBackgroundUrl: null }));
                       if (
                         tpl.aspectRatio === '9:16' ||
                         tpl.aspectRatio === '1:1' ||
@@ -1035,7 +1038,7 @@ export function StudioDesignPage({
                       type="button"
                       onClick={() => {
                         setSelectedTemplateId(tpl.id);
-                        setDesign((prev) => ({ ...prev, presetBackgroundUrl: null }));
+                        setDesign((prev) => ({ ...prev, ...templateDesign(tpl), presetBackgroundUrl: null }));
                       }}
                       className={`group relative h-14 w-24 shrink-0 overflow-hidden rounded-xl border transition ${
                         selected
@@ -1044,7 +1047,7 @@ export function StudioDesignPage({
                       }`}
                     >
                       <img
-                        src={getTemplatePreviewImage(tpl.id, tpl.category)}
+                        src={templateImage(tpl)}
                         alt={tpl.name}
                         className="h-full w-full object-cover"
                       />

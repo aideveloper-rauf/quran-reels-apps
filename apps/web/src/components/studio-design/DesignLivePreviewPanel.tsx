@@ -10,7 +10,7 @@ import type {
   TemplateItem,
   WordTimingEntry,
 } from '@quran-reels/shared-types';
-import { getTemplatePreviewImage } from './templateVisuals.ts';
+import { templateImage } from './templateDefaults.ts';
 import { getFrameBorderClass } from './frameBorders.ts';
 
 interface DesignLivePreviewPanelProps {
@@ -250,7 +250,7 @@ export function DesignLivePreviewPanel({
     typeof template?.spec?.backgroundColor === 'string'
       ? template.spec.backgroundColor
       : '#07111F';
-  const defaultTemplateImage = getTemplatePreviewImage(template?.id, template?.category);
+  const defaultTemplateImage = templateImage(template);
 
   const frameAspectClass = isFullscreenModal
     ? aspectRatio === '9:16'

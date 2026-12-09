@@ -11,7 +11,8 @@
     "test": "tsx --test tests/*.test.ts",
     "db:migrate": "tsx src/database/migrate.ts",
     "db:seed": "tsx src/database/seed.ts",
-    "db:create-admin": "tsx src/database/create-admin.ts"
+    "db:create-admin": "tsx src/database/create-admin.ts",
+    "qurani:audio-survey": "tsx scripts/qurani-audio-survey.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.758.0",

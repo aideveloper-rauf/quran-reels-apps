@@ -3,7 +3,7 @@
 **Project:** Quran Reels Creator\
 **Phase:** 1 --- Free Public Quran APIs and MCP-assisted development\
 **Prepared:** 8 December 2026\
-**Status:** Proposed implementation specification
+**Status:** Implemented — Phase 1 complete (see §14)
 
 ------------------------------------------------------------------------
 
@@ -609,54 +609,108 @@ infrastructure.
 
 ------------------------------------------------------------------------
 
-## 14. Implementation status (8 December 2026)
+## 14. Implementation status — Phase 1 complete (8 December 2026)
 
-Phase 1 is implemented for local development. The release gate is enforced in code:
-with `NODE_ENV=production` the integration stays off until `QURANI_ALLOW_PRODUCTION=true`
-is set, which must only happen after written permission from Misraj AI (QH-014).
+All Phase 1 tasks (QH-001 … QH-014) and the completion definition in §12 are done.
 
-### What was built
+### 14.1 Completion checklist (§12)
+
+| Requirement | Status |
+|---|---|
+| Existing architecture reviewed and preserved | ✅ Discover is a tab inside the existing Quran Explorer; existing Quran DB, sync engine, editor and renderer untouched |
+| Backend calls Get Ayah, Surah, Juz, Hizb, Hizb Quarter, Random Ayah, Fuzzy Search | ✅ plus Page, Manzil, Ruku, Sajda, Tajweed, Tafsir, Editions, Languages, Reciters, Audio |
+| Exact/fuzzy search with filters and pagination | ✅ Arabic or any translation, surah filter, 10 per page (provider max 20) |
+| React Studio uses our backend endpoints | ✅ `/api/v1/discover/*` only; the browser never calls Qurani.ai |
+| Cache, validation, error handling, attribution | ✅ memory + MySQL cache, Zod validation of live schemas, circuit breaker, stale fallback, source on every result |
+| MCP configured for development use only | ✅ `.mcp.json` (verified below) |
+| No paid Nabr or Semantic Search required | ✅ |
+| No duplicate Quran database or sync engine | ✅ provider text is never stored as Quran text; our canonical edition stays the source of truth |
+| Rights / commercial permission documented | ✅ decision recorded in 14.6 |
+
+### 14.2 What was built
 
 | Task | Where |
 |---|---|
-| QH-003 provider adapter | `apps/api/src/integrations/qurani/` — `qurani.client.ts` (HTTP, cache, breaker, gate), `qurani.schemas.ts` (validation/mapping), `qurani.service.ts` (the only file that knows Qurani.ai paths) |
-| QH-004/005/006/008 | `GET /api/v1/discover/ayah/:ref`, `/ayah/random`, `/surah|juz|hizb|hizb-quarter|page|manzil|ruku/:n`, `/sajdas` |
-| QH-007 | `GET /api/v1/discover/search` (exact/fuzzy, Arabic or any translation, surah filter, pagination) |
-| QH-009 | 64 MB byte-bounded LRU with TTLs (editions 24 h, text 7 days, search 1 h), stale-on-error, in-flight de-duplication, 1 retry, circuit breaker (5 failures → 60 s), per-IP limit 90/min on `/discover` in production, HTTP `Cache-Control` |
-| QH-010 | Every response carries `source` (provider, edition, cached, fetchedAt); UI shows it under each result plus a footer with the terms link |
-| QH-011 | `GET /api/v1/discover/tajweed/:ref` — offsets converted and verified per rule |
-| QH-012 | `GET /api/v1/discover/reciters`, `/audio` (per-ayah + whole-surah URLs, CDN allow-list) |
-| QH-013 | `.mcp.json` registers `https://mcp.qurani.ai/mcp` for Claude Code (developer use only) |
-| Extra | `GET /api/v1/discover/editions` (by type/format/language), `/languages`, `/status` |
-| UI | Studio → Quran Explorer → **Discover** tab (lazy-loaded chunk, ~9 KB gzip): Read & Browse, Search, Listen, ayah panel with translations, tafsir, tajweed colours and recitation |
-| Tests | `apps/api/tests/qurani-discover.test.ts` (16 tests, mocked provider) |
+| QH-001 review | `docs/QURANI-AI-INTEGRATION-AND-LISTENER-PLATFORM-PLAN.md` §1 |
+| QH-002 connectivity & schemas | Live responses recorded in `apps/api/src/integrations/qurani/qurani.schemas.ts`; facts in 14.3 |
+| QH-003 provider adapter | `apps/api/src/integrations/qurani/` — `qurani.client.ts` (HTTP, cache tiers, breaker, switch), `qurani.schemas.ts`, `qurani.service.ts` (the only file that knows Qurani.ai paths), `content-cache.store.ts` |
+| QH-004 Get Ayah | `GET /api/v1/discover/ayah/:ref?editions=` — global number or `surah:ayah`, validated against real ayah counts, up to 5 editions |
+| QH-005 Surah | `GET /api/v1/discover/surah/:n?edition=` (surah list comes from our DB: provider list endpoint fails) |
+| QH-006 Juz/Hizb/Hizb Quarter | `GET /api/v1/discover/juz|hizb|hizb-quarter|page|manzil|ruku/:n`, `/sajdas` |
+| QH-007 fuzzy search | `GET /api/v1/discover/search?q=&language=|edition=&surah=&exact=&limit=&offset=` |
+| QH-008 Random Ayah | `GET /api/v1/discover/ayah/random?editions=` |
+| QH-009 cache & rate protection | Memory LRU (64 MB, TTL: editions 24 h, text 7 days, search 1 h) → MySQL `content_cache` (migration 012, survives restarts, shared by processes) → provider. In-flight de-duplication, 1 retry, circuit breaker (5 failures → 60 s), stale-on-error, 90 req/min/IP on `/discover` in production, HTTP `Cache-Control`. Cron purges rows 7 days after expiry. |
+| QH-010 attribution | `source` on every response; shown under results, plus a footer with the terms link |
+| QH-011 word/tajweed | `GET /api/v1/discover/tajweed/:ref`; evaluation in 14.4 |
+| QH-012 fonts/layouts/audio | Evaluation in 14.5; reciters + audio in `/discover/reciters`, `/discover/audio` |
+| QH-013 developer MCP | `.mcp.json`; verification in 14.5 |
+| QH-014 permission review | 14.6 |
+| UI (§7) | Studio → Quran Explorer → **Discover** (lazy chunk ~10 KB gzip): Read & Browse (all divisions, parallel translation, random ayah), Search, Listen (165 reciters, follow-along, repeat ayah, lock-screen controls), **Go to ayah** (`2:255` or `262`), ayah panel (translations, 157 tafsirs, tajweed colours, recitation), **Make a reel** → reel wizard with the range pre-selected from our canonical edition |
+| Tests | `apps/api/tests/qurani-discover.test.ts` — 19 tests, mocked provider |
 
-### Verified against the live API (not just the docs)
+### 14.3 Verified against the live API (not just the docs)
 
-- Base URL `https://api.qurani.ai/gw/qh/v1`; envelope `{code, status, data}`.
+- Base URL `https://api.qurani.ai/gw/qh/v1`; envelope `{code, status, data}`; errors such as `{"code":400,"status":"Error","data":"Something wrong happened: Edition not found"}`.
 - Working: `ayah/{ref}[/{edition}]`, `ayah/{ref}/editions/{a,b}`, `ayah/{ref}/tajweed`, `ayah/random`,
   `surah/{n}[/{edition}]`, `juz|hizb|hizbQuarter|page|manzil|ruku/{n}/{edition}`, `sajda/{edition}`,
   `search/{keyword}`, `edition/language`, `edition/language/{lang}`, `edition/format/{text|audio}`, `edition/type/{type}`.
-- **Failing (HTTP 502 on every try):** `surah` (list), `edition` (list), `meta`. We use our local surah list instead.
-- `hizb-quarter` path is `hizbQuarter` (camelCase); `search` `limit` maximum is 20.
-- Counts on 2026-12-08: 343 text editions, 157 tafsir, 95 languages, 165 reciters (208 audio editions:
-  `surah`, `versebyverse`, `wordbyword`). Audio and reciter photos are served from `https://quranhub.b-cdn.net`
-  (128 kbps, 64 kbps secondary; supports HTTP range requests). CSP updated in `infrastructure/deploy/security-headers.conf`.
+- **Failing (HTTP 502 on every try):** `surah` (list), `edition` (list), `meta`.
+- `hizb-quarter` is `hizbQuarter`; `search` `limit` maximum is 20 (422 above).
 - Sajda ayahs carry a sajda **number**, not `true`; hizb passages carry `hizb` instead of `hizbQuarter`.
-- Tajweed `offset` is a **1-based UTF-8 byte offset**; some spans name `ى` where the word has `ي`.
-  The API converts offsets to UTF-16 indexes and keeps a rule only if its letters match: 84/84 rules kept on the sampled ayahs.
+- Counts (MCP `get_editions_statistics`, 2026-12-08): 551 editions — 343 text (12 Quran scripts, 164 translations, 157 tafsir, 8 narrations, 2 transliterations), 208 audio (164 surah, 43 verse-by-verse, 1 word-by-word), 522,762 audio files, 95 languages, 165 reciters.
+- Audio, reciter photos and fonts come from `https://quranhub.b-cdn.net` (128 kbps + 64 kbps; HTTP range requests supported). CSP updated in `infrastructure/deploy/security-headers.conf`.
 
-### Quran text integrity result
+### 14.4 Quran text, word and tajweed accuracy (QH-011)
 
-All 6,236 ayahs of `quran-uthmani` were compared once with our canonical edition (letters only, with
-diacritics, alif/hamza forms and the Bismillah-prefix convention folded). **6,233 match; 3 differ:**
-2:127 (إبراهيم spelled with ا/ي instead of the Uthmani rasm), 12:39 and 12:41 (an extra ى in يَٰصَىٰحِبَىِ).
-The UI therefore always shows our canonical text (`canonicalText`) and labels provider text when no
-canonical edition is loaded. Tajweed colouring is offered only for ayahs whose provider letters match ours.
+- **Ayah text:** all 6,236 ayahs of `quran-uthmani` compared once with our canonical edition (letters only; diacritics, alif/hamza forms and the Bismillah-prefix convention folded). **6,233 match; 3 differ** in provider spelling: 2:127 (إبراهيم in imla'i spelling instead of Uthmani rasm), 12:39 and 12:41 (an extra ى in يَٰصَىٰحِبَىِ). The UI always shows our canonical text.
+- **Words:** sample of 60 ayahs (first and middle ayah of each juz): **60/60 same word count, 999/999 words match ours by position** (`surah:ayah:word` locations map 1:1 to `quran_words`).
+- **Tajweed:** offsets are 1-based UTF-8 byte positions; some spans name `ى` where the word has `ي`. After conversion and verification **1,690 of 1,693 rules (99.8 %)** land on the letters they name; the other 3 are dropped, never mis-coloured. 35 rule classes seen; all map to a colour group (madd, idgham, ikhfa, iqlab, ghunnah, qalqalah, izhar, tafkheem, tarqeeq, silent/connecting). Colouring is offered only on ayahs whose provider letters match our text.
 
-### Not done yet
+### 14.5 Fonts, layouts, audio and MCP (QH-012, QH-013)
 
-- "Use in a reel" hand-off from Discover into the reel wizard (pre-filled surah/range/reciter).
-- Using provider audio inside reels/renders — blocked on audio rights (QH-012, QH-014).
-- Persistent (MySQL) cache; the in-memory cache is per API process.
-- QH-014 written permission and per-edition rights record.
+- **MCP** `https://mcp.qurani.ai/mcp`: `initialize` and `tools/list` succeed without a key — **52 tools** (names differ from the docs, e.g. `get_quran_section`, `get_ayah_tajweed`, `list_reciters`, `get_word_audio`, `list_mushaf_layouts`, `get_mushaf_page_lines`, `list_font_files`, `get_word_morphology`, `search_words_by_root`). Tool calls verified: `list_mushaf_layouts`, `get_mushaf_page_lines`, `list_font_files`, `get_word_audio`, `get_editions_statistics`.
+- **Mushaf layouts:** 11 — `qpc-hafs-15-lines`, `qpc-v1-15-lines`, `qpc-v2-15-lines`, `qpc-v4-tajweed-15-lines`, `digital-khatt-15-lines`, `uthmani-15-lines` (604 pages); `qpc-nastaleeq-15-lines`, `qudratullah-indopak-15-lines` (610); `indopak-13-lines-*` (847/849); `taj-indopak-16-lines` (548). `get_mushaf_page_lines` returns each line's type (surah name / basmallah / ayah) and word range — technically suitable for a future "Mushaf page" reel template.
+- **Fonts:** downloadable TTF/WOFF2 per font (e.g. `qpc-hafs` regular + pack). Suitable technically; each font keeps its publisher's licence (KFGQPC, Digital Khatt, etc.) — check before embedding a font in rendered videos.
+- **Audio:** per-ayah (43 verse-by-verse editions), per-surah (164) and **word-by-word** (`ar.wordbyword.hafs`, `wordbyword/128/…/{n}.mp3`). Used for listening in Discover. Reels keep using our own recitation library (§7 "keep audio file hosting and playback under our existing rights-cleared audio process").
+
+### 14.6 Permission decision (QH-014)
+
+On 8 December 2026 the product owner decided that Phase 1 — the free General APIs and MCP in this free
+app — needs no further permission. The integration is therefore **on in production by default**.
+`QURANI_ALLOW_PRODUCTION=false` switches it off. Qurani.ai's terms describe the service as free for
+personal and non-commercial use: if the app becomes a paid or for-profit service, switch it off or
+obtain written permission from Misraj AI first. Attribution (14.2, QH-010) stays on regardless.
+
+### 14.7 Out of scope for Phase 1 (by design)
+
+- Nabr recitation checking and semantic search (paid; §4).
+- Rendering Qurani.ai recitations into exported reels (§7 keeps reel audio in our own library).
+- Mushaf-page reel template and morphology panel — evaluated above, candidates for Phase 2.
+
+## 15. Integrated into the main app (after Phase 1, 8 December 2026)
+
+Qurani.ai is part of the existing screens; there is no separate Discover tab.
+
+### 15.1 Audio availability (verified on the CDN, not assumed)
+
+Every audio edition was checked: a HEAD request for all 114 whole-surah files and for the first and last ayah file of every surah, using the URLs the API returns (bitrates differ per reciter: 32–256 kbps). Result for the 132 Arabic Hafs reciters:
+
+- **131 have all 114 whole-surah files.** None is partial.
+- **20 have per-ayah files for the whole Quran** (Alafasy, Husary ×2, Minshawi ×2, Abdul Basit ×2, Sudais, Shuraim, Muaiqly, Ajamy, Shatri, Hudhaify, Basfar, Ayyoub, Jibreel, Akhdar, Sowaid, Parhizgar, Hani Rifai). The other 111 (e.g. Abdullah Khayat) have **no** per-ayah files: this caused the earlier "no ayah-by-ayah audio" messages.
+- 5 "reciters" are translation audio (fa, en, ur, fr, zh) and are never offered as Quran reciters.
+
+The result ships as `apps/api/src/integrations/qurani/audio-catalog.ts`; refresh it with `npm --workspace=@quran-reels/api run qurani:audio-survey`. Each reciter from `/discover/reciters` carries `isQuranRecitation`, `perAyahAudio` and `wholeSurahAudio`.
+
+### 15.2 Where it appears
+
+| Where | Behaviour |
+|---|---|
+| **Studio → Recitation step → Recitation Library** | Real reciters (photo, Arabic name, country, style) are listed with our own recordings — **only those that can serve the selected ayahs**: per-ayah reciters for any selection ("Exact ayah timing"), whole-surah reciters only when the whole surah is selected ("Whole surah"). Choosing one prepares the recording (`POST /api/v1/discover/recitations`): per-ayah reciters are joined from per-ayah files for exactly the selected ayahs, with exact ayah bounds for Auto Sync; whole-surah reciters stream the surah file. Placeholder library rows without an audio file are hidden (not deleted). |
+| **Auto Sync** | Uses exact ayah bounds when present (migration 013); verified 15/15 words inside their ayah on 112:1–4. |
+| **Quran Explorer** | One explorer. A prominent **Reciter** button (photo, name, highlight type) opens a searchable grid with filters (exact highlight, murattal, mujawwad). Per-ayah reciters play ayah by ayah with exact highlighting; whole-surah reciters play the surah file with estimated highlighting. All surahs and all ayahs scroll (no paging). Search offers "Arabic — verified text" and "Any language"; "Juz' · Hizb · Page" browses every Mushaf division; the Tafsir tab shows real tafsir (157 editions); the translation menu adds 164 Qurani.ai translations; each ayah has a details panel (translations, tafsir, tajweed colours). |
+
+**Riwayah numbering.** Other riwayat can count ayahs differently (al-Duri: Surah 78 = 41 ayahs; Hafs: 40). Such recordings are not offered as reciters; a text edition in another numbering answers `422 NUMBERING_DIFFERS`.
+
+**Deploy:** run migrations 012 and 013: `npm --workspace=@quran-reels/api run db:migrate`.
+
+**MCP** (`.mcp.json`) is a developer tool for an AI coding assistant; it is not a user-facing feature.

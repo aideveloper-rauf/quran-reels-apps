@@ -237,6 +237,10 @@ export function groupReciters(editions: RawEdition[]): DiscoverReciter[] {
         hasSurahAudio: false,
         hasVerseByVerseAudio: false,
         hasWordByWordAudio: false,
+        language: e.language,
+        isQuranRecitation: e.language === 'ar' && e.narratorIdentifier === 'quran-hafs',
+        perAyahAudio: false,
+        wholeSurahAudio: false,
       };
       byId.set(e.identifier, r);
     }

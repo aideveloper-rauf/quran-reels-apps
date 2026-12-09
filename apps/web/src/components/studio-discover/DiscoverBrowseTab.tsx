@@ -27,7 +27,6 @@ const DIVISIONS: Array<{ key: Division; label: string; max: number }> = [
   { key: 'sajdas', label: 'Sajda ayahs', max: 1 },
 ];
 
-const RENDER_STEP = 60;
 
 interface Props {
   surahs: QuranSurah[];
@@ -38,9 +37,8 @@ interface Props {
 /** Read the Quran by surah, juz, hizb, rub‘, page, manzil, ruku or sajda, with a parallel translation. */
 export function DiscoverBrowseTab({ surahs, translations, onOpenAyah }: Props) {
   const [division, setDivision] = useState<Division>('juz');
-  const [number, setNumber] = useState(30);
+  const [number, setNumber] = useState(1);
   const [translation, setTranslation] = useState(DEFAULT_TRANSLATION);
-  const [visible, setVisible] = useState(RENDER_STEP);
 
   const max = DIVISIONS.find((d) => d.key === division)?.max ?? 1;
   const n = Math.min(Math.max(1, number || 1), max);
@@ -59,6 +57,7 @@ export function DiscoverBrowseTab({ surahs, translations, onOpenAyah }: Props) {
   }, [translated.data]);
 
   const ayahs = arabic.data?.ayahs ?? [];
+
   const translationEdition = translations.find((t) => t.identifier === translation);
 
   async function surprise() {
@@ -78,8 +77,7 @@ export function DiscoverBrowseTab({ surahs, translations, onOpenAyah }: Props) {
           onChange={(e) => {
             setDivision(e.target.value as Division);
             setNumber(1);
-            setVisible(RENDER_STEP);
-          }}
+                      }}
           aria-label="Browse by"
         >
           {DIVISIONS.map((d) => (
@@ -89,7 +87,14 @@ export function DiscoverBrowseTab({ surahs, translations, onOpenAyah }: Props) {
           ))}
         </select>
         {division === 'surah' ? (
-          <select className={ui.input} value={n} onChange={(e) => setNumber(Number(e.target.value))} aria-label="Surah">
+          <select
+            className={ui.input}
+            value={n}
+            onChange={(e) => {
+              setNumber(Number(e.target.value));
+                          }}
+            aria-label="Surah"
+          >
             {surahs.map((s) => (
               <option key={s.surahNumber} value={s.surahNumber}>
                 {s.surahNumber}. {s.nameTransliteration} — {s.nameArabic}
@@ -104,8 +109,7 @@ export function DiscoverBrowseTab({ surahs, translations, onOpenAyah }: Props) {
             value={number}
             onChange={(e) => {
               setNumber(Number(e.target.value));
-              setVisible(RENDER_STEP);
-            }}
+                          }}
             className={`${ui.input} w-24`}
             aria-label={`Number (1–${max})`}
           />
@@ -155,7 +159,7 @@ export function DiscoverBrowseTab({ surahs, translations, onOpenAyah }: Props) {
             {ayahs.length} ayahs · {ayahs[0].surah.englishName} {ayahRef(ayahs[0])} → {ayahs[ayahs.length - 1].surah.englishName}{' '}
             {ayahRef(ayahs[ayahs.length - 1])}
           </p>
-          {ayahs.slice(0, visible).map((a, i) => (
+          {ayahs.map((a, i) => (
             <div key={a.number}>
               {(i === 0 || ayahs[i - 1].surah.number !== a.surah.number) && (
                 <p className="mb-1 mt-3 text-center text-xs font-semibold text-[#D4AF6A]">
@@ -180,11 +184,6 @@ export function DiscoverBrowseTab({ surahs, translations, onOpenAyah }: Props) {
               </button>
             </div>
           ))}
-          {visible < ayahs.length && (
-            <button type="button" className={`${ui.button} w-full justify-center`} onClick={() => setVisible((v) => v + RENDER_STEP)}>
-              Show more ({ayahs.length - visible} remaining)
-            </button>
-          )}
           <Attribution source={arabic.data?.source} />
           {translated.data && <Attribution source={translated.data.source} />}
         </div>

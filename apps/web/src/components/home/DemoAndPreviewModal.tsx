@@ -37,8 +37,8 @@ export function DemoAndPreviewModal({
   if (!open) return null;
 
   const targetStudioUrl = templateCard
-    ? `/studio?tab=wizard&template=${encodeURIComponent(templateCard.templateId)}&surah=${templateCard.surahNumber}`
-    : '/studio?tab=wizard';
+    ? `/app/studio/new?method=template&template=${encodeURIComponent(templateCard.templateId)}`
+    : '/app/studio/new';
 
   return (
     <div

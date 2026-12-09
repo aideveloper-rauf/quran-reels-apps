@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import type { DesignElementItem, MediaAssetItem, ProjectDesignConfig, TemplateItem } from '@quran-reels/shared-types';
 import { ELEMENT_PRESETS } from '../studio-design/DesignTabPanels.tsx';
-import { getTemplatePreviewImage } from '../studio-design/templateVisuals.ts';
+import { templateImage } from '../studio-design/templateDefaults.ts';
 
 export type EditorLeftTab = 'media' | 'elements' | 'templates' | 'transitions' | 'effects';
 
@@ -270,7 +270,7 @@ export function EditorLeftAssetsPanel({
                 }`}
               >
                 <img
-                  src={getTemplatePreviewImage(tpl.id, tpl.category)}
+                  src={templateImage(tpl)}
                   alt={tpl.name}
                   className="absolute inset-0 h-full w-full object-cover"
                 />

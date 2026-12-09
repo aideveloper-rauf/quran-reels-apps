@@ -29,6 +29,11 @@ export interface AlignRequest {
   words: Array<{ wordId: number; tokenCanonical: string }>;
   /** Word indices where a new Ayah (or the first Ayah after an intro) begins. */
   segmentStarts?: number[];
+  /**
+   * Exact bounds of each segment (one per Ayah: segmentStarts.length + 1 entries) when the
+   * recording was assembled from per-Ayah files. Used instead of estimating Ayah boundaries.
+   */
+  segmentBounds?: Array<{ startMs: number; endMs: number }>;
 }
 
 export interface AlignResult {
@@ -233,14 +238,19 @@ export async function alignLocally(req: AlignRequest): Promise<AlignResult> {
   // letter-count distribution.
   if (energies && req.segmentStarts?.length) {
     const starts = [...new Set(req.segmentStarts.filter((k) => k > 0 && k < words.length))].sort((x, y) => x - y);
-    const bounds: number[] = [out[0].startMs];
-    for (const k of starts) {
-      const est = out[k].startMs;
+    const exact = req.segmentBounds && req.segmentBounds.length === starts.length + 1 ? req.segmentBounds : null;
+    const bounds: number[] = exact ? [exact[0].startMs] : [out[0].startMs];
+    for (let si = 0; si < starts.length; si += 1) {
+      if (exact) {
+        bounds.push(exact[si + 1].startMs);
+        continue;
+      }
+      const est = out[starts[si]].startMs;
       const dip = findPauseNear(energies, windowStartMs, est, 1800);
       const prev = bounds[bounds.length - 1];
       bounds.push(Math.max(prev + 200, dip ?? est));
     }
-    bounds.push(windowEndMs);
+    bounds.push(exact ? exact[exact.length - 1].endMs : windowEndMs);
     const segIdx = [0, ...starts, words.length];
     const next: AlignResult['words'] = [];
     for (let i = 0; i < segIdx.length - 1; i += 1) {
@@ -265,6 +275,40 @@ export async function alignLocally(req: AlignRequest): Promise<AlignResult> {
     status: 'needs_review',
     words: out,
   };
+}
+
+/**
+ * Keeps every Ayah's words inside its exact bounds. Ayahs whose words already lie inside are
+ * left untouched; others are mapped linearly into the bounds (relative spacing preserved).
+ */
+export function fitWordsToSegmentBounds(
+  words: AlignResult['words'],
+  segmentStarts: number[],
+  bounds: Array<{ startMs: number; endMs: number }>,
+): AlignResult['words'] {
+  const segIdx = [0, ...segmentStarts, words.length];
+  if (bounds.length !== segIdx.length - 1) return words;
+  const out: AlignResult['words'] = [];
+  for (let i = 0; i < bounds.length; i += 1) {
+    const seg = words.slice(segIdx[i], segIdx[i + 1]);
+    if (seg.length === 0) continue;
+    const { startMs: b0, endMs: b1 } = bounds[i];
+    const s0 = Math.min(...seg.map((w) => w.startMs));
+    const e0 = Math.max(...seg.map((w) => w.endMs));
+    if (s0 >= b0 && e0 <= b1) {
+      out.push(...seg);
+      continue;
+    }
+    const scale = (b1 - b0) / Math.max(1, e0 - s0);
+    let prevEnd = b0;
+    for (const w of seg) {
+      const startMs = Math.max(prevEnd, Math.round(b0 + (w.startMs - s0) * scale));
+      const endMs = Math.min(b1, Math.max(startMs + 10, Math.round(b0 + (w.endMs - s0) * scale)));
+      out.push({ ...w, startMs, endMs });
+      prevEnd = endMs;
+    }
+  }
+  return out.length === words.length ? out : words;
 }
 
 let workerDownUntil = 0;
@@ -301,6 +345,11 @@ const ISTIADHA_TOKENS = ['أَعُوذُ', 'بِٱللَّهِ', 'مِنَ', 'ٱ
  * only real Quran words are ever stored.
  */
 export async function requestAlignmentWithIntro(req: AlignRequest, istiadha: boolean): Promise<AlignResult & { engine: 'worker' | 'built-in' }> {
+  if (req.segmentBounds) {
+    // Assembled from per-Ayah files: no intro in the audio, and Ayah bounds are exact.
+    const result = await requestAlignment(req);
+    return { ...result, words: fitWordsToSegmentBounds(result.words, req.segmentStarts ?? [], req.segmentBounds) };
+  }
   if (!istiadha || (req.windowStartMs ?? 0) > 0) return requestAlignment(req);
   const intro = ISTIADHA_TOKENS.map((tokenCanonical, i) => ({ wordId: -(i + 1), tokenCanonical }));
   const result = await requestAlignment({

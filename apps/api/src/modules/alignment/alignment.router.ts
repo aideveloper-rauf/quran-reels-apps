@@ -15,7 +15,8 @@ import {
   isLocalStorageDriver,
   resolveLocalObjectPath,
 } from '../../providers/object-storage/r2.js';
-import { requestAlignment, requestAlignmentWithIntro } from './local-aligner.js';
+import { requestAlignment, requestAlignmentWithIntro } from './local-aligner.js';
+import { parseAyahTimings } from '../../integrations/qurani/qurani-recitation.js';
 
 /** Whether the project's recitation starts with the Isti'adha (project setting). */
 function projectIstiadha(settingsJson: unknown): boolean {
@@ -27,9 +28,29 @@ function projectIstiadha(settingsJson: unknown): boolean {
   }
 }
 
-/** Where the aligner reads the recitation audio: a local file, or a short-lived signed URL. */
-async function alignmentAudioSource(objectKey: unknown): Promise<{ audioPath?: string; audioUrl?: string }> {
-  if (!objectKey) return {};
+/** Exact Ayah bounds of the project's Ayahs in a recording built from per-Ayah files, if known. */
+function exactSegmentBounds(
+  recitation: mysql.RowDataPacket,
+  wordRows: mysql.RowDataPacket[],
+  segmentStarts: number[],
+): Array<{ startMs: number; endMs: number }> | undefined {
+  const timings = parseAyahTimings(recitation.ayah_timings_json);
+  if (!timings || wordRows.length === 0) return undefined;
+  const out: Array<{ startMs: number; endMs: number }> = [];
+  for (const k of [0, ...segmentStarts]) {
+    const w = wordRows[k];
+    if (Number(w.surah_number) !== Number(recitation.surah_number)) return undefined;
+    const t = timings.find((x) => x.ayah === Number(w.ayah_number));
+    if (!t) return undefined;
+    if (out.length > 0 && t.startMs < out[out.length - 1].endMs - 5) return undefined; // not in recording order
+    out.push({ startMs: t.startMs, endMs: t.endMs });
+  }
+  return out;
+}
+
+/** Where the aligner reads the recitation audio: a local file, a short-lived signed URL, or the recording's own URL. */
+async function alignmentAudioSource(objectKey: unknown, externalUrl?: unknown): Promise<{ audioPath?: string; audioUrl?: string }> {
+  if (!objectKey) return externalUrl ? { audioUrl: String(externalUrl) } : {};
   const key = String(objectKey);
   if (isLocalStorageDriver()) return { audioPath: resolveLocalObjectPath(key) };
   try {
@@ -167,7 +188,7 @@ alignmentRouter.post('/projects/:projectId/alignment', requireAuth, requirePermi
     }
 
     const [recRows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, reading, duration_ms, object_key FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',
+      'SELECT id, reading, duration_ms, object_key, external_stream_url, surah_number, ayah_timings_json FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',
       [recitationId, req.authUser!.userId],
     );
     if (recRows.length === 0) {
@@ -187,7 +208,7 @@ alignmentRouter.post('/projects/:projectId/alignment', requireAuth, requirePermi
     }
 
     const [wordRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT qw.id AS word_id, qw.token_canonical, pv.sequence_order AS seq
+      `SELECT qw.id AS word_id, qw.token_canonical, pv.sequence_order AS seq, pv.surah_number, pv.ayah_number
        FROM project_verses pv
        INNER JOIN quran_ayahs qa
          ON qa.edition_id = ? AND qa.surah_number = pv.surah_number AND qa.ayah_number = pv.ayah_number
@@ -224,9 +245,10 @@ alignmentRouter.post('/projects/:projectId/alignment', requireAuth, requirePermi
         editionId: String(project.edition_id),
         reading: String(project.edition_reading),
         audioDurationMs: Number(recitation.duration_ms),
-        ...(await alignmentAudioSource(recitation.object_key)),
+        ...(await alignmentAudioSource(recitation.object_key, recitation.external_stream_url)),
         words: canonicalWords,
         segmentStarts,
+        segmentBounds: exactSegmentBounds(recitation, wordRows, segmentStarts),
       }, projectIstiadha(project.settings_json));
     } catch (err) {
       res.status(503).json({
@@ -705,7 +727,7 @@ alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, requir
     }
 
     const [recRows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, reading, duration_ms, object_key FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',
+      'SELECT id, reading, duration_ms, object_key, external_stream_url, surah_number, ayah_timings_json FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',
       [recitationId, req.authUser!.userId],
     );
     if (recRows.length === 0) {
@@ -724,7 +746,7 @@ alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, requir
     }
 
     const [wordRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT qw.id AS word_id, qw.token_canonical, pv.sequence_order AS seq
+      `SELECT qw.id AS word_id, qw.token_canonical, pv.sequence_order AS seq, pv.surah_number, pv.ayah_number
        FROM project_verses pv
        INNER JOIN quran_ayahs qa
          ON qa.edition_id = ? AND qa.surah_number = pv.surah_number AND qa.ayah_number = pv.ayah_number
@@ -772,9 +794,10 @@ alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, requir
           editionId: String(project.edition_id),
           reading: String(project.edition_reading),
           audioDurationMs: Number(recitation.duration_ms),
-          ...(await alignmentAudioSource(recitation.object_key)),
+          ...(await alignmentAudioSource(recitation.object_key, recitation.external_stream_url)),
           words: canonicalWords,
           segmentStarts,
+          segmentBounds: exactSegmentBounds(recitation, wordRows, segmentStarts),
         }, projectIstiadha(project.settings_json));
 
         const validation = validateTimingSequence(
@@ -859,7 +882,8 @@ alignmentRouter.post('/alignment/:jobId/retry-ayah', requireAuth, requirePermiss
     }
 
     const [jobRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT aj.id, aj.project_id, aj.reading, p.edition_id, r.duration_ms, r.object_key
+      `SELECT aj.id, aj.project_id, aj.reading, p.edition_id, r.duration_ms, r.object_key, r.external_stream_url,
+              r.surah_number AS rec_surah, r.ayah_timings_json
        FROM alignment_jobs aj
        INNER JOIN projects p ON p.id = aj.project_id AND p.user_id = ?
        INNER JOIN recitations r ON r.id = aj.recitation_id
@@ -901,6 +925,10 @@ alignmentRouter.post('/alignment/:jobId/retry-ayah', requireAuth, requirePermiss
     const maxBound =
       lastIdx < allTimings.length - 1 ? Number(allTimings[lastIdx + 1].start_ms) : durationMs;
 
+    // A recording built from per-Ayah files knows exactly where this Ayah is.
+    const exactAyah =
+      Number(job.rec_surah) === surahNumber ? parseAyahTimings(job.ayah_timings_json)?.find((t) => t.ayah === ayahNumber) : undefined;
+
     const ayahWords = targetIndices.map((idx) => ({
       wordId: Number(allTimings[idx].word_id),
       tokenCanonical: String(allTimings[idx].token_canonical),
@@ -910,9 +938,9 @@ alignmentRouter.post('/alignment/:jobId/retry-ayah', requireAuth, requirePermiss
       editionId: String(job.edition_id),
       reading: String(job.reading),
       audioDurationMs: durationMs,
-      windowStartMs: minBound,
-      windowEndMs: Math.max(minBound + ayahWords.length * 10, maxBound),
-      ...(await alignmentAudioSource(job.object_key)),
+      windowStartMs: exactAyah ? exactAyah.startMs : minBound,
+      windowEndMs: exactAyah ? exactAyah.endMs : Math.max(minBound + ayahWords.length * 10, maxBound),
+      ...(await alignmentAudioSource(job.object_key, job.external_stream_url)),
       words: ayahWords,
     });
 

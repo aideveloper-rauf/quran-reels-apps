@@ -9,7 +9,8 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import type { MediaAssetItem, TemplateItem } from '@quran-reels/shared-types';
-import { formatTemplateCategory, getTemplatePreviewImage } from './templateVisuals.ts';
+import { formatTemplateCategory } from './templateVisuals.ts';
+import { templateImage } from './templateDefaults.ts';
 
 interface TemplateLibraryPanelProps {
   mode: 'templates' | 'background';
@@ -231,7 +232,7 @@ export function TemplateLibraryPanel({
         ) : (
           filteredTemplates.map((tpl) => {
             const active = tpl.id === selectedTemplateId;
-            const previewImg = getTemplatePreviewImage(tpl.id, tpl.category);
+            const previewImg = templateImage(tpl);
 
             return (
               <button

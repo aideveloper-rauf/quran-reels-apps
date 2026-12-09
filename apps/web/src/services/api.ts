@@ -1,6 +1,8 @@
 import type {
   AlignmentJobDetail,
   DiscoverAudioManifest,
+  DiscoverAyahTimings,
+  DiscoverRecitationImport,
   DiscoverAyahResult,
   DiscoverEdition,
   DiscoverPassage,
@@ -221,6 +223,20 @@ function cachedStatic<T>(key: string, load: () => Promise<T>): Promise<T> {
   staticCache.set(key, { at: Date.now(), value });
   return value;
 }
+const RECITERS_SCHEMA = 2;
+
+/** Fills coverage fields missing from an older/cached /discover/reciters response. */
+export function normalizeReciter(r: DiscoverReciter): DiscoverReciter {
+  const language = r.language ?? r.identifier.split('.')[0] ?? '';
+  return {
+    ...r,
+    language,
+    isQuranRecitation: r.isQuranRecitation ?? (language === 'ar' && r.narratorIdentifier === 'quran-hafs'),
+    perAyahAudio: r.perAyahAudio ?? r.hasVerseByVerseAudio,
+    wholeSurahAudio: r.wholeSurahAudio ?? r.hasSurahAudio,
+  };
+}
+
 /** Drop cached catalogue data (e.g. after an admin edits recitations or templates). */
 export function clearStaticCache(): void {
   staticCache.clear();
@@ -310,8 +326,15 @@ export const api = {
       const path = `/discover/editions?${qs}`;
       return cachedStatic(path, () => request<{ editions: DiscoverEdition[]; source: DiscoverSource }>(path));
     },
+    /**
+     * The "v" parameter changes whenever the reciter fields change, so a browser never reuses a
+     * cached list of an older shape; normalizeReciter also fills fields a stale response lacks.
+     */
     reciters: () =>
-      cachedStatic('/discover/reciters', () => request<{ reciters: DiscoverReciter[]; source: DiscoverSource }>('/discover/reciters')),
+      cachedStatic(`/discover/reciters?v=${RECITERS_SCHEMA}`, async () => {
+        const res = await request<{ reciters: DiscoverReciter[]; source: DiscoverSource }>(`/discover/reciters?v=${RECITERS_SCHEMA}`);
+        return { ...res, reciters: res.reciters.map(normalizeReciter) };
+      }),
     ayah: (reference: string, editions: string[]) => {
       const path = `/discover/ayah/${encodeURIComponent(reference)}?editions=${editions.map(encodeURIComponent).join(',')}`;
       return cachedStatic(path, () => request<DiscoverAyahResult>(path));
@@ -343,6 +366,18 @@ export const api = {
       const path = `/discover/audio?${qs.toString()}`;
       return cachedStatic(path, () => request<DiscoverAudioManifest>(path));
     },
+    /** Ayah start/end times in a whole-surah recording ("library" = our own recording). */
+    timings: (reciter: string, surah: number) => {
+      const path = `/discover/timings?reciter=${encodeURIComponent(reciter)}&surah=${surah}&v=1`;
+      return cachedStatic(path, () => request<DiscoverAyahTimings>(path));
+    },
+    /** Builds a project recitation from a Qurani.ai Hafs reciter (exact ayah bounds for Auto Sync). */
+    importRecitation: (accessToken: string, body: { reciter: string; surah: number; from: number; to: number }) =>
+      request<DiscoverRecitationImport>('/discover/recitations', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
   },
 
   getEditions: () => cachedStatic('editions', () => request<{ editions: QuranEdition[] }>('/quran/editions')),

@@ -171,7 +171,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
   const [jobs] = await pool.query<mysql.RowDataPacket[]>(
     `SELECT rj.id, rj.project_id, p.edition_id, p.template_id, p.translation_id, p.target_duration_sec,
             p.background_media_id, p.recitation_id, p.settings_json,
-            tpl.category AS template_category,
+            tpl.category AS template_category, tpl.spec_json AS template_spec,
             r.object_key AS recitation_object_key, r.external_stream_url AS recitation_external_url,
             r.duration_ms AS recitation_duration_ms,
             ma.object_key AS bg_object_key, ma.asset_type AS bg_asset_type, ma.mime_type AS bg_mime_type
@@ -477,10 +477,22 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     const isVisualBgAsset = bgAssetType === 'video' || bgAssetType === 'image';
     const bgExt = bgAssetType === 'video' ? '.mp4' : '.jpg';
     const bgLocalPath = path.join(workDir, `bg${bgExt}`);
-    const fallbackTemplateImg = getTemplatePreviewImage(
-      job.template_id ? String(job.template_id) : null,
-      job.template_category ? String(job.template_category) : null,
-    );
+    // The template's own picture (spec.thumbnailUrl), as shown in the Template Library and studio.
+    let templateThumb: string | null = null;
+    try {
+      const spec = typeof job.template_spec === 'string' ? JSON.parse(job.template_spec) : job.template_spec;
+      if (spec && typeof spec.thumbnailUrl === 'string' && spec.thumbnailUrl.startsWith('/')) {
+        templateThumb = spec.thumbnailUrl;
+      }
+    } catch {
+      // malformed spec: use the category image
+    }
+    const fallbackTemplateImg =
+      templateThumb ??
+      getTemplatePreviewImage(
+        job.template_id ? String(job.template_id) : null,
+        job.template_category ? String(job.template_category) : null,
+      );
     const presetOrTemplateImg =
       design.presetBackgroundUrl && !design.presetBackgroundUrl.includes('gradient(')
         ? design.presetBackgroundUrl

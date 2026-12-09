@@ -11,7 +11,7 @@ const NAV_LINKS = [
   { label: 'Features', href: '#features', isRoute: false },
   { label: 'How It Works', href: '#how-it-works', isRoute: false },
   { label: 'Templates', href: '#templates', isRoute: false },
-  { label: 'Recitations', href: '/studio?tab=alignment', isRoute: true },
+  { label: 'Recitations', href: '/app/studio?section=recitations', isRoute: true },
   { label: 'About', href: '#about', isRoute: false },
   { label: 'FAQ', href: '#faq', isRoute: false },
 ];

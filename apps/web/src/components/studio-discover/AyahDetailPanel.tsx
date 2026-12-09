@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpenText, Palette, Pause, Play, X } from 'lucide-react';
+import { BookOpenText, Clapperboard, Palette, Pause, Play, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import type { DiscoverEdition } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
+import { MAX_PREFILL_AYAHS, createReelUrl } from './reelPrefill.ts';
 import {
   ArabicAyahText,
   Attribution,
@@ -30,6 +32,8 @@ export function AyahDetailPanel({ reference, translations, onClose }: Props) {
   const [playing, setPlaying] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const navigate = useNavigate();
+  const [reelTo, setReelTo] = useState<number | null>(null);
 
   const main = useLoad(() => api.discover.ayah(reference, [QURAN_EDITION, ...translationIds]), [reference, translationIds.join(',')]);
   const tafsirs = useLoad(() => api.discover.editions({ type: 'tafsir' }), []);
@@ -59,6 +63,18 @@ export function AyahDetailPanel({ reference, translations, onClose }: Props) {
   }, [reference, reciter]);
 
   useEffect(() => () => audioRef.current?.pause(), []);
+
+  useEffect(() => setReelTo(null), [reference]);
+
+  const reelFrom = arabic?.numberInSurah ?? 1;
+  const reelMax = arabic ? Math.min(arabic.surah.numberOfAyahs, reelFrom + MAX_PREFILL_AYAHS - 1) : 1;
+  const reelEnd = Math.min(Math.max(reelTo ?? reelFrom, reelFrom), reelMax);
+
+  function makeReel() {
+    if (!arabic) return;
+    audioRef.current?.pause();
+    navigate(createReelUrl({ surah: arabic.surah.number, from: reelFrom, to: reelEnd }));
+  }
 
   async function togglePlay() {
     if (!arabic) return;
@@ -146,6 +162,26 @@ export function AyahDetailPanel({ reference, translations, onClose }: Props) {
         </div>
 
         {audioError && <ErrorNote error={audioError} />}
+
+        {arabic && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#D4AF6A]/30 bg-[#D4AF6A]/5 p-2.5">
+            <label className="flex items-center gap-1.5 text-xs text-[#CBD5E1]">
+              Ayah {reelFrom} through
+              <input
+                type="number"
+                min={reelFrom}
+                max={reelMax}
+                value={reelEnd}
+                onChange={(e) => setReelTo(Number(e.target.value))}
+                className={`${ui.input} w-20 py-1`}
+                aria-label="Last ayah of the reel"
+              />
+            </label>
+            <button type="button" className={`${ui.primary} ml-auto`} onClick={makeReel}>
+              <Clapperboard className="h-3.5 w-3.5" /> Make a reel
+            </button>
+          </div>
+        )}
 
         <section>
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#D4AF6A]">Translations (up to 3)</p>
