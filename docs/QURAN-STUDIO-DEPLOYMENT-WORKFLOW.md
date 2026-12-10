@@ -213,6 +213,10 @@ Nasser Al-Qatami*, Hudhaify, Abdullah Basfar. (*no per-ayah audio: skipped, audi
 
 ## 9. Later: mobile apps
 
+- **Phone layout (live 10 Dec 2026):** below 768px the home page and reader use the app design
+  (`.doc/UI UX design proposal/Mobile-APP/`): `apps/web/src/components/mobile/` (MobileHome,
+  MobileReader, MobileTabBar). Reader links accept `?panel=surahs|reciters|library|playlists|search|more|settings`,
+  `?mode=word|ayah|audio`, `?learn=1`, `?tab=translation|tafsir`. Images: `apps/web/public/images/m/`.
 - **PWA (now):** installable from the site (Install button / banner; iPhone shows
   Share → Add to Home Screen steps). Service worker `apps/web/public/sw.js` — bump `VERSION` when
   its caching rules change.
