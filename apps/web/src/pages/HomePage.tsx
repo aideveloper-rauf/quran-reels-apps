@@ -8,7 +8,9 @@ import { TEMPLATE_CARDS, type TemplateCardSpec } from '../components/home/homeDa
 import { HowItWorksSection } from '../components/home/HowItWorksSection.tsx';
 import { IntegritySection } from '../components/home/IntegritySection.tsx';
 import { Navbar } from '../components/home/Navbar.tsx';
-import { InstallBanner } from '../components/InstallApp.tsx';
+import { InstallBanner, IosInstallSheet, useInstallApp } from '../components/InstallApp.tsx';
+import { MobileHome } from '../components/mobile/MobileHome.tsx';
+import { MobileMoreSheet, MobileTabBar, useIsMobile } from '../components/mobile/MobileTabBar.tsx';
 import { PlatformsAndFaqSection } from '../components/home/PlatformsAndFaqSection.tsx';
 import { TemplatesSection } from '../components/home/TemplatesSection.tsx';
 import { api } from '../services/api.ts';
@@ -28,6 +30,9 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
   const [modalTitle, setModalTitle] = useState('Quran Studio — Live Demo');
   const [modalCard, setModalCard] = useState<TemplateCardSpec | null>(null);
   const [modalAyah, setModalAyah] = useState<QuranAyah | null>(null);
+  const isMobile = useIsMobile();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const installApp = useInstallApp();
 
   useEffect(() => {
     setPageSeo({
@@ -93,16 +98,20 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
   }
 
   return (
-    <div className="min-h-screen bg-[#07111F] text-[#F5F1E8]">
-      {/* 1. Navigation */}
-      <Navbar isAuthenticated={isAuthenticated} />
+    <div className={`min-h-screen bg-[#07111F] text-[#F5F1E8] ${isMobile ? 'pb-[calc(84px+env(safe-area-inset-bottom))]' : ''}`}>
+      {/* 1. Navigation (phones get the app-style home screen and bottom tabs instead) */}
+      {!isMobile && <Navbar isAuthenticated={isAuthenticated} />}
       <InstallBanner />
 
       <main>
         {/* 1b. Read & listen to the Quran straight away, no account needed */}
-        <Suspense fallback={<div className="h-[620px] bg-[#050D18]" aria-hidden="true" />}>
-          <QuranHomeReader />
-        </Suspense>
+        {isMobile ? (
+          <MobileHome />
+        ) : (
+          <Suspense fallback={<div className="h-[620px] bg-[#050D18]" aria-hidden="true" />}>
+            <QuranHomeReader />
+          </Suspense>
+        )}
 
         {/* 2. Hero */}
         <HeroSection
@@ -138,6 +147,18 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
         editionLabel={editionLabel}
         onClose={() => setModalOpen(false)}
       />
+      {isMobile && <MobileTabBar active="home" onMore={() => setMoreOpen(true)} />}
+      {moreOpen && (
+        <MobileMoreSheet
+          canInstall={installApp.available}
+          onInstall={() => {
+            setMoreOpen(false);
+            void installApp.install();
+          }}
+          onClose={() => setMoreOpen(false)}
+        />
+      )}
+      <IosInstallSheet open={installApp.iosHelp} onClose={installApp.closeIosHelp} />
     </div>
   );
 }

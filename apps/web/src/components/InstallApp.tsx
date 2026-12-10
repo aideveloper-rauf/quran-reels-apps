@@ -146,7 +146,7 @@ export function InstallBanner() {
   return (
     <>
       {available && !dismissed && (
-        <div className="fixed inset-x-3 bottom-3 z-50 flex items-center gap-3 rounded-2xl border border-[#10B981]/40 bg-[#081A1F]/95 p-3 shadow-[0_16px_40px_rgba(0,0,0,0.55)] backdrop-blur md:hidden" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="fixed inset-x-3 bottom-[88px] z-50 flex items-center gap-3 rounded-2xl border border-[#10B981]/40 bg-[#081A1F]/95 p-3 shadow-[0_16px_40px_rgba(0,0,0,0.55)] backdrop-blur md:hidden" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
           <BrandLogo variant="mark" className="h-11 w-11 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-[#F5F1E8]">Get the Quran Studio app</p>
