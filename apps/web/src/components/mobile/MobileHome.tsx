@@ -26,6 +26,9 @@ import { api } from '../../services/api.ts';
 import { BrandLogo } from '../BrandLogo.tsx';
 import { listenStorage } from '../listen/listenData.ts';
 
+/** Wraps a translation in quotes unless the provider's text already carries its own. */
+const quoted = (t: string) => (/["“”]/.test(t) ? t : `“${t}”`);
+
 const QURAN_FONT = "'Amiri Quran','Amiri',serif";
 
 /** Carousel ayahs and the daily-ayah rotation (references only; the text is loaded). */
@@ -160,18 +163,18 @@ export function MobileHome() {
 
       {/* Hero: ayah carousel under the mosque arch */}
       <section className="relative mx-3 mt-2" aria-roledescription="carousel" aria-label="Ayahs from the Quran">
-        <div className="relative mx-auto h-[230px] w-[86%] overflow-hidden rounded-t-[999px] border-2 border-[#D4AF6A]/70 shadow-[0_0_40px_rgba(212,175,106,0.25)]">
+        <div className="relative mx-auto aspect-[4/3] w-[74%] max-w-[300px] overflow-hidden rounded-t-[999px] rounded-b-2xl border-2 border-[#D4AF6A]/70 shadow-[0_0_40px_rgba(212,175,106,0.25)]">
           <img src="/images/m/hero-mosque.webp" alt="" className="h-full w-full object-cover object-[30%_55%]" />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#03140F]/10 via-transparent to-[#03140F]" />
-          <svg viewBox="0 0 24 24" className="absolute left-1/2 top-9 h-8 w-8 -translate-x-1/2 text-[#FDF3D2]" aria-hidden="true">
+          <div className="absolute inset-0 bg-gradient-to-b from-[#03140F]/10 via-transparent to-[#03140F]/70" />
+          <svg viewBox="0 0 24 24" className="absolute left-1/2 top-[14%] h-7 w-7 -translate-x-1/2 text-[#FDF3D2]" aria-hidden="true">
             <path fill="currentColor" d="M14.5 2.5a9.5 9.5 0 1 0 7 15.9A8 8 0 1 1 14.5 2.5z" />
           </svg>
         </div>
-        <Lantern className="pointer-events-none absolute left-0 top-0 h-28 w-10 drop-shadow-[0_0_14px_rgba(255,200,100,0.6)]" />
-        <Lantern className="pointer-events-none absolute right-0 top-0 h-28 w-10 drop-shadow-[0_0_14px_rgba(255,200,100,0.6)]" />
+        <Lantern className="pointer-events-none absolute left-1 top-0 h-24 w-8 drop-shadow-[0_0_14px_rgba(255,200,100,0.6)]" />
+        <Lantern className="pointer-events-none absolute right-1 top-0 h-24 w-8 drop-shadow-[0_0_14px_rgba(255,200,100,0.6)]" />
 
         <div
-          className="relative -mt-8 min-h-[190px] px-2 text-center"
+          className="relative mt-3 px-1 text-center"
           onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
           onTouchEnd={(e) => {
             if (touchX.current === null || hero.length < 2) return;
@@ -183,12 +186,12 @@ export function MobileHome() {
         >
           {current ? (
             <Link to={`/quran/${current.surah}?ayah=${current.ayah}`} className="block" aria-live="polite">
-              <p dir="rtl" lang="ar" className="px-1 text-[26px] leading-[1.9] text-[#FDF6E3] [text-shadow:0_2px_12px_rgba(0,0,0,0.6)]" style={{ fontFamily: QURAN_FONT }}>
+              <p dir="rtl" lang="ar" className={`mx-auto max-w-full break-words px-2 leading-[1.9] text-[#FDF6E3] [text-shadow:0_2px_12px_rgba(0,0,0,0.6)] ${current.arabic.length > 90 ? 'text-[20px]' : 'text-[24px]'}`} style={{ fontFamily: QURAN_FONT }}>
                 <span className="text-[#D4AF6A]" aria-hidden="true">﴿ </span>
                 {current.arabic}
                 <span className="text-[#D4AF6A]" aria-hidden="true"> ﴾</span>
               </p>
-              {current.translation && <p className="mx-auto mt-1 line-clamp-3 max-w-sm text-[15px] leading-snug text-[#E6E1D3]">“{current.translation}”</p>}
+              {current.translation && <p className="mx-auto mt-1 line-clamp-3 max-w-sm px-2 text-[14px] leading-snug text-[#E6E1D3]">{quoted(current.translation)}</p>}
               <span className="mt-2.5 inline-block rounded-full border border-[#D4AF6A]/70 px-5 py-1 text-sm text-[#F5D27A]">
                 Surah {name(current.surah)} ({current.surah}:{current.ayah})
               </span>
@@ -337,7 +340,7 @@ export function MobileHome() {
                 {daily.arabic}
                 <span className="text-[#D4AF6A]" aria-hidden="true"> ﴾</span>
               </p>
-              {daily.translation && <p className="mt-1 text-[15px] leading-snug text-[#E6E1D3]">“{daily.translation}”</p>}
+              {daily.translation && <p className="mt-1 text-[15px] leading-snug text-[#E6E1D3]">{quoted(daily.translation)}</p>}
               <span className="mt-3 inline-block rounded-full border border-[#D4AF6A]/70 px-5 py-1 text-sm text-[#F5D27A]">
                 Surah {name(daily.surah)} ({daily.surah}:{daily.ayah})
               </span>

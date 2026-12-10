@@ -6,6 +6,7 @@
  * and reading progress with the full reader at /quran.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
   AudioLines,
@@ -26,6 +27,7 @@ import {
   Play,
   Repeat,
   Share2,
+  Users,
   CheckCircle2,
   Sparkles,
   Volume2,
@@ -34,6 +36,8 @@ import {
 import type { DiscoverEdition, DiscoverReciter, QuranAyah, QuranSurah } from '@quran-reels/shared-types';
 import { api, ApiError, surahAudioDownloadUrl } from '../../services/api.ts';
 import { ShareSheet } from '../listen/ShareSheet.tsx';
+import { ReciterAvatar } from '../listen/ListenChrome.tsx';
+import { ReciterPickerModal } from '../quran-explorer/ReciterPicker.tsx';
 import { BrandSelect, type SelectOption } from '../BrandSelect.tsx';
 import { createReelUrl } from '../studio-discover/reelPrefill.ts';
 import { AyahBlock, centerAyah, QURAN_FONT, useBasmalaWords, usePassage } from '../listen/ReaderPanel.tsx';
@@ -120,6 +124,7 @@ export default function QuranHomeReader() {
   const resume = useMemo(() => listenStorage.progress().last, []);
   const [surahs, setSurahs] = useState<QuranSurah[]>([]);
   const [reciters, setReciters] = useState<DiscoverReciter[]>([]);
+  const [pickReciter, setPickReciter] = useState(false);
   const [editions, setEditions] = useState<DiscoverEdition[]>([]);
   const [surahNumber, setSurahNumber] = useState(resume?.surah ?? 1);
   const [verses, setVerses] = useState<{ surah: number; ayahs: QuranAyah[] } | null>(null);
@@ -614,24 +619,48 @@ export default function QuranHomeReader() {
                 {blocked && <span className="absolute inset-0 animate-ping rounded-full bg-[#10B981]/35" />}
                 {busy ? <Loader2 className="h-6 w-6 animate-spin" /> : playing ? <Pause className="h-6 w-6 fill-current" /> : <Play className="ml-1 h-6 w-6 fill-current" />}
               </button>
+              <button
+                type="button"
+                onClick={() => setPickReciter(true)}
+                aria-label={`Reciter: ${reciterName}. Change reciter`}
+                title="Choose a reciter"
+                className="group flex min-w-0 max-w-[260px] shrink-0 items-center gap-2.5 rounded-2xl border border-[#D4AF6A]/45 bg-gradient-to-b from-[#13302B]/95 to-[#0A1E1C]/95 py-1.5 pl-1.5 pr-2.5 text-left shadow-[0_0_18px_rgba(212,175,106,0.12)] transition hover:border-[#D4AF6A] hover:shadow-[0_0_22px_rgba(212,175,106,0.3)]"
+              >
+                <span className="relative shrink-0">
+                  <ReciterAvatar reciter={reciter} className="h-11 w-11 rounded-full ring-2 ring-[#D4AF6A]/70" />
+                  {playing && <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#0A1E1C] bg-[#34D399]" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#D4AF6A]">Reciter</span>
+                  <span className="block truncate text-sm font-bold text-[#F5F1E8]">{reciterName}</span>
+                  <span className="block truncate text-[10px] text-[#9FB2AB]">
+                    {reciter?.syncReady === false ? 'Audio only for now' : 'Word-by-word sync'}
+                  </span>
+                </span>
+                <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[#D4AF6A]/15 px-2 py-1 text-[11px] font-semibold text-[#F5D27A] group-hover:bg-[#D4AF6A]/25 lg:inline-flex">
+                  <Users className="h-3.5 w-3.5" /> Change
+                </span>
+              </button>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <div className="flex min-w-0 items-center gap-2">
-                    <BrandSelect
-                      ariaLabel="Reciter"
-                      placeholder="Search reciters…"
-                      value={prefsState.reciter}
-                      onChange={(v) => {
-                        armed.current = false;
-                        updatePrefs({ reciter: v });
-                      }}
-                      options={reciterOptions}
-                      className="flex min-w-0 items-center gap-1 rounded-lg font-semibold text-[#F5F1E8] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]/50"
-                    >
-                      <span className="truncate">{reciterName}</span>
-                      <ChevronDown className="h-4 w-4 shrink-0 text-[#CBD5E1]" />
-                    </BrandSelect>
-                    <span className="hidden truncate border-l border-slate-600 pl-2 text-[#AAB5C3] sm:inline">{meta?.nameTransliteration ?? `Surah ${surahNumber}`}</span>
+                    {LIBRARY_AVAILABLE && (
+                      <BrandSelect
+                        ariaLabel="Reciter"
+                        placeholder="Search reciters…"
+                        value={prefsState.reciter}
+                        onChange={(v) => {
+                          armed.current = false;
+                          updatePrefs({ reciter: v });
+                        }}
+                        options={reciterOptions}
+                        className="flex min-w-0 items-center gap-1 rounded-lg text-xs text-[#CBD5E1] hover:text-white"
+                      >
+                        <span className="truncate">More sources</span>
+                        <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                      </BrandSelect>
+                    )}
+                    <span className="truncate font-semibold text-[#F5F1E8]">{meta?.nameTransliteration ?? `Surah ${surahNumber}`}</span>
                   </div>
                   <span className="shrink-0 font-mono text-xs text-[#CBD5E1]">
                     {formatClock(ours ? time : 0)} / {ours && duration ? formatClock(duration) : '--:--'}
@@ -759,6 +788,19 @@ export default function QuranHomeReader() {
         </div>
       </div>
 
+      {pickReciter &&
+        createPortal(
+        <ReciterPickerModal
+          reciters={reciters}
+          selectedId={prefsState.reciter}
+          onSelect={(id) => {
+            armed.current = false;
+            updatePrefs({ reciter: id });
+          }}
+          onClose={() => setPickReciter(false)}
+        />,
+          document.body,
+        )}
       <ShareSheet
         open={shareOpen}
         onClose={() => setShareOpen(false)}
