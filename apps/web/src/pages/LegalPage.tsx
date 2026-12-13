@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
-export type LegalDoc = 'privacy' | 'terms' | 'content-policy';
+export type LegalDoc = 'privacy' | 'terms' | 'content-policy' | 'sources';
 
 const LAST_UPDATED = '2026-12-07';
 const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL ?? '';
@@ -69,6 +69,50 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
         heading: 'Disclaimer',
         body: [
           'The service is provided “as is” without warranties. Always review generated videos before publishing them.',
+        ],
+      },
+    ],
+  },
+  sources: {
+    title: 'Content Sources & Authenticity',
+    sections: [
+      {
+        heading: 'The Quran text',
+        body: [
+          'The Arabic text of the Quran shown on Quran Studio is the verified Tanzil Uthmani edition, stored unchanged in our database. Text from any other provider is checked against it before it is shown.',
+          'Artificial intelligence is never used to write, rewrite, correct or complete Quranic text.',
+        ],
+      },
+      {
+        heading: 'Recitations and highlighting',
+        body: [
+          'Recitation audio comes from established published sources, including the QuranHub catalogue by Qurani.ai (used under its free, non-commercial terms). Each reciter is named as the source publishes them.',
+          'Words or ayahs are highlighted only when verified timing exists for that recording. When it does not, the audio still plays and the page says that synchronization is unavailable — we never guess timings.',
+        ],
+      },
+      {
+        heading: 'Translations and tafsir',
+        body: [
+          'Every translation and tafsir is shown with the name of its translator or author. Translations convey meaning; they are not the Quran itself.',
+        ],
+      },
+      {
+        heading: 'Hadith, duas and adhkar',
+        body: [
+          'Each hadith, dua and dhikr will show its reference (book, number and, for hadith, the grading given by the source). Items imported from outside sources are reviewed by an editor before they are published.',
+        ],
+      },
+      {
+        heading: 'Editorial policy',
+        body: [
+          'News, talks and learning content are chosen and checked by people. AI may help find or summarise material, but it never issues religious rulings, and every summary links to its sources. Nothing is published without human review.',
+          'We do not show made-up figures: counts and statistics on the site come from real data, or they are not shown.',
+        ],
+      },
+      {
+        heading: 'Corrections, copyright and takedown',
+        body: [
+          'If you find a mistake, or you own material that appears here without permission, please contact us using the address below. We review every report and remove or correct content promptly.',
         ],
       },
     ],

@@ -4,6 +4,8 @@ import type { AuthResponse, UserProfile } from '@quran-reels/shared-types';
 import { AuthPanel } from './components/AuthPanel.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { StudioComingSoonPage } from './pages/StudioComingSoonPage.tsx';
+import { FeatureSoonPage } from './pages/FeatureSoonPage.tsx';
+import { upcomingFeatures } from './features.ts';
 
 /** False while the site runs on Cloudflare alone (Phase 1): sign-in and Studio show "coming soon". */
 const STUDIO_ENABLED = import.meta.env.VITE_STUDIO_ENABLED !== 'false';
@@ -214,7 +216,7 @@ export default function App() {
       <RoutedErrorBoundary>
       <Routes>
         <Route path="/" element={<HomePage isAuthenticated={Boolean(user)} />} />
-        {['/quran', '/quran/:surah'].map((path) => (
+        {['/quran', '/quran/:surah', '/listen'].map((path) => (
           <Route
             key={path}
             path={path}
@@ -225,12 +227,17 @@ export default function App() {
             }
           />
         ))}
+        {/* Sections that are not built yet: an honest coming-soon page, never a dead link. */}
+        {upcomingFeatures().map((f) => (
+          <Route key={f.key} path={`${f.path}/*`} element={<FeatureSoonPage feature={f.key} isAuthenticated={Boolean(user)} />} />
+        ))}
         {STUDIO_ENABLED && <Route path="/forgot-password" element={<ForgotPasswordPage />} />}
         {STUDIO_ENABLED && <Route path="/reset-password" element={<ResetPasswordPage />} />}
         {STUDIO_ENABLED && <Route path="/verify-email" element={<VerifyEmailPage />} />}
         <Route path="/privacy" element={<LegalPage doc="privacy" />} />
         <Route path="/terms" element={<LegalPage doc="terms" />} />
         <Route path="/content-policy" element={<LegalPage doc="content-policy" />} />
+        <Route path="/content-sources" element={<LegalPage doc="sources" />} />
         {STUDIO_ENABLED && (['login', 'register'] as const).map((mode) => (
           <Route
             key={mode}

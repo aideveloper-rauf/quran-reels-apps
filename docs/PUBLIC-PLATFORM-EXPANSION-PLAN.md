@@ -1,6 +1,6 @@
 # Quran Studio — Public Platform Expansion & Admin Move: Workflow and Implementation Plan
 
-Status: **Phase 0 (review and plan), waiting for the owner's approval.** No product code has been changed for this plan.
+Status (13 Dec 2026): plan approved. **Phase 1 is built** on branch `feature/public-platform-phase1` and is not live yet. Next: deploy Phase 1 (with the owner's go-ahead), then Phase 2 (admin.quranstudio.org).
 Written: 13 Dec 2026. Inputs: the 32 designs in `.doc/UI UX design proposal/New Desing Proposal/`,
 `quran_studio_public_platform_expansion_spec.md` (same folder), and an audit of this repository.
 
@@ -360,3 +360,52 @@ Still open (sensible defaults are used until answered):
 1. Which email address(es) may sign in to admin.quranstudio.org. This is needed before Phase 2 goes live.
 2. Whether the Ummah community (design 29) is wanted. Default: built last, only with a moderator.
 3. Reciter and scholar photos. Default: initials.
+
+---
+
+## 11. Progress log
+
+### Phase 1: homepage and navigation (built 13 Dec 2026, not yet deployed)
+
+**What was built**
+- **Site header** (`components/site/SiteHeader.tsx`):
+  - The sections in the spec's order, plus a Learn ▾ menu, Creator Studio, a language menu and the account button.
+  - Sections that are not built yet carry a "Soon" mark.
+  - Below 1280 px the sections move into a drawer menu.
+- **Section list** (`src/features.ts`):
+  - Every section has a key, address, icon, description and source note.
+  - A section goes live when it is marked ready in code, or when it is added to the build setting `VITE_LIVE_FEATURES`.
+  - The address of a section that is not built shows `FeatureSoonPage`. That page is not indexed by search engines and says honestly where the content will come from, so there are no dead links.
+- **Hero** "A Companion for Your Daily Deen":
+  - "Read the Quran" button.
+  - "Start Listening" button, which scrolls to the player and starts it (the click counts as the visitor's own gesture).
+- **Play Quran** (`QuranHomeReader.tsx`), placed directly under the hero and rebuilt to the design-28 layout. It uses the same player engine, text, preferences and bookmarks as before.
+  - **At most three Arabic lines at every width.** Tested at 320, 375, 768, 1024, 1440 and 1920 px.
+  - Scrolling always stops on a line boundary, so no part-lines show.
+  - In long ayahs the window follows the recited **word**. Tested through 2:282 with zero part-lines; the recited word was always visible.
+  - Previous/next move by ayah.
+  - Highlighting uses verified timing only:
+    - with no ayah timing, the page says "Text synchronization unavailable";
+    - with no word timing, whole ayahs are highlighted.
+  - Translation can be switched on and off, with its own language picker. Tafsir opens on its own page.
+- **Today at a Glance:**
+  - Continue/Today's reading comes from the visitor's own saved progress.
+  - The Hijri date is calculated in the browser (Umm al-Qura calendar), with a note that it may differ by a day.
+  - Daily Dhikr and Dua of the Day say "Coming soon".
+  - No made-up progress figures.
+- **Explore Quran** and **Learn & Grow:** photo cards using the site's own images, converted to WebP (about 220 KB in total). Sections that are not built are labelled "Coming soon".
+- **Footer:** links to the new **Content Sources & Authenticity** page (`/content-sources`), which covers the editorial policy and copyright/takedown. The unprovable claim "Join thousands of creators" was removed.
+- **New route:** `/listen` opens the full reader.
+- **Removed from the homepage:** Features, How It Works and Templates. The Creator Studio section, About, FAQ and the footer stay.
+
+**Checks**
+- Type-check passes.
+- 62 API tests and 15 scene tests pass.
+- No sideways scrolling and no console errors at any width. The only 401 is the normal "not signed in" check.
+- The full reader at `/quran` and `/listen` is unchanged.
+
+**Known limitations, handled in later phases**
+- The phone bottom tabs are still Home · Quran · Reciters · Library · More. The spec asks for Home · Quran · Listen · Daily · More. This changes the reader's own panels, so it moves to Phase 3 together with the reader refresh.
+- The reciter photos in the player come from the existing reader. The permission review is in Phase 3.
+- Rotating a tablet across the phone/desktop layout boundary rebuilds the player. It continues from the start of the current ayah.
+

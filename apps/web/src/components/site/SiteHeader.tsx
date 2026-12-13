@@ -1,0 +1,197 @@
+/**
+ * Site-wide top bar (design 28, spec §1.2–1.3A): logo and tagline, the main sections, a Learn menu,
+ * Creator Studio, language and account. Sections that are not built yet stay reachable and are
+ * marked "Soon"; their pages say honestly what is coming.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Check, ChevronDown, Clapperboard, Globe, House, Menu, UserRound, X } from 'lucide-react';
+import { BrandLogo } from '../BrandLogo.tsx';
+import { FEATURES, LEARN_MENU, PRIMARY_NAV, isLive, type FeatureKey } from '../../features.ts';
+
+function useClickOutside(open: boolean, close: () => void) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, close]);
+  return ref;
+}
+
+const SoonDot = () => <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[#D4AF6A]/80" aria-hidden="true" />;
+
+const itemCls = ({ isActive }: { isActive: boolean }) =>
+  `relative flex flex-col items-center gap-0.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11.5px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A] 2xl:px-3 ${
+    isActive
+      ? 'bg-gradient-to-b from-[#10B981]/35 to-[#0D806A]/25 text-white shadow-[inset_0_0_0_1px_rgba(16,185,129,0.55),0_0_16px_rgba(16,185,129,0.25)]'
+      : 'text-[#D5DCE6] hover:bg-white/5 hover:text-[#F5D27A]'
+  }`;
+
+function NavItem({ k }: { k: FeatureKey }) {
+  const f = FEATURES[k];
+  const live = isLive(k);
+  const Icon = f.icon;
+  return (
+    <NavLink to={f.path} className={itemCls} title={live ? undefined : `${f.label} — coming soon`}>
+      <Icon className="h-5 w-5" aria-hidden="true" />
+      <span>
+        {f.navLabel}
+        {!live && <span className="sr-only"> (coming soon)</span>}
+      </span>
+      {!live && <SoonDot />}
+    </NavLink>
+  );
+}
+
+function LearnMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useClickOutside(open, () => setOpen(false));
+  const { pathname } = useLocation();
+  const active = LEARN_MENU.some((k) => pathname.startsWith(FEATURES[k].path));
+  useEffect(() => setOpen(false), [pathname]);
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={itemCls({ isActive: active })}>
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M22 10 12 5 2 10l10 5 10-5Z" />
+          <path d="M6 12v5c3 2 9 2 12 0v-5" />
+        </svg>
+        <span className="inline-flex items-center gap-0.5">
+          Learn <ChevronDown className={`h-3 w-3 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </span>
+      </button>
+      {open && (
+        <div role="menu" className="absolute left-1/2 top-full z-50 mt-2 w-72 -translate-x-1/2 rounded-2xl border border-[#D4AF6A]/25 bg-[#0A1626]/98 p-2 shadow-[0_24px_60px_rgba(0,0,0,0.6)] backdrop-blur">
+          {LEARN_MENU.map((k) => {
+            const f = FEATURES[k];
+            const Icon = f.icon;
+            const live = isLive(k);
+            return (
+              <Link key={k} role="menuitem" to={f.path} className="flex items-start gap-3 rounded-xl px-3 py-2.5 text-sm text-[#E3E8EE] hover:bg-white/5 focus:bg-white/5 focus:outline-none">
+                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#E9C46A]" aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2 font-semibold">
+                    {f.label}
+                    {!live && <span className="rounded-full bg-[#D4AF6A]/15 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[#F5D27A]">Soon</span>}
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-snug text-[#9FB0C2]">{f.blurb}</span>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LanguageMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useClickOutside(open, () => setOpen(false));
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Language: English"
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 text-sm font-semibold text-[#E3E8EE] transition hover:border-[#D4AF6A]/60"
+      >
+        <Globe className="h-4 w-4" aria-hidden="true" /> EN <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-56 rounded-2xl border border-[#D4AF6A]/25 bg-[#0A1626]/98 p-2 text-sm shadow-[0_24px_60px_rgba(0,0,0,0.6)]">
+          <button type="button" role="menuitemradio" aria-checked="true" onClick={() => setOpen(false)} className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-white hover:bg-white/5">
+            English <Check className="h-4 w-4 text-[#34D399]" aria-hidden="true" />
+          </button>
+          <p className="px-3 pb-1 pt-2 text-xs text-[#9FB0C2]">More site languages are coming. Quran translations are available in many languages in the reader.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
+  const [drawer, setDrawer] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => setDrawer(false), [pathname]);
+  const accountTo = isAuthenticated ? '/app/studio' : '/login';
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-[#D4AF6A]/15 bg-[#06101C]/92 backdrop-blur-md">
+      <div className="mx-auto flex h-[68px] max-w-[1500px] items-center gap-3 px-4 sm:px-6">
+        <Link to="/" aria-label="Quran Studio home" className="flex shrink-0 items-center gap-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]">
+          <BrandLogo className="h-11" />
+          <span className="hidden text-[11px] font-medium tracking-wide text-[#C8D2DC] 2xl:inline">Quran • Learn • Listen • Live</span>
+        </Link>
+
+        <nav aria-label="Main" className="ml-auto hidden items-center gap-0.5 xl:flex">
+          <NavLink to="/" end className={itemCls}>
+            <House className="h-5 w-5" aria-hidden="true" />
+            <span>Home</span>
+          </NavLink>
+          {PRIMARY_NAV.map((k) => (
+            <NavItem key={k} k={k} />
+          ))}
+          <LearnMenu />
+          <NavItem k="ummah" />
+        </nav>
+
+        <div className="ml-auto flex items-center gap-2 xl:ml-3">
+          <Link
+            to="/app/studio"
+            className="hidden items-center gap-2 whitespace-nowrap rounded-xl border border-[#E9C46A] bg-gradient-to-b from-[#E9C46A]/20 to-[#B8893E]/10 px-4 py-2.5 text-sm font-bold text-[#F5D27A] shadow-[0_0_18px_rgba(233,196,106,0.25)] transition hover:from-[#E9C46A]/30 sm:inline-flex"
+          >
+            <Clapperboard className="h-4 w-4" aria-hidden="true" /> Creator Studio
+          </Link>
+          <div className="hidden sm:block">
+            <LanguageMenu />
+          </div>
+          <Link to={accountTo} aria-label={isAuthenticated ? 'Your account' : 'Sign in'} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#E3E8EE] transition hover:border-[#D4AF6A]/60">
+            <UserRound className="h-5 w-5" aria-hidden="true" />
+          </Link>
+          <button
+            type="button"
+            aria-label={drawer ? 'Close menu' : 'Open menu'}
+            aria-expanded={drawer}
+            onClick={() => setDrawer((d) => !d)}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D4AF6A]/30 bg-[#101C2C] text-[#F5F1E8] xl:hidden"
+          >
+            {drawer ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
+
+      {drawer && (
+        <nav aria-label="Main" className="max-h-[calc(100vh-68px)] overflow-y-auto border-t border-[#D4AF6A]/15 bg-[#06101C] px-4 pb-6 pt-3 xl:hidden">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {[...PRIMARY_NAV, ...LEARN_MENU, 'ummah' as FeatureKey].map((k) => {
+              const f = FEATURES[k];
+              const Icon = f.icon;
+              return (
+                <Link key={k} to={f.path} className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3 text-sm font-medium text-[#E3E8EE] hover:border-[#D4AF6A]/50">
+                  <Icon className="h-5 w-5 shrink-0 text-[#E9C46A]" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{f.navLabel}</span>
+                  {!isLive(k) && <span className="text-[10px] font-bold uppercase text-[#D4AF6A]/80">Soon</span>}
+                </Link>
+              );
+            })}
+          </div>
+          <Link to="/app/studio" className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-[#E9C46A] bg-[#E9C46A]/15 px-4 py-3 text-sm font-bold text-[#F5D27A] sm:hidden">
+            <Clapperboard className="h-4 w-4" aria-hidden="true" /> Creator Studio
+          </Link>
+        </nav>
+      )}
+    </header>
+  );
+}

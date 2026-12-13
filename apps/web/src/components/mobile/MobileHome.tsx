@@ -3,7 +3,7 @@
  * mosque arch, the two main actions, quick tiles, continue reading, popular surahs and the daily
  * ayah. Arabic is always our verified text (exported unchanged); translations come from Qurani.ai.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -89,7 +89,8 @@ function SectionTitle({ children }: { children: string }) {
   return <h2 className="mb-2.5 mt-6 text-lg font-bold text-[#F5F1E8]">{children}</h2>;
 }
 
-export function MobileHome() {
+/** `afterHero` is placed right below the hero (the homepage puts the Play Quran player there). */
+export function MobileHome({ afterHero }: { afterHero?: ReactNode } = {}) {
   const navigate = useNavigate();
   const [surahs, setSurahs] = useState<QuranSurah[]>([]);
   const [hero, setHero] = useState<LoadedAyah[]>([]);
@@ -213,6 +214,8 @@ export function MobileHome() {
           </div>
         </div>
       </section>
+
+      {afterHero}
 
       <div className="px-4">
         {/* Main actions */}

@@ -62,6 +62,7 @@ export const AyahBlock = memo(function AyahBlock({ ayah, active, activeWordId, m
             return (
               <span
                 key={w.id}
+                data-word={w.id}
                 role={timed ? 'button' : undefined}
                 tabIndex={timed ? 0 : undefined}
                 onClick={() => onWord(ayah.ayahNumber, w.id)}
