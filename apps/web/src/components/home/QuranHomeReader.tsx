@@ -617,7 +617,7 @@ export default function QuranHomeReader() {
                 <button
                   type="button"
                   onClick={togglePlay}
-                  className="absolute -bottom-4 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-[#10B981]/60 bg-[#06231F]/95 px-4 py-2 text-xs font-semibold text-[#A7F3D0] shadow-[0_0_24px_rgba(16,185,129,0.4)]"
+                  className="absolute -top-4 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-[#10B981]/60 bg-[#06231F]/95 px-4 py-2 text-xs font-semibold text-[#A7F3D0] shadow-[0_0_24px_rgba(16,185,129,0.4)]"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" /> Tap to start the recitation
                 </button>

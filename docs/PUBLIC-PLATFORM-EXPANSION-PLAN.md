@@ -1,6 +1,6 @@
 # Quran Studio — Public Platform Expansion & Admin Move: Workflow and Implementation Plan
 
-Status (13 Dec 2026): plan approved. **Phase 1 is built** on branch `feature/public-platform-phase1` and is not live yet. Next: deploy Phase 1 (with the owner's go-ahead), then Phase 2 (admin.quranstudio.org).
+Status (13 Dec 2026): plan approved. **Phase 1 is live** (13 Dec 2026, Worker version `1fd92b62`, branch `feature/public-platform-phase1`). Next: Phase 2 (admin.quranstudio.org).
 Written: 13 Dec 2026. Inputs: the 32 designs in `.doc/UI UX design proposal/New Desing Proposal/`,
 `quran_studio_public_platform_expansion_spec.md` (same folder), and an audit of this repository.
 
@@ -286,7 +286,14 @@ Our Quran text stays the canonical Tanzil Uthmani edition already in the databas
 | Reciter photos (23) | Initials until permission is collected | — |
 | Ummah community (29) | User posts. Built last, only with a moderator | — |
 
-### 7.3 Things the owner does once
+### 7.3 Keys
+
+Status, 13 Dec 2026:
+- The UmmahAPI, HadithAPI and Kalimat keys are stored **only** on the server, in `/etc/quran-reels/content-apis.env` (root:quranreels, mode 640). All three were tested and work.
+- The HadithAPI key contains `$` signs, so it is stored in single quotes.
+- GlobalQuran: no key issued yet.
+
+### 7.3a Things the owner does once (original list)
 
 1. Register for free keys:
    - HadithAPI: sign up; the key appears on your profile page.
@@ -365,7 +372,7 @@ Still open (sensible defaults are used until answered):
 
 ## 11. Progress log
 
-### Phase 1: homepage and navigation (built 13 Dec 2026, not yet deployed)
+### Phase 1: homepage and navigation (live 13 Dec 2026)
 
 **What was built**
 - **Site header** (`components/site/SiteHeader.tsx`):
