@@ -34,8 +34,39 @@ export function buildActionEmail(opts: {
   return { text, html };
 }
 
+/** SMTP host value that selects Brevo's HTTPS API instead of SMTP (for hosts that block mail ports). */
+export const BREVO_API_HOST = 'api.brevo.com';
+
+/**
+ * Sends one email through Brevo's transactional API over HTTPS (port 443).
+ * The Admin Panel's SMTP password field holds the Brevo API key (xkeysib-…).
+ */
+async function sendViaBrevoApi(
+  apiKey: string,
+  from: { name: string; email: string },
+  message: MailMessage,
+): Promise<void> {
+  const res = await fetch(`https://${BREVO_API_HOST}/v3/smtp/email`, {
+    method: 'POST',
+    headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({
+      sender: { name: from.name, email: from.email },
+      to: [{ email: message.to }],
+      subject: message.subject,
+      textContent: message.text,
+      htmlContent: message.html,
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => '')).slice(0, 200);
+    throw new Error(`Brevo API ${res.status}: ${detail}`);
+  }
+}
+
 /**
  * Sends a transactional email using the SMTP settings configured in the Admin Panel.
+ * When the SMTP host is `api.brevo.com`, the message goes through Brevo's HTTPS API instead.
  * Returns false when SMTP is not configured. In development the message is logged so
  * flows can be tested without an SMTP server; in production nothing sensitive is logged.
  */
@@ -55,6 +86,10 @@ export async function sendMail(message: MailMessage): Promise<boolean> {
   }
 
   try {
+    if (smtp.host.trim().toLowerCase() === BREVO_API_HOST) {
+      await sendViaBrevoApi(smtp.password, { name: smtp.fromName, email: smtp.fromEmail }, message);
+      status = 'sent';
+    } else {
     const transport = nodemailer.createTransport({
       host: smtp.host,
       port: smtp.port,
@@ -71,6 +106,7 @@ export async function sendMail(message: MailMessage): Promise<boolean> {
       html: message.html,
     });
     status = 'sent';
+    }
   } catch (err) {
     errorMessage = err instanceof Error ? err.message.slice(0, 250) : 'SMTP send failed';
     console.error('[mailer] send failed:', errorMessage);
