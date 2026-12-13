@@ -22,9 +22,9 @@ export function HomeHero() {
         alt=""
         aria-hidden="true"
         fetchPriority="high"
-        className="absolute inset-y-0 right-0 -z-20 h-full w-full object-cover object-[70%_60%] brightness-125 saturate-[1.2] sm:w-[72%]"
+        className="absolute inset-y-0 right-0 -z-20 h-full w-full object-cover object-[70%_60%] brightness-125 saturate-[1.2] sm:w-[72%] rtl:left-0 rtl:right-auto"
       />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#06101C] via-[#06101C]/80 to-[#06101C]/5 sm:from-[#06101C] sm:from-[28%] sm:via-[#06101C]/45 sm:via-[45%] sm:to-transparent" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-r rtl:bg-gradient-to-l from-[#06101C] via-[#06101C]/80 to-[#06101C]/5 sm:from-[#06101C] sm:from-[28%] sm:via-[#06101C]/45 sm:via-[45%] sm:to-transparent" />
       <div className="absolute inset-x-0 bottom-0 -z-10 h-24 bg-gradient-to-t from-[#06101C] to-transparent" />
       <svg className="pointer-events-none absolute -left-6 -top-6 -z-10 h-40 w-40 text-[#D4AF6A]/35" viewBox="0 0 100 100" aria-hidden="true">
         <path d="M2 98 V30 Q2 2 30 2 H98" fill="none" stroke="currentColor" strokeWidth="1.6" />

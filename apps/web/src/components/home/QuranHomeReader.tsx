@@ -750,7 +750,7 @@ export default function QuranHomeReader() {
             </button>
           </div>
 
-          <span className="shrink-0 font-mono text-xs text-[#CBD5E1] sm:order-none">
+          <span dir="ltr" className="shrink-0 font-mono text-xs text-[#CBD5E1] sm:order-none">
             {formatClock(ours ? time : 0)} / {ours && duration ? formatClock(duration) : '--:--'}
           </span>
           <div className="relative order-last h-1.5 w-full min-w-0 rounded-full bg-slate-600/60 sm:order-none sm:flex-1">

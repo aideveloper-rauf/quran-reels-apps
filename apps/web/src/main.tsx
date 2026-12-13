@@ -10,6 +10,8 @@ import '@fontsource/plus-jakarta-sans/500.css';
 import '@fontsource/plus-jakarta-sans/600.css';
 import '@fontsource/plus-jakarta-sans/700.css';
 import './index.css';
+// Sets the page language and reading direction (right to left for Arabic and Urdu) before the first paint.
+import './site/lang.ts';
 
 // Vite fires this when a preloaded chunk of an old build is missing: reload once for the new one.
 window.addEventListener('vite:preloadError', (event) => {

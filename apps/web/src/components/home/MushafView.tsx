@@ -172,7 +172,7 @@ export function MushafView(props: Props) {
   const tr = p.currentAyah ? p.translation?.get(p.currentAyah) : null;
 
   return (
-    <div ref={rootRef} role="dialog" aria-modal="true" aria-label={`Reading mode: Surah ${p.meta?.nameTransliteration ?? ''}`} className="fixed inset-0 z-[70] flex flex-col bg-[radial-gradient(ellipse_at_center,#3A2714,#140C05)] text-[#F5F1E8]">
+    <div ref={rootRef} dir="ltr" role="dialog" aria-modal="true" aria-label={`Reading mode: Surah ${p.meta?.nameTransliteration ?? ''}`} className="fixed inset-0 z-[70] flex flex-col bg-[radial-gradient(ellipse_at_center,#3A2714,#140C05)] text-[#F5F1E8]">
       <div className="flex items-center justify-between gap-2 px-4 py-2">
         <p className="truncate text-sm text-[#E9D7A6]">
           Surah {p.meta?.nameTransliteration} · {p.meta?.nameEnglish}

@@ -106,10 +106,31 @@ function initial(): Lang {
   } catch {
     /* storage blocked */
   }
+  // First visit: follow the browser's languages (an Arabic browser opens in Arabic, right to left).
+  for (const tag of navigator.languages ?? [navigator.language]) {
+    const code = tag.toLowerCase().split('-')[0] as Lang;
+    if (code in T) return code;
+  }
   return 'en';
 }
 
+/** Language and reading direction of the whole page. */
+function applyDocument(code: Lang) {
+  const el = document.documentElement;
+  el.lang = code;
+  el.dir = LANGUAGES.find((l) => l.code === code)?.rtl ? 'rtl' : 'ltr';
+}
+
 let current: Lang = typeof window === 'undefined' ? 'en' : initial();
+if (typeof window !== 'undefined') {
+  applyDocument(current);
+  // A language found from the browser also picks the Quran translation, as choosing it in the menu does.
+  try {
+    if (!localStorage.getItem(KEY) && current !== 'en') queueMicrotask(() => setLang(current));
+  } catch {
+    /* storage blocked */
+  }
+}
 
 export function getLang(): Lang {
   return current;
@@ -123,7 +144,7 @@ export function setLang(code: Lang) {
   } catch {
     /* storage blocked */
   }
-  document.documentElement.lang = code;
+  applyDocument(code);
   // Show the Quran translation in the same language (the Arabic text itself never changes).
   const info = LANGUAGES.find((l) => l.code === code)!;
   const prefs = listenStorage.prefs();
