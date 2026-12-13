@@ -18,5 +18,7 @@
   },
   // The site's own domain (Cloudflare creates the DNS record and HTTPS certificate).
   "routes": [{ "pattern": "quranstudio.org", "custom_domain": true }],
+  // Phase 2: sign-in, Studio and rendering are forwarded to the Studio server (VPS behind Cloudflare).
+  "vars": { "API_ORIGIN": "https://api.quranstudio.org" },
   "observability": { "enabled": true }
 }

@@ -7,8 +7,8 @@
  *     verified Quran text, surah list, ayah and word timings for the prepared reciters;
  *   - the same Qurani.ai service code the Node API uses (validated, mapped, attributed) for
  *     translations, tafsir, tajweed, search, reciter audio and MP3 download.
- * Everything else under /api (sign-in, Studio, rendering) answers "coming soon" until the
- * Phase 2 server exists.
+ * Everything else under /api (sign-in, Studio, rendering) is forwarded to the Studio server
+ * (env.API_ORIGIN, Phase 2). Without API_ORIGIN it answers "coming soon".
  */
 import { SURAHS_114 } from '../../api/src/database/surahs-data.js';
 import { QuraniProviderError } from '../../api/src/integrations/qurani/qurani.client.js';
@@ -32,6 +32,8 @@ import { setEdgeQuranSource } from '../stubs/mysql.ts';
 
 interface Env {
   ASSETS: { fetch(input: Request | string): Promise<Response> };
+  /** Studio server origin, e.g. https://api.quranstudio.org. Unset = Phase 1 "coming soon". */
+  API_ORIGIN?: string;
 }
 
 const CACHE = {
@@ -234,7 +236,42 @@ async function downloadAudio(url: URL): Promise<Response> {
   return new Response(upstream.body, { status: 200, headers });
 }
 
-async function route(url: URL, env: Env): Promise<Response> {
+/** Headers that must not be forwarded hop-to-hop to the Studio server. */
+const HOP_HEADERS = ['host', 'connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'cf-connecting-ip', 'x-forwarded-for', 'x-real-ip'];
+
+/**
+ * Forwards a request the edge does not answer (sign-in, Studio, rendering) to the Studio server.
+ * Same-origin for the browser, so the HttpOnly refresh cookie stays first-party. Never cached.
+ */
+async function proxyToStudio(request: Request, url: URL, env: Env): Promise<Response> {
+  if (!env.API_ORIGIN) throw COMING_SOON;
+  const target = new URL(url.pathname + url.search, env.API_ORIGIN);
+  const headers = new Headers(request.headers);
+  for (const h of HOP_HEADERS) headers.delete(h);
+  const clientIp = request.headers.get('cf-connecting-ip');
+  if (clientIp) headers.set('X-Forwarded-For', clientIp);
+  headers.set('X-Forwarded-Host', url.host);
+  headers.set('X-Forwarded-Proto', 'https');
+  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+  let upstream: Response;
+  try {
+    upstream = await fetch(target.toString(), {
+      method: request.method,
+      headers,
+      body: hasBody ? request.body : undefined,
+      redirect: 'manual',
+    });
+  } catch (err) {
+    console.error('[edge] studio server unreachable', err);
+    throw new HttpError(502, 'STUDIO_UNAVAILABLE', 'The Studio server is not reachable right now. Please try again shortly.');
+  }
+  const out = new Response(upstream.body, upstream);
+  out.headers.set('Cache-Control', upstream.headers.get('Cache-Control') ?? 'no-store');
+  return out;
+}
+
+/** Answers public reader routes at the edge; returns null for anything the Studio server handles. */
+async function route(url: URL, env: Env): Promise<Response | null> {
   const origin = url.origin;
   const p = url.pathname.replace(/^\/api\/v1/, '').replace(/\/+$/, '');
   const q = url.searchParams;
@@ -324,8 +361,8 @@ async function route(url: URL, env: Env): Promise<Response> {
   }
 
   if (p === '/health') return json({ ok: true, mode: 'edge' });
-  // Sign-in, Studio, library audio, rendering: Phase 2 server.
-  throw COMING_SOON;
+  // Sign-in, Studio, library audio, rendering: the Studio server.
+  return null;
 }
 
 export default {
@@ -333,7 +370,14 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
-    if (request.method !== 'GET' && request.method !== 'HEAD') return errorResponse(COMING_SOON);
+    // Writes (sign-in, Studio saves, uploads, render requests) always go to the Studio server.
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      try {
+        return await proxyToStudio(request, url, env);
+      } catch (err) {
+        return errorResponse(err);
+      }
+    }
 
     // Edge cache for public GETs (not the MP3 stream, which is large and cached by the provider's CDN).
     const cacheable = !url.pathname.endsWith('/audio-download');
@@ -346,7 +390,10 @@ export default {
     try {
       const editionId = await verifiedEditionId(env, url.origin);
       setEdgeQuranSource(editionId ? { editionId, surahText: (n) => surahText(env, url.origin, n) } : null);
-      res = await route(url, env);
+      const edge = await route(url, env);
+      // Not a public reader route: the Studio server answers it, uncached.
+      if (!edge) return await proxyToStudio(request, url, env);
+      res = edge;
     } catch (err) {
       return errorResponse(err);
     }
