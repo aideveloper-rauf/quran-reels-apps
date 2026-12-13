@@ -34,6 +34,12 @@ interface Env {
   ASSETS: { fetch(input: Request | string): Promise<Response> };
   /** Studio server origin, e.g. https://api.quranstudio.org. Unset = Phase 1 "coming soon". */
   API_ORIGIN?: string;
+  /**
+   * Shared secret with the Studio server's nginx (Worker secret, never in git). With it, nginx
+   * trusts X-QS-Client-IP as the visitor's IP; Worker subrequests otherwise arrive from a
+   * Cloudflare Worker address, which would merge every visitor into one rate-limit bucket.
+   */
+  EDGE_PROXY_SECRET?: string;
 }
 
 const CACHE = {
@@ -237,7 +243,10 @@ async function downloadAudio(url: URL): Promise<Response> {
 }
 
 /** Headers that must not be forwarded hop-to-hop to the Studio server. */
-const HOP_HEADERS = ['host', 'connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'cf-connecting-ip', 'x-forwarded-for', 'x-real-ip'];
+const HOP_HEADERS = [
+  'host', 'connection', 'keep-alive', 'transfer-encoding', 'upgrade',
+  'cf-connecting-ip', 'x-forwarded-for', 'x-real-ip', 'x-qs-client-ip', 'x-qs-edge-secret',
+];
 
 /**
  * Forwards a request the edge does not answer (sign-in, Studio, rendering) to the Studio server.
@@ -250,6 +259,10 @@ async function proxyToStudio(request: Request, url: URL, env: Env): Promise<Resp
   for (const h of HOP_HEADERS) headers.delete(h);
   const clientIp = request.headers.get('cf-connecting-ip');
   if (clientIp) headers.set('X-Forwarded-For', clientIp);
+  if (clientIp && env.EDGE_PROXY_SECRET) {
+    headers.set('X-QS-Client-IP', clientIp);
+    headers.set('X-QS-Edge-Secret', env.EDGE_PROXY_SECRET);
+  }
   headers.set('X-Forwarded-Host', url.host);
   headers.set('X-Forwarded-Proto', 'https');
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
