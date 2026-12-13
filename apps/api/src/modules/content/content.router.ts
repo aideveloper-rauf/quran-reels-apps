@@ -269,11 +269,19 @@ contentRouter.get(
   route(async (req) => {
     const q = String(req.query.q ?? '').trim().slice(0, 200);
     if (q.length < 2) throw new ContentError(400, 'INVALID_QUERY', 'Enter at least two characters.');
-    const type = req.query.type === 'hadith' ? 'sunnah' : 'quran';
+    const type = req.query.type === 'hadith' ? 'sunnah' : req.query.type === 'azkar' ? 'azkar' : 'quran';
+    const pick = (v: unknown, allowed: string[]) =>
+      String(v ?? '')
+        .split(',')
+        .filter((x) => allowed.includes(x))
+        .join(',') || undefined;
+    const book = type === 'sunnah' ? pick(req.query.book, ['bukhari', 'muslim', 'abudaud', 'tirmizi', 'nesai', 'ibnmaja']) : undefined;
+    const grade = type === 'sunnah' ? pick(req.query.grade, ['sahih', 'hasan', 'daif', 'munkar', 'maudu', 'other']) : undefined;
+    const start = intIn(req.query.start, 'start', 0, 500, 0);
     const r = await cached<{ data: { results: unknown[]; total_results_num: number } }>(
       'kalimat',
       '/api/v2/search',
-      { query: q, numResults: 12, getText: 1, getMetadata: type === 'sunnah' ? 'true' : undefined, userLang: 'en', contentType: type === 'sunnah' ? 'sunnah' : undefined },
+      { query: q, numResults: 15, start, getText: 'true', getMetadata: type === 'sunnah' ? 'true' : undefined, userLang: 'en', contentType: type, hadithSourceBook: book, hadithGrade: grade },
       DAY,
     );
     return { data: r.data, source: 'kalimat', maxAge: 3600 };

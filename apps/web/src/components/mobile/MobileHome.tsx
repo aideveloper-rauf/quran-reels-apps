@@ -6,7 +6,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Bell,
   BookOpen,
   BookOpenText,
   Bookmark,
@@ -23,7 +22,6 @@ import {
 } from 'lucide-react';
 import type { QuranSurah } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
-import { BrandLogo } from '../BrandLogo.tsx';
 import { listenStorage } from '../listen/listenData.ts';
 
 /** Wraps a translation in quotes unless the provider's text already carries its own. */
@@ -147,21 +145,6 @@ export function MobileHome({ afterHero }: { afterHero?: ReactNode } = {}) {
           'radial-gradient(600px 380px at 50% 0%, rgba(16,120,90,0.35), transparent 70%), radial-gradient(500px 300px at 100% 60%, rgba(13,128,106,0.14), transparent), #03140F',
       }}
     >
-      {/* Header */}
-      <header className="flex items-center justify-between px-4 pb-1 pt-[max(12px,env(safe-area-inset-top))]">
-        <Link to="/" aria-label="Quran Studio home">
-          <BrandLogo className="h-12" />
-        </Link>
-        <a
-          href="#daily-ayah"
-          aria-label="Daily ayah"
-          className="relative flex h-11 w-11 items-center justify-center rounded-full border border-[#D4AF6A]/40 bg-[#0B2C23]/80 text-[#F5F1E8]"
-        >
-          <Bell className="h-5 w-5" />
-          {daily && !dailyClosed && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[#D4AF6A]" />}
-        </a>
-      </header>
-
       {/* Hero: ayah carousel under the mosque arch */}
       <section className="relative mx-3 mt-2" aria-roledescription="carousel" aria-label="Ayahs from the Quran">
         <div className="relative mx-auto aspect-[4/3] w-[74%] max-w-[300px] overflow-hidden rounded-t-[999px] rounded-b-2xl border-2 border-[#D4AF6A]/70 shadow-[0_0_40px_rgba(212,175,106,0.25)]">

@@ -5,8 +5,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BookMarked, BookOpen, ChevronLeft, ChevronRight, Copy, Filter, Info, Layers, Search, Share2, ShieldCheck, Sparkles } from 'lucide-react';
-import { CONTAINER, Failed, GoldFrame, ListButton, Loading, PageHero, PageShell, Panel, SourceNote, TileRow, fetchContent, useContent, type Source, type Tile } from '../components/site/PageKit.tsx';
+import { BookMarked, BookOpen, Loader2, ChevronLeft, ChevronRight, Copy, Filter, Info, Layers, Search, Share2, ShieldCheck, Sparkles } from 'lucide-react';
+import { CONTAINER, Failed, GoldFrame, ListButton, Loading, PageHero, PageShell, Panel, SourceNote, TileRow, fetchContent, useContent, type Tile } from '../components/site/PageKit.tsx';
 import { setPageSeo } from '../seo.ts';
 
 interface Book {
@@ -47,9 +47,199 @@ interface SearchHit {
   id: string;
   text?: string;
   translatedText?: string;
-  hadithNumber?: number;
+  hadithNumber?: number | string;
   chapterEnglish?: string;
+  sectionEnglish?: string;
   gradeEn?: string;
+  sourceBook?: string;
+  sourceBookAr?: string;
+  isnadEn?: string;
+  matnAr?: string;
+  matnEn?: string;
+}
+
+const SEARCH_BOOKS = [
+  ['', 'All books'],
+  ['bukhari', 'Sahih al-Bukhari'],
+  ['muslim', 'Sahih Muslim'],
+  ['abudaud', 'Sunan Abu Dawud'],
+  ['tirmizi', "Jami' at-Tirmidhi"],
+  ['nesai', "Sunan an-Nasa'i"],
+  ['ibnmaja', 'Sunan Ibn Majah'],
+] as const;
+const SEARCH_GRADES = [
+  ['', 'All grades'],
+  ['sahih', 'Sahih'],
+  ['hasan', 'Hasan'],
+  ['daif', "Da'if"],
+] as const;
+const EXAMPLES = ['patience', 'kindness to parents', 'الصدق', 'பொறுமை', 'intention', 'charity'];
+
+function HadithSearch() {
+  const [q, setQ] = useState('');
+  const [book, setBook] = useState('');
+  const [grade, setGrade] = useState('');
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [total, setTotal] = useState(0);
+  const [asked, setAsked] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+
+  const run = async (query: string, start = 0) => {
+    const text = query.trim();
+    if (text.length < 2) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const qs = new URLSearchParams({ type: 'hadith', q: text, start: String(start), ...(book ? { book } : {}), ...(grade ? { grade } : {}) });
+      const r = await fetchContent<{ results: SearchHit[]; total_results_num: number }>(`/search?${qs}`);
+      const items = r.data.results.filter((x) => x.translatedText || x.text);
+      setHits((h) => (start ? [...h, ...items] : items));
+      setTotal(r.data.total_results_num ?? items.length);
+      setAsked(text);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className={`${CONTAINER} pt-5`} aria-labelledby="hadith-search-title">
+      <div className="rounded-2xl border border-[#D4AF6A]/35 bg-gradient-to-r from-[#0C2230]/95 via-[#0A1A26]/95 to-[#0C2230]/95 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.35)] sm:p-5">
+        <h2 id="hadith-search-title" className="flex items-center gap-2 text-lg font-semibold text-white">
+          <Search className="h-5 w-5 text-[#E9C46A]" aria-hidden="true" /> Search the Hadith
+        </h2>
+        <p className="mt-0.5 text-sm text-[#C8D2DC]">Search by meaning in any language — English, العربية, தமிழ், اردو, Bahasa and more.</p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(q);
+          }}
+          className="mt-3 flex flex-col gap-2 lg:flex-row"
+        >
+          <label htmlFor="hadith-q" className="sr-only">
+            Search hadith
+          </label>
+          <input
+            id="hadith-q"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="e.g. patience in hardship, honesty in trade, الرحمة…"
+            dir="auto"
+            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-[#06101C] px-4 py-3 text-[15px] text-white placeholder:text-[#7D8DA0] focus:border-[#34D399]/70 focus:outline-none"
+          />
+          <div className="flex gap-2">
+            <select aria-label="Book" value={book} onChange={(e) => setBook(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-white/15 bg-[#06101C] px-3 py-3 text-sm text-white lg:w-44">
+              {SEARCH_BOOKS.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <select aria-label="Grade" value={grade} onChange={(e) => setGrade(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-white/15 bg-[#06101C] px-3 py-3 text-sm text-white lg:w-36">
+              {SEARCH_GRADES.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <button type="submit" disabled={busy} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-gradient-to-b from-[#34D399] to-[#059669] px-5 font-semibold text-white disabled:opacity-60">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Search className="h-4 w-4" aria-hidden="true" />} Search
+            </button>
+          </div>
+        </form>
+        {!asked && (
+          <div className="mt-3 flex flex-wrap gap-2 text-sm">
+            <span className="text-[#9FB0C2]">Try:</span>
+            {EXAMPLES.map((x) => (
+              <button
+                key={x}
+                type="button"
+                dir="auto"
+                onClick={() => {
+                  setQ(x);
+                  void run(x);
+                }}
+                className="rounded-full border border-white/15 px-3 py-0.5 text-[#D5DCE6] hover:border-[#34D399]/60"
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+        )}
+        {err && <p className="mt-3 text-sm text-rose-200">{err}</p>}
+        {asked && (
+          <div className="mt-4">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <p className="text-[#C8D2DC]" aria-live="polite">
+                {hits.length ? `Showing ${hits.length} of ${total} results for “${asked}”` : `No hadith found for “${asked}”.`}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setAsked('');
+                  setHits([]);
+                }}
+                className="text-[#E9C46A] hover:underline"
+              >
+                Clear results
+              </button>
+            </div>
+            <ul className="grid gap-3 xl:grid-cols-2">
+              {hits.map((x) => {
+                const expanded = open === x.id;
+                const arabic = x.matnAr || x.text || '';
+                const english = x.matnEn ? `${x.isnadEn ? `${x.isnadEn} ` : ''}${x.matnEn}` : x.translatedText || '';
+                return (
+                  <li key={x.id} className="rounded-xl border border-white/10 bg-[#06101C]/70 p-4">
+                    <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+                      {x.sourceBook && <span className="rounded-full bg-[#E9C46A]/15 px-2.5 py-0.5 font-semibold text-[#F5D27A]">{x.sourceBook}{x.hadithNumber ? ` · ${x.hadithNumber}` : ''}</span>}
+                      {x.gradeEn && <span className={`rounded-full border px-2.5 py-0.5 ${gradeCls(x.gradeEn)}`}>{x.gradeEn}</span>}
+                      {x.chapterEnglish && <span className="truncate text-[#9FB0C2]">{x.chapterEnglish}</span>}
+                    </div>
+                    {arabic && (
+                      <p lang="ar" dir="rtl" className={`font-quran text-xl leading-[2] text-[#F5F1E8] ${expanded ? '' : 'line-clamp-3'}`}>
+                        {arabic}
+                      </p>
+                    )}
+                    <p className={`mt-2 text-[15px] leading-relaxed text-[#D5DCE6] ${expanded ? '' : 'line-clamp-4'}`}>{english}</p>
+                    <div className="mt-2 flex items-center gap-3 text-sm">
+                      <button type="button" onClick={() => setOpen(expanded ? null : x.id)} className="text-[#E9C46A] hover:underline">
+                        {expanded ? 'Show less' : 'Read full hadith'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigator.clipboard?.writeText(`${arabic}\n\n${english}\n— ${x.sourceBook ?? ''} ${x.hadithNumber ?? ''} (${x.gradeEn ?? ''})`)}
+                        className="inline-flex items-center gap-1 text-[#C8D2DC] hover:text-white"
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Copy
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {hits.length > 0 && hits.length < Math.min(total, 100) && (
+              <div className="mt-3 text-center">
+                <button type="button" disabled={busy} onClick={() => void run(asked, hits.length)} className="rounded-full border border-white/20 px-5 py-2 text-sm text-white hover:bg-white/10 disabled:opacity-50">
+                  {busy ? 'Loading…' : 'Show more results'}
+                </button>
+              </div>
+            )}
+            <p className="mt-3 text-xs text-[#9FB0C2]">
+              Search powered by{' '}
+              <a href="https://www.kalimat.dev" target="_blank" rel="noopener noreferrer" className="text-[#E9C46A] hover:underline">
+                Kalimat
+              </a>
+              . Results show the original Arabic with an English translation; Urdu translations are available when browsing the collections below.
+            </p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
 }
 
 const ARABIC_BOOK: Record<string, string> = {
@@ -75,10 +265,6 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const daily = useContent<Daily>('/hadith/daily');
   const [index, setIndex] = useState(0);
   const [lang, setLang] = useState<'en' | 'ur'>('en');
-  const [q, setQ] = useState('');
-  const [hits, setHits] = useState<{ items: SearchHit[]; sources: Source[] } | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [searchErr, setSearchErr] = useState<string | null>(null);
 
   useEffect(() => setPageSeo({ title: 'Hadith Library — Sahih al-Bukhari, Muslim and more | Quran Studio', description: 'Explore authentic hadith collections in Arabic, English and Urdu, with grades and references.', path: '/hadith' }), []);
   useEffect(() => setIndex(0), [qs, slug]);
@@ -103,24 +289,12 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
 
   const tiles: Tile[] = available.slice(0, 7).map((b) => ({ key: b.bookSlug, label: b.bookName, arabic: ARABIC_BOOK[b.bookSlug], icon: BookOpen }));
 
-  const runSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (q.trim().length < 2) return;
-    setSearching(true);
-    setSearchErr(null);
-    try {
-      const r = await fetchContent<{ results: SearchHit[] }>(`/search?type=hadith&q=${encodeURIComponent(q.trim())}`);
-      setHits({ items: r.data.results.filter((x) => x.translatedText || x.text), sources: r.sources });
-    } catch (err) {
-      setSearchErr((err as Error).message);
-    } finally {
-      setSearching(false);
-    }
-  };
+
 
   return (
     <PageShell isAuthenticated={isAuthenticated}>
       <PageHero crumb="Hadith Library" title="Hadith" gold="Library" arabic="الحديث النبوي" subtitle="Explore authentic hadith collections of the Prophet Muhammad ﷺ with reliable references." icon={BookMarked} />
+      <HadithSearch />
       {tiles.length > 0 && <TileRow tiles={tiles} value={slug} onChange={(b) => setParams({ book: b }, { replace: true })} label="Hadith collections" />}
 
       <div className={`${CONTAINER} grid gap-4 py-5 lg:grid-cols-[290px_minmax(0,1fr)] xl:grid-cols-[310px_minmax(0,1fr)_330px]`}>
@@ -296,44 +470,6 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
             )}
           </Panel>
 
-          <Panel title="Search by meaning" icon={Search} className="lg:col-span-2 xl:col-span-1">
-            <form onSubmit={runSearch} className="flex gap-2">
-              <label htmlFor="h-search" className="sr-only">
-                Search hadith
-              </label>
-              <input id="h-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. patience, kindness to parents" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-[#0A1626] px-3 py-2 text-sm text-white placeholder:text-[#7D8DA0]" />
-              <button type="submit" className="rounded-xl bg-[#10B981] px-3 text-sm font-semibold text-white hover:bg-[#0EA371]" aria-label="Search">
-                <Search className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </form>
-            {searching && <Loading label="Searching…" />}
-            {searchErr && <p className="mt-2 text-sm text-rose-200">{searchErr}</p>}
-            {hits && (
-              <>
-                <ul className="mt-3 flex max-h-[420px] flex-col gap-2 overflow-y-auto pr-1">
-                  {hits.items.map((x) => (
-                    <li key={x.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm">
-                      <p className="line-clamp-4 leading-relaxed text-[#E3E8EE]">{x.translatedText || x.text}</p>
-                      {(x.gradeEn || x.chapterEnglish) && (
-                        <p className="mt-1 text-xs text-[#9FB0C2]">
-                          {x.chapterEnglish}
-                          {x.hadithNumber ? ` · no. ${x.hadithNumber}` : ''}
-                          {x.gradeEn ? ` · ${x.gradeEn}` : ''}
-                        </p>
-                      )}
-                    </li>
-                  ))}
-                  {!hits.items.length && <li className="text-sm text-[#9FB0C2]">No results.</li>}
-                </ul>
-                <p className="mt-2 text-xs text-[#9FB0C2]">
-                  Powered by{' '}
-                  <a href="https://www.kalimat.dev" target="_blank" rel="noopener noreferrer" className="text-[#E9C46A] hover:underline">
-                    Kalimat
-                  </a>
-                </p>
-              </>
-            )}
-          </Panel>
         </div>
       </div>
     </PageShell>

@@ -81,7 +81,10 @@ export function BrandSelect({
     if (phone) return;
     const r = el.getBoundingClientRect();
     const width = Math.min(Math.max(r.width, 280), window.innerWidth - 16);
-    const left = Math.min(Math.max(8, r.left), window.innerWidth - width - 8);
+    // A trigger on the right half opens towards the left (right edges aligned), so the menu stays
+    // inside the panel it belongs to instead of running past it.
+    const preferred = r.left + r.width / 2 > window.innerWidth / 2 ? r.right - width : r.left;
+    const left = Math.min(Math.max(8, preferred), window.innerWidth - width - 8);
     const below = window.innerHeight - r.bottom - 12;
     const above = r.top - 12 > below && below < 260;
     const maxHeight = Math.min(380, Math.max(180, above ? r.top - 16 : below));

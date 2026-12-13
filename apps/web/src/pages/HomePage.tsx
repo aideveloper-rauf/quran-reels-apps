@@ -99,7 +99,7 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
   return (
     <div className={`min-h-screen bg-[#06101C] text-[#F5F1E8] ${isMobile ? 'pb-[calc(84px+env(safe-area-inset-bottom))]' : ''}`}>
       {/* Phones get the app-style home screen and bottom tabs; larger screens the site header. */}
-      {!isMobile && <SiteHeader isAuthenticated={isAuthenticated} />}
+      <SiteHeader isAuthenticated={isAuthenticated} />
       <InstallBanner />
 
       <main>

@@ -38,6 +38,7 @@ import { ShareSheet } from '../listen/ShareSheet.tsx';
 import { ReciterAvatar } from '../listen/ListenChrome.tsx';
 import { ReciterPickerModal } from '../quran-explorer/ReciterPicker.tsx';
 import { BrandSelect, type SelectOption } from '../BrandSelect.tsx';
+import { MushafView } from './MushafView.tsx';
 import { createReelUrl } from '../studio-discover/reelPrefill.ts';
 import { AyahBlock, QURAN_FONT, useBasmalaWords, usePassage } from '../listen/ReaderPanel.tsx';
 import { formatClock, LIBRARY_AVAILABLE, listenStorage, type ListenMode, type ListenPrefs } from '../listen/listenData.ts';
@@ -405,9 +406,13 @@ export default function QuranHomeReader() {
   const tafsirHref = `/quran/${surahNumber}?${hereAyah > 1 ? `ayah=${hereAyah}&` : ''}tab=tafsir`;
   const reelHref = createReelUrl({ surah: surahNumber, from: hereAyah, to: Math.min(meta?.ayahCount ?? hereAyah, hereAyah + 4) });
 
+  // Full screen opens the reading mode (mushaf pages, player at the bottom).
+  const [reading, setReading] = useState(false);
+  const clockTime = useClockValue(player, (c) => c.time);
+  const clockDuration = useClockValue(player, (c) => c.duration);
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
-    else void cardRef.current?.requestFullscreen?.().catch(() => undefined);
+    else setReading(true);
   };
 
   const ours = player.surah === surahNumber;
@@ -781,7 +786,7 @@ export default function QuranHomeReader() {
               className="w-24 accent-[#10B981]"
             />
           </div>
-          <button type="button" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} onClick={toggleFullscreen} className={`${ctrlCls} ml-auto hidden sm:flex md:ml-0`}>
+          <button type="button" aria-label={fullscreen ? 'Exit full screen' : 'Reading mode (full screen)'} onClick={toggleFullscreen} className={`${ctrlCls} ml-auto hidden sm:flex md:ml-0`}>
             {fullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
           </button>
         </div>
@@ -812,6 +817,26 @@ export default function QuranHomeReader() {
         <div role="status" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#10B981]/50 bg-[#06231F]/95 px-4 py-2 text-sm text-[#A7F3D0] shadow-lg md:bottom-6">
           {toast}
         </div>
+      )}
+      {reading && (
+        <MushafView
+          meta={meta}
+          ayahs={ayahs}
+          currentAyah={currentAyah ?? focusedAyah ?? 1}
+          currentWord={currentWord}
+          highlight={syncOk && prefsState.showWordHighlight}
+          translation={translation}
+          playing={player.isPlaying}
+          time={clockTime}
+          duration={clockDuration}
+          reciterName={reciterName}
+          onToggle={player.toggle}
+          onPrevAyah={() => stepAyah(-1)}
+          onNextAyah={() => stepAyah(1)}
+          onSeek={player.seek}
+          onAyah={(n) => (syncOk ? player.seekToAyah(n, true) : setFocusedAyah(n))}
+          onClose={() => setReading(false)}
+        />
       )}
     </section>
   );

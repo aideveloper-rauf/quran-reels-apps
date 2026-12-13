@@ -5,6 +5,19 @@ import { AuthPanel } from './components/AuthPanel.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { StudioComingSoonPage } from './pages/StudioComingSoonPage.tsx';
 import { FeatureSoonPage } from './pages/FeatureSoonPage.tsx';
+import { SiteHeader } from './components/site/SiteHeader.tsx';
+import { FinalCtaAndFooter } from './components/home/FinalCtaAndFooter.tsx';
+
+/** The same site header (and, for content pages, footer) on every public page. */
+function WithSite({ children, signedIn, footer = false }: { children: ReactElement; signedIn: boolean; footer?: boolean }) {
+  return (
+    <div className="bg-[#07111F]">
+      <SiteHeader isAuthenticated={signedIn} />
+      {children}
+      {footer && <FinalCtaAndFooter showCta={false} />}
+    </div>
+  );
+}
 const AdhkarPage = lazy(() => import('./pages/DuasPages.tsx').then((m) => ({ default: m.AdhkarPage })));
 const DuasPage = lazy(() => import('./pages/DuasPages.tsx').then((m) => ({ default: m.DuasPage })));
 const HadithPage = lazy(() => import('./pages/HadithPage.tsx').then((m) => ({ default: m.HadithPage })));
@@ -224,7 +237,7 @@ export default function App() {
       <RoutedErrorBoundary>
       <Routes>
         <Route path="/" element={<HomePage isAuthenticated={Boolean(user)} />} />
-        {['/quran', '/quran/:surah', '/listen'].map((path) => (
+        {['/quran', '/quran/:surah', '/listen', '/listen/:surah'].map((path) => (
           <Route
             key={path}
             path={path}
@@ -261,25 +274,27 @@ export default function App() {
         {upcomingFeatures().map((f) => (
           <Route key={f.key} path={`${f.path}/*`} element={<FeatureSoonPage feature={f.key} isAuthenticated={Boolean(user)} />} />
         ))}
-        {STUDIO_ENABLED && <Route path="/forgot-password" element={<ForgotPasswordPage />} />}
-        {STUDIO_ENABLED && <Route path="/reset-password" element={<ResetPasswordPage />} />}
-        {STUDIO_ENABLED && <Route path="/verify-email" element={<VerifyEmailPage />} />}
-        <Route path="/privacy" element={<LegalPage doc="privacy" />} />
-        <Route path="/terms" element={<LegalPage doc="terms" />} />
-        <Route path="/content-policy" element={<LegalPage doc="content-policy" />} />
-        <Route path="/content-sources" element={<LegalPage doc="sources" />} />
+        {STUDIO_ENABLED && <Route path="/forgot-password" element={<WithSite signedIn={Boolean(user)}><ForgotPasswordPage /></WithSite>} />}
+        {STUDIO_ENABLED && <Route path="/reset-password" element={<WithSite signedIn={Boolean(user)}><ResetPasswordPage /></WithSite>} />}
+        {STUDIO_ENABLED && <Route path="/verify-email" element={<WithSite signedIn={Boolean(user)}><VerifyEmailPage /></WithSite>} />}
+        <Route path="/privacy" element={<WithSite signedIn={Boolean(user)} footer><LegalPage doc="privacy" /></WithSite>} />
+        <Route path="/terms" element={<WithSite signedIn={Boolean(user)} footer><LegalPage doc="terms" /></WithSite>} />
+        <Route path="/content-policy" element={<WithSite signedIn={Boolean(user)} footer><LegalPage doc="content-policy" /></WithSite>} />
+        <Route path="/content-sources" element={<WithSite signedIn={Boolean(user)} footer><LegalPage doc="sources" /></WithSite>} />
         {STUDIO_ENABLED && (['login', 'register'] as const).map((mode) => (
           <Route
             key={mode}
             path={`/${mode}`}
             element={
-              <AuthRoutePage
-                mode={mode}
-                authReady={authReady}
-                user={user}
-                onAuthenticated={handleAuthenticated}
-                onLogout={handleLogout}
-              />
+              <WithSite signedIn={Boolean(user)}>
+                <AuthRoutePage
+                  mode={mode}
+                  authReady={authReady}
+                  user={user}
+                  onAuthenticated={handleAuthenticated}
+                  onLogout={handleLogout}
+                />
+              </WithSite>
             }
           />
         ))}

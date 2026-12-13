@@ -1,4 +1,5 @@
 /** Listen & Read page chrome: top navigation, hero banner and the bottom audio player. */
+import type { ReactNode } from 'react';
 import { memo, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BrandLogo } from '../BrandLogo.tsx';
@@ -28,6 +29,7 @@ import {
   Volume2,
   VolumeX,
   Loader2,
+  type LucideIcon,
 } from 'lucide-react';
 import type { DiscoverReciter } from '@quran-reels/shared-types';
 import { formatClock, LANGUAGE_PRESETS, LIBRARY_AVAILABLE, type RepeatMode } from './listenData.ts';
@@ -150,7 +152,23 @@ export function ListenHeader({ active, isAuthenticated, language, onLanguage, on
 
 /* ------------------------------------------------------------------------------------------ */
 
-export function ListenHero({ onBookmark, bookmarked, onShare, onMore }: { onBookmark: () => void; bookmarked: boolean; onShare: () => void; onMore: () => void }) {
+export function ListenHero({
+  onBookmark,
+  bookmarked,
+  onShare,
+  onMore,
+  title,
+  subtitle,
+  extra = [],
+}: {
+  onBookmark: () => void;
+  bookmarked: boolean;
+  onShare: () => void;
+  onMore: () => void;
+  title?: ReactNode;
+  subtitle?: string;
+  extra?: { label: string; icon: LucideIcon; onClick: () => void; on: boolean }[];
+}) {
   return (
     <section className="relative overflow-hidden">
       <img
@@ -163,17 +181,25 @@ export function ListenHero({ onBookmark, bookmarked, onShare, onMore }: { onBook
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#050D18]" />
       <div className="relative mx-auto flex max-w-[1680px] items-start justify-between gap-4 px-3 pb-3 pt-4 sm:px-5 sm:pt-6">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-[#F5F1E8] sm:text-4xl">
-            Quran Listen <span className="text-[#D4AF6A]">&amp; Read</span>
+          <nav aria-label="Breadcrumb" className="mb-1 text-sm text-[#C8D2DC]">
+            <a href="/" className="hover:text-white">Home</a> <span aria-hidden="true">/</span> <span className="text-[#F5D27A]">{typeof title === 'string' ? title : 'Quran'}</span>
+          </nav>
+          <h1 className="font-serif text-3xl font-bold tracking-tight text-[#F5F1E8] sm:text-[44px]">
+            {title ?? (
+              <>
+                Quran Listen <span className="text-[#D4AF6A]">&amp; Read</span>
+              </>
+            )}
           </h1>
           <p className="mt-1.5 max-w-md text-sm text-[#CBD5E1] sm:text-base">
-            Read the Holy Quran, listen to beautiful recitations, and follow the verses with real-time synchronization.
+            {subtitle ?? 'Read the Holy Quran, listen to beautiful recitations, and follow the verses with real-time synchronization.'}
           </p>
         </div>
         <div className="flex shrink-0 gap-1.5 sm:gap-2">
           {[
             { label: bookmarked ? 'Remove bookmark' : 'Bookmark this ayah', icon: Bookmark, onClick: onBookmark, on: bookmarked },
             { label: 'Share', icon: Share2, onClick: onShare, on: false },
+            ...extra,
             { label: 'More', icon: MoreHorizontal, onClick: onMore, on: false },
           ].map((b) => (
             <button

@@ -4,9 +4,9 @@
  * Narration groups come from the reciter catalogue; quiz questions are built from real data
  * (the 99 Names and the surah list), never invented.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AudioLines, BookOpen, CheckCircle2, Circle, GraduationCap, Headphones, Layers, RotateCcw, Shield, Sparkles, Star, Trophy, XCircle } from 'lucide-react';
+import { AudioLines, BookOpen, Loader2, Pause, Play, CheckCircle2, Circle, GraduationCap, Headphones, Layers, RotateCcw, Shield, Sparkles, Star, Trophy, XCircle } from 'lucide-react';
 import type { QuranAyah, QuranSurah } from '@quran-reels/shared-types';
 import { api } from '../services/api.ts';
 import { listenStorage } from '../components/listen/listenData.ts';
@@ -165,10 +165,39 @@ export function QiraatPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const sel = keys.includes(params.get('n') ?? '') ? params.get('n')! : keys[0] ?? 'hafs';
   const info = NARRATIONS[sel];
   const tiles: Tile[] = keys.map((k) => ({ key: k, label: NARRATIONS[k].label, arabic: NARRATIONS[k].arabic, icon: AudioLines }));
-  const listen = (id: string) => {
-    listenStorage.savePrefs({ ...listenStorage.prefs(), reciter: id });
-    navigate('/listen');
+  // In-page player: the chosen reciter plays here, no page change.
+  const surahs = useSurahs();
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [now, setNow] = useState<{ id: string; name: string } | null>(null);
+  const [surah, setSurah] = useState(1);
+  const [state, setState] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'error'>('idle');
+  const [pos, setPos] = useState({ t: 0, d: 0 });
+  const play = async (r: { identifier: string; englishName: string }, s = surah) => {
+    const a = audioRef.current;
+    if (!a) return;
+    if (now?.id === r.identifier && s === surah && state !== 'error' && a.src) {
+      if (a.paused) void a.play();
+      else a.pause();
+      return;
+    }
+    setNow({ id: r.identifier, name: r.englishName });
+    setSurah(s);
+    setState('loading');
+    try {
+      const res = await fetch(`/api/v1/discover/audio?reciter=${encodeURIComponent(r.identifier)}&surah=${s}`);
+      const m = (await res.json()) as { surahAudioUrl?: string };
+      if (!res.ok || !m.surahAudioUrl) throw new Error();
+      a.src = m.surahAudioUrl;
+      await a.play();
+    } catch {
+      setState('error');
+    }
   };
+  const fullReader = (id: string) => {
+    listenStorage.savePrefs({ ...listenStorage.prefs(), reciter: id });
+    navigate(`/listen/${surah}`);
+  };
+  const fmtT = (x: number) => (Number.isFinite(x) ? `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}` : '0:00');
 
   return (
     <PageShell isAuthenticated={isAuthenticated}>
@@ -189,9 +218,20 @@ export function QiraatPage({ isAuthenticated }: { isAuthenticated: boolean }) {
           <ul className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
             {(groups.get(sel) ?? []).map((r) => (
               <li key={r.identifier}>
-                <button type="button" onClick={() => listen(r.identifier)} className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left hover:border-[#34D399]/60">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#10B981]/25 text-[#6EE7B7]">
-                    <Headphones className="h-4 w-4" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => play(r)}
+                  aria-label={`${now?.id === r.identifier && state === 'playing' ? 'Pause' : 'Play'} ${r.englishName}`}
+                  className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left ${now?.id === r.identifier ? 'border-[#34D399]/80 bg-[#10B981]/15' : 'border-white/10 bg-white/[0.03] hover:border-[#34D399]/60'}`}
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#10B981] text-white">
+                    {now?.id === r.identifier && state === 'loading' ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : now?.id === r.identifier && state === 'playing' ? (
+                      <Pause className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Play className="ml-0.5 h-4 w-4" aria-hidden="true" />
+                    )}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-white">{r.englishName}</span>
@@ -206,7 +246,75 @@ export function QiraatPage({ isAuthenticated }: { isAuthenticated: boolean }) {
           </ul>
           <p className="mt-3 text-xs text-[#9FB0C2]">Recitations from QuranHub by Qurani.ai. The written text in the reader follows the Hafs narration; for other narrations, listen to the audio.</p>
         </Panel>
-        <aside className="flex flex-col gap-4">
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+          <Panel title="Now Playing" icon={Headphones}>
+            <audio
+              ref={audioRef}
+              preload="none"
+              onPlay={() => setState('playing')}
+              onPause={() => setState((st) => (st === 'loading' ? st : 'paused'))}
+              onError={() => now && setState('error')}
+              onTimeUpdate={(e) => setPos({ t: e.currentTarget.currentTime, d: e.currentTarget.duration })}
+            />
+            {now ? (
+              <>
+                <p className="font-semibold text-white">{now.name}</p>
+                <p className="text-sm text-[#C8D2DC]">{info?.label} narration</p>
+                <label className="mt-3 block text-xs font-semibold uppercase tracking-wider text-[#9FB0C2]" htmlFor="q-surah">
+                  Surah
+                </label>
+                <select
+                  id="q-surah"
+                  value={surah}
+                  onChange={(e) => {
+                    const r = reciters?.find((x) => x.identifier === now.id);
+                    if (r) void play(r, Number(e.target.value));
+                  }}
+                  className="mt-1 w-full rounded-xl border border-white/15 bg-[#0A1626] px-3 py-2 text-sm text-white"
+                >
+                  {(surahs.length ? surahs : [{ surahNumber: 1, nameTransliteration: 'Al-Fatihah' } as QuranSurah]).map((x) => (
+                    <option key={x.surahNumber} value={x.surahNumber}>
+                      {x.surahNumber}. {x.nameTransliteration}
+                    </option>
+                  ))}
+                </select>
+                <div className="mt-3 flex items-center gap-3">
+                  <button
+                    type="button"
+                    aria-label={state === 'playing' ? 'Pause' : 'Play'}
+                    onClick={() => {
+                      const a = audioRef.current;
+                      if (a) a.paused ? void a.play() : a.pause();
+                    }}
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#34D399] to-[#059669] text-white shadow-[0_0_20px_rgba(16,185,129,0.45)]"
+                  >
+                    {state === 'loading' ? <Loader2 className="h-5 w-5 animate-spin" /> : state === 'playing' ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={Math.max(1, pos.d || 0)}
+                    step={0.5}
+                    value={pos.t}
+                    aria-label="Seek"
+                    onChange={(e) => {
+                      if (audioRef.current) audioRef.current.currentTime = Number(e.target.value);
+                    }}
+                    className="h-1.5 min-w-0 flex-1 accent-[#10B981]"
+                  />
+                  <span className="text-xs tabular-nums text-[#C8D2DC]">
+                    {fmtT(pos.t)} / {fmtT(pos.d)}
+                  </span>
+                </div>
+                {state === 'error' && <p className="mt-2 text-sm text-rose-200">This recitation could not be played. Please try another surah or reciter.</p>}
+                <button type="button" onClick={() => fullReader(now.id)} className="mt-3 text-sm text-[#E9C46A] hover:underline">
+                  Open in the full reader with the text →
+                </button>
+              </>
+            ) : (
+              <p className="text-sm text-[#9FB0C2]">Tap a reciter to listen here.</p>
+            )}
+          </Panel>
           <Panel title="The ten readings" icon={GraduationCap}>
             <p className="text-sm leading-relaxed text-[#D5DCE6]">
               Scholars recognise ten readings (qira'at), each named after a master reciter (qari), and each passed on through two main narrators (rawi). All are the Quran revealed to the Prophet ﷺ; they differ in pronunciation and some wording, never in

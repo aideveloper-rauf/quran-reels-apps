@@ -5,15 +5,17 @@
  */
 import { IosInstallSheet, useInstallApp } from '../components/InstallApp.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { List, X } from 'lucide-react';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { GraduationCap, Headphones, List, ListMusic, Search, X } from 'lucide-react';
+import { SiteHeader } from '../components/site/SiteHeader.tsx';
+import { ListenSidePanel, ListenStage } from '../components/listen/ListenStage.tsx';
 import type { DiscoverEdition, DiscoverReciter, QuranAyah, QuranSurah } from '@quran-reels/shared-types';
 import { api, ApiError } from '../services/api.ts';
 import { setPageSeo } from '../seo.ts';
 import { ShareSheet } from '../components/listen/ShareSheet.tsx';
 import { ReciterPickerModal } from '../components/quran-explorer/ReciterPicker.tsx';
 import { createReelUrl } from '../components/studio-discover/reelPrefill.ts';
-import { ListenHeader, ListenHero, ListenPlayerBar } from '../components/listen/ListenChrome.tsx';
+import { ListenHero, ListenPlayerBar } from '../components/listen/ListenChrome.tsx';
 import { SurahSidebar } from '../components/listen/SurahSidebar.tsx';
 import { ReaderPanel } from '../components/listen/ReaderPanel.tsx';
 import { ListenSettingsPanel } from '../components/listen/ListenSettingsPanel.tsx';
@@ -46,6 +48,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
     return PANELS.includes(p) ? p : null;
   });
   const isMobile = useIsMobile();
+  const listenMode = useLocation().pathname.startsWith('/listen');
   const [focusedAyah, setFocusedAyah] = useState<number | null>(linkAyah);
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
   const [activePlaylist, setActivePlaylist] = useState<{ id: string; index: number } | null>(null);
@@ -116,6 +119,12 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
     };
   }, [surahNumber]);
 
+  // The site header's language menu also switches the translation shown here.
+  useEffect(() => {
+    const on = (e: Event) => setPrefs({ translations: [(e as CustomEvent<string>).detail], showTranslation: true });
+    window.addEventListener('qs:translation', on);
+    return () => window.removeEventListener('qs:translation', on);
+  }, [setPrefs]);
   const meta = surahs[surahNumber - 1] ?? null;
   const currentVerses = verses?.surah === surahNumber ? verses.ayahs : [];
   const reciter = reciters.find((r) => r.identifier === prefs.reciter) ?? null;
@@ -132,7 +141,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
       if (!opts.keepPlaylist) setActivePlaylist(null);
       setFocusedAyah(ayah ?? null);
       pendingPlay.current = { surah, ayah: ayah ?? null, autoplay: Boolean(opts.autoplay) };
-      navigate(`/quran/${surah}${ayah ? `?ayah=${ayah}` : ''}`, { replace: surah === surahNumber });
+      navigate(`${listenMode ? '/listen' : '/quran'}/${surah}${ayah ? `?ayah=${ayah}` : ''}`, { replace: surah === surahNumber });
       const pl = playerRef.current;
       if (pl && surah === surahNumber && pl.surah === surah && pl.reciter === prefs.reciter) {
         pendingPlay.current = null;
@@ -364,6 +373,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
           : 'radial-gradient(1200px 500px at 70% -10%, rgba(13,128,106,0.18), transparent), radial-gradient(800px 400px at 0% 100%, rgba(212,175,106,0.06), transparent)',
       }}
     >
+      <SiteHeader isAuthenticated={isAuthenticated} />
       {isMobile ? (
         <MobileReaderHeader
           meta={meta}
@@ -376,27 +386,51 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
         />
       ) : (
         <>
-      <ListenHeader
-        active={prefs.memorize ? 'learn' : 'quran'}
-        isAuthenticated={isAuthenticated}
-        language={language}
-        onLanguage={(code) => {
-          const preset = LANGUAGE_PRESETS.find((l) => l.code === code);
-          if (preset) setPrefs({ translations: [preset.edition], showTranslation: true });
-        }}
-        onSearch={() => setOverlay('search')}
-        onReciters={() => setOverlay('reciters')}
-        onPlaylists={() => setOverlay('playlists')}
-        onLearn={() => {
-          setPrefs({ memorize: !prefs.memorize, mode: prefs.mode === 'audio' ? 'word' : prefs.mode });
-          flash(prefs.memorize ? 'Memorization mode off' : `Memorization mode on: each ayah repeats ${prefs.memorizeRepeats}×`);
-        }}
-        videosHref={videosHref}
+      <ListenHero
+        onBookmark={toggleBookmark}
+        bookmarked={bookmarked}
+        onShare={share}
+        onMore={() => setOverlay('more')}
+        title={listenMode ? 'Quran Listening' : 'The Holy Quran'}
+        subtitle={listenMode ? 'Listen to the Holy Quran with renowned reciters, anytime, anywhere.' : 'Read, reflect and continue your journey.'}
+        extra={[
+          { label: 'Search the Quran', icon: Search, onClick: () => setOverlay('search'), on: false },
+          { label: 'Reciters', icon: Headphones, onClick: () => setOverlay('reciters'), on: false },
+          { label: 'Playlists', icon: ListMusic, onClick: () => setOverlay('playlists'), on: false },
+          {
+            label: prefs.memorize ? 'Memorization mode: on' : 'Memorization mode',
+            icon: GraduationCap,
+            on: prefs.memorize,
+            onClick: () => {
+              setPrefs({ memorize: !prefs.memorize, mode: prefs.mode === 'audio' ? 'word' : prefs.mode });
+              flash(prefs.memorize ? 'Memorization mode off' : `Memorization mode on: each ayah repeats ${prefs.memorizeRepeats}×`);
+            },
+          },
+        ]}
       />
-      <ListenHero onBookmark={toggleBookmark} bookmarked={bookmarked} onShare={share} onMore={() => setOverlay('more')} />
         </>
       )}
 
+      {listenMode && !isMobile ? (
+        <main className="mx-auto grid max-w-[1680px] grid-cols-1 gap-3 px-2 pb-6 sm:px-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[310px_minmax(0,1fr)_340px]">
+          <div className="hidden h-[calc(100dvh-180px)] min-h-[640px] lg:block xl:sticky xl:top-[84px]">{sidebar}</div>
+          <ListenStage
+            player={player}
+            meta={meta}
+            reciter={reciter}
+            reciterLabel={reciterLabel}
+            verses={currentVerses}
+            prefs={prefs}
+            setPrefs={setPrefs}
+            onPrev={() => prevSurah(player.isPlaying)}
+            onNext={() => nextSurah(player.isPlaying)}
+            onReciters={() => setOverlay('reciters')}
+          />
+          <div className="lg:col-span-2 xl:col-span-1">
+            <ListenSidePanel reciters={reciters} selected={prefs.reciter} onPick={(id) => setPrefs({ reciter: id })} prefs={prefs} setPrefs={setPrefs} player={player} />
+          </div>
+        </main>
+      ) : (
       <main className="mx-auto grid max-w-[1680px] grid-cols-1 gap-3 px-2 sm:px-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:h-[calc(100dvh-235px)] xl:min-h-[640px] xl:grid-cols-[310px_minmax(0,1fr)_330px]">
         <div className="hidden min-h-0 lg:block lg:h-[calc(100dvh-235px)] lg:min-h-[640px] xl:h-auto xl:min-h-0">{sidebar}</div>
         <div className="flex min-h-0 min-w-0 flex-col gap-2">
@@ -436,6 +470,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
         </div>
         {!isMobile && <div className="min-h-0 min-w-0 lg:col-span-2 xl:col-span-1">{settingsPanel}</div>}
       </main>
+      )}
 
       {player.error && (
         <div role="alert" className={`fixed inset-x-3 ${isMobile ? 'bottom-[190px]' : 'bottom-24'} z-40 mx-auto flex max-w-xl items-start gap-3 rounded-xl border border-rose-400/40 bg-[#2A0F16]/95 px-4 py-3 text-sm text-rose-100 shadow-2xl`}>
@@ -474,7 +509,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
             onSettings={() => setOverlay('settings')}
           />
         </MobileTabBar>
-      ) : (
+      ) : listenMode ? null : (
       <ListenPlayerBar
         player={player}
         reciter={reciter}

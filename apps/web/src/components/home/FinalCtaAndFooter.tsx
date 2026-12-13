@@ -94,7 +94,7 @@ export function FinalCtaAndFooter({ showCta = true }: { showCta?: boolean } = {}
         <div className="mx-auto max-w-[1680px] px-3 sm:px-5">
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-6">
             <div className="space-y-3 lg:col-span-2">
-              <BrandLogo className="h-16" />
+              <BrandLogo className="h-12" />
               <p className="max-w-sm text-xs leading-relaxed text-[#AAB5C3]">
                 A free companion for reading, listening to and learning the Quran — with verified text, sourced content and a studio for creating Quran videos.
               </p>

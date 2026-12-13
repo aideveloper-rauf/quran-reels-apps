@@ -148,7 +148,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
   }, [content.title]);
 
   return (
-    <div className="min-h-screen bg-[#07111F] px-4 py-12 text-[#F5F1E8]">
+    <div className="min-h-[70vh] bg-[#07111F] px-4 py-12 text-[#F5F1E8]">
       <article className="mx-auto max-w-3xl space-y-8">
         <Link to="/" className="text-sm font-medium text-[#D4AF6A] hover:underline">
           &larr; Back to Home
