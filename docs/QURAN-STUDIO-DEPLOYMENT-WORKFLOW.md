@@ -20,8 +20,8 @@
 | `api.quranstudio.org` | **Live** behind Cloudflare (Proxied, Full strict), health OK |
 | Edge → server proxy + Studio-enabled website | **Live since 13 Dec 2026** (Worker version 8d23fc8e; sign-in works on quranstudio.org) |
 | Admin account | `admin@quranstudio.org` created (admin role); owner changes the password after first login |
-| Email sending | Own send-only Postfix + DKIM on the VPS, **waiting for HostKey to unblock SMTP ports** (see §8.5) |
-| Reverse DNS (PTR) `mail.quranstudio.org` | Set in HostKey panel, **not resolving yet** (see §8.5) |
+| Email | **Own mail server live on the VPS** (mailboxes, webmail https://webmail.quranstudio.org, admin /admin/); SMTP ports unblocked by HostKey 13 Dec 2026; **MX still on Namecheap forwarding until cutover** (see §8.5) |
+| Reverse DNS (PTR) `mail.quranstudio.org` | Set; HostKey confirmed, propagating (up to 24 h from 13 Dec 2026) |
 
 ---
 
@@ -288,6 +288,41 @@ Rollback: `npx wrangler rollback` (returns to the "coming soon" version).
   DMARC `p=quarantine`.
 - **Fallback**: the app can also send through Brevo's HTTPS API (SMTP host `api.brevo.com`, port 443,
   password = Brevo API key), which works even while SMTP ports are blocked.
+
+### 8.5b Mailboxes and webmail (set up 13 Dec 2026)
+
+| Part | Details |
+|---|---|
+| Webmail (Roundcube 1.7.7) | https://webmail.quranstudio.org — read/send, folders, filters, password change (Settings → Password) |
+| Mail admin (PostfixAdmin 4.0.7) | https://webmail.quranstudio.org/admin/ — login `superadmin@quranstudio.org`; create/delete mailboxes and aliases |
+| First mailbox | `admin@quranstudio.org` (2 GB); aliases abuse@, postmaster@, hostmaster@, webmaster@ → admin@ |
+| Phone/Outlook | IMAP `mail.quranstudio.org:993` SSL; SMTP `mail.quranstudio.org:465` SSL or `587` STARTTLS; full email as login |
+| Logins | Owner's Desktop file `QuranStudio-Mail-Logins.txt` (no plain passwords kept on the server) |
+
+Stack on the VPS:
+- **Postfix**: MX on port 25 (public), submission 587/465 (login + TLS required, sender must own the
+  address), virtual domains/mailboxes/aliases from MySQL db `mailserver` (read-only user `mailro`),
+  delivery to Dovecot LMTP. Local app mail: `127.0.0.1:25` without login.
+- **Dovecot 2.3**: `/var/vmail/<domain>/<user>/Maildir` (uid/gid 5000 `vmail`), IMAPS 993 public,
+  IMAP 143 + ManageSieve 4190 on localhost only (for Roundcube), quotas, folders auto-created,
+  Junk/Trash emptied after 30 days, spam goes to Junk (`/etc/dovecot/sieve/spam-to-junk.sieve`).
+  Config: `/etc/dovecot/local.conf`, `/etc/dovecot/dovecot-sql.conf.ext`.
+- **Rspamd 3.8 + Redis**: milter on `127.0.0.1:11332`, spam scoring (greylist 4, header 6,
+  reject 15), Bayes autolearn, **DKIM signing** (selector `qs2026`, key
+  `/var/lib/rspamd/dkim/quranstudio.org.qs2026.key`). OpenDKIM is disabled.
+- **TLS**: Let's Encrypt `mail.quranstudio.org` via Cloudflare DNS-01 (token in
+  `/root/.secrets/cloudflare.ini`, DNS-edit for this zone only), auto-renew + reload hook.
+  Webmail itself uses the Cloudflare Origin Certificate (proxied `webmail` record).
+- **Firewall**: 25, 465, 587, 993 open to all; fail2ban jails `postfix-sasl`, `dovecot`, `sshd`.
+- **Databases**: `mailserver` (PostfixAdmin, user `mailadmin`), `roundcube` (user `roundcube`);
+  passwords in `/root/.secrets/db-*`.
+- **Backup**: `/usr/local/sbin/quranstudio-backup` nightly 02:10 UTC → encrypted (AES-256, key
+  `/root/.secrets/backup-key`, copy in the owner's Desktop file) → R2 `backups/YYYY-MM-DD/`, 7 days
+  kept. Covers databases `quran_reels`, `mailserver`, `roundcube` and `/var/vmail`. Restore tested.
+
+**Cutover (pending owner approval)**: in Cloudflare replace the five `eforward*.registrar-servers.com`
+MX records with one `MX @ → mail.quranstudio.org` (priority 10), and change SPF to
+`v=spf1 ip4:82.22.131.39 mx ~all`. After that all incoming mail lands in the new mailboxes.
 
 ### 8.6 Everyday operations (run from the owner's PC; Claude can do these)
 
