@@ -10,12 +10,14 @@
 import { Router, type Request, type Response } from 'express';
 import { MysqlContentCache } from '../../integrations/qurani/content-cache.store.js';
 
-type Provider = 'ummahapi' | 'hadithapi' | 'kalimat';
+type Provider = 'ummahapi' | 'hadithapi' | 'kalimat' | 'hadithlib' | 'hadeethenc';
 
 const SOURCES = {
   ummahapi: { name: 'UmmahAPI', url: 'https://ummahapi.com' },
   hadithapi: { name: 'HadithAPI', url: 'https://hadithapi.com' },
   kalimat: { name: 'Kalimat', url: 'https://www.kalimat.dev' },
+  hadithlib: { name: 'hadith-api (public domain)', url: 'https://github.com/fawazahmed0/hadith-api' },
+  hadeethenc: { name: 'HadeethEnc.com — Encyclopedia of Translated Prophetic Hadiths', url: 'https://hadeethenc.com' },
 } as const;
 
 const HOUR = 3_600_000;
@@ -36,6 +38,8 @@ const persistent: Record<Provider, MysqlContentCache> = {
   ummahapi: new MysqlContentCache('ummahapi'),
   hadithapi: new MysqlContentCache('hadithapi'),
   kalimat: new MysqlContentCache('kalimat'),
+  hadithlib: new MysqlContentCache('hadithlib'),
+  hadeethenc: new MysqlContentCache('hadeethenc'),
 };
 const inflight = new Map<string, Promise<unknown>>();
 
@@ -53,13 +57,18 @@ function request(provider: Provider, path: string, params: Record<string, string
     const key = process.env.HADITHAPI_KEY;
     if (!key) throw new ContentError(503, 'SOURCE_NOT_CONFIGURED', 'Hadith are not available right now.');
     qs.set('apiKey', key); // HadithAPI only accepts the key in the query string; it stays server-side.
+  } else if (provider === 'hadithlib') {
+    base = 'https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1'; // public domain, no key
+  } else if (provider === 'hadeethenc') {
+    base = 'https://hadeethenc.com/api/v1'; // republished unchanged with credit, per HadeethEnc's terms
   } else {
     base = 'https://api.kalimat.dev';
     const key = process.env.KALIMAT_API_KEY;
     if (!key) throw new ContentError(503, 'SOURCE_NOT_CONFIGURED', 'Search is not available right now.');
     headers['X-Api-Key'] = key;
   }
-  return { url: `${base}${path}?${qs.toString()}`, cacheKey, headers };
+  const query = qs.toString();
+  return { url: `${base}${path}${query ? `?${query}` : ''}`, cacheKey, headers };
 }
 
 /** Fetch JSON from a provider through the two cache tiers; serves stale data if the provider fails. */
@@ -286,4 +295,146 @@ contentRouter.get(
     );
     return { data: r.data, source: 'kalimat', maxAge: 3600 };
   }),
+);
+
+// ---------- Hadith translations (hadith-api, public domain) ----------
+/** Translations each collection has in hadith-api; Arabic is always there. */
+const TRANSLATIONS: Record<string, string[]> = {
+  bukhari: ['eng', 'urd', 'tam', 'ben', 'ind', 'tur', 'fra', 'rus'],
+  muslim: ['eng', 'urd', 'tam', 'ben', 'ind', 'tur', 'fra', 'rus'],
+  abudawud: ['eng', 'urd', 'ben', 'ind', 'tur', 'fra', 'rus'],
+  tirmidhi: ['eng', 'urd', 'ben', 'ind', 'tur'],
+  nasai: ['eng', 'urd', 'ben', 'ind', 'tur', 'fra'],
+  ibnmajah: ['eng', 'urd', 'ben', 'ind', 'tur', 'fra'],
+  malik: ['eng', 'urd', 'ben', 'ind', 'tur', 'fra'],
+  nawawi: ['eng', 'ben', 'tur', 'fra'],
+  qudsi: ['eng', 'fra'],
+};
+interface LibHadith {
+  hadiths: { hadithnumber: number; text: string; grades?: { name: string; grade: string }[]; reference?: { book: number; hadith: number } }[];
+  metadata?: { name?: string; section?: Record<string, string> };
+}
+/** Arabic words without diacritics and letter variants, for matching the same hadith across editions. */
+function arWords(text: string) {
+  return text
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[^\u0621-\u064A\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 2);
+}
+// Whole Arabic collections, loaded once per server start (a few MB each), to locate hadith by text.
+const libIndexes = new Map<string, Promise<Map<number, Set<string>>>>();
+function libIndex(book: string) {
+  let job = libIndexes.get(book);
+  if (!job) {
+    job = (async () => {
+      const res = await fetch(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-${book}.min.json`, { signal: AbortSignal.timeout(60_000) });
+      if (!res.ok) throw new Error(`hadith-api answered ${res.status}`);
+      const body = (await res.json()) as LibHadith;
+      return new Map(body.hadiths.map((h) => [h.hadithnumber, new Set(arWords(h.text))]));
+    })();
+    job.catch(() => libIndexes.delete(book));
+    libIndexes.set(book, job);
+  }
+  return job;
+}
+/**
+ * Collections are numbered differently by different publishers (Kalimat's Sahih Muslim numbers drift
+ * from hadith-api's by up to a few hundred). Given a few words of the hadith's Arabic, find the
+ * hadith-api number nearest to `n` whose Arabic contains them; keep `n` when nothing matches well.
+ */
+async function locate(book: string, n: number, hint: string) {
+  const words = [...new Set(arWords(hint))];
+  if (words.length < 4) return n;
+  const index = await libIndex(book).catch(() => null);
+  if (!index) return n;
+  const score = (k: number) => {
+    const set = index.get(k);
+    if (!set) return 0;
+    let hit = 0;
+    for (const w of words) if (set.has(w)) hit++;
+    return hit / words.length;
+  };
+  let best = n;
+  let bestScore = score(n);
+  if (bestScore >= 0.85) return n;
+  for (let d = 1; d <= 400; d++)
+    for (const k of [n + d, n - d]) {
+      const sc = score(k);
+      if (sc > bestScore) {
+        best = k;
+        bestScore = sc;
+      }
+    }
+  return bestScore >= 0.7 ? best : n;
+}
+
+contentRouter.get(
+  '/hadith-translations',
+  route(async () => ({ data: TRANSLATIONS, source: 'hadithlib', maxAge: 86400 })),
+);
+contentRouter.get(
+  '/hadith-translations/:book/:number',
+  route(async (req) => {
+    const book = slug(req.params.book, 'book');
+    const asked = intIn(req.params.number, 'number', 1, 60000);
+    const lang = String(req.query.lang ?? '');
+    if (!TRANSLATIONS[book]?.includes(lang)) throw new ContentError(404, 'NOT_AVAILABLE', 'This translation is not available for this collection.');
+    const hint = String(req.query.hint ?? '').slice(0, 400);
+    const number = hint ? await locate(book, asked, hint) : asked;
+    const [tr, ar] = await Promise.all([
+      cached<LibHadith>('hadithlib', `/editions/${lang}-${book}/${number}.json`, {}, 90 * DAY),
+      cached<LibHadith>('hadithlib', `/editions/ara-${book}/${number}.json`, {}, 90 * DAY),
+    ]);
+    const t = tr.hadiths[0];
+    if (!t?.text?.trim()) throw new ContentError(404, 'NOT_AVAILABLE', 'This hadith has no translation in this language.');
+    return {
+      data: { book, number, lang, text: t.text.trim(), arabic: ar.hadiths[0]?.text ?? '', grades: t.grades ?? [], reference: t.reference ?? null, collection: tr.metadata?.name ?? book },
+      source: 'hadithlib',
+      maxAge: 604800,
+    };
+  }),
+);
+
+// ---------- HadeethEnc: translated hadith with explanation, 70+ languages ----------
+const hLang = (v: unknown) => {
+  const s = String(v ?? 'en');
+  if (!/^[a-z]{2,4}$/.test(s)) throw new ContentError(400, 'INVALID_INPUT', 'Invalid language.');
+  return s;
+};
+contentRouter.get(
+  '/hadeethenc/languages',
+  route(async () => ({ data: await cached<unknown[]>('hadeethenc', '/languages', {}, 7 * DAY), source: 'hadeethenc', maxAge: 86400 })),
+);
+contentRouter.get(
+  '/hadeethenc/categories',
+  route(async (req) => ({
+    data: await cached<unknown[]>('hadeethenc', '/categories/roots/', { language: hLang(req.query.lang) }, 7 * DAY),
+    source: 'hadeethenc',
+    maxAge: 86400,
+  })),
+);
+contentRouter.get(
+  '/hadeethenc/list',
+  route(async (req) => ({
+    data: await cached<unknown>(
+      'hadeethenc',
+      '/hadeeths/list/',
+      { language: hLang(req.query.lang), category_id: intIn(req.query.category, 'category', 1, 100000), page: intIn(req.query.page, 'page', 1, 1000, 1), per_page: 20 },
+      7 * DAY,
+    ),
+    source: 'hadeethenc',
+    maxAge: 86400,
+  })),
+);
+contentRouter.get(
+  '/hadeethenc/:id',
+  route(async (req) => ({
+    data: await cached<unknown>('hadeethenc', '/hadeeths/one/', { language: hLang(req.query.lang), id: intIn(req.params.id, 'id', 1, 1000000) }, 30 * DAY),
+    source: 'hadeethenc',
+    maxAge: 86400,
+  })),
 );

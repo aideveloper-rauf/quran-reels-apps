@@ -81,6 +81,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
         body: [
           'The Arabic text of the Quran shown on Quran Studio is the verified Tanzil Uthmani edition, stored unchanged in our database. Text from any other provider is checked against it before it is shown.',
           'Artificial intelligence is never used to write, rewrite, correct or complete Quranic text.',
+          'The page layout of the reading mode follows the standard 604-page Madani mushaf, using Tanzil’s Quran metadata (Creative Commons Attribution 3.0).',
         ],
       },
       {
@@ -99,7 +100,10 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
       {
         heading: 'Hadith, duas and adhkar',
         body: [
-          'Each hadith, dua and dhikr will show its reference (book, number and, for hadith, the grading given by the source). Items imported from outside sources are reviewed by an editor before they are published.',
+          'Each hadith, dua and dhikr shows its reference: book, number and, for hadith, the grading given by the source. We show the text exactly as the source publishes it and name the source next to it.',
+          'Hadith collections with Arabic, English and Urdu come from HadithAPI. Hadith of the day, duas, adhkar, the 99 Names, prayer times and the Islamic calendar come from UmmahAPI. Hadith search by meaning is provided by Kalimat.',
+          'Hadith translations in Tamil, Urdu, Bengali, Indonesian, Turkish, French and Russian come from the public-domain hadith-api collection by Fawaz Ahmed. Because collections are numbered differently by different publishers, a translation is shown only when its Arabic matches the hadith on screen.',
+          '“Hadith Explained” (translations, explanations and lessons in more than 70 languages) is republished unchanged from HadeethEnc.com, the Encyclopedia of Translated Prophetic Hadiths, with credit, as its terms require.',
         ],
       },
       {

@@ -8,6 +8,8 @@ import { useSearchParams } from 'react-router-dom';
 import { BookMarked, BookOpen, Loader2, ChevronLeft, ChevronRight, Copy, Filter, Info, Layers, Search, Share2, ShieldCheck, Sparkles } from 'lucide-react';
 import { CONTAINER, Failed, GoldFrame, ListButton, Loading, PageHero, PageShell, Panel, SourceNote, TileRow, fetchContent, useContent, type Tile } from '../components/site/PageKit.tsx';
 import { setPageSeo } from '../seo.ts';
+import { AVAILABLE, HadithTranslation, LangSelect, detectLang, langInfo, libBook, useHadithLang } from '../components/hadith/HadithTranslation.tsx';
+import { HadeethEncSection } from '../components/hadith/HadeethEncSection.tsx';
 
 interface Book {
   id: number;
@@ -85,10 +87,13 @@ function HadithSearch() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [lang, setLang] = useHadithLang();
 
   const run = async (query: string, start = 0) => {
     const text = query.trim();
     if (text.length < 2) return;
+    const typed = detectLang(text);
+    if (typed && !start) setLang(typed); // searched in Tamil: show Tamil
     setBusy(true);
     setErr(null);
     try {
@@ -130,7 +135,8 @@ function HadithSearch() {
             dir="auto"
             className="min-w-0 flex-1 rounded-xl border border-white/15 bg-[#06101C] px-4 py-3 text-[15px] text-white placeholder:text-[#7D8DA0] focus:border-[#34D399]/70 focus:outline-none"
           />
-          <div className="flex gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <LangSelect value={lang} onChange={setLang} />
             <select aria-label="Book" value={book} onChange={(e) => setBook(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-white/15 bg-[#06101C] px-3 py-3 text-sm text-white lg:w-44">
               {SEARCH_BOOKS.map(([v, l]) => (
                 <option key={v} value={v}>
@@ -204,7 +210,13 @@ function HadithSearch() {
                         {arabic}
                       </p>
                     )}
-                    <p className={`mt-2 text-[15px] leading-relaxed text-[#D5DCE6] ${expanded ? '' : 'line-clamp-4'}`}>{english}</p>
+                    {lang !== 'eng' ? (
+                      <div className="mt-2 rounded-lg border border-[#34D399]/25 bg-[#0B3B2E]/35 px-3 py-2">
+                        <HadithTranslation book={libBook(x.sourceBook)} number={x.hadithNumber} lang={lang} arabic={arabic} clamp={!expanded} english={english} />
+                      </div>
+                    ) : (
+                      <p className={`mt-2 text-[15px] leading-relaxed text-[#D5DCE6] ${expanded ? '' : 'line-clamp-4'}`}>{english}</p>
+                    )}
                     <div className="mt-2 flex items-center gap-3 text-sm">
                       <button type="button" onClick={() => setOpen(expanded ? null : x.id)} className="text-[#E9C46A] hover:underline">
                         {expanded ? 'Show less' : 'Read full hadith'}
@@ -233,7 +245,11 @@ function HadithSearch() {
               <a href="https://www.kalimat.dev" target="_blank" rel="noopener noreferrer" className="text-[#E9C46A] hover:underline">
                 Kalimat
               </a>
-              . Results show the original Arabic with an English translation; Urdu translations are available when browsing the collections below.
+              . Translations in Tamil, Urdu, Bengali, Indonesian, Turkish, French and Russian come from the public-domain{' '}
+              <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener noreferrer" className="text-[#E9C46A] hover:underline">
+                hadith-api
+              </a>{' '}
+              collection; Tamil is available for Sahih al-Bukhari and Sahih Muslim.
             </p>
           </div>
         )}
@@ -264,9 +280,10 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const list = useContent<{ hadiths: Hadith[]; page: number; lastPage: number; total: number }>(`/hadith/${slug}?${qs}`);
   const daily = useContent<Daily>('/hadith/daily');
   const [index, setIndex] = useState(0);
-  const [lang, setLang] = useState<'en' | 'ur'>('en');
+  const [lang, setLang] = useHadithLang();
+  const lib = libBook(slug);
 
-  useEffect(() => setPageSeo({ title: 'Hadith Library — Sahih al-Bukhari, Muslim and more | Quran Studio', description: 'Explore authentic hadith collections in Arabic, English and Urdu, with grades and references.', path: '/hadith' }), []);
+  useEffect(() => setPageSeo({ title: 'Hadith Library — Sahih al-Bukhari, Muslim and more | Quran Studio', description: 'Explore and search authentic hadith in Arabic with translations in English, Tamil, Urdu, Bengali, Indonesian, Turkish, French, Russian and more.', path: '/hadith' }), []);
   useEffect(() => setIndex(0), [qs, slug]);
 
   const update = (patch: Record<string, string>) => {
@@ -369,25 +386,29 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                 </p>
               </GoldFrame>
 
-              <div className="mt-4 flex items-center gap-2">
-                {(['en', 'ur'] as const).map((l) => (
-                  <button key={l} type="button" onClick={() => setLang(l)} className={`rounded-full border px-4 py-1.5 text-sm ${lang === l ? 'border-[#34D399]/70 bg-[#10B981]/25 text-white' : 'border-white/15 text-[#C8D2DC] hover:text-white'}`}>
-                    {l === 'en' ? 'English' : 'اردو Urdu'}
-                  </button>
-                ))}
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <span className="text-sm text-[#9FB0C2]">Translation:</span>
+                <LangSelect value={lang} onChange={setLang} codes={lib ? AVAILABLE[lib] : ['eng', 'urd']} />
               </div>
               <blockquote className="mt-3 rounded-xl border border-[#34D399]/30 bg-[#0B3B2E]/45 px-4 py-3 text-[15px] leading-relaxed text-[#ECFDF5]">
-                {lang === 'en' ? (
+                {lang === 'urd' && h.hadithUrdu ? (
+                  <span lang="ur" dir="rtl" className="block text-right text-lg leading-loose">
+                    {h.hadithUrdu}
+                  </span>
+                ) : lang === 'eng' || !lib ? (
                   <>
                     {h.englishNarrator && <span className="mb-1 block font-semibold text-[#A7F3D0]">{h.englishNarrator}</span>}
                     {h.hadithEnglish || 'No English translation for this hadith.'}
                   </>
                 ) : (
-                  <span lang="ur" dir="rtl" className="block text-right text-lg leading-loose">
-                    {h.hadithUrdu || 'اس حدیث کا اردو ترجمہ دستیاب نہیں۔'}
-                  </span>
+                  <>
+                    <HadithTranslation book={lib} number={h.hadithNumber} lang={lang} arabic={h.hadithArabic ?? ''} english={`${h.englishNarrator ?? ''} ${h.hadithEnglish ?? ''}`.trim()} />
+                  </>
                 )}
               </blockquote>
+              {lang !== 'eng' && lang !== 'urd' && lib && (
+                <p className="mt-1 text-xs text-[#9FB0C2]">{langInfo(lang).english} translation: hadith-api (public domain).</p>
+              )}
 
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
                 <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
@@ -472,6 +493,7 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
 
         </div>
       </div>
+      <HadeethEncSection lang={langInfo(lang).he} />
     </PageShell>
   );
 }
