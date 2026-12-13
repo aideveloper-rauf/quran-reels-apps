@@ -20,7 +20,7 @@
 | `api.quranstudio.org` | **Live** behind Cloudflare (Proxied, Full strict), health OK |
 | Edge → server proxy + Studio-enabled website | **Live since 13 Dec 2026** (Worker version 8d23fc8e; sign-in works on quranstudio.org) |
 | Admin account | `admin@quranstudio.org` created (admin role); owner changes the password after first login |
-| Email | **Own mail server live on the VPS** (mailboxes; **Zerone Mail https://inbox.quranstudio.org** (§8.5c); backup webmail https://webmail.quranstudio.org, admin /admin/); SMTP ports unblocked by HostKey 13 Dec 2026; **MX still on Namecheap forwarding until cutover** (see §8.5) |
+| Email | **Own mail server live on the VPS** (mailboxes; **Zerone Mail https://inbox.quranstudio.org** (§8.5c); backup webmail https://webmail.quranstudio.org, admin /admin/); SMTP ports unblocked by HostKey 13 Dec 2026; **MX switched to mail.quranstudio.org 13 Dec 2026** — all incoming mail lands on the VPS (see §8.5b) |
 | Reverse DNS (PTR) `mail.quranstudio.org` | Set; HostKey confirmed, propagating (up to 24 h from 13 Dec 2026) |
 
 ---
@@ -277,9 +277,9 @@ Rollback: `npx wrangler rollback` (returns to the "coming soon" version).
   `127.0.0.1:25` only, never relays for others, rate-limited; OpenDKIM signs as `quranstudio.org`,
   selector `qs2026` (key tested OK against DNS).
 - **DNS (Cloudflare)**: `A mail → 82.22.131.39` (**DNS only**, must stay grey);
-  SPF `v=spf1 ip4:82.22.131.39 include:spf.efwd.registrar-servers.com ~all`;
+  SPF `v=spf1 ip4:82.22.131.39 mx ~all` (since the MX cutover, 13 Dec 2026);
   DKIM `qs2026._domainkey`; DMARC `v=DMARC1; p=none; rua=mailto:admin@quranstudio.org; adkim=r; aspf=r`.
-  MX stays on Namecheap email forwarding (`eforward1–5.registrar-servers.com`) for incoming mail.
+  MX `mail.quranstudio.org` (priority 10); the Namecheap `eforward1–5` forwarding was removed 13 Dec 2026.
 - **PTR** `82.22.131.39 → mail.quranstudio.org`: set in the HostKey panel; the reverse zone
   `22.82.in-addr.arpa` is hosted on Azure DNS, so it may need HostKey to apply it.
 - **When HostKey opens the ports**: test delivery to Gmail and Outlook (inbox, not spam, DKIM/SPF
@@ -335,9 +335,12 @@ Stack on the VPS:
   for our own addresses to the MX (Namecheap), where it bounces. (Happened by accident 13 Dec 12:57;
   re-activated 13:45.)
 
-**Cutover (pending owner approval)**: in Cloudflare replace the five `eforward*.registrar-servers.com`
-MX records with one `MX @ → mail.quranstudio.org` (priority 10), and change SPF to
-`v=spf1 ip4:82.22.131.39 mx ~all`. After that all incoming mail lands in the new mailboxes.
+**MX cutover — done 13 Dec 2026 (owner approved)**: the five `eforward*.registrar-servers.com` MX
+records were replaced by `MX @ → mail.quranstudio.org` (priority 10, TTL 300) and SPF became
+`v=spf1 ip4:82.22.131.39 mx ~all`. The DNS before the change is saved in
+`/root/dns-before-mx-cutover.json` (rollback). Verified: 1.1.1.1 and 8.8.8.8 return the new MX and
+SPF; port 25 accepts mail over TLS with a valid certificate; senders whose domain takes no mail are
+refused; suspicious senders are greylisted (asked to retry after 5 minutes — real servers do).
 
 ### 8.5c Zerone Mail — the main webmail (live 13 Dec 2026)
 
