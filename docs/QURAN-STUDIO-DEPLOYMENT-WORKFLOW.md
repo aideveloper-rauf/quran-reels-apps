@@ -1,8 +1,8 @@
 # Quran Studio — Deployment Workflow & System Implementation
 
 > **Start here to continue the work.** This file records how quranstudio.org is built and deployed,
-> what is live, what is pending, and the exact steps for Phase 2 (the Studio server).
-> Last updated: 9 December 2026.
+> what is live, what is pending, and how the Phase 2 Studio server is set up and operated.
+> Last updated: 13 December 2026.
 
 ---
 
@@ -16,7 +16,12 @@
 | All other reciters | Listed and playable (audio only, "highlight coming soon") |
 | `www.quranstudio.org` | **Pending:** DNS record + redirect rule (see §7, step 1) |
 | Google Search Console / Bing | **Pending** (see §7, step 2) |
-| Phase 2 (sign-in, Studio, rendering) | **Waiting for the VPS purchase** (see §8) |
+| Studio server (VPS) | **Running** — HostKey, Spain, 82.22.131.39, API + render worker + MySQL (see §8) |
+| `api.quranstudio.org` | **Live** behind Cloudflare (Proxied, Full strict), health OK |
+| Edge → server proxy + Studio-enabled website | **Built and committed (3670a54), deploy pending owner approval** (see §8.3) |
+| Admin account | `admin@quranstudio.org` created (admin role); owner changes the password after first login |
+| Email sending | Own send-only Postfix + DKIM on the VPS, **waiting for HostKey to unblock SMTP ports** (see §8.5) |
+| Reverse DNS (PTR) `mail.quranstudio.org` | Set in HostKey panel, **not resolving yet** (see §8.5) |
 
 ---
 
@@ -167,47 +172,130 @@ Nasser Al-Qatami*, Hudhaify, Abdullah Basfar. (*no per-ayah audio: skipped, audi
 
 ---
 
-## 8. Phase 2 — Studio server (start after buying the VPS)
+## 8. Phase 2 — Studio server (VPS, set up 13 Dec 2026)
 
-### 8.1 VPS requirements
+### 8.1 The server
 
-- 2+ vCPU, **4 GB RAM** minimum, 40 GB+ SSD, **Ubuntu 24.04**, full root SSH.
-- Not shared/"application" hosting: rendering needs ffmpeg, long-running workers and root.
+| Item | Value |
+|---|---|
+| Provider / plan | HostKey VPS, server id **79947**, location Spain (ES), $5.70/month |
+| Size | 4 vCPU, 6 GB RAM, 120 GB SSD, 1 Gbit/s, 3 TB traffic |
+| OS | Ubuntu 24.04.5 LTS, hostname `quranstudio`, timezone UTC |
+| IP | `82.22.131.39` (hidden behind Cloudflare for the web; visible only as `mail.quranstudio.org`) |
+| Control panel | https://invapi.hostkey.com/?my_servers&id_server=79947 (browser console, reinstall, PTR) |
+| SSH | `ssh -i ~/.ssh/quranstudio_ed25519 root@82.22.131.39` — **key only**, passwords disabled |
+| SSH host key | ED25519 `SHA256:OACLOyaUHd3XqhEPYBZdq33xKWLLZxYp2hsiMNoLvE0` (verified in the console) |
 
-### 8.2 Server setup (in order)
+The SSH private key lives only on the owner's PC (`C:\Users\Lenovo\.ssh\quranstudio_ed25519`).
+If it is lost: log in through the HostKey browser console and add a new public key to
+`/root/.ssh/authorized_keys`. If the host key ever changes, verify it in the console
+(`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`) before trusting it.
 
-1. Secure SSH (key login, disable password login), create user `quranreels`, enable `ufw` (22, 80, 443).
-2. Install Node.js 22 LTS, MySQL 8 (or MariaDB 10.11+), nginx, ffmpeg, git.
-3. Clone the repo to `/var/www/quran-reels`, `npm ci`, then `npm run build` (shared types, scene,
-   API, web). The render worker runs as described in its systemd example.
-4. MySQL: create database + user; run `infrastructure/migrations/001…013` in order; import the
-   verified Quran edition (same data as local; verify 6236 ayahs and the edition's checksum_sha256 per
-   `docs/QURAN-SOURCE-AND-INTEGRITY.md`).
-5. Secrets in `/etc/quran-reels/api.env` (chmod 600, never in git): `JWT_SECRET`,
-   `SETTINGS_ENCRYPTION_KEY`, `MYSQL_*`, `STORAGE_DRIVER=r2`, `R2_*`, `APP_PUBLIC_URL=https://quranstudio.org`,
-   `CORS_ORIGIN=https://quranstudio.org`, `TRUST_PROXY=true`, `QURANI_*`.
-6. Cloudflare R2: create bucket + API token (Object Read & Write, this bucket only) → `R2_*`.
-7. systemd: copy `infrastructure/deploy/quran-reels-api.service.example` and
-   `quran-reels-render-worker.service.example` → enable + start.
-8. nginx: `infrastructure/deploy/nginx.conf.example` (+ `security-headers.conf`), API on
-   `api.quranstudio.org`; Cloudflare DNS `A api → VPS IP` (Proxied); SSL mode **Full (strict)**
-   with a Cloudflare Origin Certificate on nginx.
-9. Cron: `infrastructure/cron/cleanup-expired.ts` (daily) — deletes expired exports to keep R2 small.
-10. Backups: `docs/HOSTING-AND-DEPLOYMENT.md` (daily MySQL dump to R2, monthly restore test).
+### 8.2 What was set up (in order)
 
-### 8.3 Connect the edge to the VPS (code change, do in Phase 2)
+1. **SSH hardening**: `/etc/ssh/sshd_config.d/00-quranstudio-hardening.conf` (root by key only,
+   no passwords). HostKey's cloud-init regenerated host keys and the hostname on every boot; pinned
+   off in `/etc/cloud/cloud.cfg.d/99-quranstudio.cfg`.
+2. **Base**: full upgrade, `ufw`, `fail2ban`, `unattended-upgrades`, user `quranreels` (app) and
+   system user `quranreels-render` (render worker, member of group `quranreels`).
+3. **Software**: Node.js 22 (NodeSource), MySQL 8.0, nginx 1.24, ffmpeg 6.1 (libass),
+   Google Chrome stable (Google's apt repo, for the render worker's overlay renderer), Postfix + OpenDKIM.
+4. **Code**: `/var/www/quran-reels`, cloned from GitHub branch `audit/production-hardening` with a
+   **read-only deploy key** (`~quranreels/.ssh/github_deploy`, added under the repo's Deploy keys).
+   `npm ci` + `npm run build`.
+5. **Database**: MySQL db `quran_reels`, user `quranreels@localhost` (that database only).
+   Migrations 001–013 applied. Edition `tanzil-uthmani-v1` copied from the verified dev database
+   and checked identical: 6236 ayahs, 77881 words, 114 surahs, checksum `6bdc8f7d…70dc`,
+   text fingerprint `fa8bd415…b256` (recorded in `audit_logs`). The dev sample edition was not copied.
+6. **Secrets**: `/etc/quran-reels/api.env` (root:quranreels, 640). Generated on the server, never
+   shown or committed: `JWT_SECRET`, `SETTINGS_ENCRYPTION_KEY`, `MYSQL_PASSWORD`; plus `R2_*`,
+   `HOST=127.0.0.1`, `APP_PUBLIC_URL`/`CORS_ORIGIN=https://quranstudio.org`, `TRUST_PROXY=true`,
+   `CHROME_PATH`, `RENDER_JOB_CONCURRENCY=1`, `RENDER_WORKER_AUTOSTART=false`. Qurani.ai needs no key.
+7. **R2**: bucket `quranstudio-media`, token *Object Read & Write* on that bucket only (cannot change
+   bucket settings). Write/read/delete tested from the server.
+8. **Services (systemd)**: `quran-reels-api` (Node, `127.0.0.1:4000`, MemoryMax 1.5G) and
+   `quran-reels-render-worker` (tsx, user `quranreels-render`, 1 job at a time, MemoryMax 3G,
+   CPUQuota 300%, read-only filesystem except `/var/www/quran-reels/tmp`). Both start at boot and
+   restart on failure.
+9. **nginx**: `/etc/nginx/sites-available/quranstudio-api` — only `api.quranstudio.org/api/*` →
+   `127.0.0.1:4000`; other paths 404; unknown hosts and direct-IP requests dropped. TLS with a
+   **Cloudflare Origin Certificate** (`*.quranstudio.org`, valid to 2041) in `/etc/ssl/quranstudio/`.
+   Real visitor IP from `CF-Connecting-IP` (`/etc/nginx/conf.d/cloudflare-realip.conf`).
+10. **Firewall**: SSH 22 open; **80/443 only from Cloudflare's IP ranges**
+    (`/usr/local/sbin/quranstudio-cf-firewall`, refreshed weekly).
+11. **Cloudflare**: DNS `A api → 82.22.131.39` (**Proxied**), SSL/TLS mode **Full (strict)**.
+12. **Admin**: `admin@quranstudio.org` registered through the API, promoted with
+    `src/database/create-admin.ts`, email marked verified by hand (audit-logged) until email works.
 
-- In `apps/edge/src/worker.ts`, replace `throw COMING_SOON` (and the non-GET early return) with a
-  proxy to `env.API_ORIGIN` (`https://api.quranstudio.org`), passing method, headers, body and
-  cookies; add `"vars": { "API_ORIGIN": "https://api.quranstudio.org" }` to `wrangler.jsonc`.
-- Keep the edge-served public routes (fast, cached, free).
-- Build the website with `VITE_STUDIO_ENABLED=true` (sign-in, Studio, Recitation Library return).
-- Test: register → verify email → create a reel → render → download from R2.
+### 8.3 Connect the website to the server (edge proxy)
 
-### 8.4 Render capacity rules (free service, unknown traffic)
+Done in code (commit `3670a54`): `apps/edge/src/worker.ts` answers the public reader at the edge as
+before and forwards everything else (all writes, and GETs outside the reader routes — sign-in,
+Studio, library, rendering) to `env.API_ORIGIN`, uncached. `wrangler.jsonc` sets
+`"vars": { "API_ORIGIN": "https://api.quranstudio.org" }`. Tested locally with `wrangler dev`:
+edge reader OK, login through the proxy OK (HttpOnly/Secure/SameSite=Strict cookie on quranstudio.org).
 
-- One render at a time per server (queue), a daily render limit per user, exports auto-expire.
+Deploy (changes the live site — owner approval):
+
+```bash
+cd apps/web
+VITE_SITE_URL=https://quranstudio.org VITE_STUDIO_ENABLED=true npx vite build
+cd ../edge
+node build.mjs
+npx wrangler deploy
+```
+
+Then test: sign in as admin → System Settings visible → create a reel → render → download.
+Rollback: `npx wrangler rollback` (returns to the "coming soon" version).
+
+### 8.4 Render capacity and free-tier rules
+
+- One render at a time on the server (queue); concurrent active renders limited per user.
+- Finished videos (`renders/` in R2) expire after **24 hours**.
+- Cron `/etc/cron.d/quranstudio`:
+  - `cleanup-expired.ts` **hourly** — deletes expired videos/uploads from R2;
+  - `r2-usage-check.ts` **daily 03:30 UTC** — warns at **8 GB** (free tier is 10 GB);
+  - `quranstudio-cf-firewall` **weekly** (Mon 04:45 UTC).
+- Owner rule: stay inside Cloudflare's **free** tiers (R2 storage price rises to $0.0185/GB from
+  1 Jan 2027 — only matters above 10 GB).
+- Owner to-do (Cloudflare dashboard): R2 lifecycle rule `renders/` → delete after 2 days; billing
+  notification for R2 usage.
 - Upgrade the VPS only when the render queue is regularly long; the website stays free.
+
+### 8.5 Email (verification and password reset)
+
+- HostKey blocks outgoing SMTP ports (24, 25, 465, 587, 2525) on every VPS until support approves.
+  Ticket filed 13 Dec 2026; HostKey asked for an A record pointing to the server — done.
+- **Own send-only mail server** (owner's choice over Brevo/ZeptoMail): Postfix listening on
+  `127.0.0.1:25` only, never relays for others, rate-limited; OpenDKIM signs as `quranstudio.org`,
+  selector `qs2026` (key tested OK against DNS).
+- **DNS (Cloudflare)**: `A mail → 82.22.131.39` (**DNS only**, must stay grey);
+  SPF `v=spf1 ip4:82.22.131.39 include:spf.efwd.registrar-servers.com ~all`;
+  DKIM `qs2026._domainkey`; DMARC `v=DMARC1; p=none; rua=mailto:admin@quranstudio.org; adkim=r; aspf=r`.
+  MX stays on Namecheap email forwarding (`eforward1–5.registrar-servers.com`) for incoming mail.
+- **PTR** `82.22.131.39 → mail.quranstudio.org`: set in the HostKey panel; the reverse zone
+  `22.82.in-addr.arpa` is hosted on Azure DNS, so it may need HostKey to apply it.
+- **When HostKey opens the ports**: test delivery to Gmail and Outlook (inbox, not spam, DKIM/SPF
+  pass) → Admin Panel → SMTP: host `127.0.0.1`, port `25`, no encryption, no login, from
+  `noreply@quranstudio.org` → turn on *Require email verification* → after a few clean weeks,
+  DMARC `p=quarantine`.
+- **Fallback**: the app can also send through Brevo's HTTPS API (SMTP host `api.brevo.com`, port 443,
+  password = Brevo API key), which works even while SMTP ports are blocked.
+
+### 8.6 Everyday operations (run from the owner's PC; Claude can do these)
+
+```bash
+S="ssh -i ~/.ssh/quranstudio_ed25519 root@82.22.131.39"
+# Update the server to the latest pushed code
+$S 'cd /var/www/quran-reels && sudo -u quranreels git pull && sudo -u quranreels npm ci && sudo -u quranreels npm run build && systemctl restart quran-reels-api quran-reels-render-worker'
+# New database migrations (after a pull that adds infrastructure/migrations/0xx_*.sql)
+$S 'cd /var/www/quran-reels/apps/api && sudo -u quranreels bash -c "set -a; . /etc/quran-reels/api.env; set +a; npm run db:migrate"'
+# Status and logs
+$S 'systemctl status quran-reels-api quran-reels-render-worker --no-pager | head -20'
+$S 'journalctl -u quran-reels-api -n 50 --no-pager'
+$S 'journalctl -t quranstudio-r2 -n 5 --no-pager'        # R2 usage
+curl -s https://api.quranstudio.org/api/v1/health          # API + MySQL + R2
+```
 
 ---
 
@@ -240,5 +328,7 @@ Nasser Al-Qatami*, Hudhaify, Abdullah Basfar. (*no per-ayah audio: skipped, audi
 
 Say: *"Read docs/QURAN-STUDIO-DEPLOYMENT-WORKFLOW.md and continue"*, then one of:
 - "Deploy the new reciters" → §5 then §4.
-- "I bought the VPS: <provider, plan, IP>" → §8.
+- "Switch the Studio on" → §8.3 (deploy).
+- "HostKey opened the mail ports" → §8.5.
+- "Update the server" → §8.6.
 - "Submit to Google/Bing" → §7.
