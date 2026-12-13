@@ -18,7 +18,7 @@
 | Google Search Console / Bing | **Pending** (see §7, step 2) |
 | Studio server (VPS) | **Running** — HostKey, Spain, 82.22.131.39, API + render worker + MySQL (see §8) |
 | `api.quranstudio.org` | **Live** behind Cloudflare (Proxied, Full strict), health OK |
-| Edge → server proxy + Studio-enabled website | **Built and committed (3670a54), deploy pending owner approval** (see §8.3) |
+| Edge → server proxy + Studio-enabled website | **Live since 13 Dec 2026** (Worker version 8d23fc8e; sign-in works on quranstudio.org) |
 | Admin account | `admin@quranstudio.org` created (admin role); owner changes the password after first login |
 | Email sending | Own send-only Postfix + DKIM on the VPS, **waiting for HostKey to unblock SMTP ports** (see §8.5) |
 | Reverse DNS (PTR) `mail.quranstudio.org` | Set in HostKey panel, **not resolving yet** (see §8.5) |
@@ -234,6 +234,13 @@ before and forwards everything else (all writes, and GETs outside the reader rou
 Studio, library, rendering) to `env.API_ORIGIN`, uncached. `wrangler.jsonc` sets
 `"vars": { "API_ORIGIN": "https://api.quranstudio.org" }`. Tested locally with `wrangler dev`:
 edge reader OK, login through the proxy OK (HttpOnly/Secure/SameSite=Strict cookie on quranstudio.org).
+
+**Live since 13 Dec 2026.** Visitor IP: Worker subrequests reach nginx from a Cloudflare Worker
+address, so the Worker sends `X-QS-Client-IP` + `X-QS-Edge-Secret` (Worker secret
+`EDGE_PROXY_SECRET`; server copy `/etc/quran-reels/edge-proxy-secret`). nginx
+(`/etc/nginx/conf.d/quranstudio-edge-ip.conf`) trusts the IP only when the secret matches; log
+`/var/log/nginx/quranstudio-api.log` shows `client via connecting-address`. To rotate: new secret on
+the server → `wrangler secret put EDGE_PROXY_SECRET` (pipe it in, never paste) → reload nginx.
 
 Deploy (changes the live site — owner approval):
 
