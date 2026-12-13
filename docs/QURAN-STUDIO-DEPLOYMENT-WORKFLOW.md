@@ -20,7 +20,7 @@
 | `api.quranstudio.org` | **Live** behind Cloudflare (Proxied, Full strict), health OK |
 | Edge → server proxy + Studio-enabled website | **Live since 13 Dec 2026** (Worker version 8d23fc8e; sign-in works on quranstudio.org) |
 | Admin account | `admin@quranstudio.org` created (admin role); owner changes the password after first login |
-| Email | **Own mail server live on the VPS** (mailboxes, webmail https://webmail.quranstudio.org, admin /admin/); SMTP ports unblocked by HostKey 13 Dec 2026; **MX still on Namecheap forwarding until cutover** (see §8.5) |
+| Email | **Own mail server live on the VPS** (mailboxes; **Zerone Mail https://inbox.quranstudio.org** (§8.5c); backup webmail https://webmail.quranstudio.org, admin /admin/); SMTP ports unblocked by HostKey 13 Dec 2026; **MX still on Namecheap forwarding until cutover** (see §8.5) |
 | Reverse DNS (PTR) `mail.quranstudio.org` | Set; HostKey confirmed, propagating (up to 24 h from 13 Dec 2026) |
 
 ---
@@ -320,9 +320,41 @@ Stack on the VPS:
   `/root/.secrets/backup-key`, copy in the owner's Desktop file) → R2 `backups/YYYY-MM-DD/`, 7 days
   kept. Covers databases `quran_reels`, `mailserver`, `roundcube` and `/var/vmail`. Restore tested.
 
+- **Mail domain must stay active**: PostfixAdmin → Domain List → the "Active" YES/NO is a one-click
+  toggle. If `quranstudio.org` is switched off, Postfix stops treating it as local and sends mail
+  for our own addresses to the MX (Namecheap), where it bounces. (Happened by accident 13 Dec 12:57;
+  re-activated 13:45.)
+
 **Cutover (pending owner approval)**: in Cloudflare replace the five `eforward*.registrar-servers.com`
 MX records with one `MX @ → mail.quranstudio.org` (priority 10), and change SPF to
 `v=spf1 ip4:82.22.131.39 mx ~all`. After that all incoming mail lands in the new mailboxes.
+
+### 8.5c Zerone Mail — the main webmail (live 13 Dec 2026)
+
+**https://inbox.quranstudio.org** — our own mail client, branded ZERONE LANKA. Sign in with any
+`@quranstudio.org` mailbox and its password. Roundcube at webmail.quranstudio.org stays as a backup
+(and for changing a mailbox password).
+
+| Part | Details |
+|---|---|
+| Code | Separate repo `E:\wamp64\www\zerone-mail` (local git, `main`); Next.js 16.5, React 19.3, TypeScript, Tailwind 4, ImapFlow, Nodemailer, TipTap |
+| Features | Folders with unread counts, create/rename/delete folders, search, unread/flagged filters, paging, read/unread, flag, archive, junk/not junk, move, delete (to Trash; permanent in Trash/Junk), bulk actions, rich-text compose, reply/reply-all/forward (with the original attachments), attachments up to 25 MB, drafts with 30 s autosave, Sent copies, contacts with address suggestions, display name + signature, live new mail (IMAP IDLE → browser), desktop notifications, keyboard shortcuts (c, j/k, r, a, f, e, #, s, u, /), phone layout |
+| Security | Server-side sessions in Redis (db 2); `__Host-` HttpOnly/Secure/SameSite=Strict cookie; mailbox password AES-256-GCM encrypted in the session; CSRF token + Origin check on every change; login rate limit (6 per mailbox, 20 per IP per 15 min); sending limit 120/hour; only `@quranstudio.org` logins; mail HTML sanitized and shown in a sandboxed frame without scripts; remote images blocked until allowed ("always from this sender" option); attachments always downloaded, never opened on our site; strict CSP with a per-request nonce |
+| Server | User `zeronemail`, code `/var/www/zerone-mail/app`, systemd `zerone-mail` on `127.0.0.1:3100` (hardened, MemoryMax 768M), settings `/etc/zerone-mail/env` (root:zeronemail 640: session key, DB password), database `zerone_mail` (user `zeronemail@localhost`, via the MySQL socket) |
+| Mail path | IMAP `127.0.0.1:143` upgraded to TLS (certificate checked as `mail.quranstudio.org`); sends through `mail.quranstudio.org:465` with the user's own login, so Rspamd DKIM-signs it |
+| nginx | `/etc/nginx/sites-available/zerone-mail` (copy in the repo `ops/`), Origin Certificate, `/api/events` unbuffered; `Cache-Control: no-transform` so Cloudflare's Email Obfuscation does not rewrite pages |
+| DNS | `inbox` A → 82.22.131.39, **proxied** |
+| Dovecot | `mail_max_userip_connections = 30` (the app connects from 127.0.0.1) |
+| Backup | Database `zerone_mail` added to the nightly encrypted backup |
+
+Deploy a change: commit in the zerone-mail repo, then run `./deploy.sh` (Git Bash). It copies the
+commit, runs `npm ci`, the tests and the build on the server, swaps the folders and restarts; the
+previous version stays in `/var/www/zerone-mail/app.old` for a quick rollback.
+
+Verified 13 Dec 2026 with a throwaway mailbox (deleted afterwards): 22/22 end-to-end checks
+(login, wrong password, CSRF block, folders, send with attachment, delivery, live push, sanitizing,
+attachment byte-identical, read state, search, flag, move, Sent copy, drafts replace, contacts,
+settings, sign-out) and a real-browser check on desktop and phone with no app errors.
 
 ### 8.6 Everyday operations (run from the owner's PC; Claude can do these)
 
