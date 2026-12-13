@@ -248,24 +248,53 @@ api.quranstudio.org    → VPS nginx → API (admin routes need the admin Worker
 
 ---
 
-## 7. Content sources the owner must decide on
+## 7. Content sources (owner's choice, 13 Dec 2026)
 
-Phases 4–7 depend on these sources.
+The owner chose four free APIs. Everything they offer that fits the platform will be used, under one rule: **we import into our own system.**
 
-| Module | Proposed source | Needs |
+1. A server job copies each source's content into our MySQL tables, with the source and licence recorded on every item.
+2. An editor reviews each batch in the admin panel and publishes it.
+3. Visitors are then served from our own API and Cloudflare's edge cache, never directly from these APIs.
+
+This keeps the site fast and inside free limits. It still works when a source is down, and every text shown can be traced to its source. API keys stay on the server, never in the browser.
+
+### 7.1 What each API gives us (read from their docs, 13 Dec 2026)
+
+| API | Free? | Key | What we use it for | Conditions in their docs |
+|---|---|---|---|---|
+| **UmmahAPI** (ummahapi.com) | Free, "no paywall" | Optional (raises limits) | Duas (127 duas in 27 categories, including morning and evening: **Adhkar & Duas pages**); Hadith (10 collections incl. Nawawi 40 and Qudsi); tafsir (Ibn Kathir, Muyassar, Ma'arif); 99 Names of Allah; Hijri date and Islamic events; prayer times, Qibla, moon phase; Islamic names; Zakat calculator | Asks you to "cache responses where possible". No terms page (404). Sources of duas and hadith not named, so every imported item goes through **editor review** before publishing. Town data credit: GeoNames (CC BY 4.0). |
+| **HadithAPI** (hadithapi.com) | "Free for everyone" | **Required**, sent in the URL, so it is used **only from our server** | Hadith in Arabic, **English and Urdu**, with grade (Sahih/Hasan/Da'eef). 9 books, including Mishkat, Musnad Ahmad and Silsila Sahiha | No terms, attribution or source edition stated. Grades are cross-checked against UmmahAPI; any mismatch is flagged for review. |
+| **GlobalQuran** (docs.globalquran.com) | "Free forever" | Required for the API (server key); not needed for data files or audio | 97 translations and 193 reciters: more **translations and reciters** for the reader and listener. Text is from Tanzil, the same source as our canonical text | "Credit translators when you show their text." Audio: "**Link our audio. Do not host it.**" So we stream it from their server and don't copy it to R2. Commercial use: "talk to us first". Quran Studio is free and ad-free, but we email them before launch to be safe. No ayah or word timings yet, so their reciters **do not** get word highlighting (our rule: only verified timing). |
+| **Kalimat** (kalimat.dev) | Free tier for **personal and non-commercial** use | Required (request by Google form), header `X-Api-Key` | AI meaning-based search across Quran, the six hadith books and Athkar: **Global Search (design 12)** | Attribution to Kalimat is required ("Powered by Kalimat" under search results). No bots or scrapers, so we only call it live for user searches (cached), never to bulk-copy. Paid plans for commercial use. |
+
+Our Quran text stays the canonical Tanzil Uthmani edition already in the database. No API above replaces it.
+
+### 7.2 Module → source map
+
+| Module (design) | Main source | Second source / check |
 |---|---|---|
-| Qira'at (02) | Qurani.ai (QuranHub) narrations and recitations, already integrated | Non-commercial use only (already our rule) |
-| Manzil (16) | The 7 traditional Manzil ayah ranges, using our canonical Uthmani text | Nothing; safe to build first |
-| Hadith (00) | An openly licensed dataset of the six books with gradings, or the sunnah.com API (needs an API key and their terms) | Owner picks; licence recorded per item |
-| Adhkar & Duas (09, 10) | Hisn al-Muslim. The Arabic is public domain; each **translation** needs a licensed source | A translation licence, or our own translation reviewed by a scholar |
-| Talks (30) | Embeds from official YouTube channels/playlists | Choose the channels; check their embedding settings |
-| Nasheeds (18) | Only audio we have rights to (artists' permission or royalty-free) | Collect permissions; starts empty until then |
-| News (13) | RSS/feeds that allow headline + summary + link | Choose the feeds |
-| Quiz & Kids (14, 15) | Questions written or approved by a named reviewer | A content reviewer (scholar/teacher) |
-| Reciter photos (23) | Licensed photos, or initials | Permissions; initials until then |
-| Ummah (29) | User posts | A moderation policy, community rules and a moderator. **Built last.** |
+| Daily Adhkar (09) | UmmahAPI duas (morning/evening/sleep… categories) | Editor review; Quran-based adhkar show the ayah from our own text |
+| Duas (10) | UmmahAPI duas | Editor review |
+| Hadith (00) | UmmahAPI (10 collections) + HadithAPI (Urdu, Mishkat, Musnad Ahmad) | Grades compared between the two |
+| Manzil (16) | Our canonical Quran text (7 traditional ranges) | — |
+| Qira'at (02) | Qurani.ai narrations (already integrated, non-commercial) | — |
+| Reader and Listen extras (22, 31, 23) | GlobalQuran translations and reciters (audio streamed) | Translator credited on screen |
+| Tafsir tab | Existing tafsir + UmmahAPI (Ibn Kathir, Muyassar) | Source named per tafsir |
+| Homepage widgets (28) | UmmahAPI: Hijri date, prayer times by visitor's city, Name of Allah of the day | — |
+| Global search (12) | Kalimat (meaning search) + our own database search | "Powered by Kalimat" |
+| Talks (30), Nasheeds (18), News (13), Quiz/Kids (14, 15) | Not covered by these APIs: official YouTube embeds, licensed audio, chosen news feeds, reviewed questions (unchanged from the first plan) | — |
+| Reciter photos (23) | Initials until permission is collected | — |
+| Ummah community (29) | User posts. Built last, only with a moderator | — |
 
----
+### 7.3 Things the owner does once
+
+1. Register for free keys:
+   - HadithAPI: sign up; the key appears on your profile page.
+   - GlobalQuran: sign in at docs.globalquran.com/keys and choose a "server" key.
+   - Kalimat: fill in their Google form.
+   - UmmahAPI: optional key at ummahapi.com/register.
+2. Save each key in a text file on the PC, as with the earlier secrets. Claude moves it to the server and deletes the local copy. Keys are never pasted into chat.
+3. Optional but recommended: a short email to GlobalQuran and Kalimat saying Quran Studio is free, ad-free and non-profit, and asking them to confirm our use.
 
 ## 8. Phases
 
@@ -320,10 +349,14 @@ Phase 1 and the security part of Phase 2 can run side by side. Phases 3–8 foll
 
 ---
 
-## 10. Decisions needed from the owner before Phase 1
+## 10. Decisions
 
-1. Approve this plan and its order (Phase 1 homepage + Phase 2 admin first).
-2. Admin access list: which email address(es) may open admin.quranstudio.org, and whether to limit it by country.
-3. Hadith source (§7): an open dataset or sunnah.com.
-4. Whether the Ummah community (design 29) is wanted at all, given the moderation work it needs.
-5. Reciter and scholar photos: initials for now, until permissions are collected (recommended).
+Decided on 13 Dec 2026:
+- The plan is approved.
+- The admin site is **restricted by country** in Cloudflare Access: Qatar + Sri Lanka, unless the owner names others.
+- Content APIs: UmmahAPI, HadithAPI, GlobalQuran and Kalimat (§7).
+
+Still open (sensible defaults are used until answered):
+1. Which email address(es) may sign in to admin.quranstudio.org. This is needed before Phase 2 goes live.
+2. Whether the Ummah community (design 29) is wanted. Default: built last, only with a moderator.
+3. Reciter and scholar photos. Default: initials.
