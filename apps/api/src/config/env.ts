@@ -10,6 +10,8 @@ dotenv.config();
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
+  // Listen address. Empty = all interfaces (dev). On a server behind nginx use 127.0.0.1.
+  HOST: z.string().optional().default(''),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
 
   JWT_SECRET: z.string().default('dev-only-change-me-before-production-32chars'),
