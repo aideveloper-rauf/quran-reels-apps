@@ -320,6 +320,16 @@ Stack on the VPS:
   `/root/.secrets/backup-key`, copy in the owner's Desktop file) → R2 `backups/YYYY-MM-DD/`, 7 days
   kept. Covers databases `quran_reels`, `mailserver`, `roundcube` and `/var/vmail`. Restore tested.
 
+- **PHP 8.5** (since 13 Dec 2026, owner asked for a current PHP): Roundcube and PostfixAdmin run on
+  `php8.5-fpm` from the ondrej/php PPA (8.5.13; security support to end of 2028), same settings
+  (`conf.d/90-quranstudio-mail.ini`: 25 MB uploads, `expose_php Off`, secure session cookies).
+  Verified before switching: all 4,019 PHP files lint clean, real Roundcube sign-in, mailbox screen,
+  styles, PostfixAdmin page + CLI, no PHP errors. `php8.3-fpm` is stopped and disabled (rollback:
+  `cp /root/quranstudio-webmail.php83.bak /etc/nginx/sites-available/quranstudio-webmail`, start
+  php8.3-fpm, reload nginx). Unattended security updates include the PPA
+  (`/etc/apt/apt.conf.d/52quranstudio-php-ppa`). Launchpad labels that PPA "deprecated" in favour
+  of packages.sury.org; it is still updated, but move to packages.sury.org if updates stop.
+  PHP 8.6.0 is out but brand new — move once Roundcube/PostfixAdmin support it.
 - **Mail domain must stay active**: PostfixAdmin → Domain List → the "Active" YES/NO is a one-click
   toggle. If `quranstudio.org` is switched off, Postfix stops treating it as local and sends mail
   for our own addresses to the MX (Namecheap), where it bounces. (Happened by accident 13 Dec 12:57;
