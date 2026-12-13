@@ -15,6 +15,7 @@ import { quranRouter } from './modules/quran/quran.router.js';
 import { recitersRouter } from './modules/reciters/reciters.router.js';
 import { renderingRouter } from './modules/rendering/rendering.router.js';
 import { discoverRouter } from './modules/discover/discover.router.js';
+import { contentRouter } from './modules/content/content.router.js';
 import { designAiRouter } from './modules/design-ai/design-ai.router.js';
 import { templatesRouter } from './modules/templates/templates.router.js';
 import { translationsRouter } from './modules/translations/translations.router.js';
@@ -100,6 +101,7 @@ export function createApp() {
   app.use('/api/v1', usersRouter);
   app.use('/api/v1/quran', quranRouter);
   app.use('/api/v1/discover', discoverLimiter, discoverRouter);
+  app.use('/api/v1/content', discoverLimiter, contentRouter);
   app.use('/api/v1/translations', translationsRouter);
   app.use('/api/v1', recitersRouter);
   app.use('/api/v1', designAiRouter);
