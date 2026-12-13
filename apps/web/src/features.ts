@@ -58,6 +58,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   listen: { key: 'listen', label: 'Listen to Recitation', navLabel: 'Listen', path: '/listen', icon: Headphones, blurb: 'Beautiful recitations with word-by-word highlighting where timing is verified.', ready: true },
   adhkar: {
     key: 'adhkar',
+    ready: true,
     label: 'Daily Adhkar',
     navLabel: 'Daily Adhkar',
     path: '/daily-adhkar',
@@ -67,6 +68,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   duas: {
     key: 'duas',
+    ready: true,
     label: 'Duas',
     navLabel: 'Duas',
     path: '/duas',
@@ -76,6 +78,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   manzil: {
     key: 'manzil',
+    ready: true,
     label: 'Manzil',
     navLabel: 'Manzil',
     path: '/manzil',
@@ -85,6 +88,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   qiraat: {
     key: 'qiraat',
+    ready: true,
     label: "Qira'at Learning",
     navLabel: "Qira'at",
     path: '/qiraat',
@@ -94,6 +98,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   hadith: {
     key: 'hadith',
+    ready: true,
     label: 'Hadith Library',
     navLabel: 'Hadith',
     path: '/hadith',
@@ -121,6 +126,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   kids: {
     key: 'kids',
+    ready: true,
     label: "Children's Quran Lessons",
     navLabel: "Children's Quran",
     path: '/kids/quran',
@@ -130,6 +136,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   quiz: {
     key: 'quiz',
+    ready: true,
     label: 'Islamic Quiz & Competitions',
     navLabel: 'Quizzes',
     path: '/competitions',
@@ -148,6 +155,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   ummah: {
     key: 'ummah',
+    ready: true,
     label: 'Islamic Ummah',
     navLabel: 'Ummah',
     path: '/ummah',

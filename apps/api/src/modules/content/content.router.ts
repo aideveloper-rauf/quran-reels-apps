@@ -273,7 +273,7 @@ contentRouter.get(
     const r = await cached<{ data: { results: unknown[]; total_results_num: number } }>(
       'kalimat',
       '/api/v2/search',
-      { query: q, numResults: 12, getText: 1, userLang: 'en', contentType: type === 'sunnah' ? 'sunnah' : undefined },
+      { query: q, numResults: 12, getText: 1, getMetadata: type === 'sunnah' ? 'true' : undefined, userLang: 'en', contentType: type === 'sunnah' ? 'sunnah' : undefined },
       DAY,
     );
     return { data: r.data, source: 'kalimat', maxAge: 3600 };

@@ -31,7 +31,7 @@ export function FeatureSoonPage({ feature, isAuthenticated }: { feature: Feature
         <section className="relative isolate overflow-hidden border-b border-[#D4AF6A]/20">
           <img src="/images/home/hero.webp" alt="" aria-hidden="true" className="absolute inset-0 -z-20 h-full w-full object-cover object-[70%_60%] opacity-70" />
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#06101C] via-[#06101C]/85 to-[#06101C]/30" />
-          <div className="mx-auto max-w-[1500px] px-4 py-10 sm:px-6 sm:py-14">
+          <div className="mx-auto max-w-[1680px] px-3 py-10 sm:px-5 sm:py-14">
             <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-[#CBD5E1]">
               <Link to="/" className="inline-flex items-center gap-1 hover:text-white">
                 <House className="h-4 w-4" aria-hidden="true" /> Home
@@ -56,7 +56,7 @@ export function FeatureSoonPage({ feature, isAuthenticated }: { feature: Feature
           </div>
         </section>
 
-        <section className="mx-auto grid max-w-[1500px] gap-5 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_1fr]">
+        <section className="mx-auto grid max-w-[1680px] gap-5 px-3 py-10 sm:px-5 lg:grid-cols-[1fr_1fr]">
           <div className="rounded-2xl border border-[#10B981]/30 bg-[#0A1A20] p-5">
             <h2 className="flex items-center gap-2 text-lg font-bold">
               <ShieldCheck className="h-5 w-5 text-[#34D399]" aria-hidden="true" /> How the content will be sourced

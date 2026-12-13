@@ -4,10 +4,12 @@
  */
 import { BookOpen, Headphones, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useLang } from '../../site/lang.ts';
 
 export const PLAY_QURAN_EVENT = 'qs:play-quran';
 
 export function HomeHero() {
+  const { t } = useLang();
   const startListening = () => {
     document.getElementById('play-quran')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     window.dispatchEvent(new Event(PLAY_QURAN_EVENT));
@@ -29,28 +31,28 @@ export function HomeHero() {
         <path d="M10 98 V34 Q10 10 34 10 H98" fill="none" stroke="currentColor" strokeWidth="0.8" />
       </svg>
 
-      <div className="mx-auto max-w-[1500px] px-4 py-9 sm:px-6 sm:py-10 lg:py-11">
+      <div className="mx-auto max-w-[1680px] px-3 py-9 sm:px-5 sm:py-10 lg:py-11">
         <div className="max-w-xl">
           <span className="inline-flex rounded-full border border-[#10B981]/50 bg-[#0D806A]/25 px-3 py-1 text-xs font-semibold text-[#A7F3D0]">Quran Studio</span>
           <h1 id="hero-title" className="mt-3 font-display text-4xl font-bold leading-[1.08] text-[#F5F1E8] sm:text-5xl lg:text-[52px]">
-            A Companion for <span className="block bg-gradient-to-b from-[#FDE68A] via-[#E9C46A] to-[#C9962E] bg-clip-text text-transparent">Your Daily Deen</span>
+            {t('heroA')} <span className="block bg-gradient-to-b from-[#FDE68A] via-[#E9C46A] to-[#C9962E] bg-clip-text text-transparent">{t('heroB')}</span>
           </h1>
           <p className="mt-4 max-w-md text-base leading-relaxed text-[#D5DCE6] sm:text-lg">
-            Read the Quran, listen and learn, build daily habits, and stay connected with the Ummah.
+            {t('heroSub')}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
               to="/quran"
               className="inline-flex items-center gap-2 rounded-xl border border-[#34D399]/60 bg-gradient-to-b from-[#10B981] to-[#0D806A] px-5 py-3 text-sm font-bold text-white shadow-[0_0_24px_rgba(16,185,129,0.35)] transition hover:brightness-110"
             >
-              <BookOpen className="h-5 w-5" aria-hidden="true" /> Read the Quran <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <BookOpen className="h-5 w-5" aria-hidden="true" /> {t('read')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <button
               type="button"
               onClick={startListening}
               className="inline-flex items-center gap-2 rounded-xl border border-[#E9C46A] bg-[#E9C46A]/10 px-5 py-3 text-sm font-bold text-[#F5D27A] transition hover:bg-[#E9C46A]/20"
             >
-              <Headphones className="h-5 w-5" aria-hidden="true" /> Start Listening
+              <Headphones className="h-5 w-5" aria-hidden="true" /> {t('startListening')}
             </button>
           </div>
         </div>

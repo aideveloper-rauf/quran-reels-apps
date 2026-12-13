@@ -115,7 +115,16 @@ export function BrandSelect({
       if (triggerRef.current?.contains(t) || document.getElementById(`${id}-menu`)?.contains(t)) return;
       close(false);
     };
-    const onMove = () => !sheet && close(false);
+    // Follow the trigger when the page (or a box containing it) scrolls. Scrolls elsewhere, such as
+    // the menu's own list or the verse box following the recitation, must not touch the menu.
+    const onMove = (e: Event) => {
+      if (sheet) return;
+      const t = e.target;
+      if (e.type === 'scroll' && t !== document && t !== window && !(t instanceof Node && t.contains(triggerRef.current))) return;
+      const r = triggerRef.current?.getBoundingClientRect();
+      if (!r || r.bottom < 0 || r.top > window.innerHeight) close(false);
+      else place();
+    };
     document.addEventListener('pointerdown', onDown);
     window.addEventListener('resize', onMove);
     window.addEventListener('scroll', onMove, true);

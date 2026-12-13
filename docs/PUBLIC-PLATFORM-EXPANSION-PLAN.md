@@ -416,3 +416,38 @@ Still open (sensible defaults are used until answered):
 - The reciter photos in the player come from the existing reader. The permission review is in Phase 3.
 - Rotating a tablet across the phone/desktop layout boundary rebuilds the player. It continues from the start of the current ayah.
 
+### Phase 1b: owner review fixes and the section pages (built 13 Dec 2026, waiting for go-ahead to deploy)
+
+**Fixes from the owner's review**
+- **Translation dropdown closed by itself.** It closed on every scroll anywhere on the page, including the verse box following the recitation. It now moves with its button and closes only if the button leaves the screen.
+- **Homepage width.** The homepage now uses the same width as the reader pages (1680 px, same side margins). The header and footer match.
+- **Header.**
+  - Emblem with "Quran Studio" and the tagline underneath.
+  - The menu spreads evenly across the bar.
+- **Language menu works.** English, Arabic, Urdu, Indonesian, Turkish and French.
+  - It translates the menus and main headings.
+  - It switches the Quran translation shown in the readers.
+  - The Arabic Quran text never changes.
+
+**New live pages, built on the shared kit `components/site/PageKit.tsx`** (hero with breadcrumb and Arabic title, category tiles, three columns, gold frame, source note):
+
+| Page | Design | Source | What it offers |
+|---|---|---|---|
+| Daily Adhkar `/daily-adhkar` | 09 | UmmahAPI | Sets; repeat counter; mark as done; tasbeeh counter; today's and this week's progress (kept on the device) |
+| Duas `/duas` | 10 | UmmahAPI | 27 categories in 10 groups; favourites; recently viewed; Dua of the Day |
+| Hadith `/hadith` | 00 | HadithAPI, UmmahAPI, Kalimat | 7 collections; chapter and grade filters; Arabic, English and Urdu; reference, grade and chapter; hadith of the day (Nawawi); meaning search |
+| Ummah `/ummah` | 29, part | UmmahAPI | Prayer times by city or the visitor's location (asked first); Qibla; Hijri calendar and events; 99 Names. Community posts come later, once there is moderation |
+| Manzil `/manzil` | 16 | Our verified text | The 18 passages with the reader's translation and daily progress |
+| Qira'at `/qiraat` | 02 | Reciter catalogue (Qurani.ai) | 8 narrations with their reciters |
+| Quiz `/competitions` | 14 | 99 Names and the surah list | Four quizzes built from this real data |
+| Kids `/kids/quran` | 15 | Our verified text, UmmahAPI | Short surahs to memorise; everyday duas |
+
+**Content service**
+- `apps/api/src/modules/content/content.router.ts`, at `/api/v1/content/*`.
+- Keys are read from `/etc/quran-reels/content-apis.env`, which a systemd drop-in loads.
+- Answers are cached in memory and in MySQL (`content_cache`). If a provider is down, the last good copy is served.
+- Every answer names its source.
+
+**Still "coming soon"**
+- News, Talks and Nasheeds: they have no licensed source yet.
+

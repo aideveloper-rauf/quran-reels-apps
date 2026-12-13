@@ -263,6 +263,13 @@ export default function QuranHomeReader() {
   const basmalaWords = useBasmalaWords(ayahs, bismillah, surahNumber);
   const basmalaActive = inBismillah || basmalaWords.some((w) => w.id === currentWord);
   const hereAyah = (player.isPlaying && currentAyah) || focusedAyah || currentAyah || 1;
+  // The header's language menu also switches the Quran translation shown here.
+  useEffect(() => {
+    const on = (e: Event) => updatePrefs({ translations: [(e as CustomEvent<string>).detail] });
+    window.addEventListener('qs:translation', on);
+    return () => window.removeEventListener('qs:translation', on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const translationId = prefsState.translations[0] ?? 'en.sahih';
   const { map: translation } = usePassage(surahNumber, translationId);
 
@@ -469,10 +476,10 @@ export default function QuranHomeReader() {
   };
 
   return (
-    <section ref={sectionRef} id="play-quran" aria-labelledby="play-quran-title" className="scroll-mt-20 bg-[#06101C] px-3 pb-8 pt-5 sm:px-6">
+    <section ref={sectionRef} id="play-quran" aria-labelledby="play-quran-title" className="scroll-mt-20 bg-[#06101C] px-3 pt-5 sm:px-5">
       <div
         ref={cardRef}
-        className={`mx-auto flex max-w-[1500px] flex-col rounded-[22px] border border-[#E9C46A]/55 bg-gradient-to-b from-[#0B1E26] via-[#081822] to-[#07131D] p-3 shadow-[0_0_0_1px_rgba(233,196,106,0.12),0_0_36px_rgba(233,196,106,0.16),0_30px_80px_rgba(0,0,0,0.5)] sm:p-4 ${
+        className={`mx-auto flex max-w-[1680px] flex-col rounded-[22px] border border-[#E9C46A]/55 bg-gradient-to-b from-[#0B1E26] via-[#081822] to-[#07131D] p-3 shadow-[0_0_0_1px_rgba(233,196,106,0.12),0_0_36px_rgba(233,196,106,0.16),0_30px_80px_rgba(0,0,0,0.5)] sm:p-4 ${
           fullscreen ? 'h-full justify-center rounded-none' : ''
         }`}
         style={{ ['--qfs' as string]: fullscreen ? 'clamp(30px, 4.2vw, 64px)' : `calc(clamp(21px, 0.9rem + 1.05vw, 31px) * ${prefsState.fontScale})` }}

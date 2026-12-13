@@ -12,6 +12,10 @@ import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, Clock, GraduationCap,
 import type { QuranSurah } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
 import { listenStorage } from '../listen/listenData.ts';
+import { useLang } from '../../site/lang.ts';
+import { useContent } from '../site/PageKit.tsx';
+import { adhkarSetsDoneToday } from '../../pages/DuasPages.tsx';
+import { nextPrayer, usePlace, type PrayerData } from '../../pages/UmmahPage.tsx';
 import { FEATURES, isLive, type FeatureKey } from '../../features.ts';
 
 /* ------------------------------------------------------------------------------------------- */
@@ -125,18 +129,50 @@ function useHijriToday() {
 }
 
 export function TodayAtAGlance() {
+  const { t } = useLang();
   const surahs = useSurahNames();
   const last = useMemo(() => listenStorage.progress().last, []);
   const hijri = useHijriToday();
+  const sets = useMemo(() => adhkarSetsDoneToday(), []);
+  const dua = useContent<{ dua: { arabic: string; title: string } }>('/dua-of-the-day');
+  const place = usePlace();
+  const prayer = useContent<PrayerData>(place.place ? `/prayer-times?lat=${place.place.lat}&lng=${place.place.lng}` : null);
+  const next = nextPrayer(prayer.data?.prayer);
   const lastName = last ? surahs.find((s) => s.surahNumber === last.surah)?.nameTransliteration : null;
   const readTo = last ? `/quran/${last.surah}${last.ayah > 1 ? `?ayah=${last.ayah}` : ''}` : '/quran/1';
 
   return (
-    <section aria-labelledby="today-title" className="mx-auto max-w-[1500px] px-3 pt-4 sm:px-6">
-      <SectionHeading id="today-title" icon={CalendarDays} title="Today at a Glance" subtitle="Your daily Islamic essentials, in one place." />
+    <section aria-labelledby="today-title" className="mx-auto max-w-[1680px] px-3 pt-4 sm:px-5">
+      <SectionHeading id="today-title" icon={CalendarDays} title={t('today')} subtitle={t('todaySub')} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <GlanceCard tone="green" icon={Feather} title="Daily Dhikr" text="Keep your heart in the remembrance of Allah." to={FEATURES.adhkar.path} live={isLive('adhkar')} />
-        <GlanceCard tone="purple" icon={Hand} title="Dua of the Day" text="A selected dua, with its source, for today’s reflection." to={FEATURES.duas.path} live={isLive('duas')} />
+        <GlanceCard
+          tone="green"
+          icon={Feather}
+          title="Daily Dhikr"
+          text="Keep your heart in the remembrance of Allah."
+          to={FEATURES.adhkar.path}
+          live={isLive('adhkar')}
+          footer={<ProgressRing done={sets.done} total={sets.total} />}
+        />
+        <GlanceCard
+          tone="purple"
+          icon={Hand}
+          title="Dua of the Day"
+          text={
+            dua.data ? (
+              <>
+                <span lang="ar" dir="rtl" className="block truncate font-quran text-lg text-[#F5F1E8]">
+                  {dua.data.dua.arabic}
+                </span>
+                <span className="block truncate">{dua.data.dua.title}</span>
+              </>
+            ) : (
+              'A selected dua, with its source, for today’s reflection.'
+            )
+          }
+          to={FEATURES.duas.path}
+          live={isLive('duas')}
+        />
         <GlanceCard
           tone="blue"
           icon={BookOpen}
@@ -153,7 +189,8 @@ export function TodayAtAGlance() {
         <GlanceCard
           tone="gold"
           icon={CalendarDays}
-          title="Islamic Calendar"
+          title="Prayer & Islamic Calendar"
+          to="/ummah"
           text={
             hijri ? (
               <>
@@ -165,11 +202,34 @@ export function TodayAtAGlance() {
             )
           }
           live
-          footer={<span className="mr-auto text-[11px] leading-tight text-[#CBB98A]">Umm al-Qura calendar · prayer times coming soon</span>}
+          footer={
+            <span className="mr-auto truncate rounded-full bg-[#E9C46A] px-2.5 py-0.5 text-xs font-semibold text-[#2A1E05]">
+              {next ? `${next.label} ${next.time}` : place.place ? 'Today’s prayers done' : 'Set your city for prayer times'}
+            </span>
+          }
         />
       </div>
       {hijri && <p className="mt-2 text-right text-[11px] text-[#7E8DA0]">The Hijri date is calculated; local moon sighting may differ by a day.</p>}
     </section>
+  );
+}
+
+function ProgressRing({ done, total }: { done: number; total: number }) {
+  const r = 17;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="mr-auto flex items-center gap-2 text-xs text-[#A7F3D0]">
+      <svg viewBox="0 0 44 44" className="h-11 w-11 -rotate-90" aria-hidden="true">
+        <circle cx="22" cy="22" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="4" />
+        <circle cx="22" cy="22" r={r} fill="none" stroke="#34D399" strokeWidth="4" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - done / total)} />
+      </svg>
+      <span>
+        <b className="text-sm text-white">
+          {done} / {total}
+        </b>{' '}
+        sets today
+      </span>
+    </span>
   );
 }
 
@@ -213,6 +273,7 @@ function PictureCard({ c }: { c: PictureCardSpec }) {
 }
 
 export function ExploreQuran() {
+  const { t } = useLang();
   const last = useMemo(() => listenStorage.progress().last, []);
   const cards: PictureCardSpec[] = [
     {
@@ -229,8 +290,8 @@ export function ExploreQuran() {
     { key: 'qiraat', title: "Qira'at Learning", text: "Learn the authentic Qira'at (readings) of the Quran.", image: '/images/home/colonnade.webp', to: FEATURES.qiraat.path, live: isLive('qiraat'), icon: FEATURES.qiraat.icon },
   ];
   return (
-    <section aria-labelledby="explore-title" className="mx-auto max-w-[1500px] px-3 pt-8 sm:px-6">
-      <SectionHeading id="explore-title" icon={BookOpen} title="Explore Quran" subtitle="Read, listen, and explore the Quran in multiple ways." />
+    <section aria-labelledby="explore-title" className="mx-auto max-w-[1680px] px-3 pt-8 sm:px-5">
+      <SectionHeading id="explore-title" icon={BookOpen} title={t('explore')} subtitle={t('exploreSub')} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((c) => (
           <PictureCard key={c.key} c={c} />
@@ -252,9 +313,10 @@ const LEARN_CARDS: Array<{ key: FeatureKey; title: string; text: string; image: 
 ];
 
 export function LearnAndGrow() {
+  const { t } = useLang();
   return (
-    <section aria-labelledby="learn-title" className="mx-auto max-w-[1500px] px-3 pb-12 pt-8 sm:px-6">
-      <SectionHeading id="learn-title" icon={GraduationCap} title="Learn & Grow" subtitle="Enrich your Islamic knowledge, practice, and daily life." />
+    <section aria-labelledby="learn-title" className="mx-auto max-w-[1680px] px-3 pt-8 sm:px-5">
+      <SectionHeading id="learn-title" icon={GraduationCap} title={t('grow')} subtitle={t('growSub')} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {LEARN_CARDS.map((c) => (
           <PictureCard key={c.key} c={{ ...c, to: FEATURES[c.key].path, live: isLive(c.key), icon: FEATURES[c.key].icon }} />

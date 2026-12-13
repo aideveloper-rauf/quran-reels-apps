@@ -1,10 +1,18 @@
-import { Suspense, useEffect, useState, type ComponentType, type ReactElement } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactElement } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { AuthResponse, UserProfile } from '@quran-reels/shared-types';
 import { AuthPanel } from './components/AuthPanel.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { StudioComingSoonPage } from './pages/StudioComingSoonPage.tsx';
 import { FeatureSoonPage } from './pages/FeatureSoonPage.tsx';
+const AdhkarPage = lazy(() => import('./pages/DuasPages.tsx').then((m) => ({ default: m.AdhkarPage })));
+const DuasPage = lazy(() => import('./pages/DuasPages.tsx').then((m) => ({ default: m.DuasPage })));
+const HadithPage = lazy(() => import('./pages/HadithPage.tsx').then((m) => ({ default: m.HadithPage })));
+const UmmahPage = lazy(() => import('./pages/UmmahPage.tsx').then((m) => ({ default: m.UmmahPage })));
+const ManzilPage = lazy(() => import('./pages/QuranExtrasPages.tsx').then((m) => ({ default: m.ManzilPage })));
+const QiraatPage = lazy(() => import('./pages/QuranExtrasPages.tsx').then((m) => ({ default: m.QiraatPage })));
+const QuizPage = lazy(() => import('./pages/QuranExtrasPages.tsx').then((m) => ({ default: m.QuizPage })));
+const KidsPage = lazy(() => import('./pages/QuranExtrasPages.tsx').then((m) => ({ default: m.KidsPage })));
 import { upcomingFeatures } from './features.ts';
 
 /** False while the site runs on Cloudflare alone (Phase 1): sign-in and Studio show "coming soon". */
@@ -228,6 +236,28 @@ export default function App() {
           />
         ))}
         {/* Sections that are not built yet: an honest coming-soon page, never a dead link. */}
+        {(
+          [
+            ['/daily-adhkar', AdhkarPage],
+            ['/duas', DuasPage],
+            ['/hadith', HadithPage],
+            ['/ummah', UmmahPage],
+            ['/manzil', ManzilPage],
+            ['/qiraat', QiraatPage],
+            ['/competitions', QuizPage],
+            ['/kids/*', KidsPage],
+          ] as const
+        ).map(([path, Page]) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <Suspense fallback={<div className="min-h-screen bg-[#06101C]" />}>
+                <Page isAuthenticated={Boolean(user)} />
+              </Suspense>
+            }
+          />
+        ))}
         {upcomingFeatures().map((f) => (
           <Route key={f.key} path={`${f.path}/*`} element={<FeatureSoonPage feature={f.key} isAuthenticated={Boolean(user)} />} />
         ))}

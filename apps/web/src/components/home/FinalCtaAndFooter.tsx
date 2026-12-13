@@ -91,7 +91,7 @@ export function FinalCtaAndFooter({ showCta = true }: { showCta?: boolean } = {}
       )}
 
       <footer className="border-t border-[#D4AF6A]/15 bg-[#050C17] py-12 text-[#AAB5C3]">
-        <div className="mx-auto max-w-[1500px] px-4 sm:px-6">
+        <div className="mx-auto max-w-[1680px] px-3 sm:px-5">
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-6">
             <div className="space-y-3 lg:col-span-2">
               <BrandLogo className="h-16" />
