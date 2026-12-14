@@ -383,6 +383,16 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
+    // Approximate place of the visitor, from Cloudflare's own lookup of their connection, so the home page
+    // can show local prayer times before (or without) the browser's location prompt. Nothing is stored.
+    if (url.pathname === '/api/v1/where') {
+      const cf = (request as unknown as { cf?: Record<string, unknown> }).cf ?? {};
+      const lat = Number(cf.latitude);
+      const lng = Number(cf.longitude);
+      const body = Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng, city: typeof cf.city === 'string' ? cf.city : null, country: typeof cf.country === 'string' ? cf.country : null } : { lat: null, lng: null, city: null, country: null };
+      return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' } });
+    }
+
     // Writes (sign-in, Studio saves, uploads, render requests) always go to the Studio server.
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       try {

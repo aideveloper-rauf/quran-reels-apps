@@ -72,21 +72,30 @@ const PRAYER_AR: Record<string, string> = { fajr: 'الفجر', dhuhr: 'الظه
  */
 function NextPrayerChip({ card = false }: { card?: boolean }) {
   const { lang } = useLang();
-  const { place, locate, locating, error } = usePlace();
+  const { place: saved, locate, locating, error } = usePlace();
+  const [approx, setApprox] = useState<{ name: string; lat: number; lng: number } | null>(null);
+  const place = saved ?? approx;
   const prayer = useContent<PrayerData>(place ? `/prayer-times?lat=${place.lat}&lng=${place.lng}` : null);
   const [, tick] = useState(0);
   useEffect(() => {
     const id = window.setInterval(() => tick((n) => n + 1), 30_000);
     return () => window.clearInterval(id);
   }, []);
+  // No saved place yet: show the times for the visitor's approximate city at once (from the connection,
+  // nothing stored), then ask the browser for the exact location; if allowed, that replaces it and is saved.
   useEffect(() => {
-    if (place || !navigator.permissions?.query) return;
-    void navigator.permissions
-      .query({ name: 'geolocation' as PermissionName })
-      .then((st) => {
-        if (st.state === 'granted') locate();
+    if (saved) return;
+    let alive = true;
+    fetch('/api/v1/where', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((w: { lat: number | null; lng: number | null; city: string | null } | null) => {
+        if (alive && w && w.lat != null && w.lng != null) setApprox({ name: w.city ?? 'your area', lat: Math.round(w.lat * 100) / 100, lng: Math.round(w.lng * 100) / 100 });
       })
       .catch(() => undefined);
+    if (navigator.geolocation) locate();
+    return () => {
+      alive = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
