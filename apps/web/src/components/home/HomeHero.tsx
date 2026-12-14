@@ -18,7 +18,9 @@ import {
   Heart,
   Languages,
   Layers,
+  MapPin,
   MoonStar,
+  Clock,
   Pause,
   Repeat,
   SkipBack,
@@ -28,6 +30,8 @@ import {
 import { Link } from 'react-router-dom';
 import type { QuranAyah } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
+import { useContent } from '../site/PageKit.tsx';
+import { nextPrayer, usePlace, type PrayerData } from '../../pages/UmmahPage.tsx';
 import { useLang, type Lang } from '../../site/lang.ts';
 
 /** Starts the Play Quran player below the hero (fired by a visitor's click). */
@@ -54,6 +58,97 @@ function useReducedMotion() {
     return () => mq.removeEventListener('change', on);
   }, []);
   return reduced;
+}
+
+const PRAYER_AR: Record<string, string> = { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
+
+/**
+ * Next prayer for the visitor's location (asked from the browser; the place stays on this device).
+ * If location is already allowed it fills in by itself; otherwise one tap asks for it. Times come
+ * from the prayer-times service for that location and are shown in that location's time zone.
+ */
+function NextPrayerChip({ banner = false }: { banner?: boolean }) {
+  const { lang } = useLang();
+  const { place, locate, locating, error } = usePlace();
+  const prayer = useContent<PrayerData>(place ? `/prayer-times?lat=${place.lat}&lng=${place.lng}` : null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => tick((n) => n + 1), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (place || !navigator.permissions?.query) return;
+    void navigator.permissions
+      .query({ name: 'geolocation' as PermissionName })
+      .then((st) => {
+        if (st.state === 'granted') locate();
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const ar = lang === 'ar';
+  const loc = ar ? 'ar-u-nu-arab' : lang;
+  const d = prayer.data?.prayer;
+  const fmt = (iso: string) => {
+    try {
+      return new Intl.DateTimeFormat(loc, { hour: 'numeric', minute: '2-digit', timeZone: d?.timezone }).format(new Date(iso));
+    } catch {
+      return iso.slice(11, 16);
+    }
+  };
+  const inText = (min: number) => {
+    const rtf = new Intl.RelativeTimeFormat(loc, { numeric: 'auto' });
+    if (min < 60) return rtf.format(Math.max(1, min), 'minute');
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    return ar ? rtf.format(h, 'hour') + (m ? ` و${new Intl.NumberFormat(loc).format(m)} د` : '') : `in ${h}h${m ? ` ${m}m` : ''}`;
+  };
+  const name = (k: string, label: string) => (ar ? PRAYER_AR[k] ?? label : label);
+
+  const chip = banner
+    ? 'inline-flex items-center gap-[0.45cqw] rounded-full border border-[#34D399]/45 bg-[#06111C]/65 px-[0.8cqw] py-[0.25cqw] text-[0.8cqw] font-semibold text-[#A7F3D0] backdrop-blur'
+    : 'inline-flex items-center gap-1.5 rounded-full border border-[#34D399]/45 bg-[#050C17]/70 px-3 py-1 text-xs font-semibold text-[#A7F3D0] backdrop-blur';
+  const icon = banner ? 'h-[0.95cqw] w-[0.95cqw]' : 'h-3.5 w-3.5';
+
+  if (!place) {
+    return error ? (
+      <Link to="/ummah" className={`${chip} hover:border-[#34D399]`}>
+        <MapPin className={icon} aria-hidden="true" /> {ar ? 'اختر مدينتك لمواقيت الصلاة' : 'Choose your city for prayer times'}
+      </Link>
+    ) : (
+      <button type="button" onClick={locate} disabled={locating} className={`${chip} hover:border-[#34D399]`} data-no-translate>
+        <MapPin className={icon} aria-hidden="true" /> {locating ? (ar ? 'جارٍ تحديد موقعك…' : 'Finding your location…') : ar ? 'مواقيت الصلاة حسب موقعك' : 'Show prayer times near me'}
+      </button>
+    );
+  }
+  if (!d)
+    return prayer.error ? null : (
+      <span className={chip}>
+        <Clock className={icon} aria-hidden="true" /> …
+      </span>
+    );
+  const next = nextPrayer(d);
+  const tomorrowFajr = !next && d.prayer_datetimes.fajr ? new Date(Date.parse(d.prayer_datetimes.fajr) + 86_400_000).toISOString() : null;
+  return (
+    <Link to="/ummah" className={`${chip} hover:border-[#34D399]`} data-no-translate title={`${d.calculation_method} · ${d.madhab}`}>
+      <Clock className={icon} aria-hidden="true" />
+      <span>{ar ? 'الصلاة القادمة:' : 'Next prayer:'}</span>
+      {next ? (
+        <>
+          <strong className="text-white">
+            {name(next.key, next.label)} {fmt(d.prayer_datetimes[next.key])}
+          </strong>
+          <span className="text-[#7FD8B5]">· {inText(next.inMin)}</span>
+        </>
+      ) : tomorrowFajr ? (
+        <strong className="text-white">
+          {name('fajr', 'Fajr')} {ar ? 'غدًا ≈' : 'tomorrow ≈'} {fmt(tomorrowFajr)}
+        </strong>
+      ) : null}
+      {place.name !== 'My location' && <span className="text-[#9FB0C2]">· {place.name}</span>}
+    </Link>
+  );
 }
 
 /**
@@ -295,6 +390,9 @@ function CompactHero() {
               <time dateTime={new Date().toISOString().slice(0, 10)}>{hijri}</time>
             </p>
           )}
+          <div className="mt-2">
+            <NextPrayerChip />
+          </div>
           <h1 id="hero-title" className="mt-4 font-display font-bold leading-[1.02] [text-shadow:0_4px_30px_rgba(0,0,0,0.5)] rtl:leading-[1.5]">
             <span className="block text-4xl italic text-[#F5F1E8] sm:text-5xl xl:text-[56px] rtl:not-italic">{t('heroExp1')}</span>
             <span className="block w-fit bg-gradient-to-b from-[#FFF0B8] via-[#F2C94C] to-[#B8862B] bg-clip-text pb-2 pe-3 text-[52px] italic text-transparent sm:text-7xl xl:text-[84px] rtl:not-italic rtl:px-2 rtl:pt-1">
@@ -502,12 +600,15 @@ function BannerHero() {
 
         {/* Heading, description and the two ways in */}
         <div className={`flex flex-col justify-center ${ar ? 'items-start' : 'items-center'}`} style={box(ar ? 110 : 95, 52, ar ? 660 : 690, 640)}>
-          {hijri && (
-            <p className="inline-flex items-center gap-[0.4cqw] rounded-full border border-[#D4AF6A]/45 bg-[#06111C]/60 px-[0.8cqw] py-[0.25cqw] text-[0.8cqw] font-semibold text-[#F5D27A] backdrop-blur">
-              <MoonStar className="h-[0.95cqw] w-[0.95cqw]" aria-hidden="true" />
-              <time dateTime={new Date().toISOString().slice(0, 10)}>{hijri}</time>
-            </p>
-          )}
+          <div className="flex flex-wrap items-center gap-[0.6cqw]">
+            {hijri && (
+              <p className="inline-flex items-center gap-[0.4cqw] rounded-full border border-[#D4AF6A]/45 bg-[#06111C]/60 px-[0.8cqw] py-[0.25cqw] text-[0.8cqw] font-semibold text-[#F5D27A] backdrop-blur">
+                <MoonStar className="h-[0.95cqw] w-[0.95cqw]" aria-hidden="true" />
+                <time dateTime={new Date().toISOString().slice(0, 10)}>{hijri}</time>
+              </p>
+            )}
+            <NextPrayerChip banner />
+          </div>
           {ar ? (
             <>
               <h1 id="hero-title" className="mt-[1.2cqw] font-['El_Messiri'] font-bold leading-[1.25] [text-shadow:0_0.3cqw_1.6cqw_rgba(0,0,0,0.55)]">
@@ -560,16 +661,16 @@ function BannerHero() {
               1
             </span>
             <div className="pointer-events-none" style={center(914, 434, 150)}>
-            <p lang="ar" dir="rtl" className="flex justify-center gap-x-[0.25cqw] whitespace-nowrap font-quran text-[1.32cqw] font-bold leading-none text-white" data-no-translate>
+            <p lang="ar" dir="rtl" className="flex items-center justify-center gap-x-[0.15cqw] whitespace-nowrap font-quran text-[1.32cqw] font-bold leading-[1.5] text-white" data-no-translate>
               {words.map((w, i) => (
-                <span key={i} className={`rounded-[0.4cqw] px-[0.2cqw] transition-all duration-300 ${i === active ? 'bg-[#0E7A3A] shadow-[0_0_0.9cqw_rgba(34,197,94,0.8)] ring-[0.1cqw] ring-[#4ADE80]' : ''}`}>
+                <span key={i} className={`inline-block rounded-[0.45cqw] px-[0.3cqw] pb-[0.15cqw] pt-[0.35cqw] transition-colors duration-300 ${i === active ? 'bg-[#15803D] shadow-[0_0_0.9cqw_rgba(34,197,94,0.75)] ring-[0.1cqw] ring-[#4ADE80]' : ''}`}>
                   {w}
                 </span>
               ))}
             </p>
             </div>
             {ayah?.translation && (
-              <p className="pointer-events-none text-center text-[0.86cqw] leading-[1.3] text-[#E5E7EB]" style={center(903, 500, 135)} data-no-translate>
+              <p className="pointer-events-none text-center text-[0.78cqw] leading-[1.35] text-[#E5E7EB]" style={center(911, 500, 116)} data-no-translate>
                 {ayah.translation}
               </p>
             )}

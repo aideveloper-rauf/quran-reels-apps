@@ -72,10 +72,24 @@ export function useLocalState<T>(key: string, initial: T) {
         } catch {
           /* storage full or blocked */
         }
+        queueMicrotask(() => window.dispatchEvent(new CustomEvent('qs-local', { detail: key })));
         return v;
       }),
     [key],
   );
+  useEffect(() => {
+    const on = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== key) return;
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) setValue(JSON.parse(raw) as T);
+      } catch {
+        /* ignore */
+      }
+    };
+    window.addEventListener('qs-local', on);
+    return () => window.removeEventListener('qs-local', on);
+  }, [key]);
   return [value, set] as const;
 }
 
