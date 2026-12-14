@@ -84,15 +84,14 @@ function NextPrayerChip({ card = false }: { card?: boolean }) {
   // No saved place yet: show the times for the visitor's approximate city at once (from the connection,
   // nothing stored), then ask the browser for the exact location; if allowed, that replaces it and is saved.
   useEffect(() => {
-    if (saved) return;
     let alive = true;
     fetch('/api/v1/where', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((w: { lat: number | null; lng: number | null; city: string | null } | null) => {
-        if (alive && w && w.lat != null && w.lng != null) setApprox({ name: w.city ?? 'your area', lat: Math.round(w.lat * 100) / 100, lng: Math.round(w.lng * 100) / 100 });
+        if (alive && w && w.lat != null && w.lng != null) setApprox({ name: w.city ?? '', lat: Math.round(w.lat * 100) / 100, lng: Math.round(w.lng * 100) / 100 });
       })
       .catch(() => undefined);
-    if (navigator.geolocation) locate();
+    if (!saved && navigator.geolocation) locate();
     return () => {
       alive = false;
     };
@@ -102,6 +101,15 @@ function NextPrayerChip({ card = false }: { card?: boolean }) {
   const ar = lang === 'ar';
   const loc = ar ? 'ar-u-nu-arab' : lang;
   const d = prayer.data?.prayer;
+  // A place name to show. An exact browser location has no name of its own: use the city found for the
+  // connection when it is close by, otherwise the city of the place's time zone (e.g. Asia/Colombo → Colombo).
+  const placeName = (() => {
+    if (!place) return '';
+    if (place.name && place.name !== 'My location') return place.name;
+    if (approx?.name && Math.hypot(approx.lat - place.lat, (approx.lng - place.lng) * Math.cos((place.lat * Math.PI) / 180)) < 0.7) return approx.name;
+    const tz = d?.timezone?.split('/').pop()?.replace(/_/g, ' ');
+    return tz && tz !== 'UTC' ? tz : ar ? 'موقعك' : 'your location';
+  })();
   const fmt = (iso: string) => {
     try {
       return new Intl.DateTimeFormat(loc, { hour: 'numeric', minute: '2-digit', timeZone: d?.timezone }).format(new Date(iso));
@@ -144,7 +152,7 @@ function NextPrayerChip({ card = false }: { card?: boolean }) {
         </span>
         <span className="block whitespace-nowrap text-[0.78cqw] text-[#C8D2DC]">
           {next0 ? inText(next0.inMin) : ar ? 'غدًا (تقريبًا)' : 'tomorrow (approx.)'}
-          {place.name !== 'My location' ? ` · ${place.name}` : ar ? ' · حسب موقعك' : ' · your location'}
+          {` · ${placeName}`}
         </span>
       </>
     );
@@ -203,7 +211,7 @@ function NextPrayerChip({ card = false }: { card?: boolean }) {
           {name('fajr', 'Fajr')} {ar ? 'غدًا ≈' : 'tomorrow ≈'} {fmt(tomorrowFajr)}
         </strong>
       ) : null}
-      {place.name !== 'My location' && <span className="text-[#9FB0C2]">· {place.name}</span>}
+      <span className="text-[#9FB0C2]">· {placeName}</span>
     </Link>
   );
 }
