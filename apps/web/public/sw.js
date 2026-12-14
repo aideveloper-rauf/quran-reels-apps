@@ -1,12 +1,12 @@
 /*
  * Al Quran service worker: makes the app installable and lets the reader open offline.
  * - Pages: network first, the cached shell when offline.
- * - Built assets, fonts, images, icons: cache first (file names are content-hashed).
+ * - Built assets: cache first (content-hashed names). Other images, icons, fonts: saved copy at once, refreshed in the background.
  * - Public Quran data (verified text, surah list, translations/tafsir passages, timings):
  *   stale-while-revalidate, so surahs read once open offline.
  * Never cached: anything with credentials, audio, uploads, renders and every other API call.
  */
-const VERSION = 'qlr-v3';
+const VERSION = 'qlr-v4';
 const SHELL = `${VERSION}-shell`;
 const STATIC = `${VERSION}-static`;
 const DATA = `${VERSION}-data`;
@@ -60,7 +60,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (/^\/(assets|images|icons|fonts)\//.test(url.pathname) || /\.(woff2?|ttf|svg|png|jpe?g|webp)$/.test(url.pathname)) {
+  // Built files have content-hashed names, so a cached copy is always the right one.
+  if (/^\/assets\//.test(url.pathname)) {
     event.respondWith(
       caches.match(req).then(
         (hit) =>
@@ -73,6 +74,24 @@ self.addEventListener('fetch', (event) => {
             return res;
           }),
       ),
+    );
+    return;
+  }
+
+  // Other pictures, icons and fonts keep their names when replaced: show the saved copy at once,
+  // fetch a fresh one in the background, so a changed picture is never stuck.
+  if (/^\/(images|icons|fonts)\//.test(url.pathname) || /\.(woff2?|ttf|svg|png|jpe?g|webp)$/.test(url.pathname)) {
+    event.respondWith(
+      caches.open(STATIC).then(async (cache) => {
+        const hit = await cache.match(req);
+        const fresh = fetch(req)
+          .then((res) => {
+            if (res.ok && res.type === 'basic') cache.put(req, res.clone());
+            return res;
+          })
+          .catch(() => hit || Response.error());
+        return hit || fresh;
+      }),
     );
     return;
   }

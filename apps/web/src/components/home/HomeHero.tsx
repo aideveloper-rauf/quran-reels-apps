@@ -30,6 +30,9 @@ import {
 import { Link } from 'react-router-dom';
 import type { QuranAyah } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
+import heroBanner from '../../assets/home/hero-banner.webp';
+import heroBannerRtl from '../../assets/home/hero-banner-rtl.webp';
+import editorScreen from '../../assets/home/editor-screen.webp';
 import { useContent } from '../site/PageKit.tsx';
 import { nextPrayer, usePlace, type PrayerData } from '../../pages/UmmahPage.tsx';
 import { useLang, type Lang } from '../../site/lang.ts';
@@ -67,7 +70,7 @@ const PRAYER_AR: Record<string, string> = { fajr: 'الفجر', dhuhr: 'الظه
  * If location is already allowed it fills in by itself; otherwise one tap asks for it. Times come
  * from the prayer-times service for that location and are shown in that location's time zone.
  */
-function NextPrayerChip({ banner = false }: { banner?: boolean }) {
+function NextPrayerChip({ card = false }: { card?: boolean }) {
   const { lang } = useLang();
   const { place, locate, locating, error } = usePlace();
   const prayer = useContent<PrayerData>(place ? `/prayer-times?lat=${place.lat}&lng=${place.lng}` : null);
@@ -106,11 +109,56 @@ function NextPrayerChip({ banner = false }: { banner?: boolean }) {
   };
   const name = (k: string, label: string) => (ar ? PRAYER_AR[k] ?? label : label);
 
-  const chip = banner
-    ? 'inline-flex items-center gap-[0.45cqw] rounded-full border border-[#34D399]/45 bg-[#06111C]/65 px-[0.8cqw] py-[0.25cqw] text-[0.8cqw] font-semibold text-[#A7F3D0] backdrop-blur'
-    : 'inline-flex items-center gap-1.5 rounded-full border border-[#34D399]/45 bg-[#050C17]/70 px-3 py-1 text-xs font-semibold text-[#A7F3D0] backdrop-blur';
-  const icon = banner ? 'h-[0.95cqw] w-[0.95cqw]' : 'h-3.5 w-3.5';
+  const chip = 'inline-flex items-center gap-1.5 rounded-full border border-[#34D399]/45 bg-[#050C17]/70 px-3 py-1 text-xs font-semibold text-[#A7F3D0] backdrop-blur';
+  const icon = 'h-3.5 w-3.5';
 
+  if (card) {
+    const next0 = d ? nextPrayer(d) : null;
+    const tomorrow0 = d && !next0 && d.prayer_datetimes.fajr ? new Date(Date.parse(d.prayer_datetimes.fajr) + 86_400_000).toISOString() : null;
+    const label = <span className="block text-[0.72cqw] font-semibold uppercase tracking-[0.12em] text-[#7FD8B5]">{ar ? 'الصلاة القادمة' : 'Next prayer'}</span>;
+    const body = !place ? (
+      <>
+        {label}
+        <span className="block text-[1.05cqw] font-bold text-white">{locating ? (ar ? 'جارٍ تحديد موقعك…' : 'Finding your location…') : error ? (ar ? 'اختر مدينتك' : 'Choose your city') : ar ? 'اعرض مواقيت مدينتك' : 'Show times near me'}</span>
+      </>
+    ) : !d ? (
+      <>
+        {label}
+        <span className="block text-[1.05cqw] font-bold text-white">{prayer.error ? (ar ? 'تعذّر التحميل' : 'Not available now') : '…'}</span>
+      </>
+    ) : (
+      <>
+        {label}
+        <span className="flex items-baseline gap-[0.5cqw] whitespace-nowrap">
+          <strong className="text-[1.45cqw] font-bold leading-tight text-white">{name(next0?.key ?? 'fajr', next0?.label ?? 'Fajr')}</strong>
+          <span className="text-[1.45cqw] font-bold leading-tight tabular-nums text-[#F5D27A]">{next0 ? fmt(d.prayer_datetimes[next0.key]) : tomorrow0 ? fmt(tomorrow0) : ''}</span>
+        </span>
+        <span className="block whitespace-nowrap text-[0.78cqw] text-[#C8D2DC]">
+          {next0 ? inText(next0.inMin) : ar ? 'غدًا (تقريبًا)' : 'tomorrow (approx.)'}
+          {place.name !== 'My location' ? ` · ${place.name}` : ar ? ' · حسب موقعك' : ' · your location'}
+        </span>
+      </>
+    );
+    const cls = 'group flex items-center gap-[0.8cqw] text-start';
+    const ring = (
+      <span className="relative flex h-[3.2cqw] w-[3.2cqw] shrink-0 items-center justify-center rounded-full border border-[#34D399]/60 bg-gradient-to-b from-[#0E5132] to-[#062A1B] text-[#6EE7B7] shadow-[0_0_1.2cqw_rgba(52,211,153,0.35)] transition group-hover:border-[#6EE7B7]">
+        {place ? <Clock className="h-[1.5cqw] w-[1.5cqw]" aria-hidden="true" /> : <MapPin className="h-[1.5cqw] w-[1.5cqw]" aria-hidden="true" />}
+      </span>
+    );
+    if (!place && !error)
+      return (
+        <button type="button" onClick={locate} disabled={locating} className={cls} data-no-translate>
+          {ring}
+          <span>{body}</span>
+        </button>
+      );
+    return (
+      <Link to="/ummah" className={cls} data-no-translate title={d ? `${d.calculation_method} · ${d.madhab}` : undefined}>
+        {ring}
+        <span>{body}</span>
+      </Link>
+    );
+  }
   if (!place) {
     return error ? (
       <Link to="/ummah" className={`${chip} hover:border-[#34D399]`}>
@@ -575,7 +623,7 @@ function BannerHero() {
     <section aria-labelledby="hero-title" className="relative overflow-hidden border-b border-[#D4AF6A]/25 bg-[#06111C]" dir={rtl ? 'rtl' : 'ltr'}>
       <div className="relative mx-auto max-w-[1920px] [container-type:inline-size]">
         <img
-          src={rtl ? '/images/home/hero-banner-rtl.webp' : '/images/home/hero-banner.webp'}
+          src={rtl ? heroBannerRtl : heroBanner}
           alt=""
           aria-hidden="true"
           fetchPriority="high"
@@ -600,14 +648,22 @@ function BannerHero() {
 
         {/* Heading, description and the two ways in */}
         <div className={`flex flex-col justify-center ${ar ? 'items-start' : 'items-center'}`} style={box(ar ? 110 : 95, 52, ar ? 660 : 690, 640)}>
-          <div className="flex flex-wrap items-center gap-[0.6cqw]">
+          <div className={`flex items-stretch gap-[1.1cqw] rounded-[1.1cqw] border border-[#D4AF6A]/35 bg-gradient-to-b from-[#0B1A2A]/85 to-[#06111C]/80 px-[1.1cqw] py-[0.7cqw] shadow-[0_0.6cqw_2cqw_rgba(0,0,0,0.45)] backdrop-blur-md ${ar ? "font-['Tajawal']" : ''}`}>
             {hijri && (
-              <p className="inline-flex items-center gap-[0.4cqw] rounded-full border border-[#D4AF6A]/45 bg-[#06111C]/60 px-[0.8cqw] py-[0.25cqw] text-[0.8cqw] font-semibold text-[#F5D27A] backdrop-blur">
-                <MoonStar className="h-[0.95cqw] w-[0.95cqw]" aria-hidden="true" />
-                <time dateTime={new Date().toISOString().slice(0, 10)}>{hijri}</time>
-              </p>
+              <div className="flex items-center gap-[0.7cqw]">
+                <span className="flex h-[3.2cqw] w-[3.2cqw] shrink-0 items-center justify-center rounded-full border border-[#D4AF6A]/55 bg-gradient-to-b from-[#3A2A0C] to-[#1A1306] text-[#F5D27A] shadow-[0_0_1.2cqw_rgba(233,196,106,0.3)]">
+                  <MoonStar className="h-[1.5cqw] w-[1.5cqw]" aria-hidden="true" />
+                </span>
+                <span>
+                  <span className="block text-[0.72cqw] font-semibold uppercase tracking-[0.12em] text-[#D4AF6A]">{ar ? 'التاريخ الهجري' : 'Today'}</span>
+                  <time dateTime={new Date().toISOString().slice(0, 10)} className="block whitespace-nowrap text-[1.1cqw] font-bold leading-tight text-[#F5F1E8]">
+                    {hijri}
+                  </time>
+                </span>
+              </div>
             )}
-            <NextPrayerChip banner />
+            {hijri && <span className="w-px self-stretch bg-gradient-to-b from-transparent via-[#D4AF6A]/50 to-transparent" aria-hidden="true" />}
+            <NextPrayerChip card />
           </div>
           {ar ? (
             <>
@@ -680,7 +736,7 @@ function BannerHero() {
         {/* Laptop screen: the Creator Studio editor, with our verified ayah on the canvas and timeline */}
         <Link to="/app/studio" aria-label="Open Creator Studio" className="overflow-hidden rounded-[0.3cqw]" style={box(1022, 236, 544, 337)}>
           <span className="relative block h-full w-full [container-type:inline-size]" dir="ltr">
-          <img src="/images/home/editor-screen.webp" alt="The Quran Studio Creator Studio video editor" width={1519} height={941} className="block h-full w-full object-cover" />
+          <img src={editorScreen} alt="The Quran Studio Creator Studio video editor" width={1519} height={941} className="block h-full w-full object-cover" />
           {words.length > 0 && (
             <>
               <span lang="ar" dir="rtl" className="absolute left-[65.1%] top-[35.8%] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-quran text-[2.42cqw] font-bold leading-none text-white [text-shadow:0_0.2cqw_0.6cqw_rgba(0,0,0,0.8)]" data-no-translate>
