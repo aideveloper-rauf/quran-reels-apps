@@ -253,7 +253,8 @@ const FEATURES = [
   { icon: Clapperboard, title: 'Quran Video Creator', sub: 'Create, edit & share' },
 ];
 
-export function HomeHero(_props: { ayah?: QuranAyah | null }) {
+/** Tablets: the same content, stacked. */
+function CompactHero() {
   const { t, lang } = useLang();
   const hijri = useHijriToday(lang);
 
@@ -359,4 +360,158 @@ export function HomeHero(_props: { ayah?: QuranAyah | null }) {
       </div>
     </section>
   );
+}
+
+/** Large screens follow the design pixel for pixel, so they get the banner. */
+function useWide() {
+  const q = '(min-width: 1024px)';
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
+/**
+ * The "Experience the Holy Quran" banner as designed. The picture (scene, devices, the Quran on its
+ * stand) carries no words of its own: every text, button and the Quran text on both screens are
+ * written over it here, so they are real, translatable and verified. Positions are percentages of
+ * the 1752×897 design; sizes use cqw (1% of the banner's width) so everything scales together.
+ */
+function BannerHero() {
+  const { t, lang } = useLang();
+  const hijri = useHijriToday(lang);
+  const ayah = useIkhlas();
+  const reduced = useReducedMotion();
+  const words = ayah?.words ?? [];
+  const [active, setActive] = useState(2);
+  useEffect(() => {
+    if (!words.length || reduced) return;
+    const id = window.setInterval(() => setActive((i) => (i + 1) % words.length), 900);
+    return () => window.clearInterval(id);
+  }, [words.length, reduced]);
+  const ar = lang === 'ar';
+  const pos = (x: number, y: number) => ({ left: `${(x / 1752) * 100}%`, top: `${(y / 897) * 100}%` });
+
+  return (
+    <section aria-labelledby="hero-title" className="relative overflow-hidden border-b border-[#D4AF6A]/25 bg-[#06111C]">
+      <div className="relative mx-auto max-w-[1920px] [container-type:inline-size]">
+        <img src="/images/home/hero-banner.webp" alt="" aria-hidden="true" fetchPriority="high" width={1752} height={897} className="block aspect-[1752/897] w-full" />
+
+        {/* Greeting, date, heading and the two ways in */}
+        <div className="absolute left-[5.4%] top-[3.4%] w-[39.6%]" dir={ar ? 'rtl' : 'ltr'}>
+          <div className="flex flex-col items-center text-center">
+            {hijri && (
+              <p className="inline-flex items-center gap-[0.4cqw] rounded-full border border-[#D4AF6A]/45 bg-[#06111C]/60 px-[0.8cqw] py-[0.25cqw] text-[0.8cqw] font-semibold text-[#F5D27A] backdrop-blur">
+                <MoonStar className="h-[0.95cqw] w-[0.95cqw]" aria-hidden="true" />
+                <time dateTime={new Date().toISOString().slice(0, 10)}>{hijri}</time>
+              </p>
+            )}
+            <p lang="ar" dir="rtl" className="mt-[0.9cqw] font-quran text-[2.55cqw] leading-[1.25] text-[#F5C842] [text-shadow:0_0.15cqw_1cqw_rgba(245,200,66,0.35)]" data-no-translate>
+              السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ
+            </p>
+            <div className="mt-[0.5cqw] flex items-center gap-[0.7cqw] text-[#E9C46A]">
+              <span className="h-px w-[5.5cqw] bg-gradient-to-r from-transparent to-[#E9C46A]" aria-hidden="true" />
+              <span className="h-[0.55cqw] w-[0.55cqw] rotate-45 border border-[#E9C46A]" aria-hidden="true" />
+              <span className="font-display text-[1.85cqw] font-semibold text-[#F5F1E8]">{t('assalam')}</span>
+              <span className="h-[0.55cqw] w-[0.55cqw] rotate-45 border border-[#E9C46A]" aria-hidden="true" />
+              <span className="h-px w-[5.5cqw] bg-gradient-to-l from-transparent to-[#E9C46A]" aria-hidden="true" />
+            </div>
+            <h1 id="hero-title" className={`mt-[0.8cqw] font-display font-bold [text-shadow:0_0.3cqw_1.6cqw_rgba(0,0,0,0.55)] ${ar ? 'leading-[1.45]' : 'leading-[1.02]'}`}>
+              <span className={`block text-[3.45cqw] text-[#F5F1E8] ${ar ? '' : 'italic'}`}>{t('heroExp1')}</span>
+              <span
+                className={`block bg-gradient-to-b from-[#FFF1B0] via-[#F5C842] to-[#C8901F] bg-clip-text px-[0.6cqw] pb-[0.4cqw] text-transparent ${ar ? 'text-[4.9cqw]' : 'text-[5.75cqw] italic'}`}
+              >
+                {t('heroExp2')}
+              </span>
+            </h1>
+            <p className={`mt-[0.4cqw] font-display text-[1.95cqw] text-[#F5F1E8] ${ar ? '' : 'italic'}`}>{t('heroPillars')}</p>
+          </div>
+          <p className="ms-[1.2cqw] mt-[1.1cqw] max-w-[34cqw] text-start text-[1.2cqw] leading-[1.45] text-[#EEF2F7]">{t('heroDesc')}</p>
+          <div className="mt-[1.8cqw] flex gap-[1.3cqw]">
+            <Link
+              to="/quran"
+              className="inline-flex items-center gap-[0.7cqw] whitespace-nowrap rounded-full border-[0.15cqw] border-[#3BE37F] bg-gradient-to-b from-[#15A34A] to-[#0A6B3B] px-[1.7cqw] py-[0.85cqw] text-[1.15cqw] font-bold text-white shadow-[0_0_1.6cqw_rgba(34,197,94,0.55)] transition hover:brightness-110"
+            >
+              <BookOpen className="h-[1.6cqw] w-[1.6cqw]" aria-hidden="true" /> {t('heroReadNow')} <ArrowRight className="h-[1.2cqw] w-[1.2cqw] rtl:-scale-x-100" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/app/studio/new?method=quran"
+              className="inline-flex items-center gap-[0.7cqw] whitespace-nowrap rounded-full bg-gradient-to-b from-[#FFE16B] via-[#F7C531] to-[#D89A12] px-[1.7cqw] py-[0.85cqw] text-[1.15cqw] font-bold text-[#0B0F14] shadow-[0_0_1.6cqw_rgba(247,197,49,0.5)] transition hover:brightness-110"
+            >
+              <Clapperboard className="h-[1.6cqw] w-[1.6cqw]" aria-hidden="true" /> {t('heroOpenStudio')} <ArrowRight className="h-[1.2cqw] w-[1.2cqw] rtl:-scale-x-100" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Phone screen: our verified Al-Ikhlas 112:1, word by word, and its meaning */}
+        <Link to="/quran/112" aria-label="Listen to Surah Al-Ikhlas" className="absolute left-[47.6%] top-[34%] h-[37%] w-[9.4%]" />
+        <span className="pointer-events-none absolute flex h-[1.05cqw] w-[1.05cqw] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#0A1922] font-quran text-[0.72cqw] font-bold text-[#F5C842]" style={pos(913, 385)} data-no-translate>
+          {ar ? '١' : '1'}
+        </span>
+        <p lang="ar" dir="rtl" className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-quran text-[1.42cqw] font-bold leading-none text-white" style={pos(914, 434)} data-no-translate>
+          {words.map((w, i) => (
+            <span key={i} className={`rounded-[0.4cqw] px-[0.2cqw] transition-all duration-300 ${i === active ? 'bg-[#0E7A3A] text-white shadow-[0_0_0.9cqw_rgba(34,197,94,0.8)] ring-[0.1cqw] ring-[#4ADE80]' : ''}`}>
+              {w}
+              {i < words.length - 1 ? ' ' : ''}
+            </span>
+          ))}
+        </p>
+        {!ar && ayah?.translation && (
+          <p className="pointer-events-none absolute w-[7.6%] -translate-x-1/2 -translate-y-1/2 text-center text-[0.86cqw] leading-[1.3] text-[#E5E7EB]" style={pos(903, 500)} data-no-translate>
+            {ayah.translation}
+          </p>
+        )}
+
+        {/* Laptop screen: the Creator Studio editor, with our verified ayah on the canvas and timeline */}
+        <Link
+          to="/app/studio"
+          aria-label="Open Creator Studio"
+          className="absolute overflow-hidden rounded-[0.3cqw] [container-type:inline-size]"
+          style={{ left: `${(1022 / 1752) * 100}%`, top: `${(236 / 897) * 100}%`, width: `${(544 / 1752) * 100}%`, height: `${(337 / 897) * 100}%` }}
+        >
+          <img src="/images/home/editor-screen.webp" alt="The Quran Studio Creator Studio video editor" width={1519} height={941} className="block h-full w-full object-cover" />
+          {words.length > 0 && (
+            <>
+              <span lang="ar" dir="rtl" className="absolute left-[65.1%] top-[35.8%] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-quran text-[2.42cqw] font-bold leading-none text-white [text-shadow:0_0.2cqw_0.6cqw_rgba(0,0,0,0.8)]" data-no-translate>
+                {words.map((w, i) => (
+                  <span key={i} className={i === 2 ? 'text-[#FFD700] [text-shadow:0_0_1cqw_rgba(255,215,0,0.7)]' : ''}>
+                    {w}
+                    {i < words.length - 1 ? ' ' : ''}
+                  </span>
+                ))}
+              </span>
+              <span lang="ar" dir="rtl" className="absolute left-[51.8%] top-[85.2%] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-quran text-[1.1cqw] font-bold leading-none text-white" data-no-translate>
+                {words.join(' ')}
+              </span>
+            </>
+          )}
+        </Link>
+
+        {/* What the site offers */}
+        <ul className="absolute inset-x-[5%] top-[80.5%] grid grid-cols-6">
+          {FEATURES.map((f, i) => {
+            const Icon = f.icon;
+            return (
+              <li key={f.title} className={`flex flex-col items-center text-center ${i ? 'border-s border-[#D4AF6A]/35' : ''}`}>
+                <span className="flex h-[3.5cqw] w-[3.5cqw] items-center justify-center rounded-full border-[0.12cqw] border-[#E9B949] bg-[#0A2418] text-[#F5C842] shadow-[0_0_1.2cqw_rgba(245,200,66,0.3)]">
+                  <Icon className="h-[1.9cqw] w-[1.9cqw]" aria-hidden="true" />
+                </span>
+                <span className="mt-[0.6cqw] text-[1.28cqw] font-bold text-white">{f.title}</span>
+                <span className="text-[1.05cqw] text-[#D5DCE6]">{f.sub}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+export function HomeHero(_props: { ayah?: QuranAyah | null }) {
+  return useWide() ? <BannerHero /> : <CompactHero />;
 }
