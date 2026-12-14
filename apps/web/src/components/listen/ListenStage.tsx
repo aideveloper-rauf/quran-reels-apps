@@ -5,7 +5,6 @@
  * the ayah shown follows the audio only with verified timing.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import {
   AudioLines,
   BadgeCheck,
@@ -16,9 +15,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
+  Eye,
+  GraduationCap,
   Headphones,
   Heart,
-  House,
   Landmark,
   Languages,
   ListMusic,
@@ -38,7 +39,8 @@ import {
   Type,
   Volume2,
 } from 'lucide-react';
-import type { DiscoverReciter, QuranAyah, QuranSurah } from '@quran-reels/shared-types';
+import type { DiscoverEdition, DiscoverReciter, QuranAyah, QuranSurah } from '@quran-reels/shared-types';
+import { surahAudioDownloadUrl } from '../../services/api.ts';
 import { ReciterAvatar } from './ListenChrome.tsx';
 import { usePassage } from './ReaderPanel.tsx';
 import { splitBasmala } from '../home/MushafView.tsx';
@@ -48,7 +50,6 @@ import { useLocalState } from '../site/PageKit.tsx';
 import { useLang } from '../../site/lang.ts';
 import banner from '../../assets/listen-banner.webp';
 import bannerRtl from '../../assets/listen-banner-rtl.webp';
-import cover from '../../assets/listen-cover.webp';
 
 const fmt = (s: number) => {
   if (!Number.isFinite(s) || s < 0) return '0:00';
@@ -62,6 +63,11 @@ const card = 'rounded-2xl border border-[#1F5A47]/60 bg-gradient-to-b from-[#0B2
 const iconBtn = 'flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/[0.03] text-[#E5ECEA] transition hover:border-[#D4AF6A]/60 hover:text-white';
 const FAV_KEY = 'qs.reciters.fav';
 
+/** A cover per surah: its own picture where we have one, otherwise one of our scenes, with the surah's name on it. */
+const OWN: Record<number, string> = { 1: 'm/surah-fatihah.webp', 18: 'm/surah-kahf.webp', 36: 'm/surah-yasin.webp', 55: 'm/surah-rahman.webp', 56: 'm/surah-waqiah.webp', 67: 'm/surah-mulk.webp' };
+const SCENES = ['home/mosque.webp', 'home/night.webp', 'home/desert.webp', 'home/arches.webp', 'home/sunrise.webp', 'home/waterfall.webp', 'home/colonnade.webp', 'home/blossom.webp', 'home/arches2.webp', 'home/quran.webp', 'hero-mosque.jpg', 'tpl-kaaba.jpg', 'tpl-night-moon.jpg', 'tpl-desert.jpg', 'tpl-waterfall.jpg', 'tpl-blossom.jpg', 'quran-rehal.jpg', 'phone-sunrise.jpg', 'hero-arch-mosque.jpg', 'm/hero-mosque.webp'];
+const coverFor = (n: number) => `/images/${OWN[n] ?? SCENES[(n * 7) % SCENES.length]}`;
+
 /** Page banner: breadcrumb, headphones, title and line, over the mosque-and-mushaf picture. */
 export function ListenBanner({ title, subtitle }: { title: string; subtitle: string }) {
   const { rtl } = useLang();
@@ -72,14 +78,6 @@ export function ListenBanner({ title, subtitle }: { title: string; subtitle: str
       <div className="relative mx-auto flex min-h-[132px] max-w-[1680px] items-center gap-4 px-4 py-5 sm:px-8 lg:min-h-[148px]">
         <Headphones className="hidden h-12 w-12 shrink-0 text-[#34D399] drop-shadow-[0_0_14px_rgba(52,211,153,0.55)] sm:block" aria-hidden="true" />
         <div className="min-w-0">
-          <nav aria-label="Breadcrumb" className="mb-1 flex items-center gap-1.5 text-sm text-[#E5ECEA]">
-            <House className="h-4 w-4 text-[#E9C46A]" aria-hidden="true" />
-            <Link to="/" className="hover:text-white">
-              Home
-            </Link>
-            <ChevronRight className="h-3.5 w-3.5 text-[#9FB0C2] rtl:-scale-x-100" aria-hidden="true" />
-            <span className="text-[#F5F1E8]">{title}</span>
-          </nav>
           <h1 className="font-display text-3xl font-bold text-white sm:text-[40px] sm:leading-tight">{title}</h1>
           <p className="mt-1 max-w-xl text-sm text-[#E5ECEA] sm:text-base">{subtitle}</p>
         </div>
@@ -128,6 +126,7 @@ export function ListenStage({
   onShare,
   onMore,
   onShuffle,
+  translationEditions,
 }: {
   player: ListenPlayer;
   meta: QuranSurah | null;
@@ -144,7 +143,12 @@ export function ListenStage({
   onShare: () => void;
   onMore: () => void;
   onShuffle: () => void;
+  translationEditions: DiscoverEdition[];
 }) {
+  const { lang } = useLang();
+  const ar = lang === 'ar';
+  const num = (n: number) => (ar ? n.toLocaleString('ar-EG') : String(n));
+  const [revealed, setRevealed] = useState<string>('');
   const time = useClockValue(player, (s) => s.time);
   const duration = useClockValue(player, (s) => s.duration);
   const current = useCurrentAyah(player);
@@ -159,9 +163,6 @@ export function ListenStage({
   const ayahText = ayah ? (ayah.words?.length ? splitBasmala(ayah).rest.map((w) => w.tokenCanonical).join(' ') : ayah.textCanonical) : '';
   const fav = reciter ? favs.includes(reciter.identifier) : false;
   const timed = Boolean(player.ayahTimings);
-  const { lang } = useLang();
-  const ar = lang === 'ar';
-  const num = (n: number) => (ar ? n.toLocaleString('ar-EG') : String(n));
 
   // Playlist: the surah in ranges of 50 ayahs (or one range for short surahs).
   const chunks = useMemo(() => {
@@ -178,6 +179,11 @@ export function ListenStage({
     return out;
   }, [meta, player.ayahTimings]);
 
+  // English first, then the visitor's language, then the rest by language.
+  const sortedEditions = useMemo(() => {
+    const rank = (e: DiscoverEdition) => (e.language === 'en' ? 0 : e.language === lang ? 1 : 2);
+    return [...translationEditions].sort((a, b) => rank(a) - rank(b) || a.language.localeCompare(b.language) || a.englishName.localeCompare(b.englishName));
+  }, [translationEditions, lang]);
   const RepeatIcon = prefs.repeat === 'ayah' ? Repeat1 : Repeat;
   // Long ayahs get a smaller size so the card keeps its shape.
   const len = ayahText.length;
@@ -186,7 +192,13 @@ export function ListenStage({
     ['text-[22px] sm:text-[26px]', 'text-[26px] sm:text-[32px]', 'text-[30px] sm:text-[38px]'],
     ['text-[20px] sm:text-[22px]', 'text-[22px] sm:text-[26px]', 'text-[26px] sm:text-[30px]'],
   ][len > 260 ? 2 : len > 90 ? 1 : 0][size] ?? 'text-[32px]';
-  const goAyah = (n: number) => player.seekToAyah(n, player.isPlaying);
+  const goAyah = (n: number) => player.seekToAyah(n, true);
+  const playChunk = (from: number) => {
+    if (timed) return player.seekToAyah(from, true);
+    player.seek(0);
+    if (!player.isPlaying) player.toggle();
+  };
+  const hideText = prefs.memorize && prefs.memorizeHide && revealed !== `${surah}:${shownAyah}`;
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -199,7 +211,14 @@ export function ListenStage({
             aria-label={player.isPlaying ? 'Pause' : 'Play'}
             className="group relative h-44 w-full shrink-0 overflow-hidden rounded-xl md:h-[168px] md:w-[210px]"
           >
-            <img src={cover} alt="" aria-hidden="true" className="h-full w-full object-cover" />
+            <img src={coverFor(surah)} alt="" aria-hidden="true" className="h-full w-full object-cover" />
+            <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/30" aria-hidden="true" />
+            <span className="absolute start-2 top-2 rounded-full border border-[#D4AF6A]/70 bg-black/50 px-2 py-0.5 text-xs font-bold text-[#F5D27A]" aria-hidden="true">
+              {num(surah)}
+            </span>
+            <span lang="ar" dir="rtl" className="absolute inset-x-2 bottom-1.5 text-center font-quran text-2xl text-[#F5D27A] [text-shadow:0_2px_8px_rgba(0,0,0,0.9)]" aria-hidden="true" data-no-translate>
+              {meta?.nameArabic}
+            </span>
             <span className="absolute inset-0 flex items-center justify-center">
               <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/80 bg-black/45 text-white backdrop-blur-sm transition group-hover:scale-105">
                 {player.isPlaying ? <Pause className="h-6 w-6" /> : <Play className="ms-1 h-6 w-6" />}
@@ -241,15 +260,11 @@ export function ListenStage({
               <button type="button" onClick={onReciters} className="flex min-w-0 max-w-full flex-1 items-center gap-3 rounded-xl border border-white/15 bg-white/[0.03] px-3 py-2 text-start hover:border-[#D4AF6A]/60 sm:max-w-[400px]">
                 <ReciterAvatar reciter={reciter} className="h-10 w-10 shrink-0 rounded-full ring-2 ring-[#D4AF6A]/60" />
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2 text-xs text-[#9FB0C2]">
-                    Recitation by
-                    {timed && (
-                      <span className="inline-flex items-center gap-1 text-[#6EE7B7]" title="Verified timing">
-                        <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> Verified timing
-                      </span>
-                    )}
+                  <span className="block whitespace-nowrap text-xs text-[#9FB0C2]">Recitation by</span>
+                  <span className="flex min-w-0 items-center gap-1.5 font-semibold text-white">
+                    <span className="truncate">{reciterLabel}</span>
+                    {timed && <BadgeCheck className="h-4 w-4 shrink-0 text-[#6EE7B7]" aria-label="Verified timing: the ayah follows the audio" />}
                   </span>
-                  <span className="block truncate font-semibold text-white">{reciterLabel}</span>
                 </span>
                 <ChevronDown className="h-4 w-4 shrink-0 text-[#C8D2DC]" aria-hidden="true" />
               </button>
@@ -269,6 +284,11 @@ export function ListenStage({
                 <button type="button" aria-label="Share" onClick={onShare} className={iconBtn}>
                   <Share2 className="h-5 w-5" />
                 </button>
+                {reciter && (
+                  <a href={surahAudioDownloadUrl(reciter.identifier, surah)} download aria-label="Download this recitation" title="Download this recitation (MP3)" className={iconBtn}>
+                    <Download className="h-5 w-5" />
+                  </a>
+                )}
               </div>
             </div>
           </div>
@@ -357,10 +377,21 @@ export function ListenStage({
               <ChevronLeft className="h-5 w-5 rtl:-scale-x-100" />
             </button>
             <div className="min-w-0 flex-1 text-center">
-              <p lang="ar" dir="rtl" className={`font-quran leading-[1.9] text-[#F5F1E8] ${arSize}`} data-no-translate>
+              <p
+                lang="ar"
+                dir="rtl"
+                className={`font-quran leading-[1.9] text-[#F5F1E8] transition ${arSize} ${hideText ? 'cursor-pointer select-none blur-md' : ''}`}
+                onClick={hideText ? () => setRevealed(`${surah}:${shownAyah}`) : undefined}
+                data-no-translate
+              >
                 {ayahText} <AyahMark n={shownAyah} />
               </p>
-              {translit.map?.get(shownAyah) && (
+              {hideText && (
+                <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-[#9FB0C2]">
+                  <Eye className="h-3.5 w-3.5" aria-hidden="true" /> {ar ? 'اضغط على الآية لإظهارها' : 'Recite from memory, then tap the ayah to check'}
+                </p>
+              )}
+              {!hideText && translit.map?.get(shownAyah) && (
                 <p className="mt-1 text-[15px] italic text-[#E5ECEA]" dir="ltr" data-no-translate>
                   {translit.map.get(shownAyah)}
                 </p>
@@ -379,13 +410,35 @@ export function ListenStage({
 
           {prefs.showTranslation && translation.map?.get(shownAyah) && (
             <p className="relative mx-auto mt-3 flex max-w-3xl items-start gap-3 rounded-full border border-white/10 bg-black/25 px-4 py-2 text-[15px] leading-relaxed text-[#F5D27A]">
-              <span className="mt-0.5 shrink-0 rounded-full border border-[#D4AF6A]/70 px-2 text-xs font-bold text-[#F5D27A]">{edition.split('.')[0].toUpperCase()}</span>
+              <label className="relative mt-0.5 inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border border-[#D4AF6A]/70 py-0 pe-1 ps-2 text-xs font-bold uppercase text-[#F5D27A] hover:bg-[#D4AF6A]/15">
+                <span className="sr-only">Translation</span>
+                <span aria-hidden="true">{edition.split('.')[0]}</span>
+                <ChevronDown className="h-3 w-3" aria-hidden="true" />
+                <select
+                  value={edition}
+                  onChange={(e) => setPrefs({ translations: [e.target.value] })}
+                  title="Choose the translation"
+                  className="absolute inset-0 w-full cursor-pointer opacity-0"
+                  data-no-translate
+                >
+                  {!translationEditions.some((e) => e.identifier === edition) && <option value={edition}>{edition.split('.')[0]}</option>}
+                  {sortedEditions.map((e) => (
+                    <option key={e.identifier} value={e.identifier} className="bg-[#06140F] normal-case text-white">
+                      {e.language.toUpperCase()} — {e.englishName}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <span className="min-w-0" dir="auto" data-no-translate>
                 {translation.map.get(shownAyah)}
               </span>
             </p>
           )}
-          {!timed && <p className="relative mt-2 text-center text-xs text-[#9FB0C2]">This recording has no verified timing, so the ayah shown here does not follow the audio.</p>}
+          {!timed && player.ayahSync !== 'loading' && (
+            <p className="relative mt-2 text-center text-xs text-[#F5D27A]/90">
+              This reciter is not synced yet, so the ayah here does not follow the audio. For ayah-by-ayah sync, choose a reciter from the Highlighting list.
+            </p>
+          )}
         </section>
       )}
 
@@ -406,7 +459,7 @@ export function ListenStage({
               <li key={c.from} className="border-b border-white/5 last:border-0">
                 <button
                   type="button"
-                  onClick={() => player.seekToAyah(c.from, true)}
+                  onClick={() => playChunk(c.from)}
                   disabled={!timed && c.from > 1}
                   className={`my-0.5 flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-start text-[15px] disabled:opacity-40 ${on ? 'border-[#34D399]/60 bg-gradient-to-r from-[#10B981]/30 to-[#10B981]/5 text-white rtl:bg-gradient-to-l' : 'border-transparent text-[#E5ECEA] hover:bg-white/5'}`}
                 >
@@ -536,6 +589,32 @@ export function ListenSidePanel({
           <Option control={<Toggle label="Repeat ayah" on={prefs.repeat === 'ayah'} onChange={(v) => setPrefs({ repeat: v ? 'ayah' : 'none' })} />}>Repeat ayah</Option>
           <Option control={<Toggle label="Repeat surah" on={prefs.repeat === 'surah'} onChange={(v) => setPrefs({ repeat: v ? 'surah' : 'none' })} />}>Repeat surah</Option>
           <Option control={<Toggle label="Show translation" on={prefs.showTranslation} onChange={(v) => setPrefs({ showTranslation: v })} />}>Show translation</Option>
+          <li className="pt-3">
+            <p className="flex items-center gap-2 font-display text-[16px] font-semibold text-white">
+              <GraduationCap className="h-5 w-5 text-[#E9C46A]" aria-hidden="true" /> Memorize
+            </p>
+            {!player.ayahTimings && <p className="mt-1 text-xs text-[#9FB0C2]">Memorization repeats each ayah, so it needs a synced reciter (Highlighting list).</p>}
+          </li>
+          <Option control={<Toggle label="Memorization mode" on={prefs.memorize} onChange={(v) => setPrefs({ memorize: v })} />}>Memorization mode</Option>
+          <Option
+            control={
+              <select
+                aria-label="Times to repeat each ayah"
+                value={prefs.memorizeRepeats}
+                onChange={(e) => setPrefs({ memorizeRepeats: Number(e.target.value), memorize: true })}
+                className="rounded-lg border border-white/15 bg-[#06140F] px-3 py-1.5 text-white"
+              >
+                {[2, 3, 5, 7, 10, 20].map((n) => (
+                  <option key={n} value={n}>
+                    {n}×
+                  </option>
+                ))}
+              </select>
+            }
+          >
+            Repeat each ayah
+          </Option>
+          <Option control={<Toggle label="Hide the text (test yourself)" on={prefs.memorizeHide} onChange={(v) => setPrefs({ memorizeHide: v, memorize: v ? true : prefs.memorize })} />}>Hide the text (test yourself)</Option>
           <Option
             control={
               <select

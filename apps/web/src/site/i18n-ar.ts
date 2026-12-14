@@ -2347,7 +2347,16 @@ export const PHRASES: Record<string, string> = {
  "Hide translation": "إخفاء الترجمة",
  "Remove reciter from favourites": "إزالة القارئ من المفضلة",
  "Add reciter to favourites": "إضافة القارئ إلى المفضلة",
- "Selected": "مُختار"
+ "Selected": "مُختار",
+ "Memorize": "الحفظ",
+ "Hide the text (test yourself)": "إخفاء النص (اختبر نفسك)",
+ "Download this recitation": "تنزيل هذه التلاوة",
+ "Download this recitation (MP3)": "تنزيل هذه التلاوة (MP3)",
+ "Choose the translation": "اختر الترجمة",
+ "Times to repeat each ayah": "عدد مرات تكرار كل آية",
+ "Memorization repeats each ayah, so it needs a synced reciter (Highlighting list).": "الحفظ يكرّر كل آية، لذا يحتاج إلى قارئ متزامن (قائمة التمييز).",
+ "Recite from memory, then tap the ayah to check": "اقرأ من حفظك، ثم اضغط على الآية للتحقق",
+ "This reciter is not synced yet, so the ayah here does not follow the audio. For ayah-by-ayah sync, choose a reciter from the Highlighting list.": "هذا القارئ غير متزامن بعد، لذا لا تتبع الآية هنا الصوت. للمزامنة آية بآية، اختر قارئًا من قائمة التمييز."
 };
 
 export const PATTERNS: [string, string][] = [

@@ -433,6 +433,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
             onBookmark={toggleBookmark}
             onShare={share}
             onMore={() => setOverlay('more')}
+            translationEditions={translationEditions}
             onShuffle={() => {
               setPrefs({ shuffle: !prefs.shuffle });
               flash(prefs.shuffle ? 'Shuffle off' : 'Shuffle on: a random surah plays next');
