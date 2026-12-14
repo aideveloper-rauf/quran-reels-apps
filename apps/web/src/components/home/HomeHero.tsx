@@ -195,21 +195,45 @@ function PhonePlayer({ lang }: { lang: Lang }) {
   );
 }
 
-/** The laptop: a real screenshot of the Creator Studio editor. */
+/**
+ * The laptop: the Creator Studio editor. The picture carries no Quran text of its own: the ayah on
+ * the canvas and on the timeline clip is our verified Surah Al-Ikhlas 112:1, written on top.
+ */
 function StudioLaptop() {
+  const ayah = useIkhlas();
+  const words = ayah?.words ?? [];
   return (
     <Link to="/app/studio" aria-label="Open Creator Studio" className="group relative block" dir="ltr">
       <div className="relative rounded-t-[18px] border border-white/15 bg-gradient-to-b from-[#2A2F37] to-[#14171C] p-[9px] pb-[11px] shadow-[0_40px_80px_rgba(0,0,0,0.65)]">
         <span className="absolute left-1/2 top-[3px] h-1 w-1 -translate-x-1/2 rounded-full bg-[#4B5563]" aria-hidden="true" />
-        <div className="relative overflow-hidden rounded-[6px] bg-black">
+        <div className="relative overflow-hidden rounded-[6px] bg-black [container-type:inline-size]">
           <img
             src="/images/home/studio-editor.webp"
             alt="The Quran Studio Creator Studio video editor"
-            width={1600}
-            height={1000}
+            width={1672}
+            height={941}
             decoding="async"
-            className="block aspect-[16/10] w-full object-cover transition duration-700 group-hover:scale-[1.015]"
+            className="block aspect-[1672/941] w-full object-cover"
           />
+          {words.length > 0 && (
+            <>
+              <p
+                lang="ar"
+                dir="rtl"
+                className="absolute left-[59.2%] top-[35.8%] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-quran text-[2.2cqw] font-bold leading-none text-white [text-shadow:0_0.2cqw_0.6cqw_rgba(0,0,0,0.8)]"
+                data-no-translate
+              >
+                {words.map((w, i) => (
+                  <span key={i} className={i === 2 ? 'text-[#FFD700] [text-shadow:0_0_1cqw_rgba(255,215,0,0.7)]' : ''}>
+                    {w}{i < words.length - 1 ? ' ' : ''}
+                  </span>
+                ))}
+              </p>
+              <p lang="ar" dir="rtl" className="absolute left-[47.1%] top-[85.2%] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-quran text-[1cqw] font-bold leading-none text-white" data-no-translate>
+                {words.join(' ')}
+              </p>
+            </>
+          )}
           <span className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.03] to-white/[0.09]" aria-hidden="true" />
         </div>
       </div>
@@ -267,13 +291,13 @@ export function HomeHero(_props: { ayah?: QuranAyah | null }) {
               <time dateTime={new Date().toISOString().slice(0, 10)}>{hijri}</time>
             </p>
           )}
-          <h1 id="hero-title" className="mt-4 font-display font-bold leading-[1.02] [text-shadow:0_4px_30px_rgba(0,0,0,0.5)]">
-            <span className="block text-4xl italic text-[#F5F1E8] sm:text-5xl xl:text-[56px]">{t('heroExp1')}</span>
-            <span className="block bg-gradient-to-b from-[#FFF0B8] via-[#F2C94C] to-[#B8862B] bg-clip-text pb-2 text-[52px] italic text-transparent sm:text-7xl xl:text-[84px]">
+          <h1 id="hero-title" className="mt-4 font-display font-bold leading-[1.02] [text-shadow:0_4px_30px_rgba(0,0,0,0.5)] rtl:leading-[1.5]">
+            <span className="block text-4xl italic text-[#F5F1E8] sm:text-5xl xl:text-[56px] rtl:not-italic">{t('heroExp1')}</span>
+            <span className="block w-fit bg-gradient-to-b from-[#FFF0B8] via-[#F2C94C] to-[#B8862B] bg-clip-text pb-2 pe-3 text-[52px] italic text-transparent sm:text-7xl xl:text-[84px] rtl:not-italic rtl:px-2 rtl:pt-1">
               {t('heroExp2')}
             </span>
           </h1>
-          <p className="mt-1 font-display text-xl italic text-[#F5F1E8] sm:text-2xl xl:text-[28px]">{t('heroPillars')}</p>
+          <p className="mt-1 font-display text-xl italic text-[#F5F1E8] sm:text-2xl xl:text-[28px] rtl:not-italic">{t('heroPillars')}</p>
           <p className="mt-4 max-w-[540px] text-[15px] leading-relaxed text-[#D5DCE6] sm:text-base xl:text-[17px]">{t('heroDesc')}</p>
           <div className="mt-7 flex flex-wrap gap-3.5">
             <Link
