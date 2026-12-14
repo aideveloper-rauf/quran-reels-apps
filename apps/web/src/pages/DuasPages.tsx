@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Bed, BookHeart, BookOpen, Bookmark, BookmarkCheck, Briefcase, Check, ChevronLeft, ChevronRight, CircleCheck, Circle, Clock, Copy, Feather,
-  Hand, HeartPulse, Home, LayoutGrid, Minus, Moon, Plane, Plus, Repeat, RotateCcw, Share2, Shield, Sparkles, Star, Sun, Sunrise, Target, Users,
+  Hand, HeartPulse, Home, LayoutGrid, Library, Minus, Moon, Pause, Plane, Plus, Repeat, RotateCcw, Share2, Shield, Sparkles, Star, Sun, Sunrise, Target, Users, Volume2,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -15,6 +15,7 @@ import {
 } from '../components/site/PageKit.tsx';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
+import { HISN_CREDIT, HISN_SETS, HISN_URL, HisnArabic, previewArabic, useHisn, type HisnChapter, type HisnData, type HisnItem, type QuranRef } from '../components/adhkar/hisn.tsx';
 
 interface DuaCategory {
   id: string;
@@ -33,6 +34,60 @@ export interface Dua {
   reference?: string;
   repeat?: number;
   authenticity_note?: string | null;
+  /** Hisn al-Muslim: recitation audio and Quran passages shown from the verified text. */
+  audio?: string;
+  quran?: QuranRef[][];
+  hisn?: boolean;
+}
+
+/** A Hisn al-Muslim dhikr in the page's dua shape. */
+function hisnDua(it: HisnItem, ch: HisnChapter | undefined, cat: string): Dua {
+  return {
+    id: 100000 + it.id,
+    category: cat,
+    title: ch?.en ?? 'Hisn al-Muslim',
+    arabic: it.ar,
+    transliteration: it.tr,
+    translation: it.en,
+    source: `Hisn al-Muslim ${it.id}`,
+    repeat: it.r,
+    audio: it.au,
+    quran: it.q,
+    hisn: true,
+  };
+}
+function hisnDuas(data: HisnData | null, chapters: number[], cat: string): Dua[] {
+  if (!data) return [];
+  const byId = new Map(data.items.map((i) => [i.id, i]));
+  return chapters.flatMap((cid) => {
+    const ch = data.chapters.find((c) => c.id === cid);
+    return (ch?.items ?? []).map((id) => byId.get(id)).filter((x): x is HisnItem => Boolean(x)).map((it) => hisnDua(it, ch, cat));
+  });
+}
+
+/** Play / pause one dhikr's recitation (only on a tap). */
+function useDhikrAudio() {
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [el] = useState(() => (typeof Audio === 'undefined' ? null : new Audio()));
+  useEffect(() => {
+    if (!el) return;
+    const end = () => setPlaying(null);
+    el.addEventListener('ended', end);
+    el.addEventListener('pause', end);
+    return () => {
+      el.pause();
+      el.removeEventListener('ended', end);
+      el.removeEventListener('pause', end);
+    };
+  }, [el]);
+  const toggle = (url: string) => {
+    if (!el) return;
+    if (playing === url) return el.pause();
+    el.src = url;
+    void el.play().then(() => setPlaying(url)).catch(() => setPlaying(null));
+  };
+  const stop = () => el?.pause();
+  return { playing, toggle, stop };
 }
 
 const CAT_ICON: Record<string, LucideIcon> = {
@@ -106,7 +161,7 @@ function DuaText({ dua, size = 'lg' }: { dua: Dua; size?: 'lg' | 'md' }) {
   return (
     <>
       <p lang="ar" dir="rtl" className={`font-quran text-center leading-[2.05] text-[#F5F1E8] ${size === 'lg' && dua.arabic.length < 160 ? 'text-[26px] sm:text-[34px]' : 'text-[22px] sm:text-[27px]'}`}>
-        {dua.arabic}
+        {dua.hisn ? <HisnArabic ar={dua.arabic} q={dua.quran} /> : dua.arabic}
       </p>
       {dua.transliteration && <p className="en-only mt-3 text-center text-[15px] italic leading-relaxed text-[#C8D2DC]">{dua.transliteration}</p>}
       {dua.translation && (
@@ -117,7 +172,15 @@ function DuaText({ dua, size = 'lg' }: { dua: Dua; size?: 'lg' | 'md' }) {
           {dua.translation}
         </blockquote>
       )}
-      {(dua.reference || dua.source) && (
+      {dua.hisn ? (
+        <p className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-[#C8D2DC]">
+          <BookOpen className="h-4 w-4 text-[#E9C46A]" aria-hidden="true" /> Source:{' '}
+          <a href={HISN_URL} target="_blank" rel="noopener noreferrer" className="text-[#F5D27A] hover:underline">
+            {HISN_CREDIT}
+          </a>
+          {dua.quran?.length ? <span className="text-[#9FB0C2]">· Quran verses shown from our verified Quran text.</span> : null}
+        </p>
+      ) : (dua.reference || dua.source) && (
         <p className="mt-3 flex items-center gap-1.5 text-sm text-[#C8D2DC]">
           <BookOpen className="h-4 w-4 text-[#E9C46A]" aria-hidden="true" /> Source: <span className="text-[#F5D27A]">{arabicRef(dua.reference || dua.source || '', lang)}</span>
           {dua.reference && dua.source && dua.source !== dua.reference && <span className="text-[#9FB0C2]">({arabicRef(dua.source, lang)})</span>}
@@ -148,6 +211,7 @@ const ADHKAR_TILES: Tile[] = [
   { key: 'home', label: 'Home & Family', arabic: 'أذكار المنزل', icon: Home },
   { key: 'dhikr', label: 'General Dhikr', arabic: 'أذكار عامة', icon: Feather },
   { key: 'protection', label: 'Protection', arabic: 'الحفظ والرقية', icon: Shield },
+  { key: 'hisn', label: 'Hisn al-Muslim', arabic: 'حصن المسلم', icon: Library },
   { key: 'favorites', label: 'Favorites', arabic: 'المفضلة', icon: Star },
 ];
 const DAILY_SETS = ['morning', 'evening', 'after_prayer', 'sleep'];
@@ -252,7 +316,13 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const cat = ADHKAR_TILES.some((t) => t.key === params.get('c')) ? params.get('c')! : 'morning';
   const setCat = (c: string) => setParams({ c }, { replace: true });
   const cats = useDuaCategories();
-  const list = useCategory(cat === 'favorites' ? null : cat);
+  const fromHisn = cat === 'hisn' || cat in HISN_SETS;
+  const list = useCategory(cat === 'favorites' || fromHisn ? null : cat);
+  const hisn = useHisn();
+  const chapterId = Number(params.get('h')) || 27;
+  const setChapter = (h: number) => setParams({ c: 'hisn', h: String(h) }, { replace: true });
+  const audio = useDhikrAudio();
+  const { lang } = useLang();
   const { favs, isFav, toggle } = useFavourites();
   const { log, doneToday, mark } = useDoneLog();
   const [index, setIndex] = useState(0);
@@ -262,19 +332,27 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   useEffect(() => setPageSeo({ title: 'Daily Adhkar — Morning, Evening and After Salah | Quran Studio', description: 'Authentic remembrances of Allah for every moment of the day, with Arabic, transliteration, meaning and source.', path: '/daily-adhkar' }), []);
   useEffect(() => setIndex(0), [cat]);
 
-  const duas: Dua[] = cat === 'favorites' ? favs : (list.data?.duas ?? []);
+  const duas: Dua[] = useMemo(
+    () => (cat === 'favorites' ? favs : cat === 'hisn' ? hisnDuas(hisn.data, [chapterId], cat) : fromHisn ? hisnDuas(hisn.data, HISN_SETS[cat], cat) : (list.data?.duas ?? [])),
+    [cat, favs, hisn.data, chapterId, fromHisn, list.data],
+  );
+  // Set sizes for progress: Hisn al-Muslim sets are counted from the book itself.
+  const hisnTotals = useMemo(() => (hisn.data ? Object.fromEntries(DAILY_SETS.map((c) => [c, hisnDuas(hisn.data, HISN_SETS[c], c).length])) : null), [hisn.data]);
   useEffect(() => {
-    if (list.data && totals[cat] !== list.data.duas.length) setTotals((t) => ({ ...t, [cat]: list.data!.duas.length }));
-  }, [list.data, cat, totals, setTotals]);
+    if (hisnTotals && DAILY_SETS.some((c) => totals[c] !== hisnTotals[c])) setTotals((t) => ({ ...t, ...hisnTotals }));
+  }, [hisnTotals, totals, setTotals]);
+  useEffect(() => {
+    if (!fromHisn && list.data && totals[cat] !== list.data.duas.length) setTotals((t) => ({ ...t, [cat]: list.data!.duas.length }));
+  }, [list.data, cat, totals, setTotals, fromHisn]);
+  useEffect(() => setIndex(0), [chapterId]);
+  useEffect(() => audio.stop(), [cat, index]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chapter = hisn.data?.chapters.find((c) => c.id === chapterId);
   const dua = duas[Math.min(index, duas.length - 1)];
   useEffect(() => setReps(dua?.repeat ?? 1), [dua]);
 
   const counts = useMemo(() => Object.fromEntries((cats.data?.categories ?? []).map((c) => [c.id, c.count])), [cats.data]);
   // Know every set's size from the start (not only after it is opened), so progress shows at once.
-  useEffect(() => {
-    const missing = Object.fromEntries(DAILY_SETS.filter((c) => counts[c] && !totals[c]).map((c) => [c, counts[c] as number]));
-    if (Object.keys(missing).length) setTotals((t) => ({ ...t, ...missing }));
-  }, [counts, totals, setTotals]);
+
   const hour = new Date().getHours();
   const nowSet = hour >= 3 && hour < 12 ? 'morning' : hour >= 15 && hour < 20 ? 'evening' : hour >= 20 || hour < 3 ? 'sleep' : null;
   const catInfo = cats.data?.categories.find((c) => c.id === cat);
@@ -309,7 +387,7 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
             {cats.loading && <Loading />}
             <div className="flex flex-col gap-1">
               {ADHKAR_TILES.map((t) => (
-                <ListButton key={t.key} active={t.key === cat} onClick={() => setCat(t.key)} icon={t.icon} label={t.label} count={t.key === 'favorites' ? favs.length : counts[t.key]} />
+                <ListButton key={t.key} active={t.key === cat} onClick={() => setCat(t.key)} icon={t.icon} label={t.label} count={t.key === 'favorites' ? favs.length : t.key === 'hisn' ? hisn.data?.chapters.length : hisn.data && t.key in HISN_SETS ? hisnDuas(hisn.data, HISN_SETS[t.key], t.key).length : counts[t.key]} />
               ))}
             </div>
           </Panel>
@@ -344,23 +422,49 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
             <div className="min-w-0 flex-1">
               <h2 id="set-title" className="font-serif text-2xl font-bold text-white">
                 {tile.label}{' '}
-                <span lang="ar" dir="rtl" className="font-quran text-lg font-normal text-[#F5D27A]">
-                  ({ARABIC_CAT[cat] ?? tile.arabic})
-                </span>
+                {lang !== 'ar' && (
+                  <span lang="ar" dir="rtl" className="font-quran text-lg font-normal text-[#F5D27A]">
+                    ({ARABIC_CAT[cat] ?? tile.arabic})
+                  </span>
+                )}
               </h2>
-              <p className="text-sm text-[#C8D2DC]">{cat === 'favorites' ? 'The adhkar and duas you saved on this device.' : catInfo?.description}</p>
+              <p className="text-sm text-[#C8D2DC]">
+                {cat === 'favorites' ? 'The adhkar and duas you saved on this device.' : fromHisn ? (lang === 'ar' ? `من حصن المسلم · ${duas.length.toLocaleString('ar-EG')} ذكرًا` : `From Hisn al-Muslim · ${duas.length} adhkar`) : catInfo?.description}
+              </p>
+              {cat === 'hisn' && hisn.data && (
+                <label className="mt-2 block">
+                  <span className="sr-only">Chapter</span>
+                  <select
+                    value={chapterId}
+                    onChange={(e) => setChapter(Number(e.target.value))}
+                    className="w-full max-w-xl rounded-xl border border-[#D4AF6A]/40 bg-[#07111F] px-3 py-2 text-sm text-white"
+                    data-no-translate
+                  >
+                    {[...hisn.data.chapters]
+                      .sort((a, b) => a.id - b.id)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {lang === 'ar' ? `${c.id.toLocaleString('ar-EG')}. ${c.ar}` : `${c.id}. ${c.en}`}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
             </div>
           </div>
 
-          {cat !== 'favorites' && list.loading && <Loading />}
-          {cat !== 'favorites' && list.error && <Failed message={list.error} retry={list.retry} />}
+          {cat !== 'favorites' && (fromHisn ? !hisn.data && !hisn.error : list.loading) && <Loading />}
+          {fromHisn && hisn.error && <Failed message={hisn.error} retry={() => location.reload()} />}
+          {!fromHisn && cat !== 'favorites' && list.error && <Failed message={list.error} retry={list.retry} />}
           {cat === 'favorites' && !favs.length && <p className="py-10 text-center text-sm text-[#9FB0C2]">Tap the bookmark on any dua to keep it here.</p>}
 
           {dua && (
             <>
               <GoldFrame>
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-semibold text-[#F5D27A]">{dua.title}</span>
+                  <span className="truncate text-sm font-semibold text-[#F5D27A]">
+                    {dua.hisn && lang === 'ar' ? (hisn.data?.chapters.find((c) => c.en === dua.title)?.ar ?? dua.title) : dua.title}
+                  </span>
                   <div className="flex items-center gap-1.5">
                     <button type="button" aria-label="Previous" disabled={index === 0} onClick={() => setIndex((i) => i - 1)} className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 text-white disabled:opacity-30">
                       <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -373,6 +477,11 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                     </button>
                   </div>
                   <div className="flex items-center gap-1.5">
+                    {dua.audio && (
+                      <IconBtn label={audio.playing === dua.audio ? 'Pause recitation' : 'Listen to this dhikr'} onClick={() => audio.toggle(dua.audio!)} on={audio.playing === dua.audio}>
+                        {audio.playing === dua.audio ? <Pause className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                      </IconBtn>
+                    )}
                     <IconBtn label={isFav(dua) ? 'Remove from favourites' : 'Save to favourites'} onClick={() => toggle(dua)} on={isFav(dua)}>
                       {isFav(dua) ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
                     </IconBtn>
@@ -430,9 +539,11 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                       <span className="w-6 shrink-0 text-center text-xs tabular-nums text-[#9FB0C2]">{i + 1}</span>
                       <span className="min-w-0 flex-1">
                         <span lang="ar" dir="rtl" className="block truncate font-quran text-lg text-[#F5F1E8]">
-                          {d.arabic}
+                          {d.hisn ? previewArabic(d.arabic) : d.arabic}
                         </span>
-                        <span className="block truncate text-xs text-[#9FB0C2]">{d.title}</span>
+                        <span className="block truncate text-xs text-[#9FB0C2]" data-no-translate={d.hisn ? true : undefined}>
+                          {d.hisn ? (lang === 'ar' ? hisn.data?.chapters.find((c) => c.en === d.title)?.ar : d.translation?.replace(/[()]/g, '').slice(0, 90)) : d.title}
+                        </span>
                       </span>
                       <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-xs text-[#C8D2DC]">{d.repeat ?? 1}×</span>
                       {cat !== 'favorites' &&
@@ -442,7 +553,17 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                 ))}
               </ol>
               <div className="mt-3">
-                <SourceNote sources={list.sources} />
+                {fromHisn ? (
+                  <p className="text-xs text-[#9FB0C2]">
+                    Source:{' '}
+                    <a href={HISN_URL} target="_blank" rel="noopener noreferrer" className="text-[#F5D27A] hover:underline">
+                      {HISN_CREDIT}
+                    </a>
+                    . Quran verses inside the adhkar are shown from our verified Quran text.
+                  </p>
+                ) : (
+                  <SourceNote sources={list.sources} />
+                )}
               </div>
             </>
           )}
@@ -456,7 +577,7 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               {DAILY_SETS.map((c) => {
                 const t = ADHKAR_TILES.find((x) => x.key === c)!;
                 const n = doneToday[c]?.length ?? 0;
-                const total = totals[c] ?? counts[c] ?? 0;
+                const total = hisnTotals?.[c] ?? totals[c] ?? 0;
                 const complete = Boolean(total && n >= total);
                 const pct = total ? Math.min(100, Math.round((n / total) * 100)) : 0;
                 return (
@@ -466,7 +587,7 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2 text-sm text-white">
                           {t.label}
-                          {c === nowSet && !complete && <span className="rounded-full bg-[#D4AF6A]/20 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#F5D27A]">Now</span>}
+                          {c === nowSet && !complete && <span className="rounded-full bg-[#D4AF6A]/20 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#F5D27A]" data-no-translate>{lang === 'ar' ? 'الآن' : 'Now'}</span>}
                         </span>
                         <span className="mt-1 block h-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
                           <span className={`block h-full rounded-full ${complete ? 'bg-[#34D399]' : 'bg-[#D4AF6A]'}`} style={{ width: `${pct}%` }} />

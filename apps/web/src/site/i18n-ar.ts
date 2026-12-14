@@ -2356,7 +2356,13 @@ export const PHRASES: Record<string, string> = {
  "Times to repeat each ayah": "عدد مرات تكرار كل آية",
  "Memorization repeats each ayah, so it needs a synced reciter (Highlighting list).": "الحفظ يكرّر كل آية، لذا يحتاج إلى قارئ متزامن (قائمة التمييز).",
  "Recite from memory, then tap the ayah to check": "اقرأ من حفظك، ثم اضغط على الآية للتحقق",
- "This reciter is not synced yet, so the ayah here does not follow the audio. For ayah-by-ayah sync, choose a reciter from the Highlighting list.": "هذا القارئ غير متزامن بعد، لذا لا تتبع الآية هنا الصوت. للمزامنة آية بآية، اختر قارئًا من قائمة التمييز."
+ "This reciter is not synced yet, so the ayah here does not follow the audio. For ayah-by-ayah sync, choose a reciter from the Highlighting list.": "هذا القارئ غير متزامن بعد، لذا لا تتبع الآية هنا الصوت. للمزامنة آية بآية، اختر قارئًا من قائمة التمييز.",
+ "Hisn al-Muslim": "حصن المسلم",
+ "Listen to this dhikr": "استمع إلى هذا الذكر",
+ "Pause recitation": "إيقاف التلاوة",
+ ". Quran verses inside the adhkar are shown from our verified Quran text.": ". تُعرض الآيات القرآنية داخل الأذكار من نصّنا القرآني الموثّق.",
+ "· Quran verses shown from our verified Quran text.": "· الآيات القرآنية معروضة من نصّنا القرآني الموثّق.",
+ "Hisn al-Muslim (Fortress of the Muslim) by Sa‘id ibn Wahf al-Qahtani — text, translation and audio from HisnMuslim.com": "حصن المسلم للشيخ سعيد بن وهف القحطاني — النص والترجمة والصوت من موقع HisnMuslim.com"
 };
 
 export const PATTERNS: [string, string][] = [
