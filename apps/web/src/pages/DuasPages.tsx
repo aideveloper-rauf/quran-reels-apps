@@ -270,6 +270,13 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   useEffect(() => setReps(dua?.repeat ?? 1), [dua]);
 
   const counts = useMemo(() => Object.fromEntries((cats.data?.categories ?? []).map((c) => [c.id, c.count])), [cats.data]);
+  // Know every set's size from the start (not only after it is opened), so progress shows at once.
+  useEffect(() => {
+    const missing = Object.fromEntries(DAILY_SETS.filter((c) => counts[c] && !totals[c]).map((c) => [c, counts[c] as number]));
+    if (Object.keys(missing).length) setTotals((t) => ({ ...t, ...missing }));
+  }, [counts, totals, setTotals]);
+  const hour = new Date().getHours();
+  const nowSet = hour >= 3 && hour < 12 ? 'morning' : hour >= 15 && hour < 20 ? 'evening' : hour >= 20 || hour < 3 ? 'sleep' : null;
   const catInfo = cats.data?.categories.find((c) => c.id === cat);
   const doneIds = new Set(doneToday[cat] ?? []);
   const tile = ADHKAR_TILES.find((t) => t.key === cat)!;
@@ -381,7 +388,15 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                 <div className="flex items-center gap-2 rounded-full border border-[#34D399]/60 bg-[#10B981]/15 px-3 py-1.5 text-white">
                   <Repeat className="h-4 w-4 text-[#6EE7B7]" aria-hidden="true" />
                   <span className="text-sm font-semibold">Repeat</span>
-                  <button type="button" aria-label="One less" onClick={() => setReps((r) => Math.max(0, r - 1))} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 hover:bg-white/20">
+                  <button type="button" aria-label="One less" onClick={() => {
+                      const left = Math.max(0, reps - 1);
+                      setReps(left);
+                      // Finished the count: mark this dhikr done and move to the next one.
+                      if (left === 0 && reps > 0 && cat !== 'favorites' && !doneIds.has(dua.id)) {
+                        mark(cat, dua.id, true);
+                        if (index < duas.length - 1) window.setTimeout(() => setIndex((i) => i + 1), 450);
+                      }
+                    }} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 hover:bg-white/20">
                     <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                   <span className="min-w-[24px] text-center text-lg font-bold tabular-nums" aria-live="polite">
@@ -441,18 +456,28 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               {DAILY_SETS.map((c) => {
                 const t = ADHKAR_TILES.find((x) => x.key === c)!;
                 const n = doneToday[c]?.length ?? 0;
-                const complete = Boolean(totals[c] && n >= totals[c]);
+                const total = totals[c] ?? counts[c] ?? 0;
+                const complete = Boolean(total && n >= total);
+                const pct = total ? Math.min(100, Math.round((n / total) * 100)) : 0;
                 return (
                   <li key={c}>
-                    <button type="button" onClick={() => setCat(c)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start hover:bg-white/5">
+                    <button type="button" onClick={() => setCat(c)} aria-current={cat === c ? 'true' : undefined} className={`flex w-full items-center gap-3 rounded-xl border px-2.5 py-2 text-start transition hover:bg-white/5 ${cat === c ? 'border-[#D4AF6A]/50 bg-white/[0.04]' : 'border-transparent'}`}>
                       <t.icon className="h-5 w-5 shrink-0 text-[#E9C46A]" aria-hidden="true" />
-                      <span className="flex-1 text-sm text-white">{t.label}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 text-sm text-white">
+                          {t.label}
+                          {c === nowSet && !complete && <span className="rounded-full bg-[#D4AF6A]/20 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#F5D27A]">Now</span>}
+                        </span>
+                        <span className="mt-1 block h-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+                          <span className={`block h-full rounded-full ${complete ? 'bg-[#34D399]' : 'bg-[#D4AF6A]'}`} style={{ width: `${pct}%` }} />
+                        </span>
+                      </span>
                       {complete ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-[#34D399]/60 bg-[#10B981]/20 px-2 py-0.5 text-xs text-[#A7F3D0]">
                           <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" /> Completed
                         </span>
                       ) : (
-                        <span className="text-xs text-[#9FB0C2]">{n && totals[c] ? `${n} / ${totals[c]}` : 'Pending'}</span>
+                        <span className="shrink-0 text-xs tabular-nums text-[#C8D2DC]">{total ? `${n} / ${total}` : '…'}</span>
                       )}
                     </button>
                   </li>
