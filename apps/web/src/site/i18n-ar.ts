@@ -2326,7 +2326,21 @@ export const PHRASES: Record<string, string> = {
  "How do I make a Quran video for TikTok, Reels or YouTube Shorts?": "كيف أصنع مقطعًا قرآنيًا لـ TikTok أو Reels أو YouTube Shorts؟",
  "Open the Creator Studio and sign in free. Choose the surah and ayahs, pick a reciter or upload your own recitation, choose a background and style, check the word timing, then export a vertical 9:16 MP4 ready to post.": "افتح استوديو المبدعين وسجّل الدخول مجانًا. اختر السورة والآيات، واختر قارئًا أو ارفع تلاوتك، ثم اختر الخلفية والتصميم، وراجع توقيت الكلمات، ثم صدّر مقطع MP4 عموديًا بنسبة 9:16 جاهزًا للنشر.",
  "Each dhikr shows its reference from the Quran and Sunnah.": "يظهر مع كل ذكر مرجعه من القرآن والسنة.",
- "Every dua shows its source reference.": "يظهر مع كل دعاء مرجعه."
+ "Every dua shows its source reference.": "يظهر مع كل دعاء مرجعه.",
+ "114 Surahs": "114 سورة",
+ "The complete Quran": "القرآن كاملًا",
+ "Famous Reciters": "أشهر القرّاء",
+ "Verified recitations": "تلاوات موثّقة",
+ "Word-by-Word Sync": "مزامنة كلمةً كلمة",
+ "Real-time highlighting": "تظليل أثناء التلاوة",
+ "Translations": "الترجمات",
+ "English, Tamil, Urdu & more": "الإنجليزية والتاميلية والأردية وغيرها",
+ "Tafsir & Explanation": "التفسير والشرح",
+ "Deeper understanding": "فهم أعمق",
+ "Quran Video Creator": "صانع المقاطع القرآنية",
+ "Create, edit & share": "أنشئ وحرّر وشارك",
+ "Listen to Surah Al-Ikhlas": "استمع إلى سورة الإخلاص",
+ "The Quran Studio Creator Studio video editor": "محرّر الفيديو في استوديو المبدعين من Quran Studio"
 };
 
 export const PATTERNS: [string, string][] = [
