@@ -108,7 +108,7 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
           <MobileHome afterHero={<div className="mt-4">{player}</div>} />
         ) : (
           <>
-            <HomeHero />
+            <HomeHero ayah={heroAyah} />
             {player}
           </>
         )}
@@ -120,7 +120,7 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
         {/* Creator Studio */}
         <HeroSection heroAyah={heroAyah} editionLabel={editionLabel} onWatchDemo={handleWatchDemo} />
 
-        <IntegritySection />
+        <IntegritySection editionId={editionLabel} />
         <PlatformsAndFaqSection />
         <FinalCtaAndFooter />
       </main>

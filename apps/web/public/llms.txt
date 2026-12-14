@@ -1,31 +1,39 @@
 # Quran Studio
 
-> Quran Studio is a free website to read and listen to the Holy Quran online — all 114 surahs in the verified Uthmani Arabic script, with word-by-word highlighted recitation, translations in many languages, tafsir, bookmarks, a memorization (hifz) mode and MP3 downloads. No sign-in and no ads. Signed-in users can also turn ayahs into vertical Quran videos for Instagram Reels, TikTok and YouTube Shorts.
+> Quran Studio is a free website and installable app to read and listen to the Holy Quran online, learn Islam every day, and create Quran videos. All 114 surahs in the verified Uthmani Arabic script, with beautiful word-by-word highlighted recitation by famous reciters, translations in many languages, tafsir, a memorization (hifz) mode and Quran MP3 download. It also has a hadith library, duas and daily adhkar, Quran for kids, an Islamic quiz, prayer times, Qibla and the Hijri calendar, and a free Creator Studio that turns any ayah into a vertical Quran video for Instagram Reels, TikTok and YouTube Shorts. No ads. Available in English and Arabic ({{SITE_URL}}/?lang=ar).
 
-Quranic Arabic on Quran Studio is served read-only from an approved, versioned Uthmani text database; it is never generated or edited by AI. Recitations, translations and tafsir come from verified sources (Qurani.ai) and are attributed on the page.
+Quranic Arabic on Quran Studio is served read-only from an approved, versioned Uthmani text database (Tanzil Uthmani); it is never generated, rewritten or autocorrected by AI. Recitations, translations and tafsir come from verified, attributed sources (Qurani.ai / QuranHub), hadith from HadithAPI, hadith-api and HadeethEnc.com, duas, adhkar and the 99 Names from UmmahAPI. Full credits: {{SITE_URL}}/content-sources
 
-## Read and listen
+## Read and listen to the Quran
 
-- [Home — read & listen now]({{SITE_URL}}/): opens a reader that starts the recitation straight away.
+- [Home — read & listen now]({{SITE_URL}}/): a reader that plays the recitation with every word highlighted, plus today's Hijri date, ayah and hadith of the day.
 - [All 114 surahs]({{SITE_URL}}/quran): surah and juz list, search, reciters, translations, tafsir, playlists, bookmarks, repeat and memorization.
-- [Surah Al-Fatihah (1)]({{SITE_URL}}/quran/1)
-- [Surah Al-Baqarah (2)]({{SITE_URL}}/quran/2)
-- [Surah Al-Kahf (18)]({{SITE_URL}}/quran/18)
-- [Surah Ya-Sin (36)]({{SITE_URL}}/quran/36)
-- [Surah Ar-Rahman (55)]({{SITE_URL}}/quran/55)
-- [Surah Al-Mulk (67)]({{SITE_URL}}/quran/67)
+- [Listen — beautiful Quran recitation]({{SITE_URL}}/listen): famous reciters such as Mishary Rashid Alafasy, Mahmoud Khalil Al-Husary and Mohamed Siddiq Al-Minshawi; Quran MP3 download.
+- [Qira'at]({{SITE_URL}}/qiraat): the Quran in the authentic narrations — Hafs, Warsh, Qalun, ad-Duri and more.
+- [Manzil]({{SITE_URL}}/manzil): the ayat recited for protection and ruqyah, with recitation.
 - Any surah: {{SITE_URL}}/quran/{surah number 1–114}; a specific ayah: {{SITE_URL}}/quran/{surah}?ayah={ayah}, e.g. {{SITE_URL}}/quran/2?ayah=255 (Ayat al-Kursi).
+- Popular surahs: [Al-Fatihah]({{SITE_URL}}/quran/1), [Al-Baqarah]({{SITE_URL}}/quran/2), [Al-Kahf]({{SITE_URL}}/quran/18), [Ya-Sin]({{SITE_URL}}/quran/36), [Ar-Rahman]({{SITE_URL}}/quran/55), [Al-Mulk]({{SITE_URL}}/quran/67).
 
-## Features
+## Learn
 
-- Word-by-word or ayah-by-ayah synchronized highlighting; tap a word to hear it.
-- Reciters including Mishary Rashid Alafasy, Mahmoud Khalil Al-Husary and Mohamed Siddiq Al-Minshawi.
-- Translations (English, Tamil, Sinhala, Urdu, Indonesian, French, Turkish, Bengali and more) and tafsir such as Ibn Kathir.
-- Speed control, repeat ayah / range / surah, auto-play next surah, sleep timer, bookmarks, reading progress.
-- Installable as an app on phones and desktops.
+- [Hadith Library]({{SITE_URL}}/hadith): Sahih al-Bukhari, Sahih Muslim, Jami' at-Tirmidhi, Sunan Abu Dawud, Sunan Ibn Majah, Sunan an-Nasa'i, Mishkat al-Masabih and more, in Arabic with translations in English, Urdu, Tamil, Bengali, Indonesian, Turkish, French and Russian; search hadith by meaning; hadith explained (HadeethEnc).
+- [Dua Library]({{SITE_URL}}/duas): authentic duas from the Quran and Sunnah in 27 categories, with Arabic, transliteration, meaning and source reference.
+- [Daily Adhkar]({{SITE_URL}}/daily-adhkar): morning and evening adhkar, after salah and before sleep, with a tasbeeh counter.
+- [Children's Quran]({{SITE_URL}}/kids/quran): short surahs for kids to listen to and memorise, everyday duas for children.
+- [Islamic Quiz]({{SITE_URL}}/competitions): quizzes on the 99 Names of Allah, surah meanings, surah order and ayah counts.
+- [Ummah]({{SITE_URL}}/ummah): prayer times for your city, Qibla direction, Hijri calendar with upcoming Islamic events, the 99 Names of Allah.
+
+## Create Quran videos (Creator Studio)
+
+- Free Quran video maker / Islamic video studio: choose ayahs, a reciter or your own recitation, a background and style; the words are synced to the recitation; export a vertical 9:16 MP4 (1080×1920, H.264 + AAC, 30 seconds to 3 minutes) for Instagram Reels, TikTok, YouTube Shorts, Facebook Reels and Snapchat Spotlight. Sign-in is free. Start at {{SITE_URL}}/app/studio
+
+## Arabic — بالعربية
+
+- Quran Studio: اقرأ القرآن الكريم واستمع إليه مجانًا بالرسم العثماني الموثّق، مع تلاوات خاشعة كلمةً كلمة وترجمات وتفسير وتنزيل MP3، ومكتبة الحديث والأدعية والأذكار وقرآن الأطفال ومواقيت الصلاة، واستوديو مجاني لصناعة المقاطع القرآنية: {{SITE_URL}}/?lang=ar
 
 ## Optional
 
+- [Content sources and credits]({{SITE_URL}}/content-sources)
 - [Privacy policy]({{SITE_URL}}/privacy)
 - [Terms]({{SITE_URL}}/terms)
 - [Content policy]({{SITE_URL}}/content-policy)

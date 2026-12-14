@@ -3,7 +3,7 @@
  * mosque arch, the two main actions, quick tiles, continue reading, popular surahs and the daily
  * ayah. Arabic is always our verified text (exported unchanged); translations come from Qurani.ai.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
@@ -16,12 +16,14 @@ import {
   Headphones,
   Layers,
   ListMusic,
+  MoonStar,
   Play,
   Search,
   X,
 } from 'lucide-react';
 import type { QuranSurah } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
+import { useLang } from '../../site/lang.ts';
 import { listenStorage } from '../listen/listenData.ts';
 
 /** Wraps a translation in quotes unless the provider's text already carries its own. */
@@ -89,6 +91,14 @@ function SectionTitle({ children }: { children: string }) {
 
 /** `afterHero` is placed right below the hero (the homepage puts the Play Quran player there). */
 export function MobileHome({ afterHero }: { afterHero?: ReactNode } = {}) {
+  const { t, lang } = useLang();
+  const hijri = useMemo(() => {
+    try {
+      return new Intl.DateTimeFormat(`${lang}-u-ca-islamic-umalqura-nu-latn`, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+    } catch {
+      return null;
+    }
+  }, [lang]);
   const navigate = useNavigate();
   const [surahs, setSurahs] = useState<QuranSurah[]>([]);
   const [hero, setHero] = useState<LoadedAyah[]>([]);
@@ -145,6 +155,21 @@ export function MobileHome({ afterHero }: { afterHero?: ReactNode } = {}) {
           'radial-gradient(600px 380px at 50% 0%, rgba(16,120,90,0.35), transparent 70%), radial-gradient(500px 300px at 100% 60%, rgba(13,128,106,0.14), transparent), #03140F',
       }}
     >
+      {/* Greeting and today's Hijri date */}
+      <div className="px-4 pt-3 text-center">
+        <p lang="ar" dir="rtl" data-no-translate className="font-quran text-[22px] leading-snug text-[#F5D27A]">
+          السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ
+        </p>
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+          <span className="text-xs font-semibold text-[#A7F3D0]">{t('welcome')}</span>
+          {hijri && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#D4AF6A]/40 bg-black/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#F5D27A]">
+              <MoonStar className="h-3 w-3" aria-hidden="true" /> {hijri}
+            </span>
+          )}
+        </div>
+      </div>
+
       {/* Hero: ayah carousel under the mosque arch */}
       <section className="relative mx-3 mt-2" aria-roledescription="carousel" aria-label="Ayahs from the Quran">
         <div className="relative mx-auto aspect-[4/3] w-[74%] max-w-[300px] overflow-hidden rounded-t-[999px] rounded-b-2xl border-2 border-[#D4AF6A]/70 shadow-[0_0_40px_rgba(212,175,106,0.25)]">
@@ -197,6 +222,25 @@ export function MobileHome({ afterHero }: { afterHero?: ReactNode } = {}) {
           </div>
         </div>
       </section>
+
+      {/* Creator Studio teaser: Quran Studio is for creating too */}
+      <Link
+        to="/app/studio/new?method=quran"
+        className="mx-3 mt-4 flex items-center gap-3 rounded-2xl border border-[#D4AF6A]/40 bg-gradient-to-r from-[#0D806A]/30 via-[#0A2A22] to-[#1A1A0E] p-3 shadow-[0_0_24px_rgba(212,175,106,0.15)] rtl:bg-gradient-to-l"
+      >
+        <span className="relative flex h-16 w-10 shrink-0 items-end justify-center overflow-hidden rounded-lg border-2 border-[#D4AF6A]/70 bg-black">
+          <img src="/images/home/hero.webp" alt="" aria-hidden="true" className="qs-kenburns absolute inset-0 h-full w-full object-cover" />
+          <span className="relative mb-1.5 h-0.5 w-6 overflow-hidden rounded-full bg-white/25">
+            <span className="qs-progress block h-full bg-[#E9C46A]" />
+          </span>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[11px] font-bold uppercase tracking-wider text-[#34D399]">{t('heroStudioTag')}</span>
+          <span className="block text-[15px] font-bold text-[#F5F1E8]">{t('createVideo')}</span>
+          <span className="line-clamp-2 block text-[12px] leading-snug text-[#B9C6C1]">{t('scCaption')}</span>
+        </span>
+        <Clapperboard className="h-6 w-6 shrink-0 text-[#E9C46A]" aria-hidden="true" />
+      </Link>
 
       {afterHero}
 

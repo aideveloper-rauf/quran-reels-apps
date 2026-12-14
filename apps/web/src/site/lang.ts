@@ -96,10 +96,70 @@ const T: Record<Lang, Dict> = {
   },
 };
 
+/** Home hero: the greeting, today's Hijri date and the animated Creator Studio preview. */
+const HERO: Record<Lang, Dict> = {
+  en: {
+    welcome: 'Welcome to Quran Studio', createVideo: 'Create a Quran Video', heroStudioTag: 'Read · Listen · Create',
+    scTitle: 'Creator Studio', scLive: 'Live preview', scStep1: 'Choose an ayah', scStep2: 'Pick a reciter', scStep3: 'Sync word by word',
+    scStep4: 'Export 1080×1920 MP4', scReady: 'Ready to share', scVerified: 'Verified Uthmani text', scFree: 'Free',
+    scCaption: 'Not only read & listen — turn any ayah into a beautiful Quran video for Reels, TikTok and Shorts.',
+  },
+  ar: {
+    welcome: 'مرحبًا بك في Quran Studio', createVideo: 'أنشئ مقطعًا قرآنيًا', heroStudioTag: 'اقرأ · استمع · أنشئ',
+    scTitle: 'استوديو المبدعين', scLive: 'معاينة مباشرة', scStep1: 'اختر الآية', scStep2: 'اختر القارئ', scStep3: 'مزامنة كلمةً كلمة',
+    scStep4: 'تصدير MP4 بدقة 1080×1920', scReady: 'جاهز للمشاركة', scVerified: 'نص عثماني موثّق', scFree: 'مجانًا',
+    scCaption: 'لا تكتفِ بالقراءة والاستماع — حوّل أي آية إلى مقطع قرآني جميل لـ Reels وTikTok وShorts.',
+  },
+  ur: {
+    welcome: 'Quran Studio میں خوش آمدید', createVideo: 'قرآنی ویڈیو بنائیں', heroStudioTag: 'پڑھیں · سنیں · بنائیں',
+    scTitle: 'کری ایٹر اسٹوڈیو', scLive: 'براہِ راست پیش منظر', scStep1: 'آیت منتخب کریں', scStep2: 'قاری منتخب کریں', scStep3: 'لفظ بہ لفظ ہم آہنگی',
+    scStep4: '1080×1920 MP4 ایکسپورٹ', scReady: 'شیئر کے لیے تیار', scVerified: 'مستند عثمانی متن', scFree: 'مفت',
+    scCaption: 'صرف پڑھنا اور سننا نہیں — کسی بھی آیت کو Reels، TikTok اور Shorts کے لیے خوبصورت قرآنی ویڈیو بنائیں۔',
+  },
+  id: {
+    welcome: 'Selamat datang di Quran Studio', createVideo: 'Buat Video Al-Quran', heroStudioTag: 'Baca · Dengar · Buat',
+    scTitle: 'Creator Studio', scLive: 'Pratinjau langsung', scStep1: 'Pilih ayat', scStep2: 'Pilih qari', scStep3: 'Sinkron per kata',
+    scStep4: 'Ekspor MP4 1080×1920', scReady: 'Siap dibagikan', scVerified: 'Teks Utsmani terverifikasi', scFree: 'Gratis',
+    scCaption: 'Bukan hanya membaca & mendengar — ubah ayat mana pun menjadi video Al-Quran yang indah untuk Reels, TikTok, dan Shorts.',
+  },
+  tr: {
+    welcome: "Quran Studio'ya hoş geldiniz", createVideo: "Kur'an Videosu Oluştur", heroStudioTag: 'Oku · Dinle · Oluştur',
+    scTitle: 'Creator Studio', scLive: 'Canlı önizleme', scStep1: 'Ayet seçin', scStep2: 'Kâri seçin', scStep3: 'Kelime kelime senkron',
+    scStep4: '1080×1920 MP4 dışa aktar', scReady: 'Paylaşıma hazır', scVerified: 'Doğrulanmış Osmanlı hattı metni', scFree: 'Ücretsiz',
+    scCaption: "Sadece okuyup dinlemeyin — herhangi bir ayeti Reels, TikTok ve Shorts için güzel bir Kur'an videosuna dönüştürün.",
+  },
+  fr: {
+    welcome: 'Bienvenue sur Quran Studio', createVideo: 'Créer une vidéo du Coran', heroStudioTag: 'Lire · Écouter · Créer',
+    scTitle: 'Creator Studio', scLive: 'Aperçu en direct', scStep1: 'Choisir un verset', scStep2: 'Choisir un récitateur', scStep3: 'Synchroniser mot à mot',
+    scStep4: 'Exporter en MP4 1080×1920', scReady: 'Prêt à partager', scVerified: 'Texte uthmani vérifié', scFree: 'Gratuit',
+    scCaption: 'Pas seulement lire et écouter — transformez n’importe quel verset en une belle vidéo du Coran pour Reels, TikTok et Shorts.',
+  },
+};
+for (const code of Object.keys(HERO) as Lang[]) Object.assign(T[code], HERO[code]);
+
 const KEY = 'qs.lang';
 const listeners = new Set<() => void>();
 
+/** A ?lang= link (used by search engines for each language version) chooses the language. */
+function fromUrl(): Lang | null {
+  try {
+    const code = new URLSearchParams(window.location.search).get('lang') as Lang | null;
+    return code && code in T ? code : null;
+  } catch {
+    return null;
+  }
+}
+
 function initial(): Lang {
+  const linked = fromUrl();
+  if (linked) {
+    try {
+      localStorage.setItem(KEY, linked);
+    } catch {
+      /* storage blocked */
+    }
+    return linked;
+  }
   try {
     const saved = localStorage.getItem(KEY) as Lang | null;
     if (saved && saved in T) return saved;

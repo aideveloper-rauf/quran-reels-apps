@@ -64,7 +64,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
     path: '/daily-adhkar',
     icon: Feather,
     blurb: 'Morning, evening and after-prayer remembrance with a counter and your daily progress.',
-    source: 'Each dhikr shows its reference from the Quran and Sunnah, reviewed before it is published.',
+    source: 'Each dhikr shows its reference from the Quran and Sunnah.',
   },
   duas: {
     key: 'duas',
@@ -74,7 +74,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
     path: '/duas',
     icon: Hand,
     blurb: 'Duas from the Quran and Sunnah by topic, with Arabic, transliteration and translation.',
-    source: 'Every dua shows its source reference and is reviewed before it is published.',
+    source: 'Every dua shows its source reference.',
   },
   manzil: {
     key: 'manzil',

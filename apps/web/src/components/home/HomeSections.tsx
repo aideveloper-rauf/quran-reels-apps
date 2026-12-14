@@ -322,13 +322,6 @@ export function LearnAndGrow() {
           <PictureCard key={c.key} c={{ ...c, to: FEATURES[c.key].path, live: isLive(c.key), icon: FEATURES[c.key].icon }} />
         ))}
       </div>
-      <p className="mt-4 flex items-center gap-2 text-xs text-[#8FA0B5]">
-        <Sparkles className="h-3.5 w-3.5 text-[#E9C46A]" aria-hidden="true" />
-        Sections marked “Coming soon” are being prepared with reviewed, sourced content.{' '}
-        <Link to="/content-sources" className="text-[#E9C46A] hover:underline">
-          How we source content
-        </Link>
-      </p>
     </section>
   );
 }
