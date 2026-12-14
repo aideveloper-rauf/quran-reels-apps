@@ -8,7 +8,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Check, ChevronDown, Clapperboard, Globe, House, Menu, UserRound, X } from 'lucide-react';
 import { BrandLogo } from '../BrandLogo.tsx';
 import { FEATURES, LEARN_MENU, PRIMARY_NAV, isLive, type FeatureKey } from '../../features.ts';
-import { LANGUAGES, setLang, useLang } from '../../site/lang.ts';
+import { LANGUAGES, setLang, useLang, type Lang } from '../../site/lang.ts';
 
 function useClickOutside(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -172,7 +172,7 @@ export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
   const { pathname } = useLocation();
   useEffect(() => setDrawer(false), [pathname]);
   const accountTo = isAuthenticated ? '/app/studio' : '/login';
-  const { t } = useLang();
+  const { t, lang } = useLang();
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#D4AF6A]/15 bg-[#06101C]/92 backdrop-blur-md">
@@ -218,6 +218,31 @@ export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
 
       {drawer && (
         <nav aria-label="Main" className="max-h-[calc(100vh-68px)] overflow-y-auto border-t border-[#D4AF6A]/15 bg-[#06101C] px-4 pb-6 pt-3 xl:hidden">
+          {/* Phones: Creator Studio and the language first, where they are seen straight away. */}
+          <div className="mb-3 grid grid-cols-2 gap-2 sm:hidden">
+            <Link to="/app/studio" className="flex items-center justify-center gap-2 rounded-xl border border-[#E9C46A] bg-gradient-to-b from-[#E9C46A]/20 to-[#B8893E]/10 px-3 py-3 text-sm font-bold text-[#F5D27A]">
+              <Clapperboard className="h-4 w-4 shrink-0" aria-hidden="true" /> {t('studio')}
+            </Link>
+            <label className="relative flex items-center rounded-xl border border-white/15 bg-[#101C2C] text-sm text-white">
+              <Globe className="pointer-events-none absolute start-3 h-4 w-4 text-[#E9C46A]" aria-hidden="true" />
+              <select
+                aria-label={t('language')}
+                value={lang}
+                onChange={(e) => {
+                  setLang(e.target.value as Lang);
+                  setDrawer(false);
+                }}
+                className="h-full w-full appearance-none rounded-xl bg-transparent py-3 pe-8 ps-9 font-semibold text-white focus:outline-none"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code} lang={l.code} className="bg-[#06101C]">
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute end-3 h-4 w-4 text-[#9FB0C2]" aria-hidden="true" />
+            </label>
+          </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {[...PRIMARY_NAV, ...LEARN_MENU, 'ummah' as FeatureKey].map((k) => {
               const f = FEATURES[k];
@@ -230,13 +255,6 @@ export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
                 </Link>
               );
             })}
-          </div>
-          <Link to="/app/studio" className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-[#E9C46A] bg-[#E9C46A]/15 px-4 py-3 text-sm font-bold text-[#F5D27A] sm:hidden">
-            <Clapperboard className="h-4 w-4" aria-hidden="true" /> {t('studio')}
-          </Link>
-          <div role="menu" aria-label={t('language')} className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-2 text-sm sm:hidden">
-            <p className="px-3 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-[#D4AF6A]">{t('language')}</p>
-            <LanguageList onPick={() => setDrawer(false)} />
           </div>
         </nav>
       )}
