@@ -1,6 +1,6 @@
 /** Left column: all 114 surahs or the 30 Juz', with search, filters and reading progress. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bookmark, Check, Filter, Search, X } from 'lucide-react';
+import { Bookmark, Check, Filter, Pause, Play, Search, X } from 'lucide-react';
 import type { QuranSurah } from '@quran-reels/shared-types';
 import { card } from './ListenChrome.tsx';
 import { JUZ_STARTS, type Bookmark as BookmarkItem, type ReadingProgress } from './listenData.ts';
@@ -18,6 +18,9 @@ interface Props {
   onSelectAyah: (surah: number, ayah: number) => void;
   /** Mobile drawer close. */
   onClose?: () => void;
+  /** Listening page: the open surah's row becomes a play / pause button. */
+  onPlay?: () => void;
+  playing?: boolean;
 }
 
 /** Latin search key: "Al-Fātiḥah" -> "alfatihah". */
@@ -28,7 +31,7 @@ const key = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9؀-ۿ]/g, '');
 
-export function SurahSidebar({ surahs, current, progress, bookmarks, onSelectSurah, onSelectAyah, onClose }: Props) {
+export function SurahSidebar({ surahs, current, progress, bookmarks, onSelectSurah, onSelectAyah, onClose, onPlay, playing = false }: Props) {
   const [tab, setTab] = useState<Tab>('surah');
   const [query, setQuery] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -165,8 +168,9 @@ export function SurahSidebar({ surahs, current, progress, bookmarks, onSelectSur
                   key={s.surahNumber}
                   type="button"
                   data-surah={s.surahNumber}
-                  onClick={() => onSelectSurah(s.surahNumber)}
+                  onClick={() => (active && onPlay ? onPlay() : onSelectSurah(s.surahNumber))}
                   aria-current={active ? 'true' : undefined}
+                  aria-label={active && onPlay ? `${playing ? 'Pause' : 'Play'} ${s.nameTransliteration}` : undefined}
                   className={`relative block w-full overflow-hidden rounded-xl border px-3 py-2.5 text-start transition ${
                     active ? 'border-[#10B981]/80 bg-gradient-to-r from-[#0D806A]/45 to-[#0A1624] shadow-[0_0_18px_rgba(16,185,129,0.2)]' : 'border-transparent hover:border-slate-700 hover:bg-white/[0.03]'
                   }`}
@@ -188,6 +192,11 @@ export function SurahSidebar({ surahs, current, progress, bookmarks, onSelectSur
                         {s.ayahCount} Ayahs
                       </span>
                     </span>
+                    {active && onPlay && (
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#10B981] text-white shadow-[0_0_12px_rgba(16,185,129,0.6)]" aria-hidden="true">
+                        {playing ? <Pause className="h-4 w-4" /> : <Play className="ms-0.5 h-4 w-4" />}
+                      </span>
+                    )}
                   </div>
                   {pct > 0 && (
                     <span className="absolute inset-x-3 bottom-1 h-0.5 overflow-hidden rounded-full bg-slate-700/60" title={`${pct}% read`}>

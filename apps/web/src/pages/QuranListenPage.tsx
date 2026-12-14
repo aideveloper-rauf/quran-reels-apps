@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { GraduationCap, Headphones, List, ListMusic, Search, X } from 'lucide-react';
 import { SiteHeader } from '../components/site/SiteHeader.tsx';
-import { ListenSidePanel, ListenStage } from '../components/listen/ListenStage.tsx';
+import { ListenBanner, ListenSidePanel, ListenStage } from '../components/listen/ListenStage.tsx';
 import type { DiscoverEdition, DiscoverReciter, QuranAyah, QuranSurah } from '@quran-reels/shared-types';
 import { api, ApiError } from '../services/api.ts';
 import { setPageSeo } from '../seo.ts';
@@ -347,6 +347,8 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
         setOverlay(null);
       }}
       onClose={overlay === 'surahs' ? () => setOverlay(null) : undefined}
+      onPlay={listenMode ? player.toggle : undefined}
+      playing={player.isPlaying}
     />
   );
 
@@ -366,7 +368,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
 
   return (
     <div
-      className={`min-h-screen text-[#F5F1E8] ${isMobile ? 'bg-[#03140F] pb-[calc(178px+env(safe-area-inset-bottom))]' : 'bg-[#050D18] pb-36 sm:pb-24'}`}
+      className={`min-h-screen text-[#F5F1E8] ${isMobile ? 'bg-[#03140F] pb-[calc(178px+env(safe-area-inset-bottom))]' : listenMode ? 'bg-[#04120E] bg-[radial-gradient(ellipse_at_top,#0A2A20_0%,#04120E_55%)] pb-10' : 'bg-[#050D18] pb-36 sm:pb-24'}`}
       style={{
         backgroundImage: isMobile
           ? 'radial-gradient(500px 300px at 50% 0%, rgba(16,120,90,0.25), transparent 70%)'
@@ -384,6 +386,8 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
           onOpenList={() => setOverlay('surahs')}
           onShare={share}
         />
+      ) : listenMode ? (
+        <ListenBanner title="Quran Listening" subtitle="Listen to the Holy Quran with renowned reciters, anytime, anywhere." />
       ) : (
         <>
       <ListenHero
@@ -412,7 +416,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
       )}
 
       {listenMode && !isMobile ? (
-        <main className="mx-auto grid max-w-[1680px] grid-cols-1 gap-3 px-2 pb-6 sm:px-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[310px_minmax(0,1fr)_340px]">
+        <main className="mx-auto grid max-w-[1680px] grid-cols-1 gap-3 px-2 pb-6 pt-4 sm:px-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[330px_minmax(0,1fr)_340px]">
           <div className="hidden h-[calc(100dvh-180px)] min-h-[640px] lg:block xl:sticky xl:top-[84px]">{sidebar}</div>
           <ListenStage
             player={player}
@@ -425,6 +429,14 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
             onPrev={() => prevSurah(player.isPlaying)}
             onNext={() => nextSurah(player.isPlaying)}
             onReciters={() => setOverlay('reciters')}
+            bookmarked={bookmarked}
+            onBookmark={toggleBookmark}
+            onShare={share}
+            onMore={() => setOverlay('more')}
+            onShuffle={() => {
+              setPrefs({ shuffle: !prefs.shuffle });
+              flash(prefs.shuffle ? 'Shuffle off' : 'Shuffle on: a random surah plays next');
+            }}
           />
           <div className="lg:col-span-2 xl:col-span-1">
             <ListenSidePanel reciters={reciters} selected={prefs.reciter} onPick={(id) => setPrefs({ reciter: id })} prefs={prefs} setPrefs={setPrefs} player={player} />
@@ -619,6 +631,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
           }}
           onLibrary={() => setOverlay('library')}
           onPlaylists={() => setOverlay('playlists')}
+          onSearch={() => setOverlay('search')}
           playlists={playlists}
           onAddToPlaylist={(id) => {
             savePlaylists(playlists.map((p) => (p.id === id ? { ...p, items: [...p.items, { surah: surahNumber, reciter: prefs.reciter }] } : p)));

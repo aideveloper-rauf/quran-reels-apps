@@ -2340,7 +2340,14 @@ export const PHRASES: Record<string, string> = {
  "Quran Video Creator": "صانع المقاطع القرآنية",
  "Create, edit & share": "أنشئ وحرّر وشارك",
  "Listen to Surah Al-Ikhlas": "استمع إلى سورة الإخلاص",
- "The Quran Studio Creator Studio video editor": "محرّر الفيديو في استوديو المبدعين من Quran Studio"
+ "The Quran Studio Creator Studio video editor": "محرّر الفيديو في استوديو المبدعين من Quran Studio",
+ "Favourites": "المفضلة",
+ "Tap the heart on a reciter to keep them here.": "اضغط على القلب بجانب القارئ ليظهر هنا.",
+ "Arabic text size": "حجم النص العربي",
+ "Hide translation": "إخفاء الترجمة",
+ "Remove reciter from favourites": "إزالة القارئ من المفضلة",
+ "Add reciter to favourites": "إضافة القارئ إلى المفضلة",
+ "Selected": "مُختار"
 };
 
 export const PATTERNS: [string, string][] = [

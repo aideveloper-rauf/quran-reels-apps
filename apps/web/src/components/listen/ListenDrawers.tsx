@@ -363,6 +363,7 @@ export function MoreMenu({
   onSleep,
   onLibrary,
   onPlaylists,
+  onSearch,
   onAddToPlaylist,
   playlists,
   onInstall,
@@ -373,6 +374,7 @@ export function MoreMenu({
   onSleep: (m: number | 'surah' | null) => void;
   onLibrary: () => void;
   onPlaylists: () => void;
+  onSearch?: () => void;
   onAddToPlaylist: (playlistId: string) => void;
   playlists: Playlist[];
   onInstall: () => void;
@@ -417,6 +419,11 @@ export function MoreMenu({
         <button type="button" onClick={onPlaylists} className={btn}>
           Playlists
         </button>
+        {onSearch && (
+          <button type="button" onClick={onSearch} className={btn}>
+            Search the Quran
+          </button>
+        )}
       </div>
       {playlists.length > 0 && (
         <>
