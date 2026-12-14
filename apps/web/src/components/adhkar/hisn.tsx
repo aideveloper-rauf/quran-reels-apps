@@ -4,7 +4,8 @@
  * The text is republished as given, with one exception: wherever a dhikr quotes the Quran
  * (marked ﴿…﴾ in the book), the verses are shown from our verified Quran text, never retyped.
  */
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import type { QuranAyah } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
 import { splitBasmala } from '../home/MushafView.tsx';
@@ -148,5 +149,163 @@ export function HisnArabic({ ar, q }: { ar: string; q?: QuranRef[][] }) {
     <>
       {parts.map((p, i) => (i % 2 === 1 ? <VerifiedPassage key={i} refs={q[Number(p)] ?? []} /> : <Fragment key={i}>{p}</Fragment>))}
     </>
+  );
+}
+
+// ---------- chapter picker ----------
+
+const GROUPS: { en: string; ar: string; ids: number[] }[] = [
+  { en: 'Day & night', ar: 'اليوم والليلة', ids: [27, 1, 28, 29, 30, 31, 2, 3, 4, 5, 6, 7, 10, 11] },
+  { en: 'Purification & prayer', ar: 'الطهارة والصلاة', ids: [8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 32, 33, 42] },
+  { en: 'Worry & protection', ar: 'الهم والتحصين', ids: [34, 35, 36, 37, 38, 39, 40, 41, 43, 44, 45, 46, 88, 92, 94, 122, 124, 125, 126, 128] },
+  { en: 'Family, illness & death', ar: 'الأسرة والمرض والموت', ids: [47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60] },
+  { en: 'Weather & nature', ar: 'الطقس والطبيعة', ids: [61, 62, 63, 64, 65, 66, 67, 110, 111] },
+  { en: 'Food & fasting', ar: 'الطعام والصيام', ids: [68, 69, 70, 71, 72, 73, 74, 75, 76] },
+  { en: 'People & manners', ar: 'الناس والآداب', ids: [77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 89, 90, 91, 93, 106, 108, 109, 112, 113, 114, 123, 132] },
+  { en: 'Travel', ar: 'السفر', ids: [95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105] },
+  { en: 'Hajj & Umrah', ar: 'الحج والعمرة', ids: [115, 116, 117, 118, 119, 120, 121, 127] },
+  { en: 'Remembrance & repentance', ar: 'الذكر والتوبة', ids: [130, 131, 129, 107] },
+];
+const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[ً-ٰٟ̀-ͯ]/g, '');
+
+export function ChapterPicker({ chapters, value, onChange, lang }: { chapters: HisnChapter[]; value: number; onChange: (id: number) => void; lang: string }) {
+  const ar = lang === 'ar';
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [group, setGroup] = useState<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const byId = new Map(chapters.map((c) => [c.id, c]));
+  const current = byId.get(value);
+  const groups = [...GROUPS, { en: 'More', ar: 'أخرى', ids: chapters.map((c) => c.id).filter((id) => !GROUPS.some((g) => g.ids.includes(id))) }].filter((g) => g.ids.length);
+  // Reading order: the book's order inside the themed groups.
+  const order = groups.flatMap((g) => g.ids);
+  const pos = order.indexOf(value);
+  const num = (n: number) => (ar ? n.toLocaleString('ar-EG') : String(n));
+  const title = (c: HisnChapter) => (ar ? c.ar : c.en);
+
+  useEffect(() => {
+    if (!open) return;
+    search.current?.focus();
+    const down = (e: MouseEvent) => box.current && !box.current.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', down);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('mousedown', down);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+
+  const nq = norm(q.trim());
+  const shown = groups
+    .map((g, gi) => ({ ...g, gi, list: g.ids.map((id) => byId.get(id)).filter((c): c is HisnChapter => Boolean(c)).filter((c) => !nq || norm(c.en).includes(nq) || norm(c.ar).includes(nq) || String(c.id) === nq) }))
+    .filter((g) => (group === null || g.gi === group || nq) && g.list.length);
+  const pick = (id: number) => {
+    onChange(id);
+    setOpen(false);
+    setQ('');
+  };
+  const step = (d: number) => {
+    const next = order[pos + d];
+    if (next) onChange(next);
+  };
+
+  return (
+    <div ref={box} className="relative mb-4" data-no-translate>
+      <div className="flex items-stretch gap-2">
+        <button type="button" onClick={() => step(-1)} disabled={pos <= 0} aria-label={ar ? 'الباب السابق' : 'Previous chapter'} title={ar ? 'الباب السابق' : 'Previous chapter'} className="flex w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition hover:border-[#D4AF6A]/60 disabled:opacity-30">
+          <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl border px-3 py-2 text-start transition ${open ? 'border-[#34D399]/70 bg-[#10B981]/10' : 'border-[#D4AF6A]/40 bg-[#07111F] hover:border-[#D4AF6A]/80'}`}
+        >
+          <span className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full border border-[#D4AF6A]/60 bg-[#D4AF6A]/10 px-1 text-xs font-semibold tabular-nums text-[#F5D27A]">{current ? num(current.id) : '–'}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold text-white">{current ? title(current) : ''}</span>
+            <span className="block truncate text-xs text-[#9FB0C2]">
+              {ar ? `${num(current?.items.length ?? 0)} ذكر · ${num(chapters.length)} بابًا` : `${current?.items.length ?? 0} adhkar · ${chapters.length} chapters`}
+            </span>
+          </span>
+          <ChevronDown className={`h-4 w-4 shrink-0 text-[#F5D27A] transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+        <button type="button" onClick={() => step(1)} disabled={pos < 0 || pos >= order.length - 1} aria-label={ar ? 'الباب التالي' : 'Next chapter'} title={ar ? 'الباب التالي' : 'Next chapter'} className="flex w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition hover:border-[#D4AF6A]/60 disabled:opacity-30">
+          <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+        </button>
+      </div>
+
+      {open && (
+        <div role="dialog" aria-label={ar ? 'اختر بابًا' : 'Choose a chapter'} className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-2xl border border-[#D4AF6A]/40 bg-[#0A1824] shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+          <div className="border-b border-white/10 p-3">
+            <label className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#07111F] px-3 py-2 focus-within:border-[#34D399]/70">
+              <Search className="h-4 w-4 shrink-0 text-[#9FB0C2]" aria-hidden="true" />
+              <input
+                ref={search}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={ar ? 'ابحث في الأبواب… (السفر، المطر، الهم)' : 'Search chapters… (travel, rain, worry, sleep)'}
+                className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-[#7F8FA3] focus:outline-none"
+              />
+              {q && (
+                <button type="button" onClick={() => setQ('')} aria-label={ar ? 'مسح' : 'Clear'} className="text-[#9FB0C2] hover:text-white">
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </label>
+            {!nq && (
+              <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:thin]">
+                {[{ gi: null as number | null, label: ar ? 'الكل' : 'All' }, ...groups.map((g, gi) => ({ gi: gi as number | null, label: ar ? g.ar : g.en }))].map((g) => (
+                  <button
+                    key={String(g.gi)}
+                    type="button"
+                    onClick={() => setGroup(g.gi)}
+                    className={`shrink-0 rounded-full border px-3 py-1 text-xs transition ${group === g.gi ? 'border-[#34D399]/70 bg-[#10B981]/20 text-white' : 'border-white/15 text-[#C8D2DC] hover:border-[#D4AF6A]/60'}`}
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="max-h-[min(60vh,460px)] overflow-y-auto p-2 [scrollbar-width:thin]">
+            {!shown.length && <p className="py-8 text-center text-sm text-[#9FB0C2]">{ar ? 'لا يوجد باب بهذا الاسم.' : 'No chapter matches your search.'}</p>}
+            {shown.map((g) => (
+              <section key={g.gi} className="mb-2">
+                <h3 className="sticky top-0 z-10 bg-[#0A1824]/95 px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#E9C46A]">
+                  {ar ? g.ar : g.en} <span className="font-normal text-[#7F8FA3]">· {num(g.list.length)}</span>
+                </h3>
+                <ul className="grid gap-1 sm:grid-cols-2">
+                  {g.list.map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        onClick={() => pick(c.id)}
+                        aria-current={c.id === value ? 'true' : undefined}
+                        className={`flex w-full items-start gap-2.5 rounded-xl border px-2.5 py-2 text-start transition ${c.id === value ? 'border-[#34D399]/70 bg-[#10B981]/15' : 'border-transparent hover:border-[#D4AF6A]/40 hover:bg-white/[0.04]'}`}
+                      >
+                        <span className="mt-0.5 flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-white/[0.06] px-1 text-[11px] tabular-nums text-[#C8D2DC]">{num(c.id)}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm leading-snug text-white">{title(c)}</span>
+                          {!ar && (
+                            <span lang="ar" dir="rtl" className="mt-0.5 inline-block max-w-full truncate align-top font-quran text-xs text-[#9FB0C2]">
+                              {c.ar}
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-0.5 shrink-0 text-[11px] tabular-nums text-[#9FB0C2]">{num(c.items.length)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

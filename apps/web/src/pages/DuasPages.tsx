@@ -15,7 +15,7 @@ import {
 } from '../components/site/PageKit.tsx';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
-import { HISN_CREDIT, HISN_SETS, HISN_URL, HisnArabic, previewArabic, useHisn, type HisnChapter, type HisnData, type HisnItem, type QuranRef } from '../components/adhkar/hisn.tsx';
+import { ChapterPicker, HISN_CREDIT, HISN_SETS, HISN_URL, HisnArabic, previewArabic, useHisn, type HisnChapter, type HisnData, type HisnItem, type QuranRef } from '../components/adhkar/hisn.tsx';
 
 interface DuaCategory {
   id: string;
@@ -431,27 +431,9 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               <p className="text-sm text-[#C8D2DC]">
                 {cat === 'favorites' ? 'The adhkar and duas you saved on this device.' : fromHisn ? (lang === 'ar' ? `من حصن المسلم · ${duas.length.toLocaleString('ar-EG')} ذكرًا` : `From Hisn al-Muslim · ${duas.length} adhkar`) : catInfo?.description}
               </p>
-              {cat === 'hisn' && hisn.data && (
-                <label className="mt-2 block">
-                  <span className="sr-only">Chapter</span>
-                  <select
-                    value={chapterId}
-                    onChange={(e) => setChapter(Number(e.target.value))}
-                    className="w-full max-w-xl rounded-xl border border-[#D4AF6A]/40 bg-[#07111F] px-3 py-2 text-sm text-white"
-                    data-no-translate
-                  >
-                    {[...hisn.data.chapters]
-                      .sort((a, b) => a.id - b.id)
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {lang === 'ar' ? `${c.id.toLocaleString('ar-EG')}. ${c.ar}` : `${c.id}. ${c.en}`}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              )}
             </div>
           </div>
+          {cat === 'hisn' && hisn.data && <ChapterPicker chapters={hisn.data.chapters} value={chapterId} onChange={setChapter} lang={lang} />}
 
           {cat !== 'favorites' && (fromHisn ? !hisn.data && !hisn.error : list.loading) && <Loading />}
           {fromHisn && hisn.error && <Failed message={hisn.error} retry={() => location.reload()} />}
