@@ -306,7 +306,7 @@ export default function App() {
               <RequireAuth authReady={authReady} user={user} accessToken={accessToken}>
                 {(p) => (
                   // The Studio is not translated yet: it stays left to right in every language.
-                  <div dir="ltr" className="contents">
+                  <div dir="ltr" data-no-translate className="contents">
                     <Suspense fallback={<FullScreenLoader label="Loading studio…" />}>
                       <Page user={p.user} accessToken={p.accessToken} onLogout={() => void handleLogout()} />
                     </Suspense>

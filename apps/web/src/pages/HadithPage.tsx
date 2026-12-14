@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router-dom';
 import { BookMarked, BookOpen, Loader2, ChevronLeft, ChevronRight, Copy, Filter, Info, Layers, Search, Share2, ShieldCheck, Sparkles } from 'lucide-react';
 import { CONTAINER, Failed, GoldFrame, ListButton, Loading, PageHero, PageShell, Panel, SourceNote, TileRow, fetchContent, useContent, type Tile } from '../components/site/PageKit.tsx';
 import { setPageSeo } from '../seo.ts';
+import { useLang } from '../site/lang.ts';
 import { AVAILABLE, HadithTranslation, LangSelect, detectLang, langInfo, libBook, useHadithLang } from '../components/hadith/HadithTranslation.tsx';
 import { HadeethEncSection } from '../components/hadith/HadeethEncSection.tsx';
 
@@ -53,6 +54,8 @@ interface SearchHit {
   chapterEnglish?: string;
   sectionEnglish?: string;
   gradeEn?: string;
+  gradeAr?: string;
+  chapterArabic?: string;
   sourceBook?: string;
   sourceBookAr?: string;
   isnadEn?: string;
@@ -88,6 +91,7 @@ function HadithSearch() {
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [lang, setLang] = useHadithLang();
+  const ar = useLang().lang === 'ar';
 
   const run = async (query: string, start = 0) => {
     const text = query.trim();
@@ -201,16 +205,16 @@ function HadithSearch() {
                 return (
                   <li key={x.id} className="rounded-xl border border-white/10 bg-[#06101C]/70 p-4">
                     <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
-                      {x.sourceBook && <span className="rounded-full bg-[#E9C46A]/15 px-2.5 py-0.5 font-semibold text-[#F5D27A]">{x.sourceBook}{x.hadithNumber ? ` · ${x.hadithNumber}` : ''}</span>}
-                      {x.gradeEn && <span className={`rounded-full border px-2.5 py-0.5 ${gradeCls(x.gradeEn)}`}>{x.gradeEn}</span>}
-                      {x.chapterEnglish && <span className="truncate text-[#9FB0C2]">{x.chapterEnglish}</span>}
+                      {x.sourceBook && <span className="rounded-full bg-[#E9C46A]/15 px-2.5 py-0.5 font-semibold text-[#F5D27A]">{(ar && x.sourceBookAr) || x.sourceBook}{x.hadithNumber ? ` · ${x.hadithNumber}` : ''}</span>}
+                      {x.gradeEn && <span className={`rounded-full border px-2.5 py-0.5 ${gradeCls(x.gradeEn)}`}>{(ar && x.gradeAr) || x.gradeEn}</span>}
+                      {x.chapterEnglish && <span className="truncate text-[#9FB0C2]">{(ar && x.chapterArabic) || x.chapterEnglish}</span>}
                     </div>
                     {arabic && (
                       <p lang="ar" dir="rtl" className={`font-quran text-xl leading-[2] text-[#F5F1E8] ${expanded ? '' : 'line-clamp-3'}`}>
                         {arabic}
                       </p>
                     )}
-                    {lang !== 'eng' ? (
+                    {lang === 'ara' ? null : lang !== 'eng' ? (
                       <div className="mt-2 rounded-lg border border-[#34D399]/25 bg-[#0B3B2E]/35 px-3 py-2">
                         <HadithTranslation book={libBook(x.sourceBook)} number={x.hadithNumber} lang={lang} arabic={arabic} clamp={!expanded} english={english} />
                       </div>
@@ -281,6 +285,7 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const daily = useContent<Daily>('/hadith/daily');
   const [index, setIndex] = useState(0);
   const [lang, setLang] = useHadithLang();
+  const ar = useLang().lang === 'ar';
   const lib = libBook(slug);
 
   useEffect(() => setPageSeo({ title: 'Hadith Library — Sahih al-Bukhari, Muslim and more | Quran Studio', description: 'Explore and search authentic hadith in Arabic with translations in English, Tamil, Urdu, Bengali, Indonesian, Turkish, French, Russian and more.', path: '/hadith' }), []);
@@ -294,7 +299,8 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
 
   const hadiths = list.data?.hadiths ?? [];
   const h = hadiths[Math.min(index, hadiths.length - 1)];
-  const chapterName = h?.chapter?.chapterEnglish ?? chapters.data?.find((c) => c.chapterNumber === chapter)?.chapterEnglish;
+  const chapterOf = (c?: Chapter) => (c ? (ar && c.chapterArabic) || c.chapterEnglish : undefined);
+  const chapterName = chapterOf(h?.chapter) ?? chapterOf(chapters.data?.find((c) => c.chapterNumber === chapter));
   const reference = h && book ? `${book.bookName}, Hadith ${h.hadithNumber}` : '';
 
   const step = (dir: 1 | -1) => {
@@ -333,7 +339,7 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               <option value="">All chapters</option>
               {(chapters.data ?? []).map((c) => (
                 <option key={c.id} value={c.chapterNumber}>
-                  {c.chapterNumber}. {c.chapterEnglish}
+                  {c.chapterNumber}. {chapterOf(c)}
                 </option>
               ))}
             </select>
@@ -390,6 +396,7 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                 <span className="text-sm text-[#9FB0C2]">Translation:</span>
                 <LangSelect value={lang} onChange={setLang} codes={lib ? AVAILABLE[lib] : ['eng', 'urd']} />
               </div>
+              {lang !== 'ara' && (
               <blockquote className="mt-3 rounded-xl border border-[#34D399]/30 bg-[#0B3B2E]/45 px-4 py-3 text-[15px] leading-relaxed text-[#ECFDF5]">
                 {lang === 'urd' && h.hadithUrdu ? (
                   <span lang="ur" dir="rtl" className="block text-right text-lg leading-loose">
@@ -406,7 +413,8 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                   </>
                 )}
               </blockquote>
-              {lang !== 'eng' && lang !== 'urd' && lib && (
+              )}
+              {lang !== 'eng' && lang !== 'urd' && lang !== 'ara' && lib && (
                 <p className="mt-1 text-xs text-[#9FB0C2]">{langInfo(lang).english} translation: hadith-api (public domain).</p>
               )}
 
@@ -427,7 +435,7 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                   <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
                     <BookOpen className="h-4 w-4 text-[#E9C46A]" aria-hidden="true" /> Chapter
                   </p>
-                  <p className="mt-1 text-sm text-[#C8D2DC]">{h.chapter?.chapterEnglish ?? chapterName ?? '—'}</p>
+                  <p className="mt-1 text-sm text-[#C8D2DC]">{chapterName ?? '—'}</p>
                 </div>
               </div>
 
@@ -453,7 +461,7 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
           <Panel title="About this Hadith" icon={Info}>
             {h ? (
               <>
-                <p className="text-sm leading-relaxed text-[#D5DCE6]">{h.headingEnglish || `From ${book?.bookName}, compiled by ${book?.writerName}.`}</p>
+                <p className="text-sm leading-relaxed text-[#D5DCE6]">{(ar ? h.headingArabic : h.headingEnglish) || `From ${book?.bookName}, compiled by ${book?.writerName}.`}</p>
                 <div className="mt-3 flex flex-col gap-1.5">
                   <button type="button" onClick={() => navigator.clipboard?.writeText(reference)} className="flex items-center justify-between rounded-lg px-2 py-2 text-sm text-[#E3E8EE] hover:bg-white/5">
                     Copy reference <Copy className="h-4 w-4 text-[#E9C46A]" aria-hidden="true" />
@@ -483,7 +491,7 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                 <p lang="ar" dir="rtl" className="line-clamp-4 font-quran text-lg leading-loose text-[#F5F1E8]">
                   {daily.data.arabic}
                 </p>
-                {daily.data.english && <p className="mt-2 line-clamp-6 text-sm leading-relaxed text-[#D5DCE6]">{daily.data.english}</p>}
+                {daily.data.english && <p className="en-only mt-2 line-clamp-6 text-sm leading-relaxed text-[#D5DCE6]">{daily.data.english}</p>}
                 <p className="mt-2 text-xs text-[#F5D27A]">
                   {daily.data.collection_name}, no. {daily.data.hadithnumber}
                 </p>

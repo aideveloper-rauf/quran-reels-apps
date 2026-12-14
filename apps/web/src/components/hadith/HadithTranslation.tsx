@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { fetchContent } from '../site/PageKit.tsx';
-import { getLang } from '../../site/lang.ts';
+import { getLang, useLang } from '../../site/lang.ts';
 
 export interface HadithLang {
   code: string;
@@ -17,6 +17,8 @@ export interface HadithLang {
   he: string;
 }
 export const HADITH_LANGS: HadithLang[] = [
+  // "Arabic only": no translation under the Arabic (the default on the Arabic site).
+  { code: 'ara', label: 'العربية', english: 'Arabic', rtl: true, he: 'ar' },
   { code: 'eng', label: 'English', english: 'English', he: 'en' },
   { code: 'tam', label: 'தமிழ்', english: 'Tamil', he: 'ta' },
   { code: 'urd', label: 'اردو', english: 'Urdu', rtl: true, he: 'ur' },
@@ -28,7 +30,7 @@ export const HADITH_LANGS: HadithLang[] = [
 ];
 export const langInfo = (code: string) => HADITH_LANGS.find((l) => l.code === code) ?? HADITH_LANGS[0];
 
-const SITE_TO_HADITH: Record<string, string> = { ur: 'urd', id: 'ind', tr: 'tur', fr: 'fra' };
+const SITE_TO_HADITH: Record<string, string> = { ar: 'ara', ur: 'urd', id: 'ind', tr: 'tur', fr: 'fra' };
 const KEY = 'qs.hadith.lang';
 export function initialHadithLang() {
   const saved = localStorage.getItem(KEY);
@@ -164,11 +166,12 @@ export function HadithTranslation({ book, number, lang, arabic, clamp, english }
 }
 
 export function LangSelect({ value, onChange, id, codes }: { value: string; onChange: (code: string) => void; id?: string; codes?: string[] }) {
+  const ar = useLang().lang === 'ar';
   return (
     <select id={id} aria-label="Translation language" value={value} onChange={(e) => onChange(e.target.value)} className="min-w-0 rounded-xl border border-white/15 bg-[#06101C] px-3 py-3 text-sm text-white">
-      {HADITH_LANGS.filter((l) => !codes || codes.includes(l.code)).map((l) => (
+      {HADITH_LANGS.filter((l) => !codes || l.code === 'ara' || codes.includes(l.code)).map((l) => (
         <option key={l.code} value={l.code}>
-          {l.label === l.english ? l.label : `${l.label} · ${l.english}`}
+          {l.label === l.english || ar ? l.label : `${l.label} · ${l.english}`}
         </option>
       ))}
     </select>

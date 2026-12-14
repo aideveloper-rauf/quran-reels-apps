@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { ChevronRight, House, Loader2, RefreshCw, type LucideIcon } from 'lucide-react';
 import { SiteHeader } from './SiteHeader.tsx';
 import { FinalCtaAndFooter } from '../home/FinalCtaAndFooter.tsx';
+import { useLang } from '../../site/lang.ts';
 
 export const CONTAINER = 'mx-auto w-full max-w-[1680px] px-3 sm:px-5';
 
@@ -92,10 +93,11 @@ export function PageShell({ isAuthenticated, children }: { isAuthenticated: bool
 }
 
 export function PageHero({ crumb, title, gold, arabic, subtitle, icon: Icon }: { crumb: string; title: string; gold?: string; arabic?: string; subtitle: string; icon: LucideIcon }) {
+  const { lang } = useLang();
   return (
     <section className="relative overflow-hidden border-b border-[#D4AF6A]/20 bg-[#07111F]">
-      <img src="/images/home/hero.webp" alt="" aria-hidden="true" className="absolute inset-y-0 right-0 h-full w-full object-cover brightness-110 saturate-[1.15] sm:w-[62%]" />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#06101C] via-[#06101C]/92 to-[#06101C]/10" />
+      <img src="/images/home/hero.webp" alt="" aria-hidden="true" className="absolute inset-y-0 right-0 h-full w-full object-cover brightness-110 saturate-[1.15] sm:w-[62%] rtl:left-0 rtl:right-auto" />
+      <div className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-[#06101C] via-[#06101C]/92 to-[#06101C]/10" />
       <div className={`${CONTAINER} relative flex items-center gap-5 py-6 sm:py-8`}>
         <div className="hidden h-24 w-24 shrink-0 items-center justify-center rounded-full border border-[#D4AF6A]/40 bg-[radial-gradient(circle,rgba(233,196,106,0.28),rgba(233,196,106,0.03)_70%)] shadow-[0_0_40px_rgba(233,196,106,0.25)] md:flex">
           <Icon className="h-11 w-11 text-[#F5D27A]" aria-hidden="true" />
@@ -108,6 +110,11 @@ export function PageHero({ crumb, title, gold, arabic, subtitle, icon: Icon }: {
             <span aria-hidden="true">/</span>
             <span className="text-[#F5D27A]">{crumb}</span>
           </nav>
+          {lang === 'ar' && arabic ? (
+            <h1 data-no-translate className="bg-gradient-to-b from-[#FDE68A] to-[#C9962E] bg-clip-text py-1 font-quran text-[34px] font-bold leading-snug text-transparent sm:text-[48px]">
+              {arabic}
+            </h1>
+          ) : (
           <h1 className="font-serif text-[30px] font-bold leading-tight text-white sm:text-[44px]">
             {title} {gold && <span className="bg-gradient-to-b from-[#FDE68A] to-[#C9962E] bg-clip-text text-transparent">{gold}</span>}{' '}
             {arabic && (
@@ -116,6 +123,7 @@ export function PageHero({ crumb, title, gold, arabic, subtitle, icon: Icon }: {
               </span>
             )}
           </h1>
+          )}
           <p className="mt-1.5 max-w-xl text-[15px] text-[#D5DCE6] sm:text-base">{subtitle}</p>
         </div>
       </div>
@@ -130,6 +138,8 @@ export interface Tile {
   icon: LucideIcon;
 }
 export function TileRow({ tiles, value, onChange, label }: { tiles: Tile[]; value: string; onChange: (k: string) => void; label: string }) {
+  // On the Arabic site the tile's Arabic name is its label, not a second line under it.
+  const ar = useLang().lang === 'ar';
   return (
     <div className={`${CONTAINER} pt-4`}>
       <div role="tablist" aria-label={label} className="flex gap-2.5 overflow-x-auto pb-1 [scrollbar-width:none] xl:grid xl:overflow-visible" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
@@ -150,8 +160,8 @@ export function TileRow({ tiles, value, onChange, label }: { tiles: Tile[]; valu
               }`}
             >
               <Icon className={`h-6 w-6 ${on ? 'text-white' : 'text-[#E9C46A]'}`} aria-hidden="true" />
-              <span className="text-[13px] font-semibold leading-tight">{t.label}</span>
-              {t.arabic && (
+              <span className="text-[13px] font-semibold leading-tight">{(ar && t.arabic) || t.label}</span>
+              {t.arabic && !ar && (
                 <span lang="ar" dir="rtl" className="font-quran text-[13px] leading-tight text-[#E9C46A]/90">
                   {t.arabic}
                 </span>

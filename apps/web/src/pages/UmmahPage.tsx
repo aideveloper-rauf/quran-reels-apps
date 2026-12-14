@@ -9,6 +9,7 @@ import { useSearchParams } from 'react-router-dom';
 import { CalendarDays, Clock, Compass, LocateFixed, MapPin, MoonStar, Search, Sparkles, Users } from 'lucide-react';
 import { CONTAINER, Failed, Loading, PageHero, PageShell, Panel, SourceNote, TileRow, useContent, useLocalState, type Tile } from '../components/site/PageKit.tsx';
 import { setPageSeo } from '../seo.ts';
+import { useLang } from '../site/lang.ts';
 
 export interface Place {
   name: string;
@@ -80,7 +81,7 @@ export function nextPrayer(d: PrayerData['prayer'] | undefined) {
 }
 
 interface CalendarData {
-  current_hijri_date: { hijri: { formatted: string; day: number; month: number; month_name: string; month_name_arabic: string; year: number }; gregorian: { formatted: string } };
+  current_hijri_date: { hijri: { formatted: string; day: number; month: number; month_name: string; month_name_arabic: string; year: number }; gregorian: { formatted: string; date?: string } };
   next_event?: { name: string; hijri_date: string };
   events: { month: number; day: number; name: string; description: string }[];
   note?: string;
@@ -153,6 +154,9 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
     return s ? all.filter((n) => `${n.transliteration} ${n.english} ${n.meaning ?? ''} ${n.arabic}`.toLowerCase().includes(s)) : all;
   }, [names.data, q]);
   const hijri = cal.data?.current_hijri_date.hijri;
+  const { lang } = useLang();
+  const gIso = cal.data?.current_hijri_date.gregorian.date;
+  const gDate = gIso ? new Date(`${gIso}T00:00:00Z`) : null;
   const upcoming = useMemo(() => {
     if (!cal.data || !hijri) return [];
     const ord = (m: number, d: number) => ((m - hijri.month + 12) % 12) * 30 + (d - hijri.day);
@@ -274,9 +278,9 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                         {n.arabic}
                       </span>
                     </div>
-                    <p className="mt-2 font-semibold text-white">{n.transliteration}</p>
-                    <p className="text-sm text-[#A7F3D0]">{n.english}</p>
-                    {n.meaning && <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-[#9FB0C2]">{n.meaning}</p>}
+                    <p className="en-only mt-2 font-semibold text-white">{n.transliteration}</p>
+                    <p className="en-only text-sm text-[#A7F3D0]">{n.english}</p>
+                    {n.meaning && <p className="en-only mt-1 line-clamp-3 text-xs leading-relaxed text-[#9FB0C2]">{n.meaning}</p>}
                   </li>
                 ))}
               </ul>
@@ -303,8 +307,8 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                 <p lang="ar" dir="rtl" className="font-quran text-2xl text-[#F5D27A]">
                   {hijri!.day} {hijri!.month_name_arabic} {hijri!.year}
                 </p>
-                <p className="text-xl font-semibold text-white">{hijri!.formatted}</p>
-                <p className="text-sm text-[#C8D2DC]">{cal.data.current_hijri_date.gregorian.formatted}</p>
+                <p className="en-only text-xl font-semibold text-white">{hijri!.formatted}</p>
+                <p className="text-sm text-[#C8D2DC]">{lang === 'ar' && gDate ? new Intl.DateTimeFormat('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(gDate) : cal.data.current_hijri_date.gregorian.formatted}</p>
                 {cal.data.next_event && (
                   <p className="mt-3 rounded-xl border border-[#E9C46A]/40 bg-[#E9C46A]/10 px-3 py-2 text-sm text-[#FDE68A]">
                     Next: {cal.data.next_event.name} · {cal.data.next_event.hijri_date}
@@ -335,10 +339,10 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                     <p lang="ar" dir="rtl" className="font-quran text-3xl text-[#F5D27A]">
                       {n.arabic}
                     </p>
-                    <p className="font-semibold text-white">
+                    <p className="en-only font-semibold text-white">
                       {n.transliteration} — {n.english}
                     </p>
-                    {n.meaning && <p className="mt-1 text-sm text-[#C8D2DC]">{n.meaning}</p>}
+                    {n.meaning && <p className="en-only mt-1 text-sm text-[#C8D2DC]">{n.meaning}</p>}
                   </>
                 );
               })()}

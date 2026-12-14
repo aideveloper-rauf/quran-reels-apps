@@ -12,17 +12,21 @@ import '@fontsource/plus-jakarta-sans/700.css';
 import './index.css';
 // Sets the page language and reading direction (right to left for Arabic and Urdu) before the first paint.
 import './site/lang.ts';
+import { startAutoTranslate } from './site/autoTranslate.ts';
 
 // Vite fires this when a preloaded chunk of an old build is missing: reload once for the new one.
 window.addEventListener('vite:preloadError', (event) => {
   if (reloadForNewBuild()) event.preventDefault();
 });
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// Arabic: load the interface translations before the first render, so the page never flashes English.
+void startAutoTranslate().finally(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});
 
 // Fade out the loading screen (index.html) once the app has painted its first frame.
 requestAnimationFrame(() =>

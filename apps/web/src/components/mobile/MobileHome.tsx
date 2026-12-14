@@ -175,7 +175,7 @@ export function MobileHome({ afterHero }: { afterHero?: ReactNode } = {}) {
                 {current.arabic}
                 <span className="text-[#D4AF6A]" aria-hidden="true"> ﴾</span>
               </p>
-              {current.translation && <p className="mx-auto mt-1 line-clamp-3 max-w-sm px-2 text-[14px] leading-snug text-[#E6E1D3]">{quoted(current.translation)}</p>}
+              {current.translation && <p className="en-only mx-auto mt-1 line-clamp-3 max-w-sm px-2 text-[14px] leading-snug text-[#E6E1D3]">{quoted(current.translation)}</p>}
               <span className="mt-2.5 inline-block rounded-full border border-[#D4AF6A]/70 px-5 py-1 text-sm text-[#F5D27A]">
                 Surah {name(current.surah)} ({current.surah}:{current.ayah})
               </span>
@@ -326,7 +326,7 @@ export function MobileHome({ afterHero }: { afterHero?: ReactNode } = {}) {
                 {daily.arabic}
                 <span className="text-[#D4AF6A]" aria-hidden="true"> ﴾</span>
               </p>
-              {daily.translation && <p className="mt-1 text-[15px] leading-snug text-[#E6E1D3]">{quoted(daily.translation)}</p>}
+              {daily.translation && <p className="en-only mt-1 text-[15px] leading-snug text-[#E6E1D3]">{quoted(daily.translation)}</p>}
               <span className="mt-3 inline-block rounded-full border border-[#D4AF6A]/70 px-5 py-1 text-sm text-[#F5D27A]">
                 Surah {name(daily.surah)} ({daily.surah}:{daily.ayah})
               </span>

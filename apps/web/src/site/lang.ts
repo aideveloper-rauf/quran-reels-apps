@@ -153,6 +153,12 @@ export function setLang(code: Lang) {
   listeners.forEach((l) => l());
 }
 
+/** Run `cb` whenever the site language changes. */
+export function subscribeLang(cb: () => void) {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
 export function useLang(): { lang: Lang; t: (key: string) => string; rtl: boolean } {
   const lang = useSyncExternalStore(
     (cb) => {

@@ -12,7 +12,7 @@ import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, Clock, GraduationCap,
 import type { QuranSurah } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
 import { listenStorage } from '../listen/listenData.ts';
-import { useLang } from '../../site/lang.ts';
+import { getLang, useLang } from '../../site/lang.ts';
 import { useContent } from '../site/PageKit.tsx';
 import { adhkarSetsDoneToday } from '../../pages/DuasPages.tsx';
 import { nextPrayer, usePlace, type PrayerData } from '../../pages/UmmahPage.tsx';
@@ -119,8 +119,8 @@ function useHijriToday() {
   return useMemo(() => {
     try {
       const now = new Date();
-      const hijri = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
-      const greg = new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+      const hijri = new Intl.DateTimeFormat(`${getLang() === 'ar' ? 'ar' : 'en'}-u-ca-islamic-umalqura-nu-latn`, { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+      const greg = new Intl.DateTimeFormat(getLang() === 'ar' ? 'ar-u-nu-latn' : 'en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
       return { hijri: hijri.replace(/\s*AH$/, '') + ' AH', greg };
     } catch {
       return null;

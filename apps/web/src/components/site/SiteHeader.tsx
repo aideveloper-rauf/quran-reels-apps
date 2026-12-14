@@ -136,7 +136,7 @@ function LanguageMenu() {
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`${t('language')}: ${LANGUAGES.find((l) => l.code === lang)?.english}`}
+        aria-label={`${t('language')}: ${LANGUAGES.find((l) => l.code === lang)?.name}`}
         onClick={() => setOpen((o) => !o)}
         className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 text-sm font-semibold uppercase text-[#E3E8EE] transition hover:border-[#D4AF6A]/60"
       >

@@ -14,6 +14,7 @@ import {
   CONTAINER, Failed, GoldFrame, ListButton, Loading, PageHero, PageShell, Panel, SourceNote, TileRow, todayKey, useContent, useLocalState, type Tile,
 } from '../components/site/PageKit.tsx';
 import { setPageSeo } from '../seo.ts';
+import { useLang } from '../site/lang.ts';
 
 interface DuaCategory {
   id: string;
@@ -48,6 +49,34 @@ const ARABIC_CAT: Record<string, string> = {
 };
 
 // ---------- shared pieces ----------
+
+/** A hadith or Quran reference ("Sahih Muslim 2723, Quran 2:201") with the book names in Arabic. */
+const REF_BOOKS: [RegExp, string][] = [
+  [/Sahih al-Bukhari|Sahih Al-Bukhari/g, 'صحيح البخاري'],
+  [/Sahih Muslim/g, 'صحيح مسلم'],
+  [/Sunan Abi Dawud|Abu Dawud/g, 'سنن أبي داود'],
+  [/Jami at-Tirmidhi|At-Tirmidhi/g, 'جامع الترمذي'],
+  [/Sunan Ibn Majah|Ibn Majah/g, 'سنن ابن ماجه'],
+  [/An-Nasai/g, 'سنن النسائي'],
+  [/Al-Kubra/g, 'الكبرى'],
+  [/Al-Hakim/g, 'الحاكم'],
+  [/Ibn Hibban/g, 'ابن حبان'],
+  [/Ibn As-Sunni/g, 'ابن السني'],
+  [/Al-Bayhaqi/g, 'البيهقي'],
+  [/Al-Azraqi/g, 'الأزرقي'],
+  [/Al-Muwatta' \(Malik\)|Al-Muwatta'/g, 'الموطأ'],
+  [/Ahmad/g, 'أحمد'],
+  [/Based on Quran/g, 'استنادًا إلى القرآن'],
+  [/Quran/g, 'القرآن'],
+  [/ and /g, ' و'],
+  [/, /g, '، '],
+];
+/** "Home" as a dua category is the house (البيت), not the site's home page. */
+const catName = (id: string, name: string, lang: string) => (lang === 'ar' && id === 'home' ? 'البيت' : name);
+export function arabicRef(ref: string, lang: string) {
+  return lang === 'ar' ? REF_BOOKS.reduce((s, [re, ar]) => s.replace(re, ar), ref) : ref;
+}
+
 function useDuaCategories() {
   return useContent<{ total: number; categories: DuaCategory[] }>('/duas');
 }
@@ -73,14 +102,15 @@ async function shareDua(d: Dua) {
 }
 
 function DuaText({ dua, size = 'lg' }: { dua: Dua; size?: 'lg' | 'md' }) {
+  const { lang } = useLang();
   return (
     <>
       <p lang="ar" dir="rtl" className={`font-quran text-center leading-[2.05] text-[#F5F1E8] ${size === 'lg' && dua.arabic.length < 160 ? 'text-[26px] sm:text-[34px]' : 'text-[22px] sm:text-[27px]'}`}>
         {dua.arabic}
       </p>
-      {dua.transliteration && <p className="mt-3 text-center text-[15px] italic leading-relaxed text-[#C8D2DC]">{dua.transliteration}</p>}
+      {dua.transliteration && <p className="en-only mt-3 text-center text-[15px] italic leading-relaxed text-[#C8D2DC]">{dua.transliteration}</p>}
       {dua.translation && (
-        <blockquote className="mt-4 rounded-xl border border-[#34D399]/30 bg-[#0B3B2E]/45 px-4 py-3 text-[15px] leading-relaxed text-[#ECFDF5]">
+        <blockquote className="en-only mt-4 rounded-xl border border-[#34D399]/30 bg-[#0B3B2E]/45 px-4 py-3 text-[15px] leading-relaxed text-[#ECFDF5]">
           <span className="mr-1 font-serif text-2xl leading-none text-[#34D399]" aria-hidden="true">
             “
           </span>
@@ -89,8 +119,8 @@ function DuaText({ dua, size = 'lg' }: { dua: Dua; size?: 'lg' | 'md' }) {
       )}
       {(dua.reference || dua.source) && (
         <p className="mt-3 flex items-center gap-1.5 text-sm text-[#C8D2DC]">
-          <BookOpen className="h-4 w-4 text-[#E9C46A]" aria-hidden="true" /> Source: <span className="text-[#F5D27A]">{dua.reference || dua.source}</span>
-          {dua.reference && dua.source && dua.source !== dua.reference && <span className="text-[#9FB0C2]">({dua.source})</span>}
+          <BookOpen className="h-4 w-4 text-[#E9C46A]" aria-hidden="true" /> Source: <span className="text-[#F5D27A]">{arabicRef(dua.reference || dua.source || '', lang)}</span>
+          {dua.reference && dua.source && dua.source !== dua.reference && <span className="text-[#9FB0C2]">({arabicRef(dua.source, lang)})</span>}
         </p>
       )}
       {dua.authenticity_note && <p className="mt-1 text-xs text-[#F5D27A]/90">{dua.authenticity_note}</p>}
@@ -453,6 +483,7 @@ const GROUPS: (Tile & { cats: string[] })[] = [
 ];
 
 export function DuasPage({ isAuthenticated }: { isAuthenticated: boolean }) {
+  const { lang } = useLang();
   const [params, setParams] = useSearchParams();
   const group = GROUPS.find((g) => g.key === params.get('g')) ?? GROUPS[0];
   const cats = useDuaCategories();
@@ -522,7 +553,7 @@ export function DuasPage({ isAuthenticated }: { isAuthenticated: boolean }) {
             {cats.error && <Failed message={cats.error} retry={cats.retry} />}
             <div className="flex max-h-[560px] flex-col gap-1 overflow-y-auto pr-1">
               {visible.map((c) => (
-                <ListButton key={c.id} active={c.id === catId} onClick={() => setParams({ g: group.key, c: c.id }, { replace: true })} icon={catIcon(c.id)} label={c.name} count={c.count} />
+                <ListButton key={c.id} active={c.id === catId} onClick={() => setParams({ g: group.key, c: c.id }, { replace: true })} icon={catIcon(c.id)} label={catName(c.id, c.name, lang)} count={c.count} />
               ))}
             </div>
           </Panel>
@@ -538,7 +569,7 @@ export function DuasPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                   <Hand className="h-9 w-9 shrink-0 text-[#E9C46A]" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <h2 className="font-serif text-2xl font-bold text-white">{dua.title}</h2>
-                    <p className="text-sm text-[#C8D2DC]">{list.data?.category.name}</p>
+                    <p className="text-sm text-[#C8D2DC]">{list.data && catName(list.data.category.id, list.data.category.name, lang)}</p>
                   </div>
                   <IconBtn label={isFav(dua) ? 'Remove from favourites' : 'Save to favourites'} onClick={() => toggle(dua)} on={isFav(dua)}>
                     {isFav(dua) ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
@@ -609,7 +640,7 @@ export function DuasPage({ isAuthenticated }: { isAuthenticated: boolean }) {
             )}
             {daily.data && (daily.data.dua.reference || daily.data.dua.source) && (
               <p className="mt-2 text-xs text-[#C8D2DC]">
-                Source: <span className="text-[#F5D27A]">{daily.data.dua.reference || daily.data.dua.source}</span>
+                Source: <span className="text-[#F5D27A]">{arabicRef(daily.data.dua.reference || daily.data.dua.source || '', lang)}</span>
               </p>
             )}
           </Panel>

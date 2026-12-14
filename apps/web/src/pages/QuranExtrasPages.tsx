@@ -13,6 +13,7 @@ import { listenStorage } from '../components/listen/listenData.ts';
 import { usePassage } from '../components/listen/ReaderPanel.tsx';
 import { CONTAINER, Failed, GoldFrame, ListButton, Loading, PageHero, PageShell, Panel, SourceNote, TileRow, todayKey, useContent, useLocalState, type Tile } from '../components/site/PageKit.tsx';
 import { setPageSeo } from '../seo.ts';
+import { useLang } from '../site/lang.ts';
 
 function useSurahs() {
   const [surahs, setSurahs] = useState<QuranSurah[]>([]);
@@ -379,7 +380,10 @@ const QUIZZES: Tile[] = [
 export function QuizPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const surahs = useSurahs();
   const names = useContent<{ names: Name[] }>('/names');
-  const [kind, setKind] = useState('names');
+  const { lang } = useLang();
+  // The meaning quizzes ask for English meanings: on the Arabic site only the Arabic-friendly quizzes are offered.
+  const quizzes = lang === 'ar' ? QUIZZES.filter((x) => x.key === 'surah-number' || x.key === 'ayahs') : QUIZZES;
+  const [kind, setKind] = useState(lang === 'ar' ? 'surah-number' : 'names');
   const [round, setRound] = useState(0);
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
@@ -416,7 +420,7 @@ export function QuizPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   return (
     <PageShell isAuthenticated={isAuthenticated}>
       <PageHero crumb="Quiz" title="Islamic" gold="Quiz" arabic="المسابقات" subtitle="Test and grow your knowledge with short quizzes built from the Quran and the 99 Names." icon={Trophy} />
-      <TileRow tiles={QUIZZES} value={kind} onChange={(k) => restart(k)} label="Quizzes" />
+      <TileRow tiles={quizzes} value={kind} onChange={(k) => restart(k)} label="Quizzes" />
       <div className={`${CONTAINER} grid gap-4 py-5 lg:grid-cols-[minmax(0,1fr)_320px]`}>
         <section className="rounded-2xl border border-[#D4AF6A]/30 bg-gradient-to-b from-[#0C1C28]/95 to-[#08141E]/95 p-4 sm:p-6">
           {!q && !finished && (names.loading || !surahs.length ? <Loading /> : names.error ? <Failed message={names.error} retry={names.retry} /> : null)}
@@ -530,6 +534,7 @@ export function QuizPage({ isAuthenticated }: { isAuthenticated: boolean }) {
 const KIDS_SURAHS = [1, 114, 113, 112, 111, 110, 109, 108, 107, 106, 105, 104, 103, 102, 101, 100, 99, 97, 95, 94, 93];
 
 export function KidsPage({ isAuthenticated }: { isAuthenticated: boolean }) {
+  const { lang } = useLang();
   const surahs = useSurahs();
   const [learned, setLearned] = useLocalState<number[]>('qs.kids.learned', []);
   const duas = useContent<{ duas: { id: number; title: string; arabic: string; translation?: string; reference?: string }[] }>('/duas/food');
@@ -552,7 +557,7 @@ export function KidsPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                   <div>
                     <p className="text-lg font-bold text-white">{s.nameTransliteration}</p>
                     <p className="text-sm text-[#D5DCE6]">
-                      {s.nameEnglish} · {s.ayahCount} ayahs
+                      {lang === 'ar' ? `${s.ayahCount} ayahs` : `${s.nameEnglish} · ${s.ayahCount} ayahs`}
                     </p>
                   </div>
                   <span lang="ar" dir="rtl" className="font-quran text-2xl text-[#F5D27A]">
@@ -585,7 +590,7 @@ export function KidsPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                   <p lang="ar" dir="rtl" className="mt-1 font-quran text-xl leading-loose text-[#F5F1E8]">
                     {d.arabic}
                   </p>
-                  {d.translation && <p className="text-sm text-[#C8D2DC]">{d.translation}</p>}
+                  {d.translation && <p className="en-only text-sm text-[#C8D2DC]">{d.translation}</p>}
                 </li>
               ))}
             </ul>

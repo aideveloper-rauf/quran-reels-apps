@@ -66,3 +66,9 @@
 [dir='rtl'] blockquote {
   unicode-bidi: plaintext;
 }
+
+/* Content that exists only in English (transliterations, English translations and meanings) is hidden
+   on the Arabic site, where the Arabic original is already shown. */
+html[lang='ar'] .en-only {
+  display: none !important;
+}

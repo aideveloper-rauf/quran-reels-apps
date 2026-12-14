@@ -163,7 +163,7 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
                         ٦
                       </span>
                     </p>
-                    <p className="text-xs font-medium leading-relaxed text-[#F5F1E8] drop-shadow">
+                    <p className="en-only text-xs font-medium leading-relaxed text-[#F5F1E8] drop-shadow">
                       {heroAyah.translationText ?? 'Indeed, with hardship [will be] ease.'}
                     </p>
                     <div
