@@ -96,7 +96,7 @@ export function PlatformsAndFaqSection() {
                       aria-expanded={isOpen}
                       aria-controls={panelId}
                       onClick={() => setOpenId(isOpen ? null : item.id)}
-                      className="flex w-full items-center gap-3 px-4 py-4 text-left text-[15px] font-semibold text-[#F5F1E8] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4AF6A] sm:px-5"
+                      className="flex w-full items-center gap-3 px-4 py-4 text-start text-[15px] font-semibold text-[#F5F1E8] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4AF6A] sm:px-5"
                     >
                       <HelpCircle className={`h-5 w-5 shrink-0 ${isOpen ? 'text-[#34D399]' : 'text-[#D4AF6A]/70'}`} aria-hidden="true" />
                       <span className="flex-1">{item.question}</span>
@@ -108,7 +108,7 @@ export function PlatformsAndFaqSection() {
                   {/* Height animates open/closed; the answer stays in the page for search engines. */}
                   <div id={panelId} role="region" aria-labelledby={buttonId} className={`grid transition-all duration-300 ease-out ${isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
                     <div className="overflow-hidden">
-                      <p className="px-4 pb-5 pl-12 text-sm leading-relaxed text-[#CBD5E1] sm:px-5 sm:pl-[52px]">{item.answer}</p>
+                      <p className="px-4 pb-5 ps-12 text-sm leading-relaxed text-[#CBD5E1] sm:px-5 sm:ps-[52px]">{item.answer}</p>
                     </div>
                   </div>
                 </div>

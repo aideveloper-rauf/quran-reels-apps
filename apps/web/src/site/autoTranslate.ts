@@ -4,7 +4,8 @@
  * The pages are written in English; this replaces each piece of interface text (and the placeholder,
  * aria-label, title and alt attributes) with its Arabic from i18n-ar.ts as it appears on the page,
  * including menus and drawers opened later, and puts the English back when the language changes.
- * Only exact, known phrases are replaced, so content (the Quran, hadith, names) is never altered.
+ * Only exact, known phrases are replaced, so content (the Quran, hadith, names) is never altered;
+ * numbers in Arabic text are shown in Arabic-Indic digits.
  * Text inside [data-no-translate] (the Creator Studio, the Quran viewport) is left alone.
  *
  * React does not read text back from the page, so it keeps working: when it changes a text node we
@@ -52,13 +53,21 @@ function plain(key: string, depth: number): string | null {
   }
   return null;
 }
-/** Arabic for a piece of text, keeping its surrounding spaces; null when it is not interface text we know. */
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+/** Western digits as Arabic-Indic ones, only in text with no Latin letters (so "MP4" or "H.264" stay as they are). */
+function arabicDigits(s: string): string {
+  return /[0-9]/.test(s) && !/[A-Za-z@]/.test(s) ? s.replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]) : s;
+}
+/** Arabic for a piece of text, keeping its surrounding spaces; null when there is nothing to change. */
 function translate(src: string): string | null {
   const t = plain(norm(src), 0);
-  if (t === null) return null;
+  if (t === null) {
+    const digits = arabicDigits(src);
+    return digits === src ? null : digits;
+  }
   const lead = /^\s/.test(src) ? ' ' : '';
   const trail = /\s$/.test(src) ? ' ' : '';
-  return lead + t + trail;
+  return arabicDigits(lead + t + trail);
 }
 
 const sourceOf = (n: Text) => {

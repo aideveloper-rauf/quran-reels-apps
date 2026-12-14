@@ -245,7 +245,7 @@ export function MobileHome({ afterHero }: { afterHero?: ReactNode } = {}) {
         <button
           type="button"
           onClick={() => navigate('/quran?panel=search')}
-          className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-[#2C5A4C] bg-[#071D17]/90 px-4 py-3 text-left text-[15px] text-[#9FB2AB]"
+          className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-[#2C5A4C] bg-[#071D17]/90 px-4 py-3 text-start text-[15px] text-[#9FB2AB]"
         >
           <Search className="h-5 w-5 text-[#D5DDD9]" /> Search Surah, Ayah or Topic…
         </button>
@@ -276,7 +276,7 @@ export function MobileHome({ afterHero }: { afterHero?: ReactNode } = {}) {
             {last && (
               <span className="mt-1.5 flex items-center gap-2">
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#21423A]">
-                  <span className="block h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399]" style={{ width: `${Math.max(3, lastPct)}%` }} />
+                  <span className="block h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399] rtl:bg-gradient-to-l" style={{ width: `${Math.max(3, lastPct)}%` }} />
                 </span>
                 <span className="text-xs text-[#AFC0BA]">{lastPct}%</span>
               </span>

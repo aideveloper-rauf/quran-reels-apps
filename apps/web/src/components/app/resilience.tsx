@@ -89,7 +89,7 @@ Component stack:${info.componentStack ?? ''}`.slice(0, 4000) });
             : 'Your saved work is safe. Reload the page, or go back to the studio and try again.'}
         </p>
         {!stale && (
-          <details className="w-full max-w-xl text-left">
+          <details className="w-full max-w-xl text-start">
             <summary className="cursor-pointer text-xs text-[#AAB5C3]">Technical details (send these to support)</summary>
             <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-black/40 p-3 text-[10px] text-rose-200">
               {`${this.state.error.message}

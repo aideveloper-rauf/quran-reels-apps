@@ -33,7 +33,7 @@ interface BrandSelectProps {
 }
 
 const DEFAULT_TRIGGER =
-  'flex w-full min-w-0 items-center gap-2 rounded-xl border border-slate-600/80 bg-[#06141A] px-3 py-2 text-left text-sm text-[#F5F1E8] transition hover:border-[#D4AF6A]/70 focus:outline-none focus-visible:border-[#D4AF6A] focus-visible:ring-2 focus-visible:ring-[#D4AF6A]/40 disabled:opacity-50';
+  'flex w-full min-w-0 items-center gap-2 rounded-xl border border-slate-600/80 bg-[#06141A] px-3 py-2 text-start text-sm text-[#F5F1E8] transition hover:border-[#D4AF6A]/70 focus:outline-none focus-visible:border-[#D4AF6A] focus-visible:ring-2 focus-visible:ring-[#D4AF6A]/40 disabled:opacity-50';
 
 export function BrandSelect({
   value,

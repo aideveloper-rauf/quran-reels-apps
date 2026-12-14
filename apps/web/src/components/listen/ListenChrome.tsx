@@ -95,7 +95,7 @@ export function ListenHeader({ active, isAuthenticated, language, onLanguage, on
         <nav className="mx-auto hidden items-center gap-1 xl:flex" aria-label="Quran navigation">
           {nav}
         </nav>
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 xl:ml-0">
+        <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2 xl:ms-0">
           <button type="button" aria-label="Search the Quran" onClick={onSearch} className="rounded-xl p-2 text-[#CBD5E1] hover:bg-white/5 hover:text-white">
             <Search className="h-5 w-5" />
           </button>
@@ -119,7 +119,7 @@ export function ListenHeader({ active, isAuthenticated, language, onLanguage, on
                       onLanguage(l.code);
                       setLangOpen(false);
                     }}
-                    className={`block w-full px-3 py-1.5 text-left text-sm hover:bg-white/5 ${language === l.code ? 'text-[#D4AF6A]' : 'text-[#CBD5E1]'}`}
+                    className={`block w-full px-3 py-1.5 text-start text-sm hover:bg-white/5 ${language === l.code ? 'text-[#D4AF6A]' : 'text-[#CBD5E1]'}`}
                   >
                     {l.label}
                   </button>
@@ -313,7 +313,7 @@ export function ListenPlayerBar(p: PlayerBarProps) {
         <button
           type="button"
           onClick={p.onReciter}
-          className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl border border-slate-700/70 bg-[#0A1624] py-1.5 pl-1.5 pr-3 hover:border-[#D4AF6A]/50"
+          className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl border border-slate-700/70 bg-[#0A1624] py-1.5 ps-1.5 pe-3 hover:border-[#D4AF6A]/50"
         >
           <ReciterAvatar reciter={p.reciter} className="h-9 w-9 shrink-0 rounded-full" />
           <span className="hidden max-w-[150px] truncate text-sm font-semibold text-[#F5F1E8] sm:block">{p.reciterLabel}</span>

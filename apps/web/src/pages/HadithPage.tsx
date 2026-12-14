@@ -399,7 +399,7 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               {lang !== 'ara' && (
               <blockquote className="mt-3 rounded-xl border border-[#34D399]/30 bg-[#0B3B2E]/45 px-4 py-3 text-[15px] leading-relaxed text-[#ECFDF5]">
                 {lang === 'urd' && h.hadithUrdu ? (
-                  <span lang="ur" dir="rtl" className="block text-right text-lg leading-loose">
+                  <span lang="ur" dir="rtl" className="block text-end text-lg leading-loose">
                     {h.hadithUrdu}
                   </span>
                 ) : lang === 'eng' || !lib ? (

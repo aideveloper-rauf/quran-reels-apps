@@ -72,3 +72,12 @@
 html[lang='ar'] .en-only {
   display: none !important;
 }
+
+/* Arrows and skip buttons point the reading way on right-to-left pages (not in the Studio or the mushaf view). */
+html[dir='rtl'] :is(.lucide-skip-forward, .lucide-skip-back, .lucide-chevron-right, .lucide-chevron-left, .lucide-arrow-right, .lucide-arrow-left, .lucide-chevrons-right, .lucide-chevrons-left, .lucide-step-forward, .lucide-step-back, .lucide-fast-forward, .lucide-rewind, .lucide-undo-2, .lucide-redo-2):not([dir='ltr'] *) {
+  transform: scaleX(-1);
+}
+/* The page width never changes when a page with or without a scrollbar opens. */
+html {
+  scrollbar-gutter: stable;
+}

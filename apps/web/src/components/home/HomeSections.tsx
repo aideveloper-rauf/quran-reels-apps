@@ -181,7 +181,7 @@ export function TodayAtAGlance() {
           to={readTo}
           live
           footer={
-            <span className="mr-auto truncate rounded-full border border-[#60A5FA]/50 bg-[#1D3A66]/60 px-2.5 py-0.5 text-xs font-semibold text-[#BFDBFE]">
+            <span className="me-auto truncate rounded-full border border-[#60A5FA]/50 bg-[#1D3A66]/60 px-2.5 py-0.5 text-xs font-semibold text-[#BFDBFE]">
               {last ? `${lastName ? `${lastName} · ` : 'Surah '}${last.surah}:${last.ayah}` : 'Begin with Al-Fatihah'}
             </span>
           }
@@ -203,13 +203,13 @@ export function TodayAtAGlance() {
           }
           live
           footer={
-            <span className="mr-auto truncate rounded-full bg-[#E9C46A] px-2.5 py-0.5 text-xs font-semibold text-[#2A1E05]">
+            <span className="me-auto truncate rounded-full bg-[#E9C46A] px-2.5 py-0.5 text-xs font-semibold text-[#2A1E05]">
               {next ? `${next.label} ${next.time}` : place.place ? 'Today’s prayers done' : 'Set your city for prayer times'}
             </span>
           }
         />
       </div>
-      {hijri && <p className="mt-2 text-right text-[11px] text-[#7E8DA0]">The Hijri date is calculated; local moon sighting may differ by a day.</p>}
+      {hijri && <p className="mt-2 text-end text-[11px] text-[#7E8DA0]">The Hijri date is calculated; local moon sighting may differ by a day.</p>}
     </section>
   );
 }
@@ -218,7 +218,7 @@ function ProgressRing({ done, total }: { done: number; total: number }) {
   const r = 17;
   const c = 2 * Math.PI * r;
   return (
-    <span className="mr-auto flex items-center gap-2 text-xs text-[#A7F3D0]">
+    <span className="me-auto flex items-center gap-2 text-xs text-[#A7F3D0]">
       <svg viewBox="0 0 44 44" className="h-11 w-11 -rotate-90" aria-hidden="true">
         <circle cx="22" cy="22" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="4" />
         <circle cx="22" cy="22" r={r} fill="none" stroke="#34D399" strokeWidth="4" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - done / total)} />

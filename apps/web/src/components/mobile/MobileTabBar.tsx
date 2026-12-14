@@ -4,7 +4,7 @@
  * with ?panel=… so the reader shows that panel straight away.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { BookOpen, House, Layers, LayoutGrid, Mic } from 'lucide-react';
 
 export type MobileTab = 'home' | 'quran' | 'reciters' | 'library' | 'more';
@@ -25,7 +25,7 @@ export function useIsMobile(): boolean {
 }
 
 interface Props {
-  active: MobileTab;
+  active?: MobileTab;
   onQuran?: () => void;
   onReciters?: () => void;
   onLibrary?: () => void;
@@ -85,6 +85,14 @@ export function MobileMoreSheet({ onClose, onInstall, canInstall }: { onClose: (
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   const links: Array<{ label: string; to: string }> = [
+    { label: 'Daily Adhkar', to: '/daily-adhkar' },
+    { label: 'Duas', to: '/duas' },
+    { label: 'Hadith', to: '/hadith' },
+    { label: 'Ummah', to: '/ummah' },
+    { label: 'Manzil', to: '/manzil' },
+    { label: "Qira'at", to: '/qiraat' },
+    { label: "Children's Quran", to: '/kids/quran' },
+    { label: 'Islamic Quiz', to: '/competitions' },
     { label: 'Playlists', to: '/quran?panel=playlists' },
     { label: 'Learn & memorize the Quran', to: '/quran?learn=1' },
     { label: 'Create Quran videos', to: '/app/studio' },
@@ -99,13 +107,13 @@ export function MobileMoreSheet({ onClose, onInstall, canInstall }: { onClose: (
         aria-modal="true"
         aria-label="More"
         onClick={(e) => e.stopPropagation()}
-        className="w-full rounded-t-3xl border-t border-[#D4AF6A]/30 bg-[#06201A] p-4 pb-[max(16px,env(safe-area-inset-bottom))] shadow-2xl"
+        className="max-h-[80vh] w-full overflow-y-auto rounded-t-3xl border-t border-[#D4AF6A]/30 bg-[#06201A] p-4 pb-[max(16px,env(safe-area-inset-bottom))] shadow-2xl"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20" />
         <h2 className="mb-2 text-base font-bold text-[#F5F1E8]">More</h2>
         <div className="divide-y divide-white/5">
           {canInstall && (
-            <button type="button" onClick={onInstall} className="block w-full py-3 text-left text-[15px] font-semibold text-[#F5D27A]">
+            <button type="button" onClick={onInstall} className="block w-full py-3 text-start text-[15px] font-semibold text-[#F5D27A]">
               Install the Quran Studio app
             </button>
           )}
@@ -117,5 +125,20 @@ export function MobileMoreSheet({ onClose, onInstall, canInstall }: { onClose: (
         </div>
       </div>
     </div>
+  );
+}
+
+/** The phone bottom bar for every public page that has no reader of its own. */
+export function SiteTabBar() {
+  const isMobile = useIsMobile();
+  const { pathname } = useLocation();
+  const [more, setMore] = useState(false);
+  useEffect(() => setMore(false), [pathname]);
+  if (!isMobile) return null;
+  return (
+    <>
+      <MobileTabBar active={pathname === '/' ? 'home' : more ? 'more' : undefined} onMore={() => setMore(true)} />
+      {more && <MobileMoreSheet onClose={() => setMore(false)} onInstall={() => undefined} canInstall={false} />}
+    </>
   );
 }

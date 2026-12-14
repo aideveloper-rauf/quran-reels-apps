@@ -159,7 +159,7 @@ export function HeroSection({ heroAyah, editionLabel, onWatchDemo }: HeroSection
                           {w.tokenCanonical}{' '}
                         </span>
                       ))}
-                      <span className="mr-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#D4AF6A]/80 text-xs text-[#D4AF6A]">
+                      <span className="me-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#D4AF6A]/80 text-xs text-[#D4AF6A]">
                         ٦
                       </span>
                     </p>

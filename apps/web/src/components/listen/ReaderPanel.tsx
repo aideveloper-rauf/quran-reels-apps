@@ -201,8 +201,8 @@ export function ReaderPanel(props: ReaderProps) {
       {/* Ornamental corners */}
       {!compact && (
       <>
-      <span className="pointer-events-none absolute left-0 top-0 h-16 w-16 rounded-tl-2xl border-l-2 border-t-2 border-[#D4AF6A]/50" />
-      <span className="pointer-events-none absolute right-0 top-0 h-16 w-16 rounded-tr-2xl border-r-2 border-t-2 border-[#D4AF6A]/50" />
+      <span className="pointer-events-none absolute left-0 top-0 h-16 w-16 rounded-tl-2xl border-s-2 border-t-2 border-[#D4AF6A]/50" />
+      <span className="pointer-events-none absolute right-0 top-0 h-16 w-16 rounded-tr-2xl border-e-2 border-t-2 border-[#D4AF6A]/50" />
 
       </>
       )}
@@ -489,7 +489,7 @@ function StudyTabs({
         {tabBtn('tafsir', 'Tafsir (Explanation)', Info)}
         {tabBtn('words', 'Word by Word', BookOpenText)}
         {tabBtn('tajweed', 'Tajweed', Sparkles)}
-        <div className={`ml-auto items-center gap-1.5 text-sm text-[#CBD5E1] ${compact ? 'hidden' : 'flex'}`}>
+        <div className={`ms-auto items-center gap-1.5 text-sm text-[#CBD5E1] ${compact ? 'hidden' : 'flex'}`}>
           <span className="hidden sm:inline">Font</span>
           <button type="button" aria-label="Smaller text" onClick={() => onPrefs({ fontScale: Math.max(0.7, +(prefs.fontScale - 0.1).toFixed(2)) })} className="h-8 w-8 rounded-lg border border-slate-700 text-sm hover:text-white">
             A
@@ -645,7 +645,7 @@ function WordsTab({ surah, ayah, verse, player }: { surah: number; ayah: number;
 }
 
 const MINI_SELECT =
-  'flex w-full min-w-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#07111F] py-1 pl-2 pr-2 text-left text-xs text-[#CBD5E1] transition hover:border-[#D4AF6A]/60 focus:outline-none focus-visible:border-[#D4AF6A]';
+  'flex w-full min-w-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#07111F] py-1 ps-2 pe-2 text-start text-xs text-[#CBD5E1] transition hover:border-[#D4AF6A]/60 focus:outline-none focus-visible:border-[#D4AF6A]';
 
 function TajweedTab({ surah, ayah }: { surah: number; ayah: number }) {
   const ref = `${surah}:${ayah}`;

@@ -87,9 +87,9 @@ export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
         <div className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
           <Panel title="Today's Recitation" icon={CheckCircle2} right={<span className="text-sm text-[#C8D2DC]">{today.length} / {MANZIL.length}</span>}>
             <div className="h-2 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399]" style={{ width: `${(today.length / MANZIL.length) * 100}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399] rtl:bg-gradient-to-l" style={{ width: `${(today.length / MANZIL.length) * 100}%` }} />
             </div>
-            <div className="mt-3 flex max-h-[520px] flex-col gap-1 overflow-y-auto pr-1">
+            <div className="mt-3 flex max-h-[520px] flex-col gap-1 overflow-y-auto pe-1">
               <ListButton active={show === 'all'} onClick={() => setShow('all')} icon={Layers} label="Whole Manzil" count={MANZIL.length} />
               {MANZIL.map((p) => {
                 const k = partKey(p);
@@ -223,7 +223,7 @@ export function QiraatPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                   type="button"
                   onClick={() => play(r)}
                   aria-label={`${now?.id === r.identifier && state === 'playing' ? 'Pause' : 'Play'} ${r.englishName}`}
-                  className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left ${now?.id === r.identifier ? 'border-[#34D399]/80 bg-[#10B981]/15' : 'border-white/10 bg-white/[0.03] hover:border-[#34D399]/60'}`}
+                  className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-start ${now?.id === r.identifier ? 'border-[#34D399]/80 bg-[#10B981]/15' : 'border-white/10 bg-white/[0.03] hover:border-[#34D399]/60'}`}
                 >
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#10B981] text-white">
                     {now?.id === r.identifier && state === 'loading' ? (
@@ -455,7 +455,7 @@ export function QuizPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                           setPicked(k);
                           if (k === q.answer) setScore((s) => s + 1);
                         }}
-                        className={`flex w-full items-center gap-2 rounded-xl border px-4 py-3 text-left text-[15px] transition ${
+                        className={`flex w-full items-center gap-2 rounded-xl border px-4 py-3 text-start text-[15px] transition ${
                           state === 'right' ? 'border-[#34D399] bg-[#10B981]/25 text-white' : state === 'wrong' ? 'border-rose-400 bg-rose-500/20 text-white' : state === 'dim' ? 'border-white/10 text-[#9FB0C2]' : 'border-white/15 bg-white/[0.03] text-white hover:border-[#D4AF6A]/60'
                         }`}
                       >

@@ -467,7 +467,7 @@ export default function QuranHomeReader() {
   const toolCls =
     'flex min-w-0 items-center gap-2.5 rounded-xl border border-white/10 bg-[#0A1A24]/80 px-3 py-2.5 text-sm font-medium text-[#E3E8EE] transition hover:border-[#D4AF6A]/60 hover:text-white';
   const ctrlCls = 'flex h-10 w-10 items-center justify-center rounded-full text-[#E2E8F0] transition hover:bg-white/5 hover:text-white disabled:opacity-30';
-  const menuItemCls = 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[#E3E8EE] hover:bg-white/5';
+  const menuItemCls = 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-[#E3E8EE] hover:bg-white/5';
 
   // A hidden frame receives the file, so the page never navigates away (no blank screen).
   const download = () => {
@@ -511,7 +511,7 @@ export default function QuranHomeReader() {
                   value={String(surahNumber)}
                   onChange={(v) => go(Number(v))}
                   options={surahOptions}
-                  className="flex w-full min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-[#0A1E28] px-3 py-2 text-left transition hover:border-[#D4AF6A]/70 focus:outline-none focus-visible:border-[#D4AF6A]"
+                  className="flex w-full min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-[#0A1E28] px-3 py-2 text-start transition hover:border-[#D4AF6A]/70 focus:outline-none focus-visible:border-[#D4AF6A]"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-bold text-[#F5F1E8]">Surah {meta?.nameTransliteration ?? surahNumber}</span>
@@ -531,7 +531,7 @@ export default function QuranHomeReader() {
               type="button"
               onClick={() => setPickReciter(true)}
               aria-label={`Reciter: ${reciterName}. Change reciter`}
-              className="group flex min-w-0 items-center gap-2.5 rounded-2xl border border-[#D4AF6A]/35 bg-[#0A1E1C]/80 py-1.5 pl-1.5 pr-3 text-left transition hover:border-[#D4AF6A]"
+              className="group flex min-w-0 items-center gap-2.5 rounded-2xl border border-[#D4AF6A]/35 bg-[#0A1E1C]/80 py-1.5 ps-1.5 pe-3 text-start transition hover:border-[#D4AF6A]"
             >
               <span className="relative shrink-0">
                 <ReciterAvatar reciter={reciter} className="h-9 w-9 rounded-full ring-2 ring-[#D4AF6A]/60" />
@@ -650,7 +650,7 @@ export default function QuranHomeReader() {
           {/* ---------------- Right: tools ---------------- */}
           <div className="grid min-w-0 grid-cols-2 gap-2 self-center sm:grid-cols-4 lg:grid-cols-1">
             <div className={`${toolCls} col-span-2 sm:col-span-1 ${prefsState.showTranslation ? 'border-[#10B981]/50 bg-[#0D806A]/15' : ''}`}>
-              <button type="button" aria-pressed={prefsState.showTranslation} onClick={() => updatePrefs({ showTranslation: !prefsState.showTranslation })} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+              <button type="button" aria-pressed={prefsState.showTranslation} onClick={() => updatePrefs({ showTranslation: !prefsState.showTranslation })} className="flex min-w-0 flex-1 items-center gap-2.5 text-start">
                 <Languages className="h-5 w-5 shrink-0 text-[#E3E8EE]" aria-hidden="true" /> Translation
               </button>
               <BrandSelect
@@ -754,8 +754,8 @@ export default function QuranHomeReader() {
             {formatClock(ours ? time : 0)} / {ours && duration ? formatClock(duration) : '--:--'}
           </span>
           <div className="relative order-last h-1.5 w-full min-w-0 rounded-full bg-slate-600/60 sm:order-none sm:flex-1">
-            <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#0D806A] to-[#34D399]" style={{ width: `${progressPct}%` }} />
-            <span className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#34D399] bg-white shadow" style={{ left: `${progressPct}%` }} />
+            <div className="absolute inset-y-0 start-0 rounded-full bg-gradient-to-r from-[#0D806A] to-[#34D399] rtl:bg-gradient-to-l" style={{ width: `${progressPct}%` }} />
+            <span className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#34D399] bg-white shadow rtl:translate-x-1/2" style={{ insetInlineStart: `${progressPct}%` }} />
             <input
               type="range"
               min={0}
@@ -768,7 +768,7 @@ export default function QuranHomeReader() {
               className="absolute -inset-y-2 inset-x-0 h-[calc(100%+16px)] w-full cursor-pointer opacity-0"
             />
           </div>
-          <div className="ml-auto hidden items-center gap-2 md:flex">
+          <div className="ms-auto hidden items-center gap-2 md:flex">
             <button type="button" aria-label={muted ? 'Unmute' : 'Mute'} onClick={() => setMuted((m) => !m)} className={ctrlCls}>
               {volume === 0 ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
             </button>
@@ -786,7 +786,7 @@ export default function QuranHomeReader() {
               className="w-24 accent-[#10B981]"
             />
           </div>
-          <button type="button" aria-label={fullscreen ? 'Exit full screen' : 'Reading mode (full screen)'} onClick={toggleFullscreen} className={`${ctrlCls} ml-auto hidden sm:flex md:ml-0`}>
+          <button type="button" aria-label={fullscreen ? 'Exit full screen' : 'Reading mode (full screen)'} onClick={toggleFullscreen} className={`${ctrlCls} ms-auto hidden sm:flex md:ms-0`}>
             {fullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
           </button>
         </div>

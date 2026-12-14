@@ -431,7 +431,7 @@ export function AuthPanel({
               autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className={`${INPUT_CLASS} pr-10`}
+              className={`${INPUT_CLASS} pe-10`}
               placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'}
               aria-describedby={mode === 'register' ? `${ids}-strength` : undefined}
             />

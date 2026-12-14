@@ -111,7 +111,7 @@ function DuaText({ dua, size = 'lg' }: { dua: Dua; size?: 'lg' | 'md' }) {
       {dua.transliteration && <p className="en-only mt-3 text-center text-[15px] italic leading-relaxed text-[#C8D2DC]">{dua.transliteration}</p>}
       {dua.translation && (
         <blockquote className="en-only mt-4 rounded-xl border border-[#34D399]/30 bg-[#0B3B2E]/45 px-4 py-3 text-[15px] leading-relaxed text-[#ECFDF5]">
-          <span className="mr-1 font-serif text-2xl leading-none text-[#34D399]" aria-hidden="true">
+          <span className="me-1 font-serif text-2xl leading-none text-[#34D399]" aria-hidden="true">
             “
           </span>
           {dua.translation}
@@ -410,7 +410,7 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                     <button
                       type="button"
                       onClick={() => setIndex(i)}
-                      className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition ${i === index ? 'border-[#34D399]/70 bg-[#10B981]/15' : 'border-white/8 bg-white/[0.02] hover:border-[#D4AF6A]/40'}`}
+                      className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-start transition ${i === index ? 'border-[#34D399]/70 bg-[#10B981]/15' : 'border-white/8 bg-white/[0.02] hover:border-[#D4AF6A]/40'}`}
                     >
                       <span className="w-6 shrink-0 text-center text-xs tabular-nums text-[#9FB0C2]">{i + 1}</span>
                       <span className="min-w-0 flex-1">
@@ -444,7 +444,7 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                 const complete = Boolean(totals[c] && n >= totals[c]);
                 return (
                   <li key={c}>
-                    <button type="button" onClick={() => setCat(c)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-white/5">
+                    <button type="button" onClick={() => setCat(c)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start hover:bg-white/5">
                       <t.icon className="h-5 w-5 shrink-0 text-[#E9C46A]" aria-hidden="true" />
                       <span className="flex-1 text-sm text-white">{t.label}</span>
                       {complete ? (
@@ -530,7 +530,7 @@ export function DuasPage({ isAuthenticated }: { isAuthenticated: boolean }) {
       <ul className="flex flex-col gap-1">
         {items.slice(0, 5).map((d) => (
           <li key={d.id}>
-            <button type="button" onClick={() => open(d)} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm text-[#E3E8EE] hover:bg-white/5">
+            <button type="button" onClick={() => open(d)} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start text-sm text-[#E3E8EE] hover:bg-white/5">
               <ChevronRight className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
               <span className="truncate">{d.title}</span>
             </button>
@@ -551,7 +551,7 @@ export function DuasPage({ isAuthenticated }: { isAuthenticated: boolean }) {
           <Panel title="Dua Categories" icon={LayoutGrid} right={total ? <span className="text-xs text-[#9FB0C2]">{groupCount(group)} duas</span> : undefined}>
             {cats.loading && <Loading />}
             {cats.error && <Failed message={cats.error} retry={cats.retry} />}
-            <div className="flex max-h-[560px] flex-col gap-1 overflow-y-auto pr-1">
+            <div className="flex max-h-[560px] flex-col gap-1 overflow-y-auto pe-1">
               {visible.map((c) => (
                 <ListButton key={c.id} active={c.id === catId} onClick={() => setParams({ g: group.key, c: c.id }, { replace: true })} icon={catIcon(c.id)} label={catName(c.id, c.name, lang)} count={c.count} />
               ))}
@@ -583,7 +583,7 @@ export function DuasPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                 </div>
                 <GoldFrame>
                   <DuaText dua={dua} />
-                  {(dua.repeat ?? 1) > 1 && <p className="mt-2 text-right text-sm text-[#C8D2DC]">Repeat: {dua.repeat}×</p>}
+                  {(dua.repeat ?? 1) > 1 && <p className="mt-2 text-end text-sm text-[#C8D2DC]">Repeat: {dua.repeat}×</p>}
                 </GoldFrame>
                 <div className="mt-3 flex items-center justify-between gap-2">
                   <button type="button" disabled={index === 0} onClick={() => setIndex((i) => i - 1)} className="inline-flex items-center gap-1 rounded-full border border-white/15 px-4 py-1.5 text-sm text-white disabled:opacity-30">
@@ -605,7 +605,7 @@ export function DuasPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               <ul className="flex flex-col gap-1.5">
                 {duas.map((d, i) => (
                   <li key={d.id}>
-                    <button type="button" onClick={() => setIndex(i)} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${i === index ? 'border-[#34D399]/70 bg-[#10B981]/15' : 'border-white/8 hover:border-[#D4AF6A]/40'}`}>
+                    <button type="button" onClick={() => setIndex(i)} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-start ${i === index ? 'border-[#34D399]/70 bg-[#10B981]/15' : 'border-white/8 hover:border-[#D4AF6A]/40'}`}>
                       <span className="min-w-0 flex-1 truncate text-sm text-white">{d.title}</span>
                       <span lang="ar" dir="rtl" className="hidden max-w-[50%] truncate font-quran text-lg text-[#F5F1E8] sm:block">
                         {d.arabic}
@@ -631,7 +631,7 @@ export function DuasPage({ isAuthenticated }: { isAuthenticated: boolean }) {
           <Panel title="Dua of the Day" icon={Sparkles}>
             {daily.loading && <Loading />}
             {daily.data && (
-              <button type="button" onClick={() => open(daily.data!.dua)} className="w-full rounded-xl border border-[#34D399]/40 bg-gradient-to-b from-[#ECFDF5]/95 to-[#D1FAE5]/90 p-4 text-left text-[#06281F]">
+              <button type="button" onClick={() => open(daily.data!.dua)} className="w-full rounded-xl border border-[#34D399]/40 bg-gradient-to-b from-[#ECFDF5]/95 to-[#D1FAE5]/90 p-4 text-start text-[#06281F]">
                 <span lang="ar" dir="rtl" className="block font-quran text-xl leading-loose">
                   {daily.data.dua.arabic.length > 140 ? `${daily.data.dua.arabic.slice(0, 140)}…` : daily.data.dua.arabic}
                 </span>

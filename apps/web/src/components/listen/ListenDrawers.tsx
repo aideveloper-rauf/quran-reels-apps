@@ -22,7 +22,7 @@ export function Drawer({ title, onClose, children, side = 'right' }: { title: st
         className={
           side === 'center'
             ? 'm-auto flex max-h-[85vh] w-[min(720px,94vw)] flex-col overflow-hidden rounded-2xl border border-[#D4AF6A]/30 bg-[#0A1624] shadow-2xl'
-            : 'ml-auto flex h-full w-[min(420px,100vw)] flex-col border-l border-[#D4AF6A]/30 bg-[#0A1624] shadow-2xl'
+            : 'ms-auto flex h-full w-[min(420px,100vw)] flex-col border-s border-[#D4AF6A]/30 bg-[#0A1624] shadow-2xl'
         }
       >
         <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
@@ -109,19 +109,19 @@ export function SearchOverlay({ surahs, language, onGo, onClose }: { surahs: Qur
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search a word, a surah, or go to 2:255"
-          className="w-full rounded-xl border border-slate-700 bg-[#07111F] py-3 pl-11 pr-3 text-[#F5F1E8] placeholder:text-[#7E8EA1] focus:border-[#10B981]/60 focus:outline-none"
+          className="w-full rounded-xl border border-slate-700 bg-[#07111F] py-3 ps-11 pe-3 text-[#F5F1E8] placeholder:text-[#7E8EA1] focus:border-[#10B981]/60 focus:outline-none"
           aria-label="Search"
         />
       </div>
       <p className="mt-2 text-xs text-[#8FA0B5]">Arabic searches our verified text; other words search the {language.toUpperCase()} translation.</p>
       <div className="mt-3 space-y-2">
         {refTarget && (
-          <button type="button" onClick={() => onGo(refTarget.surah, refTarget.ayah)} className="block w-full rounded-xl border border-[#10B981]/60 bg-[#0D806A]/20 px-3 py-2.5 text-left text-sm text-[#F5F1E8]">
+          <button type="button" onClick={() => onGo(refTarget.surah, refTarget.ayah)} className="block w-full rounded-xl border border-[#10B981]/60 bg-[#0D806A]/20 px-3 py-2.5 text-start text-sm text-[#F5F1E8]">
             Go to {surahs[refTarget.surah - 1].nameTransliteration} {refTarget.surah}:{refTarget.ayah}
           </button>
         )}
         {surahMatches.map((s) => (
-          <button key={s.surahNumber} type="button" onClick={() => onGo(s.surahNumber, 1)} className="flex w-full items-center justify-between rounded-xl border border-slate-700 px-3 py-2 text-left text-sm text-[#F5F1E8] hover:border-[#D4AF6A]/60">
+          <button key={s.surahNumber} type="button" onClick={() => onGo(s.surahNumber, 1)} className="flex w-full items-center justify-between rounded-xl border border-slate-700 px-3 py-2 text-start text-sm text-[#F5F1E8] hover:border-[#D4AF6A]/60">
             <span>
               {s.surahNumber}. {s.nameTransliteration} <span className="text-[#AAB5C3]">— {s.nameEnglish}</span>
             </span>
@@ -138,9 +138,9 @@ export function SearchOverlay({ surahs, language, onGo, onClose }: { surahs: Qur
         {error && <p className="text-sm text-rose-300">{error}</p>}
         {!busy && q.trim().length >= 3 && !refTarget && hits.length === 0 && !error && <p className="py-4 text-center text-sm text-[#8FA0B5]">No ayah found.</p>}
         {hits.map((h, i) => (
-          <button key={`${h.surah}:${h.ayah}:${i}`} type="button" onClick={() => onGo(h.surah, h.ayah)} className="block w-full rounded-xl border border-slate-800 px-3 py-2.5 text-left hover:border-[#D4AF6A]/50">
+          <button key={`${h.surah}:${h.ayah}:${i}`} type="button" onClick={() => onGo(h.surah, h.ayah)} className="block w-full rounded-xl border border-slate-800 px-3 py-2.5 text-start hover:border-[#D4AF6A]/50">
             <span className="block text-xs font-semibold text-[#D4AF6A]">{h.title}</span>
-            <span className={`mt-1 block text-[#E8E2D4] ${h.arabic ? "text-right font-['Amiri',serif] text-xl leading-loose" : 'line-clamp-3 text-sm'}`} dir={h.arabic ? 'rtl' : 'ltr'}>
+            <span className={`mt-1 block text-[#E8E2D4] ${h.arabic ? "text-end font-['Amiri',serif] text-xl leading-loose" : 'line-clamp-3 text-sm'}`} dir={h.arabic ? 'rtl' : 'ltr'}>
               {h.text}
             </span>
           </button>
@@ -219,7 +219,7 @@ export function PlaylistsDrawer({
                 const playing = activePlaylist?.id === p.id && activePlaylist.index === i;
                 return (
                   <li key={`${it.surah}-${it.reciter}-${i}`} className={`flex items-center gap-2 rounded-lg px-2 py-1 text-sm ${playing ? 'bg-[#0D806A]/25 text-white' : 'text-[#CBD5E1]'}`}>
-                    <button type="button" onClick={() => onPlay(p.id, i)} className="min-w-0 flex-1 truncate text-left">
+                    <button type="button" onClick={() => onPlay(p.id, i)} className="min-w-0 flex-1 truncate text-start">
                       {i + 1}. {surahs[it.surah - 1]?.nameTransliteration ?? `Surah ${it.surah}`} <span className="text-xs text-[#8FA0B5]">· {reciterName(it.reciter)}</span>
                     </button>
                     <button type="button" aria-label="Remove" onClick={() => update(p.id, (x) => ({ ...x, items: x.items.filter((_, k) => k !== i) }))} className="text-[#8FA0B5] hover:text-rose-300">
@@ -289,7 +289,7 @@ export function LibraryDrawer({
   return (
     <Drawer title="Bookmarks & Progress" onClose={onClose}>
       {progress.last && surahs[progress.last.surah - 1] && (
-        <button type="button" onClick={() => onGo(progress.last!.surah, progress.last!.ayah)} className="mb-4 flex w-full items-center gap-3 rounded-xl border border-[#10B981]/60 bg-[#0D806A]/20 p-3 text-left">
+        <button type="button" onClick={() => onGo(progress.last!.surah, progress.last!.ayah)} className="mb-4 flex w-full items-center gap-3 rounded-xl border border-[#10B981]/60 bg-[#0D806A]/20 p-3 text-start">
           <History className="h-5 w-5 text-[#34D399]" />
           <span>
             <span className="block text-xs text-[#AAB5C3]">Continue where you left off</span>
@@ -308,7 +308,7 @@ export function LibraryDrawer({
         <ul className="mb-4 space-y-1.5">
           {bookmarks.map((b) => (
             <li key={`${b.surah}:${b.ayah}`} className="flex items-center gap-2 rounded-lg border border-slate-800 px-3 py-2">
-              <button type="button" onClick={() => onGo(b.surah, b.ayah)} className="min-w-0 flex-1 text-left text-sm text-[#F5F1E8]">
+              <button type="button" onClick={() => onGo(b.surah, b.ayah)} className="min-w-0 flex-1 text-start text-sm text-[#F5F1E8]">
                 {b.surahName} {b.surah}:{b.ayah}
                 <span className="block text-[11px] text-[#8FA0B5]">{new Date(b.addedAt).toLocaleDateString()}</span>
               </button>
@@ -323,7 +323,7 @@ export function LibraryDrawer({
         <Clock className="h-4 w-4 text-[#D4AF6A]" /> Reading progress
       </h3>
       <div className="mb-2 h-2 overflow-hidden rounded-full bg-slate-800">
-        <div className="h-full bg-gradient-to-r from-[#0D806A] to-[#D4AF6A]" style={{ width: `${(readAyahs / totalAyahs) * 100}%` }} />
+        <div className="h-full bg-gradient-to-r from-[#0D806A] to-[#D4AF6A] rtl:bg-gradient-to-l" style={{ width: `${(readAyahs / totalAyahs) * 100}%` }} />
       </div>
       <p className="mb-3 text-xs text-[#AAB5C3]">
         {readAyahs.toLocaleString()} of {totalAyahs.toLocaleString()} ayahs reached ({((readAyahs / totalAyahs) * 100).toFixed(1)}%)
@@ -334,14 +334,14 @@ export function LibraryDrawer({
           const pct = Math.min(100, Math.round((x.ayah / s.ayahCount) * 100));
           return (
             <li key={x.surah}>
-              <button type="button" onClick={() => onGo(x.surah, Math.min(x.ayah, s.ayahCount))} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-[#CBD5E1] hover:bg-white/5">
+              <button type="button" onClick={() => onGo(x.surah, Math.min(x.ayah, s.ayahCount))} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-sm text-[#CBD5E1] hover:bg-white/5">
                 <span className="w-32 truncate">
                   {x.surah}. {s.nameTransliteration}
                 </span>
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800">
                   <span className="block h-full bg-[#D4AF6A]" style={{ width: `${pct}%` }} />
                 </span>
-                <span className="w-10 text-right text-xs">{pct}%</span>
+                <span className="w-10 text-end text-xs">{pct}%</span>
               </button>
             </li>
           );

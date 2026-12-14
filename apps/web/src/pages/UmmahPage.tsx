@@ -263,7 +263,7 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                 <label className="relative">
                   <span className="sr-only">Search the names</span>
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9FB0C2]" aria-hidden="true" />
-                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="w-36 rounded-full border border-white/15 bg-[#0A1626] py-1.5 pl-8 pr-3 text-sm text-white sm:w-52" />
+                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="w-36 rounded-full border border-white/15 bg-[#0A1626] py-1.5 ps-8 pe-3 text-sm text-white sm:w-52" />
                 </label>
               }
             >

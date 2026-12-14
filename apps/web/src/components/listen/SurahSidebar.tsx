@@ -107,7 +107,7 @@ export function SurahSidebar({ surahs, current, progress, bookmarks, onSelectSur
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tab === 'surah' ? 'Search Surah...' : "Search Juz' or surah..."}
             aria-label="Search surah"
-            className="w-full rounded-xl border border-slate-700/80 bg-[#07111F] py-2 pl-9 pr-3 text-sm text-[#F5F1E8] placeholder:text-[#7E8EA1] focus:border-[#10B981]/60 focus:outline-none"
+            className="w-full rounded-xl border border-slate-700/80 bg-[#07111F] py-2 ps-9 pe-3 text-sm text-[#F5F1E8] placeholder:text-[#7E8EA1] focus:border-[#10B981]/60 focus:outline-none"
           />
         </div>
         <button
@@ -131,7 +131,7 @@ export function SurahSidebar({ surahs, current, progress, bookmarks, onSelectSur
                 ['bookmarked', 'With bookmarks'],
               ] as const
             ).map(([v, l]) => (
-              <button key={v} type="button" onClick={() => setPlace(v)} className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[#CBD5E1] hover:bg-white/5">
+              <button key={v} type="button" onClick={() => setPlace(v)} className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-start text-[#CBD5E1] hover:bg-white/5">
                 {l} {place === v && <Check className="h-3.5 w-3.5 text-[#34D399]" />}
               </button>
             ))}
@@ -143,7 +143,7 @@ export function SurahSidebar({ surahs, current, progress, bookmarks, onSelectSur
                 ['length', 'Longest first'],
               ] as const
             ).map(([v, l]) => (
-              <button key={v} type="button" onClick={() => setSort(v)} className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[#CBD5E1] hover:bg-white/5">
+              <button key={v} type="button" onClick={() => setSort(v)} className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-start text-[#CBD5E1] hover:bg-white/5">
                 {l} {sort === v && <Check className="h-3.5 w-3.5 text-[#34D399]" />}
               </button>
             ))}
@@ -151,7 +151,7 @@ export function SurahSidebar({ surahs, current, progress, bookmarks, onSelectSur
         )}
       </div>
 
-      <div ref={listRef} className="relative mt-3 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1 [scrollbar-color:#0D806A_transparent]">
+      <div ref={listRef} className="relative mt-3 min-h-0 flex-1 space-y-1.5 overflow-y-auto pe-1 [scrollbar-color:#0D806A_transparent]">
         {tab === 'surah' ? (
           shown.length === 0 ? (
             <p className="py-8 text-center text-sm text-[#8FA0B5]">No surah matches.</p>
@@ -167,7 +167,7 @@ export function SurahSidebar({ surahs, current, progress, bookmarks, onSelectSur
                   data-surah={s.surahNumber}
                   onClick={() => onSelectSurah(s.surahNumber)}
                   aria-current={active ? 'true' : undefined}
-                  className={`relative block w-full overflow-hidden rounded-xl border px-3 py-2.5 text-left transition ${
+                  className={`relative block w-full overflow-hidden rounded-xl border px-3 py-2.5 text-start transition ${
                     active ? 'border-[#10B981]/80 bg-gradient-to-r from-[#0D806A]/45 to-[#0A1624] shadow-[0_0_18px_rgba(16,185,129,0.2)]' : 'border-transparent hover:border-slate-700 hover:bg-white/[0.03]'
                   }`}
                 >
@@ -179,7 +179,7 @@ export function SurahSidebar({ surahs, current, progress, bookmarks, onSelectSur
                       <span className="block truncate text-sm font-bold text-[#F5F1E8]">{s.nameTransliteration}</span>
                       <span className="block truncate text-xs text-[#AAB5C3]">{s.nameEnglish}</span>
                     </span>
-                    <span className="shrink-0 text-right">
+                    <span className="shrink-0 text-end">
                       <span className="block font-['Amiri',serif] text-lg leading-6 text-[#F5F1E8]" dir="rtl" lang="ar">
                         {s.nameArabic}
                       </span>
@@ -207,7 +207,7 @@ export function SurahSidebar({ surahs, current, progress, bookmarks, onSelectSur
                 key={j.juz}
                 type="button"
                 onClick={() => onSelectAyah(j.surah, j.ayah)}
-                className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
+                className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-start transition ${
                   active ? 'border-[#10B981]/50 bg-[#0D806A]/20' : 'border-transparent hover:border-slate-700 hover:bg-white/[0.03]'
                 }`}
               >

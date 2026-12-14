@@ -112,11 +112,11 @@ function LanguageList({ onPick }: { onPick: () => void }) {
             setLang(l.code);
             onPick();
           }}
-          className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left hover:bg-white/5 ${lang === l.code ? 'font-semibold text-white' : 'text-[#D5DCE6]'}`}
+          className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start hover:bg-white/5 ${lang === l.code ? 'font-semibold text-white' : 'text-[#D5DCE6]'}`}
         >
           <span>
             {l.name}
-            {l.name !== l.english && <span className="ml-2 text-xs text-[#9FB0C2]">{l.english}</span>}
+            {l.name !== l.english && <span className="ms-2 text-xs text-[#9FB0C2]">{l.english}</span>}
           </span>
           {lang === l.code && <Check className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />}
         </button>
@@ -158,7 +158,7 @@ function Brand() {
     <Link to="/" aria-label="Quran Studio home" className="flex shrink-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]">
       <BrandLogo variant="mark" className="h-11 w-11 sm:h-12 sm:w-12" />
       <span className="flex flex-col leading-none">
-        <span className="whitespace-nowrap text-[21px] font-bold tracking-tight text-white sm:text-[23px]">
+        <span data-no-translate dir="ltr" className="whitespace-nowrap text-[21px] font-bold tracking-tight text-white sm:text-[23px]">
           Quran <span className="text-[#E9C46A]">Studio</span>
         </span>
         <span className="mt-1 whitespace-nowrap text-[10.5px] font-medium tracking-wide text-[#C8D2DC] sm:text-[11px]">{t('tagline')}</span>
@@ -191,7 +191,7 @@ export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
           <NavItem k="ummah" />
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-0">
+        <div className="ms-auto flex shrink-0 items-center gap-2 xl:ms-0">
           <Link
             to="/app/studio"
             className="hidden items-center gap-2 whitespace-nowrap rounded-xl border border-[#E9C46A] bg-gradient-to-b from-[#E9C46A]/20 to-[#B8893E]/10 px-4 py-2.5 text-sm font-bold text-[#F5D27A] shadow-[0_0_18px_rgba(233,196,106,0.25)] transition hover:from-[#E9C46A]/30 sm:inline-flex"

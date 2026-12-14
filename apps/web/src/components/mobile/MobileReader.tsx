@@ -87,7 +87,9 @@ function SeekBar({ player }: { player: ListenPlayer }) {
     const el = trackRef.current;
     if (!el || !duration) return;
     const box = el.getBoundingClientRect();
-    player.seek(Math.max(0, Math.min(1, (clientX - box.left) / box.width)) * duration);
+    const rtl = getComputedStyle(el).direction === 'rtl';
+    const f = (clientX - box.left) / box.width;
+    player.seek(Math.max(0, Math.min(1, rtl ? 1 - f : f)) * duration);
   };
   return (
     <div className="px-5 pt-2">
@@ -110,14 +112,15 @@ function SeekBar({ player }: { player: ListenPlayer }) {
           if (e.currentTarget.hasPointerCapture(e.pointerId)) seekAt(e.clientX);
         }}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowRight') player.seek(time + 5);
-          if (e.key === 'ArrowLeft') player.seek(time - 5);
+          const fwd = getComputedStyle(e.currentTarget).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+          if (e.key === fwd) player.seek(time + 5);
+          else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') player.seek(time - 5);
         }}
         className="relative flex h-5 touch-none items-center"
       >
         <div className="h-1.5 w-full rounded-full bg-[#2B463F]" />
-        <div className="absolute left-0 h-1.5 rounded-full bg-gradient-to-r from-[#0D806A] to-[#34D399]" style={{ width: `${pct}%` }} />
-        <div className="absolute h-4 w-4 -translate-x-1/2 rounded-full bg-white shadow-[0_0_10px_rgba(255,255,255,0.5)]" style={{ left: `${pct}%` }} />
+        <div className="absolute start-0 h-1.5 rounded-full bg-gradient-to-r from-[#0D806A] to-[#34D399] rtl:bg-gradient-to-l" style={{ width: `${pct}%` }} />
+        <div className="absolute h-4 w-4 -translate-x-1/2 rounded-full bg-white shadow-[0_0_10px_rgba(255,255,255,0.5)] rtl:translate-x-1/2" style={{ insetInlineStart: `${pct}%` }} />
       </div>
     </div>
   );

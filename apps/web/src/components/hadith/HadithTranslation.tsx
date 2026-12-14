@@ -152,7 +152,7 @@ export function HadithTranslation({ book, number, lang, arabic, clamp, english }
     );
   return (
     <>
-      <p lang={info.he} dir={info.rtl ? 'rtl' : 'ltr'} className={`whitespace-pre-line text-[15px] leading-relaxed text-[#ECFDF5] ${info.rtl ? 'text-right text-lg leading-loose' : ''} ${clamp ? 'line-clamp-5' : ''}`}>
+      <p lang={info.he} dir={info.rtl ? 'rtl' : 'ltr'} className={`whitespace-pre-line text-[15px] leading-relaxed text-[#ECFDF5] ${info.rtl ? 'text-end text-lg leading-loose' : ''} ${clamp ? 'line-clamp-5' : ''}`}>
         {t.text}
       </p>
       {english && !clamp && (

@@ -82,7 +82,7 @@ export function ListenStage({
         <div className="flex flex-col gap-4 sm:flex-row">
           <img src="/images/home/night.webp" alt="" aria-hidden="true" className="h-40 w-full shrink-0 rounded-xl object-cover sm:h-44 sm:w-64" />
           <div className="min-w-0 flex-1">
-            <p lang="ar" dir="rtl" className="text-right font-quran text-4xl text-[#F5D27A] sm:text-left">
+            <p lang="ar" dir="rtl" className="text-end font-quran text-4xl text-[#F5D27A] sm:text-start">
               سُورَةُ {meta?.nameArabic}
             </p>
             <h2 className="mt-1 text-2xl font-semibold text-white">Surah {meta?.nameTransliteration}</h2>
@@ -100,14 +100,14 @@ export function ListenStage({
                 </span>
               )}
             </p>
-            <button type="button" onClick={onReciters} className="mt-3 flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left hover:border-[#D4AF6A]/60">
+            <button type="button" onClick={onReciters} className="mt-3 flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-start hover:border-[#D4AF6A]/60">
               <ReciterAvatar reciter={reciter} className="h-10 w-10 rounded-full ring-2 ring-[#D4AF6A]/60" />
               <span>
                 <span className="block text-xs text-[#9FB0C2]">Recitation by</span>
                 <span className="block font-semibold text-white">{reciterLabel}</span>
               </span>
               {player.ayahTimings && (
-                <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-[#34D399]/60 bg-[#10B981]/20 px-2 py-0.5 text-xs text-[#A7F3D0]">
+                <span className="ms-2 inline-flex items-center gap-1 rounded-full border border-[#34D399]/60 bg-[#10B981]/20 px-2 py-0.5 text-xs text-[#A7F3D0]">
                   <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> Verified timing
                 </span>
               )}
@@ -116,7 +116,7 @@ export function ListenStage({
         </div>
 
         <div className="mt-4 flex items-center gap-3 text-sm tabular-nums text-[#C8D2DC]">
-          <span className="w-16 text-right">{fmt(time)}</span>
+          <span className="w-16 text-end">{fmt(time)}</span>
           <input
             type="range"
             min={0}
@@ -147,7 +147,7 @@ export function ListenStage({
             onClick={player.toggle}
             className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-b from-[#34D399] to-[#059669] text-white shadow-[0_0_28px_rgba(16,185,129,0.55)]"
           >
-            {player.isPlaying ? <Pause className="h-7 w-7" /> : <Play className="ml-1 h-7 w-7" />}
+            {player.isPlaying ? <Pause className="h-7 w-7" /> : <Play className="ms-1 h-7 w-7" />}
           </button>
           <button type="button" aria-label="Next surah" onClick={onNext} className="flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/5">
             <SkipForward className="h-6 w-6" />
@@ -175,7 +175,7 @@ export function ListenStage({
       <section className={`${card} p-4`}>
         <h3 className="mb-2 flex items-center gap-2 font-semibold text-white">
           <ListMusic className="h-5 w-5 text-[#E9C46A]" aria-hidden="true" /> Playlist — Surah {meta?.nameTransliteration}
-          <span className="ml-auto text-sm font-normal text-[#9FB0C2]">{meta?.ayahCount} Ayahs</span>
+          <span className="ms-auto text-sm font-normal text-[#9FB0C2]">{meta?.ayahCount} Ayahs</span>
         </h3>
         <ul className="flex flex-col gap-1">
           {chunks.map((c) => {
@@ -186,7 +186,7 @@ export function ListenStage({
                   type="button"
                   onClick={() => player.seekToAyah(c.from, true)}
                   disabled={!player.ayahTimings && c.from > 1}
-                  className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-sm disabled:opacity-40 ${on ? 'border-[#34D399]/70 bg-[#10B981]/20 text-white' : 'border-transparent text-[#D5DCE6] hover:bg-white/5'}`}
+                  className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-start text-sm disabled:opacity-40 ${on ? 'border-[#34D399]/70 bg-[#10B981]/20 text-white' : 'border-transparent text-[#D5DCE6] hover:bg-white/5'}`}
                 >
                   <Play className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
                   <span className="flex-1">{c.from === c.to ? `Ayah ${c.from}` : `Ayah ${c.from} – ${c.to}`}</span>
@@ -247,7 +247,7 @@ export function ListenSidePanel({
         <label className="relative block">
           <span className="sr-only">Search reciters</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9FB0C2]" aria-hidden="true" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search reciter…" className="w-full rounded-full border border-white/15 bg-[#0A1626] py-2 pl-9 pr-3 text-sm text-white" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search reciter…" className="w-full rounded-full border border-white/15 bg-[#0A1626] py-2 ps-9 pe-3 text-sm text-white" />
         </label>
         <div className="mt-2 grid grid-cols-3 gap-1.5 text-sm">
           {(
@@ -262,10 +262,10 @@ export function ListenSidePanel({
             </button>
           ))}
         </div>
-        <ul className="mt-2 flex max-h-[340px] flex-col gap-1 overflow-y-auto pr-1">
+        <ul className="mt-2 flex max-h-[340px] flex-col gap-1 overflow-y-auto pe-1">
           {list.map((r) => (
             <li key={r.identifier} className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 ${r.identifier === selected ? 'border-[#34D399]/70 bg-[#10B981]/15' : 'border-transparent hover:bg-white/5'}`}>
-              <button type="button" onClick={() => onPick(r.identifier)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+              <button type="button" onClick={() => onPick(r.identifier)} className="flex min-w-0 flex-1 items-center gap-2.5 text-start">
                 <ReciterAvatar reciter={r} className="h-9 w-9 shrink-0 rounded-full" />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold text-white">{r.englishName}</span>

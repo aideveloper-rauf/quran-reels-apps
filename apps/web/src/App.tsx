@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactElement } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ComponentType, type ReactElement } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { AuthResponse, UserProfile } from '@quran-reels/shared-types';
 import { AuthPanel } from './components/AuthPanel.tsx';
@@ -7,16 +7,57 @@ import { StudioComingSoonPage } from './pages/StudioComingSoonPage.tsx';
 import { FeatureSoonPage } from './pages/FeatureSoonPage.tsx';
 import { SiteHeader } from './components/site/SiteHeader.tsx';
 import { FinalCtaAndFooter } from './components/home/FinalCtaAndFooter.tsx';
+import { SiteTabBar } from './components/mobile/MobileTabBar.tsx';
 
 /** The same site header (and, for content pages, footer) on every public page. */
 function WithSite({ children, signedIn, footer = false }: { children: ReactElement; signedIn: boolean; footer?: boolean }) {
   return (
-    <div className="bg-[#07111F]">
+    <div className="bg-[#07111F] pb-[76px] md:pb-0">
       <SiteHeader isAuthenticated={signedIn} />
       {children}
       {footer && <FinalCtaAndFooter showCta={false} />}
+      <SiteTabBar />
     </div>
   );
+}
+
+/** While a page's code downloads the header stays in place, so nothing jumps. */
+function SiteFallback({ signedIn }: { signedIn: boolean }) {
+  return (
+    <div className="min-h-screen bg-[#06101C]">
+      <SiteHeader isAuthenticated={signedIn} />
+    </div>
+  );
+}
+
+/** Every route change starts at the top, before the new page is painted. */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
+/** The public section pages load in the background after the first page, so opening one from the menu is instant. */
+let sitePrefetched = false;
+function prefetchSitePages() {
+  if (sitePrefetched) return;
+  sitePrefetched = true;
+  const load = () => {
+    for (const imp of [
+      () => import('./pages/QuranListenPage.tsx'),
+      () => import('./pages/DuasPages.tsx'),
+      () => import('./pages/HadithPage.tsx'),
+      () => import('./pages/UmmahPage.tsx'),
+      () => import('./pages/QuranExtrasPages.tsx'),
+    ]) {
+      void imp().catch(() => undefined);
+    }
+  };
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number };
+  if (w.requestIdleCallback) w.requestIdleCallback(load, { timeout: 4000 });
+  else window.setTimeout(load, 2000);
 }
 const AdhkarPage = lazy(() => import('./pages/DuasPages.tsx').then((m) => ({ default: m.AdhkarPage })));
 const DuasPage = lazy(() => import('./pages/DuasPages.tsx').then((m) => ({ default: m.DuasPage })));
@@ -90,7 +131,7 @@ function FullScreenLoader({ label = 'Restoring your session…' }: { label?: str
       aria-live="polite"
       className="flex min-h-screen items-center justify-center bg-[#07111F] text-sm text-[#AAB5C3]"
     >
-      <span className="mr-3 h-5 w-5 animate-spin rounded-full border-2 border-[#D4AF6A] border-t-transparent" />
+      <span className="me-3 h-5 w-5 animate-spin rounded-full border-2 border-[#D4AF6A] border-t-transparent" />
       {label}
     </div>
   );
@@ -232,8 +273,11 @@ export default function App() {
     setAccessToken(null);
   }
 
+  useEffect(() => prefetchSitePages(), []);
+
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <RoutedErrorBoundary>
       <Routes>
         <Route path="/" element={<HomePage isAuthenticated={Boolean(user)} />} />
@@ -242,7 +286,7 @@ export default function App() {
             key={path}
             path={path}
             element={
-              <Suspense fallback={<FullScreenLoader label="Loading the Quran…" />}>
+              <Suspense fallback={<SiteFallback signedIn={Boolean(user)} />}>
                 <QuranListenPage isAuthenticated={Boolean(user)} />
               </Suspense>
             }
@@ -265,7 +309,7 @@ export default function App() {
             key={path}
             path={path}
             element={
-              <Suspense fallback={<div className="min-h-screen bg-[#06101C]" />}>
+              <Suspense fallback={<SiteFallback signedIn={Boolean(user)} />}>
                 <Page isAuthenticated={Boolean(user)} />
               </Suspense>
             }

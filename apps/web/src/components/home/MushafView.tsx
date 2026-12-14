@@ -220,7 +220,7 @@ export function MushafView(props: Props) {
           <button type="button" aria-label="Next ayah" onClick={p.onNextAyah} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-white/10">
             <SkipForward className="h-5 w-5" />
           </button>
-          <span className="hidden w-12 text-right text-sm tabular-nums text-[#C8D2DC] sm:block">{fmt(p.time)}</span>
+          <span className="hidden w-12 text-end text-sm tabular-nums text-[#C8D2DC] sm:block">{fmt(p.time)}</span>
           <input type="range" min={0} max={Math.max(1, p.duration)} step={0.5} value={Math.min(p.time, p.duration || 0)} onChange={(e) => p.onSeek(Number(e.target.value))} aria-label="Seek" className="h-1.5 min-w-0 flex-1 accent-[#10B981]" />
           <span className="hidden w-12 text-sm tabular-nums text-[#C8D2DC] sm:block">{fmt(p.duration)}</span>
           <span className="hidden max-w-[160px] truncate text-sm text-[#E9D7A6] md:block">{p.reciterName}</span>

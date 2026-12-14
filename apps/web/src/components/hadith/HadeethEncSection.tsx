@@ -96,7 +96,7 @@ export function HadeethEncSection({ lang: preferred }: { lang: string }) {
           <div className="min-w-0">
             {list.loading && <Loading />}
             {list.error && <Failed message={list.error} retry={list.retry} />}
-            <ul className="flex max-h-[620px] flex-col gap-1 overflow-y-auto pr-1 [scrollbar-width:thin]" dir={rtl ? 'rtl' : 'ltr'}>
+            <ul className="flex max-h-[620px] flex-col gap-1 overflow-y-auto pe-1 [scrollbar-width:thin]" dir={rtl ? 'rtl' : 'ltr'}>
               {list.data?.data.map((x) => (
                 <li key={x.id}>
                   <button type="button" onClick={() => setOpenId(x.id)} className={`w-full rounded-lg px-3 py-2 text-start text-sm leading-snug ${x.id === shownId ? 'bg-[#10B981]/20 text-white' : 'text-[#D5DCE6] hover:bg-white/5'}`}>

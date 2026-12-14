@@ -3,6 +3,7 @@
  * hero banner with breadcrumb and Arabic title, a row of category tiles, glass panels, the gold
  * ornamental frame, source notes, and a small cached fetcher for /api/v1/content.
  */
+import { SiteTabBar } from '../mobile/MobileTabBar.tsx';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, House, Loader2, RefreshCw, type LucideIcon } from 'lucide-react';
@@ -82,14 +83,12 @@ export const todayKey = () => new Date().toISOString().slice(0, 10);
 
 // ---------- layout ----------
 export function PageShell({ isAuthenticated, children }: { isAuthenticated: boolean; children: ReactNode }) {
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
   return (
-    <div className="min-h-screen bg-[#06101C] text-[#F5F1E8]">
+    <div className="min-h-screen bg-[#06101C] pb-[76px] text-[#F5F1E8] md:pb-0">
       <SiteHeader isAuthenticated={isAuthenticated} />
       <main>{children}</main>
       <FinalCtaAndFooter showCta={false} />
+      <SiteTabBar />
     </div>
   );
 }
@@ -195,7 +194,7 @@ export function ListButton({ active, onClick, icon: Icon, label, count, sub }: {
       type="button"
       onClick={onClick}
       aria-current={active ? 'true' : undefined}
-      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition ${
+      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm transition ${
         active ? 'border border-[#34D399]/70 bg-[#10B981]/20 text-white shadow-[0_0_14px_rgba(16,185,129,0.25)]' : 'border border-transparent text-[#D5DCE6] hover:bg-white/5'
       }`}
     >
@@ -215,10 +214,10 @@ export function GoldFrame({ children, className = '' }: { children: ReactNode; c
   return (
     <div className={`relative rounded-2xl border-2 border-[#D4AF6A]/70 bg-[#040B10] p-4 shadow-[inset_0_0_40px_rgba(0,0,0,0.6),0_0_24px_rgba(233,196,106,0.12)] sm:p-6 ${className}`}>
       <div className="pointer-events-none absolute inset-1.5 rounded-xl border border-[#D4AF6A]/25" />
-      <span className={`${corner} left-1 top-1 rounded-tl-xl border-l-2 border-t-2`} />
-      <span className={`${corner} right-1 top-1 rounded-tr-xl border-r-2 border-t-2`} />
-      <span className={`${corner} bottom-1 left-1 rounded-bl-xl border-b-2 border-l-2`} />
-      <span className={`${corner} bottom-1 right-1 rounded-br-xl border-b-2 border-r-2`} />
+      <span className={`${corner} left-1 top-1 rounded-tl-xl border-s-2 border-t-2`} />
+      <span className={`${corner} right-1 top-1 rounded-tr-xl border-e-2 border-t-2`} />
+      <span className={`${corner} bottom-1 left-1 rounded-bl-xl border-b-2 border-s-2`} />
+      <span className={`${corner} bottom-1 right-1 rounded-br-xl border-b-2 border-e-2`} />
       <div className="relative">{children}</div>
     </div>
   );

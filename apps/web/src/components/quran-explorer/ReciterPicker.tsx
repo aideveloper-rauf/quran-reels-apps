@@ -41,7 +41,7 @@ export function ReciterPickerButton({ reciter, onClick }: { reciter: DiscoverRec
     <button
       type="button"
       onClick={onClick}
-      className="group flex items-center gap-3 rounded-2xl border-2 border-[#D4AF6A]/70 bg-gradient-to-r from-[#D4AF6A]/20 to-[#D4AF6A]/5 py-1.5 pl-1.5 pr-3 text-left shadow-[0_0_20px_rgba(212,175,106,0.2)] transition hover:border-[#D4AF6A] hover:shadow-[0_0_26px_rgba(212,175,106,0.35)]"
+      className="group flex items-center gap-3 rounded-2xl border-2 border-[#D4AF6A]/70 bg-gradient-to-r from-[#D4AF6A]/20 to-[#D4AF6A]/5 py-1.5 ps-1.5 pe-3 text-start shadow-[0_0_20px_rgba(212,175,106,0.2)] transition hover:border-[#D4AF6A] hover:shadow-[0_0_26px_rgba(212,175,106,0.35)]"
       aria-label="Choose reciter"
     >
       <Avatar reciter={reciter} size="h-11 w-11" />
@@ -115,7 +115,7 @@ export function ReciterPickerModal({ reciters, selectedId, onSelect, onClose }: 
           onSelect(id);
           onClose();
         }}
-        className={`relative flex items-center gap-3 rounded-xl border p-2.5 text-left transition ${
+        className={`relative flex items-center gap-3 rounded-xl border p-2.5 text-start transition ${
           active ? 'border-[#D4AF6A] bg-[#D4AF6A]/15' : 'border-slate-800 bg-[#07111F] hover:border-[#D4AF6A]/50'
         }`}
       >
@@ -168,7 +168,7 @@ export function ReciterPickerModal({ reciters, selectedId, onSelect, onClose }: 
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by name or country…"
-              className="w-full rounded-xl border border-slate-700 bg-[#07111F] py-2 pl-9 pr-3 text-sm text-[#F5F1E8] placeholder:text-[#7E8EA1] focus:border-[#D4AF6A] focus:outline-none"
+              className="w-full rounded-xl border border-slate-700 bg-[#07111F] py-2 ps-9 pe-3 text-sm text-[#F5F1E8] placeholder:text-[#7E8EA1] focus:border-[#D4AF6A] focus:outline-none"
             />
           </div>
           {chip('all', `All (${reciters.length})`)}
@@ -176,7 +176,7 @@ export function ReciterPickerModal({ reciters, selectedId, onSelect, onClose }: 
           {chip('murattal', 'Murattal')}
           {chip('mujawwad', 'Mujawwad')}
         </div>
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto pe-1 sm:grid-cols-2 lg:grid-cols-3">
           {LIBRARY_AVAILABLE && !query && filter === 'all' && card('', null)}
           {shown.map((r) => card(r.identifier, r))}
           {shown.length === 0 && <p className="col-span-full p-6 text-center text-sm text-[#8FA0B5]">No reciter matches.</p>}

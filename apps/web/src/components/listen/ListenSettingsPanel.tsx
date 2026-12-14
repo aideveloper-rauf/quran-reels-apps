@@ -78,7 +78,7 @@ function Toggle({ label, icon: Icon, on, onChange }: { label: string; icon?: typ
 }
 
 const selectCls =
-  'flex w-full min-w-0 items-center gap-2 rounded-xl border border-slate-700/80 bg-[#07111F] px-3 py-2 text-left text-sm text-[#F5F1E8] transition hover:border-[#10B981]/60 focus:outline-none focus-visible:border-[#10B981]/60';
+  'flex w-full min-w-0 items-center gap-2 rounded-xl border border-slate-700/80 bg-[#07111F] px-3 py-2 text-start text-sm text-[#F5F1E8] transition hover:border-[#10B981]/60 focus:outline-none focus-visible:border-[#10B981]/60';
 
 function Select({ value, onChange, options, label }: { value: string; onChange: (v: string) => void; options: SelectOption[]; label: string }) {
   return (
@@ -126,7 +126,7 @@ export function ListenSettingsPanel({ prefs, player, reciter, reciterLabel, tran
           <button
             type="button"
             onClick={onPickReciter}
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-slate-700/70 bg-[#07111F] p-1.5 pr-2.5 text-left hover:border-[#D4AF6A]/50"
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-slate-700/70 bg-[#07111F] p-1.5 pe-2.5 text-start hover:border-[#D4AF6A]/50"
             aria-label="Choose reciter"
           >
             <ReciterAvatar reciter={reciter} className="h-9 w-9 shrink-0 rounded-full" />
@@ -234,7 +234,7 @@ export function ListenSettingsPanel({ prefs, player, reciter, reciterLabel, tran
               aria-label="Repeat to ayah"
               className="w-14 rounded-lg border border-slate-700 bg-transparent px-1.5 py-1 text-center text-[#F5F1E8]"
             />
-            <button type="button" onClick={() => range && player.seekToAyah(range.from, true)} className="ml-auto font-semibold text-[#34D399]">
+            <button type="button" onClick={() => range && player.seekToAyah(range.from, true)} className="ms-auto font-semibold text-[#34D399]">
               Play range
             </button>
           </div>

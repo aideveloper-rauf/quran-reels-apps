@@ -2282,7 +2282,8 @@ export const PHRASES: Record<string, string> = {
  "Facebook Reels": "ريلز فيسبوك",
  "YouTube Shorts": "يوتيوب شورتس",
  "Snapchat Spotlight": "سناب شات سبوتلايت",
- "TikTok": "تيك توك"
+ "TikTok": "تيك توك",
+ "Quran": "القرآن"
 };
 
 export const PATTERNS: [string, string][] = [

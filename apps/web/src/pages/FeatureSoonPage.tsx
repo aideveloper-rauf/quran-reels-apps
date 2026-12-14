@@ -3,6 +3,7 @@
  * states). It says what the section will offer and where its content will come from, and points
  * to what works today. Search engines are asked not to index it until the real page exists.
  */
+import { SiteTabBar } from '../components/mobile/MobileTabBar.tsx';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, Clapperboard, Clock, Headphones, House, ShieldCheck } from 'lucide-react';
@@ -25,7 +26,7 @@ export function FeatureSoonPage({ feature, isAuthenticated }: { feature: Feature
   }, [f]);
 
   return (
-    <div className="min-h-screen bg-[#06101C] text-[#F5F1E8]">
+    <div className="min-h-screen bg-[#06101C] pb-[76px] text-[#F5F1E8] md:pb-0">
       <SiteHeader isAuthenticated={isAuthenticated} />
       <main>
         <section className="relative isolate overflow-hidden border-b border-[#D4AF6A]/20">
@@ -86,6 +87,7 @@ export function FeatureSoonPage({ feature, isAuthenticated }: { feature: Feature
         </section>
       </main>
       <FinalCtaAndFooter showCta={false} />
+      <SiteTabBar />
     </div>
   );
 }
