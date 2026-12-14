@@ -82,7 +82,9 @@ export const todayKey = () => new Date().toISOString().slice(0, 10);
 
 // ---------- layout ----------
 export function PageShell({ isAuthenticated, children }: { isAuthenticated: boolean; children: ReactNode }) {
-  useEffect(() => window.scrollTo(0, 0), []);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   return (
     <div className="min-h-screen bg-[#06101C] text-[#F5F1E8]">
       <SiteHeader isAuthenticated={isAuthenticated} />

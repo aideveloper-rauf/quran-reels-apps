@@ -47,7 +47,9 @@ export function SearchOverlay({ surahs, language, onGo, onClose }: { surahs: Qur
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  useEffect(() => inputRef.current?.focus(), []);
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
   // "2:255" / "2 255" jumps straight to an ayah.
   const ref = /^\s*(\d{1,3})\s*[:. ]\s*(\d{1,3})\s*$/.exec(q);
