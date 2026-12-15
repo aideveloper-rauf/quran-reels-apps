@@ -2362,7 +2362,8 @@ export const PHRASES: Record<string, string> = {
  "Pause recitation": "إيقاف التلاوة",
  ". Quran verses inside the adhkar are shown from our verified Quran text.": ". تُعرض الآيات القرآنية داخل الأذكار من نصّنا القرآني الموثّق.",
  "· Quran verses shown from our verified Quran text.": "· الآيات القرآنية معروضة من نصّنا القرآني الموثّق.",
- "Hisn al-Muslim (Fortress of the Muslim) by Sa‘id ibn Wahf al-Qahtani — text, translation and audio from HisnMuslim.com": "حصن المسلم للشيخ سعيد بن وهف القحطاني — النص والترجمة والصوت من موقع HisnMuslim.com"
+ "Hisn al-Muslim (Fortress of the Muslim) by Sa‘id ibn Wahf al-Qahtani — text, translation and audio from HisnMuslim.com": "حصن المسلم للشيخ سعيد بن وهف القحطاني — النص والترجمة والصوت من موقع HisnMuslim.com",
+ "Playing recitation": "جارٍ تشغيل التلاوة"
 };
 
 export const PATTERNS: [string, string][] = [

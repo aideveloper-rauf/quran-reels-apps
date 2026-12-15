@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Bed, BookHeart, BookOpen, Bookmark, BookmarkCheck, Briefcase, Check, ChevronLeft, ChevronRight, CircleCheck, Circle, Clock, Copy, Feather,
-  Hand, HeartPulse, Home, LayoutGrid, Library, Minus, Moon, Pause, Plane, Plus, Repeat, RotateCcw, Share2, Shield, Sparkles, Star, Sun, Sunrise, Target, Users, Volume2,
+  Hand, HeartPulse, Home, LayoutGrid, Library, Minus, Moon, Pause, Plane, Play, Plus, Repeat, RotateCcw, Share2, Shield, Sparkles, Star, Sun, Sunrise, Target, Users,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -68,26 +68,33 @@ function hisnDuas(data: HisnData | null, chapters: number[], cat: string): Dua[]
 /** Play / pause one dhikr's recitation (only on a tap). */
 function useDhikrAudio() {
   const [playing, setPlaying] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
   const [el] = useState(() => (typeof Audio === 'undefined' ? null : new Audio()));
   useEffect(() => {
     if (!el) return;
     const end = () => setPlaying(null);
+    const tick = () => setProgress(el.duration ? el.currentTime / el.duration : 0);
     el.addEventListener('ended', end);
     el.addEventListener('pause', end);
+    el.addEventListener('timeupdate', tick);
     return () => {
       el.pause();
       el.removeEventListener('ended', end);
       el.removeEventListener('pause', end);
+      el.removeEventListener('timeupdate', tick);
     };
   }, [el]);
   const toggle = (url: string) => {
     if (!el) return;
     if (playing === url) return el.pause();
-    el.src = url;
+    if (el.src !== new URL(url, location.href).href) {
+      el.src = url;
+      setProgress(0);
+    }
     void el.play().then(() => setPlaying(url)).catch(() => setPlaying(null));
   };
   const stop = () => el?.pause();
-  return { playing, toggle, stop };
+  return { playing, progress, toggle, stop };
 }
 
 const CAT_ICON: Record<string, LucideIcon> = {
@@ -459,11 +466,6 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                     </button>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    {dua.audio && (
-                      <IconBtn label={audio.playing === dua.audio ? 'Pause recitation' : 'Listen to this dhikr'} onClick={() => audio.toggle(dua.audio!)} on={audio.playing === dua.audio}>
-                        {audio.playing === dua.audio ? <Pause className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-                      </IconBtn>
-                    )}
                     <IconBtn label={isFav(dua) ? 'Remove from favourites' : 'Save to favourites'} onClick={() => toggle(dua)} on={isFav(dua)}>
                       {isFav(dua) ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
                     </IconBtn>
@@ -472,6 +474,26 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                     </IconBtn>
                   </div>
                 </div>
+                {dua.audio && (
+                  <div className="mb-4 flex items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => audio.toggle(dua.audio!)}
+                      aria-label={audio.playing === dua.audio ? 'Pause recitation' : 'Listen to this dhikr'}
+                      title={audio.playing === dua.audio ? 'Pause recitation' : 'Listen to this dhikr'}
+                      className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[#6EE7B7] bg-gradient-to-b from-[#10B981] to-[#047857] text-white shadow-[0_0_28px_rgba(16,185,129,0.6)] transition hover:scale-105 hover:shadow-[0_0_36px_rgba(16,185,129,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D27A]"
+                    >
+                      {audio.playing === dua.audio && <span className="absolute inset-0 animate-ping rounded-full border-2 border-[#34D399]/60" aria-hidden="true" />}
+                      {audio.playing === dua.audio ? <Pause className="h-6 w-6" fill="currentColor" /> : <Play className="h-6 w-6 translate-x-0.5" fill="currentColor" />}
+                    </button>
+                    <div className="min-w-0 max-w-[260px] flex-1">
+                      <p className="text-sm font-semibold text-white">{audio.playing === dua.audio ? 'Playing recitation' : 'Listen to this dhikr'}</p>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                        <div className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399] transition-[width] duration-300" style={{ width: `${audio.playing === dua.audio ? audio.progress * 100 : 0}%` }} />
+                      </div>
+                    </div>
+                  </div>
+                )}
                 <DuaText dua={dua} />
               </GoldFrame>
 
