@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Run heavy jobs on the InstaBox server (our second server) instead of the PC.
 #
-#   scripts/box.sh status                     machine state, time left, cooldown, jobs
-#   scripts/box.sh run NAME 'COMMAND'         start a job and follow it to the end
-#   scripts/box.sh watch NAME                 follow a job again (after closing the PC, for example)
-#   scripts/box.sh log NAME                   last lines of a job's output
-#   scripts/box.sh push LOCAL REMOTE          copy a file or folder to the server
-#   scripts/box.sh pull REMOTE LOCAL          copy a file or folder back
+#   word-sync/box.sh status                     machine state, time left, cooldown, jobs
+#   word-sync/box.sh run NAME 'COMMAND'         start a job and follow it to the end
+#   word-sync/box.sh watch NAME                 follow a job again (after closing the PC, for example)
+#   word-sync/box.sh log NAME                   last lines of a job's output
+#   word-sync/box.sh push LOCAL REMOTE          copy a file or folder to the server
+#   word-sync/box.sh pull REMOTE LOCAL          copy a file or folder back
 #
 # Free-plan limits, handled within InstaBox's rules:
 #   - Idle pause (30 min): a lease (InstaBox's own feature for this) is held only while a job runs.
@@ -88,7 +88,7 @@ watch_job() {
       missing) die "no job called '$name' on the server" ;;
       dead)
         restarts=$(( restarts + 1 ))
-        [ "$restarts" -le "$MAX_RESTARTS" ] || die "job '$name' stopped $MAX_RESTARTS times; see: scripts/box.sh log $name"
+        [ "$restarts" -le "$MAX_RESTARTS" ] || die "job '$name' stopped $MAX_RESTARTS times; see: word-sync/box.sh log $name"
         say "job '$name' was interrupted; starting it again ($restarts/$MAX_RESTARTS)"; launch "$name"; continue ;;
       running) ;;
       *) sleep 10; continue ;;
@@ -110,11 +110,12 @@ case "${1:-}" in
       echo "runtime:  $used of $max min used (the limit grows with use, up to 480)"
       remote 'cd ~/jobs 2>/dev/null && for j in */; do [ -d "$j" ] || continue; j=${j%/}; if [ -f $j/exit ]; then s="finished ($(cat $j/exit))"; elif kill -0 $(cat $j/pid) 2>/dev/null; then s=running; else s=interrupted; fi; echo "job:      $j, $s"; done' 2>/dev/null
     fi
-    [ "$cool" != null ] && [ -n "$cool" ] && echo "cooldown: until $(date -d "$cool" +%H:%M)" ;;
+    [ "$cool" != null ] && [ -n "$cool" ] && echo "cooldown: until $(date -d "$cool" +%H:%M)"
+    exit 0 ;;
   run)
-    valid "${2:-}"; [ -n "${3:-}" ] || die "usage: scripts/box.sh run NAME 'COMMAND'"
+    valid "${2:-}"; [ -n "${3:-}" ] || die "usage: word-sync/box.sh run NAME 'COMMAND'"
     ensure_up
-    [ "$(job_state "$2")" = running ] && die "job '$2' is already running; use: scripts/box.sh watch $2"
+    [ "$(job_state "$2")" = running ] && die "job '$2' is already running; use: word-sync/box.sh watch $2"
     printf '%s\n' "$3" | remote "mkdir -p ~/jobs/$2 && cd ~/jobs/$2 && cat > cmd.sh && : > log" || die "could not save the job"
     launch "$2"; watch_job "$2" ;;
   watch) valid "${2:-}"; watch_job "$2" ;;

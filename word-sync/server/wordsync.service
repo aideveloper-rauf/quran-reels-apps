@@ -1,0 +1,16 @@
+[Unit]
+Description=Quran word sync, one reciter after another
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=user
+WorkingDirectory=/data/home/wordsync
+Environment=THREADS=3 HF_HUB_OFFLINE=1 HOME=/data/home
+ExecStart=/data/home/hisn/venv/bin/python -W ignore wordsync.py
+StandardOutput=append:/data/home/wordsync/log
+StandardError=append:/data/home/wordsync/log
+Nice=5
+Restart=on-failure
+RestartSec=120
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,193 @@
+"""Word timings for one reciter after another (queue.txt), without help from any other machine.
+
+Per surah: download the recording, run two independent speech models, align each with the verified
+words, keep the starts both agree on, write the site's timing files. Everything finished is kept on
+disk, so the service can be paused, stopped or restarted at any time and goes on where it was.
+
+Ready timings come first: quran.com publishes word times for some reciters. Its recordings have other
+pauses than ours, so the times are fitted to our recording ayah by ayah and used as the second source;
+the second model then runs only for surahs where they do not confirm enough words.
+"""
+import json, os, sys, time, subprocess, traceback
+import numpy as np
+from core import Letters, spoken, align_surah, viterbi
+HOME = os.path.dirname(os.path.abspath(__file__)); os.chdir(HOME)
+HZ = 50; AGREE = 200  # frames a second; ms within which both models must place a word
+TEXT = json.load(open('text.json', encoding='utf-8'))  # surah -> [[wordId, ayah, word], ...]
+now = lambda: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+
+def save(path, obj):
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+    with open(path + '.tmp', 'w') as f: json.dump(obj, f, separators=(',', ':'))
+    os.replace(path + '.tmp', path)
+
+class Models:
+    def __init__(self):
+        import torch
+        from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+        from torchaudio.pipelines import MMS_FA
+        torch.set_num_threads(int(os.environ.get('THREADS', '3'))); self.t = torch
+        name = 'jonatasgrosman/wav2vec2-large-xlsr-53-arabic'
+        self.p = Wav2Vec2Processor.from_pretrained(name); self.a = Wav2Vec2ForCTC.from_pretrained(name).eval()
+        # b is accurate with int8 layers but not in bfloat16; a is accurate in bfloat16
+        self.b = torch.ao.quantization.quantize_dynamic(MMS_FA.get_model().eval(), {torch.nn.Linear}, dtype=torch.qint8)
+        k = self.p.tokenizer; self.letters = {'a': Letters('a', k.get_vocab(), k.pad_token_id, k.word_delimiter_token_id), 'b': Letters('b', MMS_FA.get_dict(), 0)}
+    def run(self, kind, x, n=16000 * 15, c=16000 * 2):
+        t, out = self.t, []
+        for s in range(0, len(x), n):
+            a = max(0, s - c); y = x[a:min(len(x), s + n + c)]
+            if len(y) < 800: y = np.pad(y, (0, 800 - len(y)))
+            with t.inference_mode():
+                if kind == 'a':
+                    with t.autocast('cpu', t.bfloat16): l = self.a(self.p(y, sampling_rate=16000, return_tensors='pt').input_values).logits[0]
+                else: l = self.b(t.from_numpy(y)[None])[0][0]
+                e = t.log_softmax(l.float(), -1).numpy()
+            k = (s - a) // 320; out.append(e[k:k + (n // 320 if s + n < len(x) else len(e))])
+        return np.concatenate(out).astype('f4')
+
+def audio(reciter, n):
+    url = f'https://quranhub.b-cdn.net/quran/audio/surah/128/{reciter}/{n}.mp3'
+    r = subprocess.run(['curl', '-sL', '--retry', '5', '--retry-delay', '10', '--retry-all-errors', '-o', 'audio.mp3', '-w', '%{http_code}', url], capture_output=True, text=True)
+    if r.stdout.strip() in ('403', '404'): return None
+    if r.returncode or r.stdout.strip() != '200': raise RuntimeError(f'download failed ({r.stdout.strip()}): {url}')
+    pcm = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'audio.mp3', '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    os.remove('audio.mp3'); return np.frombuffer(pcm, dtype=np.float32).copy()
+
+# our reciter -> quran.com recitation
+READY = {'ar.alafasy.hafs': 7, 'ar.abdulbasitmurattal.hafs': 2, 'ar.abdulsamad.hafs': 1, 'ar.husary.hafs': 6, 'ar.abdurrahmaansudais.hafs': 3,
+         'ar.shaatree.hafs': 4, 'ar.hanirifai.hafs': 5, 'ar.minshawi.hafs': 9, 'ar.minshawimujawwad.hafs': 8, 'ar.saoodshuraym.hafs': 10,
+         'ar.yasseraldossari.hafs': 97, 'ar.khalifaaltunaiji.hafs': 161}
+
+def ready(reciter, n, a):
+    """quran.com's word times fitted to our recording with the times of model a: [[word, ms], ...]."""
+    if reciter not in READY or os.environ.get('NOREADY'): return []
+    try:
+        r = subprocess.run(['curl', '-sL', '-m', '60', '--retry', '3', f'https://api.quran.com/api/qdc/audio/reciters/{READY[reciter]}/audio_files?chapter={n}&segments=true'], capture_output=True).stdout
+        q = {}
+        for v in json.loads(r)['audio_files'][0]['verse_timings']:
+            for g in v['segments']:
+                if len(g) == 3: q.setdefault((int(v['verse_key'].split(':')[1]), g[0]), g[1])
+    except Exception as e: print(now(), reciter, n, 'no ready timings:', e, flush=True); return []
+    W, lead, seen, ayahs = TEXT[str(n)], 4 if n not in (1, 9) else 0, {}, {}
+    for x in a: seen.setdefault(x[0], x[1])
+    for k in range(lead, len(W)): ayahs.setdefault(W[k][1], []).append(k)
+    out = []
+    for y, ks in ayahs.items():
+        if max([p for (v, p) in q if v == y] or [0]) > len(ks): continue  # counted differently
+        t = [(k, q[(y, i + 1)]) for i, k in enumerate(ks) if (y, i + 1) in q]; d = [v - seen[k] for k, v in t if k in seen]
+        # with fewer than 4 words in common the fit would confirm itself
+        if len(d) >= 4: shift = int(np.median(d)); out += [[k, v - shift] for k, v in t]
+    return out
+
+def measure(models, reciter, n):
+    x = audio(reciter, n)
+    if x is None: return None
+    W = TEXT[str(n)]; own = lambda k: k == 0 or W[k - 1][1] != W[k][1] or (W[k][1] == 1 and n not in (1, 9) and k == 4)
+    words = [spoken(w[2], w[1], own(k)) for k, w in enumerate(W)]; out = {'surah': n, 'audioMs': round(len(x) / 16)}; em, ids = {}, {}
+    for m in 'ab':
+        if m == 'b':
+            out['q'] = ready(reciter, n, out['a']); out['b'] = []
+            if out['q']:
+                r = finish(reciter, out, write=False)
+                if r['percent'] >= 85 and r['longestGap'] <= 25: break
+        L = models.letters[m]; em[m] = e, bl = L.prep(models.run(m, x)); ids[m] = [L.ids(w) for w in words]
+        out[m] = [[w, a * 20, (b + 1) * 20, round(p, 2)] for w, a, b, p in align_surah(e, bl, ids[m])]
+    if out['b']: retry(out, em, ids, len(W))
+    return out
+
+def agreed(N, a, b):
+    """Starts by word in each source, and the words both place at the same moment (longest run in time order)."""
+    A, B = {}, {}
+    for src, D in ((a, A), (b, B)):
+        for x in src: D.setdefault(x[0], []).append(x[1])
+    c = sorted((k, min(x, y)) for k in range(N) for x in A.get(k, []) for y in B.get(k, []) if abs(x - y) < AGREE)
+    best, prev = [], []
+    for i, (k, t) in enumerate(c):
+        b, p = 1, -1
+        for j in range(max(0, i - 60), i):
+            if c[j][0] < k and c[j][1] < t and best[j] + 1 > b: b, p = best[j] + 1, j
+        best.append(b); prev.append(p)
+    st, i = {}, int(np.argmax(best)) if best else -1
+    while i >= 0: st[c[i][0]] = c[i][1]; i = prev[i]
+    return A, B, st
+
+def retry(out, em, ids, N):
+    """A passage a model passed over, between two confirmed words, is aligned again with skipping made costly."""
+    _, _, st = agreed(N, out['a'], out['b']); ks = sorted(st); T = len(em['a'][0])
+    for i, j in zip([None] + ks, ks + [None]):
+        lo, hi = (0 if i is None else i), (N if j is None else j)
+        if hi - lo < 4 or i is None and hi < 7: continue
+        fa, fb = (0 if i is None else st[i] // 20), (T if j is None else st[j] // 20)
+        if fb - fa < 25 or fb - fa > 15000: continue
+        for m in 'ab':
+            have = {x[0] for x in out[m] if lo <= x[0] < hi and fa * 20 <= x[1] < fb * 20}
+            if len(have) > .8 * (hi - lo): continue
+            ix = [k for k in range(lo, hi) if ids[m][k]]; e, bl = em[m]
+            new = [[ix[w], (fa + a) * 20, (fa + b + 1) * 20, round(p, 2)] for w, a, b, p in viterbi(e[fa:fb], bl[fa:fb], [ids[m][k] for k in ix], FWD=-80., BACK=-40., GARB=-8.)]
+            if len({x[0] for x in new}) > len(have): out[m] = [x for x in out[m] if not fa * 20 <= x[1] < fb * 20] + new
+
+def finish(reciter, r, write=True):
+    """Site files (ayah and word timings) and a quality report from the two measurements."""
+    n, dur, W = r['surah'], r['audioMs'], TEXT[str(r['surah'])]; N = len(W)
+    A, B, st = agreed(N, r['a'], r['b'] + r.get('q', []))
+    lead = 4 if n not in (1, 9) else 0  # our text opens these surahs with the Bismillah
+    heard = sum(k in st for k in range(lead)) >= 2 if lead else False
+    body = range(lead, N); s = [None] * N
+    anchors = [(-1, 0)] + [(k, st[k]) for k in (range(N) if heard else body) if k in st] + [(N, dur)]
+    for (i, a), (j, b) in zip(anchors, anchors[1:]):
+        span = [k for k in range(max(i, 0), j) if heard or k >= lead]; tot = sum(len(W[k][2]) + 1 for k in span) or 1; at = 0
+        for k in span:
+            s[k] = st.get(k, round(a + (b - a) * at / tot)); at += len(W[k][2]) + 1
+    # a word only one model heard keeps that time where it fits between its neighbours
+    one = 0
+    for k in range(N):
+        if k in st or s[k] is None: continue
+        lo = max((s[j] for j in range(max(0, k - 1), k) if s[j] is not None), default=0)
+        hi = next((st[j] for j in range(k + 1, N) if j in st), dur); t = [x for x in A.get(k, []) + B.get(k, []) if lo + 60 <= x <= hi - 60]
+        if t: s[k] = t[0]; one += 1
+        elif s[k] <= lo: s[k] = min(lo + 60, hi)
+    ends = {}; order = [k for k in range(N) if s[k] is not None]
+    for k, q in zip(order, order[1:] + [None]): ends[k] = s[q] if q is not None else dur
+    ayahs, starts = [], {}
+    for k in body: starts.setdefault(W[k][1], s[k])
+    ids = sorted(starts)
+    for a, q in zip(ids, ids[1:] + [None]): ayahs.append({'ayah': a, 'startMs': starts[a] if a > 1 or heard else 0, 'endMs': starts[q] if q else dur})
+    at = {'reciter': reciter, 'surahNumber': n, 'durationMs': dur, 'method': 'aligned', 'ayahs': ayahs}
+    if heard: at['bismillah'] = {'startMs': s[0], 'endMs': starts[1]}
+    pos, words = {}, []
+    for k, w in enumerate(W):
+        pos[w[1]] = pos.get(w[1], 0) + 1; a, b = (s[k], ends[k]) if s[k] is not None else (ayahs[0]['startMs'],) * 2
+        words.append({'wordId': w[0], 'ayah': w[1], 'position': pos[w[1]], 'startMs': a, 'endMs': b})
+    if write:
+      save(f'results/{reciter}/timings/{n}.json', at)
+      save(f'results/{reciter}/word-timings/{n}.json', {'reciter': reciter, 'surahNumber': n, 'durationMs': dur, 'ayahMethod': 'aligned', 'method': 'aligned', 'words': words})
+    ok = sum(k in st for k in body); gap = max((j - i - 1 for (i, _), (j, _) in zip(anchors, anchors[1:])), default=0)
+    return {'words': len(body), 'verified': ok, 'oneSource': one, 'models': 2 if r['b'] else 1, 'percent': round(100 * ok / len(body), 1), 'longestGap': gap, 'bismillah': heard}
+
+def status(**k): save('status.json', {'updated': now(), **k})
+
+def main():
+    models = None; only = sys.argv[1:]  # optional: RECITER SURAH... (a test)
+    while True:
+        queue = [only[0]] if only else [l.split('#')[0].strip() for l in open('queue.txt') if l.split('#')[0].strip()]
+        todo = [r for r in queue if only or not os.path.exists(f'results/{r}/report.json')]
+        if not todo: status(state='all done', queued=0); print(now(), 'queue finished', flush=True); return
+        r = todo[0]; surahs = [int(x) for x in only[1:]] or range(1, 115); report, missing = {}, []
+        for n in surahs:
+            f = f'work/{r}/{n}.json'
+            if not os.path.exists(f):
+                status(state='working', reciter=r, surah=n, queued=len(todo) - 1)
+                if models is None: models = Models()
+                t = time.time(); m = measure(models, r, n)
+                if m is None: missing.append(n); print(now(), r, n, 'no recording', flush=True); continue
+                save(f, m)
+            else: m, t = json.load(open(f)), None
+            report[n] = finish(r, m)
+            if t: print(now(), r, n, f"audio {m['audioMs'] / 1000:.0f}s in {time.time() - t:.0f}s", report[n], flush=True)
+        if only: return
+        W = sum(x['words'] for x in report.values()); V = sum(x['verified'] for x in report.values())
+        save(f'results/{r}/report.json', {'reciter': r, 'finished': now(), 'percent': round(100 * V / max(W, 1), 1), 'missing': missing,
+             'review': [n for n, x in report.items() if x['percent'] < 85 or x['longestGap'] > 25], 'surahs': report})
+        print(now(), 'RECITER DONE', r, f'{100 * V / max(W, 1):.1f}% verified', flush=True)
+
+if __name__ == '__main__': main()
