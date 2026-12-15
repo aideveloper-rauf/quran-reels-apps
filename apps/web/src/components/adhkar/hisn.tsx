@@ -75,6 +75,62 @@ export function useHisn() {
   return { data, error };
 }
 
+/**
+ * Word timings of the recitations, made by aligning each recording with its text
+ * (two independent models; only words on which both agree are kept). Per dhikr id, a flat list of
+ * [part, word, startMs, endMs]: part = piece of the text split at its {{qN}} passages, word = index
+ * among that piece's words that contain Arabic letters (see `isWord`).
+ */
+export type HisnTimings = Record<string, number[]>;
+let timingsLoading: Promise<HisnTimings> | null = null;
+export function useHisnTimings() {
+  const [timings, setTimings] = useState<HisnTimings | null>(null);
+  useEffect(() => {
+    let alive = true;
+    timingsLoading ??= import('../../data/hisn-timings.json').then((m) => m.default as unknown as HisnTimings);
+    timingsLoading.then((t) => alive && setTimings(t)).catch(() => {
+      timingsLoading = null; // the recitation still plays, without highlighting
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return timings;
+}
+/** The word being recited at `ms` as "part:word", or null in a pause or where no timing was verified. */
+export function wordAt(t: number[] | undefined, ms: number): string | null {
+  if (!t) return null;
+  let lo = 0;
+  let hi = t.length / 4 - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (ms < t[mid * 4 + 2]) hi = mid - 1;
+    else if (ms >= t[mid * 4 + 3]) lo = mid + 1;
+    else return `${t[mid * 4]}:${t[mid * 4 + 1]}`;
+  }
+  return null;
+}
+const isWord = (s: string) => /[\u0621-\u063A\u0641-\u064A\u0671]/.test(s);
+
+/** Text with each word in its own element, so the recited one can be lit without moving the line. */
+function Words({ text, part, from = 0, active }: { text: string; part: number; from?: number; active: string | null }) {
+  let n = from;
+  return (
+    <>
+      {text.split(/(\s+)/).map((w, i) => {
+        if (!isWord(w)) return w;
+        const on = active === `${part}:${n++}`;
+        return (
+          <span key={i} data-reciting={on || undefined} className={`rounded-md transition-colors duration-150 ${on ? 'bg-[#10B981]/30 text-[#6EE7B7] [text-shadow:0_0_18px_rgba(52,211,153,0.75)]' : ''}`}>
+            {w}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+const countWords = (text: string) => text.split(/\s+/).filter(isWord).length;
+
 /** The Arabic without the Quran passages, for short previews in lists. */
 export const previewArabic = (ar: string) => ar.replace(/﴿\{\{q\d+\}\}﴾/g, '﴿…﴾');
 
@@ -106,7 +162,7 @@ async function resolve(ref: QuranRef): Promise<[number, string][]> {
 }
 
 /** A Quran passage drawn from our verified text, with ayah numbers. */
-function VerifiedPassage({ refs }: { refs: QuranRef[] }) {
+function VerifiedPassage({ refs, part, active }: { refs: QuranRef[]; part: number; active: string | null }) {
   const [parts, setParts] = useState<{ ref: QuranRef; ayahs: [number, string][] }[] | null>(null);
   const [failed, setFailed] = useState(false);
   const key = JSON.stringify(refs);
@@ -123,31 +179,35 @@ function VerifiedPassage({ refs }: { refs: QuranRef[] }) {
   }, [key]);
   if (failed) return <span className="text-base text-[#9FB0C2]">[{refs.map((r) => `${r.s}:${r.a}${r.b ? `–${r.b}` : ''}`).join(', ')}]</span>;
   if (!parts) return <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/10 align-middle" aria-label="Loading the verses" />;
+  let count = 0;
   return (
     <span className="text-[#FDE9B0]" title={`Quran ${refs.map((r) => `${r.s}:${r.a}${r.b ? `–${r.b}` : ''}`).join(', ')} — verified text`}>
       {parts.map(({ ref, ayahs }) =>
-        ayahs.map(([n, text]) => (
+        ayahs.map(([n, text]) => {
+          const from = count;
+          count += countWords(text);
+          return (
           <Fragment key={`${ref.s}:${n}`}>
-            {text}
+            <Words text={text} part={part} from={from} active={active} />
             {!ref.w && (
               <span className="mx-1 inline-flex h-[1.35em] min-w-[1.35em] items-center justify-center rounded-full border border-[#D4AF6A]/70 px-1 align-middle text-[0.55em] text-[#F5D27A]" aria-label={`Ayah ${n}`}>
                 {arNum(n)}
               </span>
             )}{' '}
           </Fragment>
-        )),
+          );
+        }),
       )}
     </span>
   );
 }
 
-/** The Arabic of a dhikr, with its Quran passages from the verified text. */
-export function HisnArabic({ ar, q }: { ar: string; q?: QuranRef[][] }) {
-  if (!q?.length) return <>{ar}</>;
+/** The Arabic of a dhikr, with its Quran passages from the verified text; `active` is the recited word. */
+export function HisnArabic({ ar, q, active = null }: { ar: string; q?: QuranRef[][]; active?: string | null }) {
   const parts = ar.split(/\{\{q(\d+)\}\}/);
   return (
     <>
-      {parts.map((p, i) => (i % 2 === 1 ? <VerifiedPassage key={i} refs={q[Number(p)] ?? []} /> : <Fragment key={i}>{p}</Fragment>))}
+      {parts.map((p, i) => (i % 2 === 1 ? <VerifiedPassage key={i} refs={q?.[Number(p)] ?? []} part={i} active={active} /> : <Words key={i} text={p} part={i} active={active} />))}
     </>
   );
 }

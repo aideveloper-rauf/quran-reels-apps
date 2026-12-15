@@ -228,10 +228,10 @@ export function GoldFrame({ children, className = '' }: { children: ReactNode; c
   return (
     <div className={`relative rounded-2xl border-2 border-[#D4AF6A]/70 bg-[#040B10] p-4 shadow-[inset_0_0_40px_rgba(0,0,0,0.6),0_0_24px_rgba(233,196,106,0.12)] sm:p-6 ${className}`}>
       <div className="pointer-events-none absolute inset-1.5 rounded-xl border border-[#D4AF6A]/25" />
-      <span className={`${corner} left-1 top-1 rounded-tl-xl border-s-2 border-t-2`} />
-      <span className={`${corner} right-1 top-1 rounded-tr-xl border-e-2 border-t-2`} />
-      <span className={`${corner} bottom-1 left-1 rounded-bl-xl border-b-2 border-s-2`} />
-      <span className={`${corner} bottom-1 right-1 rounded-br-xl border-b-2 border-e-2`} />
+      <span className={`${corner} left-1 top-1 rounded-tl-xl border-l-2 border-t-2`} />
+      <span className={`${corner} right-1 top-1 rounded-tr-xl border-r-2 border-t-2`} />
+      <span className={`${corner} bottom-1 left-1 rounded-bl-xl border-b-2 border-l-2`} />
+      <span className={`${corner} bottom-1 right-1 rounded-br-xl border-b-2 border-r-2`} />
       <div className="relative">{children}</div>
     </div>
   );

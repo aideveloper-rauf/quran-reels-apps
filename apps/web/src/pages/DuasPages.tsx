@@ -3,7 +3,7 @@
  * transliteration, translation, source reference and repeat count), served through our API.
  * Favourites, progress and the tasbeeh counter stay in this browser only.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Bed, BookHeart, BookOpen, Bookmark, BookmarkCheck, Briefcase, Check, ChevronLeft, ChevronRight, CircleCheck, Circle, Clock, Copy, Feather,
@@ -15,7 +15,7 @@ import {
 } from '../components/site/PageKit.tsx';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
-import { ChapterPicker, HISN_CREDIT, HISN_SETS, HISN_URL, HisnArabic, previewArabic, useHisn, type HisnChapter, type HisnData, type HisnItem, type QuranRef } from '../components/adhkar/hisn.tsx';
+import { ChapterPicker, HISN_CREDIT, HISN_SETS, HISN_URL, HisnArabic, previewArabic, useHisn, useHisnTimings, wordAt, type HisnChapter, type HisnData, type HisnItem, type QuranRef } from '../components/adhkar/hisn.tsx';
 
 interface DuaCategory {
   id: string;
@@ -40,10 +40,12 @@ export interface Dua {
   hisn?: boolean;
 }
 
+/** Keeps Hisn al-Muslim ids apart from the UmmahAPI duas. */
+const HISN_ID_BASE = 100000;
 /** A Hisn al-Muslim dhikr in the page's dua shape. */
 function hisnDua(it: HisnItem, ch: HisnChapter | undefined, cat: string): Dua {
   return {
-    id: 100000 + it.id,
+    id: HISN_ID_BASE + it.id,
     category: cat,
     title: ch?.en ?? 'Hisn al-Muslim',
     arabic: it.ar,
@@ -65,22 +67,74 @@ function hisnDuas(data: HisnData | null, chapters: number[], cat: string): Dua[]
   });
 }
 
+/** The word of this dhikr being recited; `el` is its player while it plays, otherwise null. */
+function useRecitedWord(dhikrId: number, el: HTMLAudioElement | null) {
+  const timings = useHisnTimings();
+  const [word, setWord] = useState<string | null>(null);
+  const t = timings?.[dhikrId - HISN_ID_BASE];
+  useEffect(() => {
+    if (!el || !t) return setWord(null);
+    // Frame by frame: the player's own 'timeupdate' (about 4 a second) is too coarse for words.
+    let raf = 0;
+    const follow = () => {
+      setWord(wordAt(t, el.currentTime * 1000));
+      raf = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(raf);
+  }, [el, t]);
+  return word;
+}
+
+/** Keep the recited word on screen; leaves the page alone for a while after the visitor scrolls. */
+function useFollowWord(word: string | null) {
+  const box = useRef<HTMLParagraphElement>(null);
+  const scrolledAt = useRef(0);
+  useEffect(() => {
+    const mark = () => {
+      scrolledAt.current = Date.now();
+    };
+    window.addEventListener('wheel', mark, { passive: true });
+    window.addEventListener('touchmove', mark, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', mark);
+      window.removeEventListener('touchmove', mark);
+    };
+  }, []);
+  useEffect(() => {
+    if (!word || Date.now() - scrolledAt.current < 5000) return;
+    const el = box.current?.querySelector('[data-reciting]');
+    if (!el) return;
+    const { top, bottom } = el.getBoundingClientRect();
+    // Clear of the site header and of the phone's bottom bar.
+    if (top >= 90 && bottom <= window.innerHeight - 110) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+  }, [word]);
+  return box;
+}
+
 /** Play / pause one dhikr's recitation (only on a tap). */
 function useDhikrAudio() {
   const [playing, setPlaying] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [el] = useState(() => (typeof Audio === 'undefined' ? null : new Audio()));
   useEffect(() => {
     if (!el) return;
-    const end = () => setPlaying(null);
+    const stopped = () => setPlaying(null);
+    const end = () => {
+      setPlaying(null);
+      setProgress(0);
+    };
     const tick = () => setProgress(el.duration ? el.currentTime / el.duration : 0);
     el.addEventListener('ended', end);
-    el.addEventListener('pause', end);
+    el.addEventListener('pause', stopped);
     el.addEventListener('timeupdate', tick);
     return () => {
       el.pause();
       el.removeEventListener('ended', end);
-      el.removeEventListener('pause', end);
+      el.removeEventListener('pause', stopped);
       el.removeEventListener('timeupdate', tick);
     };
   }, [el]);
@@ -89,12 +143,15 @@ function useDhikrAudio() {
     if (playing === url) return el.pause();
     if (el.src !== new URL(url, location.href).href) {
       el.src = url;
+      setLoaded(url);
       setProgress(0);
     }
     void el.play().then(() => setPlaying(url)).catch(() => setPlaying(null));
   };
   const stop = () => el?.pause();
-  return { playing, progress, toggle, stop };
+  /** 0–1 position of this recitation; kept while paused, because play resumes from there. */
+  const progressOf = (url: string) => (loaded === url ? progress : 0);
+  return { el, playing, progressOf, toggle, stop };
 }
 
 const CAT_ICON: Record<string, LucideIcon> = {
@@ -163,12 +220,14 @@ async function shareDua(d: Dua) {
   }
 }
 
-function DuaText({ dua, size = 'lg' }: { dua: Dua; size?: 'lg' | 'md' }) {
+function DuaText({ dua, size = 'lg', player = null }: { dua: Dua; size?: 'lg' | 'md'; player?: HTMLAudioElement | null }) {
+  const word = useRecitedWord(dua.id, player);
+  const textRef = useFollowWord(word);
   const { lang } = useLang();
   return (
     <>
-      <p lang="ar" dir="rtl" className={`font-quran text-center leading-[2.05] text-[#F5F1E8] ${size === 'lg' && dua.arabic.length < 160 ? 'text-[26px] sm:text-[34px]' : 'text-[22px] sm:text-[27px]'}`}>
-        {dua.hisn ? <HisnArabic ar={dua.arabic} q={dua.quran} /> : dua.arabic}
+      <p ref={textRef} lang="ar" dir="rtl" className={`font-quran text-center leading-[2.05] text-[#F5F1E8] ${size === 'lg' && dua.arabic.length < 160 ? 'text-[26px] sm:text-[34px]' : 'text-[22px] sm:text-[27px]'}`}>
+        {dua.hisn ? <HisnArabic ar={dua.arabic} q={dua.quran} active={word} /> : dua.arabic}
       </p>
       {dua.transliteration && <p className="en-only mt-3 text-center text-[15px] italic leading-relaxed text-[#C8D2DC]">{dua.transliteration}</p>}
       {dua.translation && (
@@ -489,12 +548,12 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                     <div className="min-w-0 max-w-[260px] flex-1">
                       <p className="text-sm font-semibold text-white">{audio.playing === dua.audio ? 'Playing recitation' : 'Listen to this dhikr'}</p>
                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-                        <div className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399] transition-[width] duration-300" style={{ width: `${audio.playing === dua.audio ? audio.progress * 100 : 0}%` }} />
+                        <div className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399] transition-[width] duration-300" style={{ width: `${audio.progressOf(dua.audio) * 100}%` }} />
                       </div>
                     </div>
                   </div>
                 )}
-                <DuaText dua={dua} />
+                <DuaText dua={dua} player={audio.playing === dua.audio ? audio.el : null} />
               </GoldFrame>
 
               <div className="mt-4 flex flex-wrap items-center gap-3">
