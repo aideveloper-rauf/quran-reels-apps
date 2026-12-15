@@ -36,3 +36,4 @@ apps/edge/export*.log
 apps/edge/.site-worker/
 apps/edge/.wrangler-local.jsonc
 apps/web/vite.preview-live.config.ts
+apps/edge/media/

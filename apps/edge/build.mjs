@@ -52,6 +52,13 @@ await rm(site, { recursive: true, force: true });
 await cp(web, site, { recursive: true });
 await cp(data, path.join(site, '_data'), { recursive: true });
 await cp(path.join(here, '_headers'), path.join(site, '_headers'));
+// Hisn al-Muslim recitations (HisnMuslim.com, metadata stripped), served from our own domain so the
+// security policy stays 'self' only. Kept out of git (apps/edge/media/).
+const hisnAudio = path.join(here, 'media/hisn-audio');
+await access(path.join(hisnAudio, '75.mp3')).catch(() => {
+  throw new Error('apps/edge/media/hisn-audio is missing: the Hisn al-Muslim recordings are needed.');
+});
+await cp(hisnAudio, path.join(site, 'audio/hisn'), { recursive: true });
 
 // Compact verified-text search index (text copied unchanged from the exported files).
 const index = [];

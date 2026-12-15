@@ -378,9 +378,44 @@ async function route(url: URL, env: Env): Promise<Response | null> {
   return null;
 }
 
+/**
+ * Our own audio files (/audio/...), with byte ranges: Safari on iPhone and iPad only plays audio
+ * from servers that answer "Range" requests, which static assets alone do not. Files are a few MB.
+ */
+async function rangedAudio(request: Request, env: Env): Promise<Response> {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+  const url = new URL(request.url);
+  if (!/^\/audio\/hisn\/\d{1,4}\.mp3$/.test(url.pathname)) return new Response('Not found', { status: 404 });
+  const res = await env.ASSETS.fetch(new Request(url.toString()));
+  if (!res.ok) return new Response('Not found', { status: 404 });
+  const body = await res.arrayBuffer();
+  const size = body.byteLength;
+  const headers = new Headers({
+    'Content-Type': 'audio/mpeg',
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'public, max-age=2592000',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range') ?? '');
+  if (!m || (!m[1] && !m[2])) {
+    headers.set('Content-Length', String(size));
+    return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers });
+  }
+  let start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  let end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (start >= size || start > end) {
+    headers.set('Content-Range', `bytes */${size}`);
+    return new Response(null, { status: 416, headers });
+  }
+  headers.set('Content-Range', `bytes ${start}-${end}/${size}`);
+  headers.set('Content-Length', String(end - start + 1));
+  return new Response(request.method === 'HEAD' ? null : body.slice(start, end + 1), { status: 206, headers });
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/audio/')) return rangedAudio(request, env);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
     // Approximate place of the visitor, from Cloudflare's own lookup of their connection, so the home page
