@@ -61,9 +61,11 @@
   direction: ltr;
   unicode-bidi: isolate;
 }
-[dir='rtl'] p,
-[dir='rtl'] li,
-[dir='rtl'] blockquote {
+/* Never on an element that states its own dir: with tappable inline-block words there is no text for
+   'plaintext' to judge by, it falls back to left-to-right, and Quran words appear in reverse order. */
+[dir='rtl'] p:not([dir]),
+[dir='rtl'] li:not([dir]),
+[dir='rtl'] blockquote:not([dir]) {
   unicode-bidi: plaintext;
 }
 

@@ -381,7 +381,7 @@ export const api = {
     },
     /** Each verified word's time in a whole-surah recording (word-by-word highlighting). */
     wordTimings: (reciter: string, surah: number) => {
-      const path = `/discover/word-timings?reciter=${encodeURIComponent(reciter)}&surah=${surah}&v=8`;
+      const path = `/discover/word-timings?reciter=${encodeURIComponent(reciter)}&surah=${surah}&v=9`;
       return cachedStatic(path, () => request<DiscoverWordTimings>(path));
     },
     /** Builds a project recitation from a Qurani.ai Hafs reciter (exact ayah bounds for Auto Sync). */

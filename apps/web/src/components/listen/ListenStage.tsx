@@ -4,7 +4,7 @@
  * on the right the reciter chooser and listening options. Uses the same player engine as the reader;
  * the ayah shown follows the audio only with verified timing.
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import {
   AudioLines,
   BadgeCheck,
@@ -44,7 +44,7 @@ import { surahAudioDownloadUrl } from '../../services/api.ts';
 import { ReciterAvatar } from './ListenChrome.tsx';
 import { usePassage } from './ReaderPanel.tsx';
 import { splitBasmala } from '../home/MushafView.tsx';
-import { useClockValue, useCurrentAyah, type ListenPlayer } from './useListenPlayer.ts';
+import { useClockValue, useCurrentAyah, useCurrentWord, type ListenPlayer } from './useListenPlayer.ts';
 import type { ListenPrefs } from './listenData.ts';
 import { useLocalState } from '../site/PageKit.tsx';
 import { useLang } from '../../site/lang.ts';
@@ -69,6 +69,31 @@ const SCENES = ['home/mosque.webp', 'home/night.webp', 'home/desert.webp', 'home
 const coverFor = (n: number) => `/images/${OWN[n] ?? SCENES[(n * 7) % SCENES.length]}`;
 
 /** Page banner: breadcrumb, headphones, title and line, over the mosque-and-mushaf picture. */
+/** The ayah's words with the one being recited lit; its own component so only this re-renders per word. */
+function RecitedWords({ ayah, fallback, player, highlight }: { ayah: QuranAyah; fallback: string; player: ListenPlayer; highlight: boolean }) {
+  const current = useCurrentWord(player);
+  const words = splitBasmala(ayah).rest;
+  if (!words.length) return <>{fallback}</>;
+  return (
+    <>
+      {words.map((w, i) => {
+        const on = highlight && w.id === current;
+        return (
+          <Fragment key={w.id}>
+            {i > 0 && ' '}
+            <span
+              data-reciting={on || undefined}
+              className={`rounded-lg transition-colors duration-150 ${on ? 'bg-[#10B981]/30 text-[#6EE7B7] [text-shadow:0_0_18px_rgba(52,211,153,0.75)]' : ''}`}
+            >
+              {w.tokenCanonical}
+            </span>
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
+
 export function ListenBanner({ title, subtitle }: { title: string; subtitle: string }) {
   const { rtl } = useLang();
   return (
@@ -384,7 +409,7 @@ export function ListenStage({
                 onClick={hideText ? () => setRevealed(`${surah}:${shownAyah}`) : undefined}
                 data-no-translate
               >
-                {ayahText} <AyahMark n={shownAyah} />
+                <RecitedWords ayah={ayah} fallback={ayahText} player={player} highlight={prefs.mode === 'word' && prefs.showWordHighlight} /> <AyahMark n={shownAyah} />
               </p>
               {hideText && (
                 <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-[#9FB0C2]">
