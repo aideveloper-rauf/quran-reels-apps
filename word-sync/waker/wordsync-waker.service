@@ -1,0 +1,14 @@
+[Unit]
+Description=Let the word sync server continue after its rest
+After=network-online.target
+[Service]
+Type=oneshot
+DynamicUser=yes
+LoadCredential=key:/etc/wordsync-waker/key
+StateDirectory=wordsync-waker
+ExecStart=/usr/bin/python3 /usr/local/lib/wordsync-waker.py
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+MemoryMax=100M

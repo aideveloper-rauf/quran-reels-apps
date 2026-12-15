@@ -13,7 +13,9 @@ receives finished, checked files.
 
 Limits
 - InstaBox pauses a free machine after at most 8 hours of work, then it must rest (minutes, up to about 2 h 15 for runs in a row).
-  The first connection after the rest wakes it (`sync.sh status` does) and work continues. No pings to keep it awake.
+  `waker/` runs on the VPS (`wordsync-waker.timer`): it reads the machine's state and resumes it once the whole rest is over,
+  only when the pause came from the runtime limit. No pings to keep it awake. Its key is in `/etc/wordsync-waker/key` (root only).
+  Log: `journalctl -u wordsync-waker`. Stop it: `systemctl disable --now wordsync-waker.timer`.
 - Only Hafs reciters are queued. Warsh, Qaloon and others need their own Quran text first.
 - Cloudflare's free plan allows 20,000 files per site; a reciter adds 228. Combine the files per reciter before about 75 reciters.
 

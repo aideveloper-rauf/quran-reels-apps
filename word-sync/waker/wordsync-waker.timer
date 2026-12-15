@@ -1,0 +1,7 @@
+[Unit]
+Description=Check the word sync server every 4 minutes
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=4min
+[Install]
+WantedBy=timers.target
