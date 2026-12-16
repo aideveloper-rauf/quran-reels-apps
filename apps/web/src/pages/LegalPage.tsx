@@ -101,7 +101,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
         heading: 'Hadith, duas and adhkar',
         body: [
           'Each hadith, dua and dhikr shows its reference: book, number and, for hadith, the grading given by the source. We show the text exactly as the source publishes it and name the source next to it.',
-          'Hadith collections with Arabic, English and Urdu come from HadithAPI. Hadith of the day, duas, adhkar, the 99 Names, prayer times and the Islamic calendar come from UmmahAPI. Hadith search by meaning is provided by Kalimat.',
+          'Hadith collections with Arabic, English and Urdu come from HadithAPI. The Dua Library uses Hisn al-Muslim (text, translation and audio from HisnMuslim.com) and duas from the Quran with the Saheeh International meaning, recited by Mishary Rashid Alafasy (MP3Quran.net). Hadith of the day, some adhkar, the 99 Names, prayer times and the Islamic calendar come from UmmahAPI. Hadith search by meaning is provided by Kalimat.',
           'Hadith translations in Tamil, Urdu, Bengali, Indonesian, Turkish, French and Russian come from the public-domain hadith-api collection by Fawaz Ahmed. Because collections are numbered differently by different publishers, a translation is shown only when its Arabic matches the hadith on screen.',
           '“Hadith Explained” (translations, explanations and lessons in more than 70 languages) is republished unchanged from HadeethEnc.com, the Encyclopedia of Translated Prophetic Hadiths, with credit, as its terms require.',
         ],

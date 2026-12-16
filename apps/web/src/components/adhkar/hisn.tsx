@@ -113,7 +113,10 @@ export function wordAt(t: number[] | undefined, ms: number): string | null {
 const isWord = (s: string) => /[\u0621-\u063A\u0641-\u064A\u0671]/.test(s);
 
 /** Text with each word in its own element, so the recited one can be lit without moving the line. */
-function Words({ text, part, from = 0, active }: { text: string; part: number; from?: number; active: string | null }) {
+export function Words({ text, part, from = 0, active, gold = false }: { text: string; part: number; from?: number; active: string | null; gold?: boolean }) {
+  const lit = gold
+    ? 'bg-[#E9C46A]/20 text-[#FFC629] [text-shadow:0_0_20px_rgba(255,198,41,0.6)]'
+    : 'bg-[#10B981]/30 text-[#6EE7B7] [text-shadow:0_0_18px_rgba(52,211,153,0.75)]';
   let n = from;
   return (
     <>
@@ -121,7 +124,7 @@ function Words({ text, part, from = 0, active }: { text: string; part: number; f
         if (!isWord(w)) return w;
         const on = active === `${part}:${n++}`;
         return (
-          <span key={i} data-reciting={on || undefined} className={`rounded-md transition-colors duration-150 ${on ? 'bg-[#10B981]/30 text-[#6EE7B7] [text-shadow:0_0_18px_rgba(52,211,153,0.75)]' : ''}`}>
+          <span key={i} data-reciting={on || undefined} className={`rounded-md transition-colors duration-150 ${on ? lit : ''}`}>
             {w}
           </span>
         );
@@ -162,7 +165,7 @@ async function resolve(ref: QuranRef): Promise<[number, string][]> {
 }
 
 /** A Quran passage drawn from our verified text, with ayah numbers. */
-function VerifiedPassage({ refs, part, active }: { refs: QuranRef[]; part: number; active: string | null }) {
+function VerifiedPassage({ refs, part, active, gold }: { refs: QuranRef[]; part: number; active: string | null; gold: boolean }) {
   const [parts, setParts] = useState<{ ref: QuranRef; ayahs: [number, string][] }[] | null>(null);
   const [failed, setFailed] = useState(false);
   const key = JSON.stringify(refs);
@@ -188,7 +191,7 @@ function VerifiedPassage({ refs, part, active }: { refs: QuranRef[]; part: numbe
           count += countWords(text);
           return (
           <Fragment key={`${ref.s}:${n}`}>
-            <Words text={text} part={part} from={from} active={active} />
+            <Words text={text} part={part} from={from} active={active} gold={gold} />
             {!ref.w && (
               <span className="mx-1 inline-flex h-[1.35em] min-w-[1.35em] items-center justify-center rounded-full border border-[#D4AF6A]/70 px-1 align-middle text-[0.55em] text-[#F5D27A]" aria-label={`Ayah ${n}`}>
                 {arNum(n)}
@@ -203,11 +206,11 @@ function VerifiedPassage({ refs, part, active }: { refs: QuranRef[]; part: numbe
 }
 
 /** The Arabic of a dhikr, with its Quran passages from the verified text; `active` is the recited word. */
-export function HisnArabic({ ar, q, active = null }: { ar: string; q?: QuranRef[][]; active?: string | null }) {
+export function HisnArabic({ ar, q, active = null, gold = false }: { ar: string; q?: QuranRef[][]; active?: string | null; gold?: boolean }) {
   const parts = ar.split(/\{\{q(\d+)\}\}/);
   return (
     <>
-      {parts.map((p, i) => (i % 2 === 1 ? <VerifiedPassage key={i} refs={q?.[Number(p)] ?? []} part={i} active={active} /> : <Words key={i} text={p} part={i} active={active} />))}
+      {parts.map((p, i) => (i % 2 === 1 ? <VerifiedPassage key={i} refs={q?.[Number(p)] ?? []} part={i} active={active} gold={gold} /> : <Words key={i} text={p} part={i} active={active} gold={gold} />))}
     </>
   );
 }

@@ -489,7 +489,7 @@ async function route(url: URL, env: Env): Promise<Response | null> {
 async function rangedAudio(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
   const url = new URL(request.url);
-  if (!/^\/audio\/hisn\/\d{1,4}\.mp3$/.test(url.pathname)) return new Response('Not found', { status: 404 });
+  if (!/^\/audio\/(hisn|duas)\/\d{1,4}\.mp3$/.test(url.pathname)) return new Response('Not found', { status: 404 });
   const res = await env.ASSETS.fetch(new Request(url.toString()));
   if (!res.ok) return new Response('Not found', { status: 404 });
   const body = await res.arrayBuffer();

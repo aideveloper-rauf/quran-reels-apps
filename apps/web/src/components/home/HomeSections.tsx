@@ -6,6 +6,7 @@
  * Hijri date is calculated in the browser (Umm al-Qura calendar), and sections that are not built
  * yet are clearly marked "Coming soon" — never filled with made-up numbers.
  */
+import { useDuaOfTheDay } from '../duas/library.ts';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, Clock, GraduationCap, Hand, Feather, Sparkles, type LucideIcon } from 'lucide-react';
@@ -134,7 +135,7 @@ export function TodayAtAGlance() {
   const last = useMemo(() => listenStorage.progress().last, []);
   const hijri = useHijriToday();
   const sets = useMemo(() => adhkarSetsDoneToday(), []);
-  const dua = useContent<{ dua: { arabic: string; title: string } }>('/dua-of-the-day');
+  const dua = useDuaOfTheDay();
   const place = usePlace();
   const prayer = useContent<PrayerData>(place.place ? `/prayer-times?lat=${place.place.lat}&lng=${place.place.lng}` : null);
   const next = nextPrayer(prayer.data?.prayer);
@@ -159,18 +160,18 @@ export function TodayAtAGlance() {
           icon={Hand}
           title="Dua of the Day"
           text={
-            dua.data ? (
+            dua ? (
               <>
                 <span lang="ar" dir="rtl" className="block truncate font-quran text-lg text-[#F5F1E8]">
-                  {dua.data.dua.arabic}
+                  {dua.arabic}
                 </span>
-                <span className="block truncate">{dua.data.dua.title}</span>
+                <span data-no-translate className="block truncate">{getLang() === 'ar' ? dua.titleAr : dua.title}</span>
               </>
             ) : (
               'A selected dua, with its source, for today’s reflection.'
             )
           }
-          to={FEATURES.duas.path}
+          to={dua ? `${FEATURES.duas.path}?d=${dua.slug}` : FEATURES.duas.path}
           live={isLive('duas')}
         />
         <GlanceCard

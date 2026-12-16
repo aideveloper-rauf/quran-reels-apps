@@ -4,6 +4,44 @@
  * Quranic text is never here: the Quran is always shown from our verified Arabic text.
  */
 export const PHRASES: Record<string, string> = {
+ "Hisn al-Muslim is available to us in Arabic and English only.": "حصن المسلم متاح لدينا بالعربية والإنجليزية فقط.",
+ "Meaning of the whole verse": "معنى الآية كاملة",
+ "1 dua": "دعاء واحد",
+ "Quranic Duas": "أدعية قرآنية",
+ "Quranic Dua": "دعاء قرآني",
+ "From the Sunnah": "من السنة",
+ "Saved dua": "دعاء محفوظ",
+ "Worship & Ibadah": "العبادات",
+ "Protection & Safety": "الحفظ والحماية",
+ "Forgiveness & Repentance": "الاستغفار والتوبة",
+ "Sustenance (Rizq)": "الرزق",
+ "Others": "أدعية متنوعة",
+ "Popular Tags": "الوسوم الشائعة",
+ "#Quran": "#القرآن",
+ "#Sunnah": "#السنة",
+ "#Protection": "#التحصين",
+ "#Healing": "#الشفاء",
+ "#Family": "#الأسرة",
+ "#Travel": "#السفر",
+ "Listen to this dua": "استمع إلى هذا الدعاء",
+ "Text size": "حجم الخط",
+ "Until stopped": "حتى الإيقاف",
+ "Play all in turn": "تشغيل الكل بالتتابع",
+ "Player": "المشغّل",
+ "Shuffle": "ترتيب عشوائي",
+ "Previous dua": "الدعاء السابق",
+ "Next dua": "الدعاء التالي",
+ "Position in the recitation": "موضع التلاوة",
+ "Search duas": "ابحث في الأدعية",
+ "No dua matches your search.": "لا يوجد دعاء مطابق لبحثك.",
+ "Show more": "عرض المزيد",
+ "View All Favorites": "عرض كل المفضلة",
+ "View History": "عرض السجل",
+ "Open": "فتح",
+ "The duas could not be loaded. Please try again.": "تعذّر تحميل الأدعية. يُرجى المحاولة مرة أخرى.",
+ "The recitation could not be played. Please check your connection and try again.": "تعذّر تشغيل التلاوة. يُرجى التحقق من الاتصال والمحاولة مرة أخرى.",
+ "Quranic duas: verified Quran text, meaning by Saheeh International, recited by Mishary Rashid Alafasy": "الأدعية القرآنية: نص القرآن الموثّق، بتلاوة مشاري راشد العفاسي",
+ "Other duas:": "بقية الأدعية:",
  "Restoring your session…": "جارٍ استعادة جلستك…",
  "← Back to Home": "→ العودة إلى الرئيسية",
  "Loading the Quran…": "جارٍ تحميل القرآن…",
@@ -692,7 +730,7 @@ export const PHRASES: Record<string, string> = {
  "Dua Library — Authentic Duas from the Quran and Sunnah | Quran Studio": "مكتبة الأدعية — أدعية صحيحة من القرآن والسنة | Quran Studio",
  "Authentic duas for every situation in life, with Arabic, transliteration, meaning and source reference.": "أدعية صحيحة لكل مواقف الحياة، بالعربية مع النطق والمعنى والمرجع.",
  "Dua Library": "مكتبة الأدعية",
- "Dua": "مكتبة",
+ "Dua": "الدعاء",
  "Authentic duas from the Quran and Sunnah for every situation in life.": "أدعية صحيحة من القرآن والسنة لكل مواقف الحياة.",
  "Dua groups": "مجموعات الأدعية",
  "Dua Categories": "أقسام الأدعية",
@@ -803,7 +841,7 @@ export const PHRASES: Record<string, string> = {
  "Every translation and tafsir is shown with the name of its translator or author. Translations convey meaning; they are not the Quran itself.": "تُعرض كل ترجمة وكل تفسير مع اسم المترجم أو المؤلف. والترجمات تنقل المعاني، وليست هي القرآن نفسه.",
  "Hadith, duas and adhkar": "الحديث والأدعية والأذكار",
  "Each hadith, dua and dhikr shows its reference: book, number and, for hadith, the grading given by the source. We show the text exactly as the source publishes it and name the source next to it.": "يُعرض لكل حديث ودعاء وذكر مرجعه: الكتاب والرقم، وللحديث درجته كما يذكرها المصدر. ونعرض النص كما ينشره المصدر تمامًا ونذكر المصدر بجانبه.",
- "Hadith collections with Arabic, English and Urdu come from HadithAPI. Hadith of the day, duas, adhkar, the 99 Names, prayer times and the Islamic calendar come from UmmahAPI. Hadith search by meaning is provided by Kalimat.": "مجموعات الحديث بالعربية والإنجليزية والأردية من HadithAPI. وحديث اليوم والأدعية والأذكار وأسماء الله الحسنى ومواقيت الصلاة والتقويم الإسلامي من UmmahAPI. والبحث في الحديث بالمعنى مقدَّم من Kalimat.",
+ "Hadith collections with Arabic, English and Urdu come from HadithAPI. The Dua Library uses Hisn al-Muslim (text, translation and audio from HisnMuslim.com) and duas from the Quran with the Saheeh International meaning, recited by Mishary Rashid Alafasy (MP3Quran.net). Hadith of the day, some adhkar, the 99 Names, prayer times and the Islamic calendar come from UmmahAPI. Hadith search by meaning is provided by Kalimat.": "مجموعات الحديث بالعربية والإنجليزية والأردية من HadithAPI. وحديث اليوم والأدعية والأذكار وأسماء الله الحسنى ومواقيت الصلاة والتقويم الإسلامي من UmmahAPI. والبحث في الحديث بالمعنى مقدَّم من Kalimat. وتعتمد مكتبة الأدعية على حصن المسلم (النص والترجمة والصوت من HisnMuslim.com) وعلى أدعية من القرآن بتلاوة مشاري راشد العفاسي (MP3Quran.net).",
  "Hadith translations in Tamil, Urdu, Bengali, Indonesian, Turkish, French and Russian come from the public-domain hadith-api collection by Fawaz Ahmed. Because collections are numbered differently by different publishers, a translation is shown only when its Arabic matches the hadith on screen.": "ترجمات الحديث بالتاميلية والأردية والبنغالية والإندونيسية والتركية والفرنسية والروسية من مجموعة hadith-api المتاحة للملكية العامة لفواز أحمد. ولأن الناشرين يرقّمون الكتب بطرق مختلفة، لا تُعرض الترجمة إلا إذا طابق نصها العربي الحديث المعروض.",
  "“Hadith Explained” (translations, explanations and lessons in more than 70 languages) is republished unchanged from HadeethEnc.com, the Encyclopedia of Translated Prophetic Hadiths, with credit, as its terms require.": "قسم «شرح الأحاديث» (ترجمات وشروح وفوائد بأكثر من 70 لغة) منقول دون تعديل من موسوعة الأحاديث النبوية المترجمة HadeethEnc.com، مع ذكر المصدر كما تشترط شروطها.",
  "Editorial policy": "السياسة التحريرية",
@@ -2383,6 +2421,14 @@ export const PHRASES: Record<string, string> = {
 };
 
 export const PATTERNS: [string, string][] = [
+ [
+  "Text size {x}",
+  "حجم الخط {1}"
+ ],
+ [
+  "{x} duas",
+  "{1} دعاء"
+ ],
  [
   "Language: {x}",
   "اللغة: {1}"

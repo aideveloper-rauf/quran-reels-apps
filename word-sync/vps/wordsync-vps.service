@@ -1,0 +1,24 @@
+[Unit]
+Description=Quran word sync on this server, behind everything else
+After=network-online.target
+[Service]
+User=wordsync
+WorkingDirectory=/opt/wordsync
+Environment=THREADS=3 ONE_MODEL=1 HF_HUB_OFFLINE=1 HOME=/opt/wordsync
+ExecStart=/opt/wordsync/venv/bin/python -W ignore wordsync.py
+StandardOutput=append:/opt/wordsync/log
+StandardError=append:/opt/wordsync/log
+Nice=19
+CPUWeight=10
+IOSchedulingClass=idle
+MemoryMax=2600M
+OOMScoreAdjust=900
+ProtectSystem=strict
+ReadWritePaths=/opt/wordsync
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=300
+[Install]
+WantedBy=multi-user.target

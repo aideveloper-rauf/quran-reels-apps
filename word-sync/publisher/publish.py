@@ -56,6 +56,12 @@ def box(cmd):
     user = open(f'{CRED}/ssh-user').read().strip()
     return subprocess.run(['ssh', '-F', '/dev/null', '-T', '-p', '2222', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=30', '-o', 'StrictHostKeyChecking=yes', '-o', f'UserKnownHostsFile={HERE}/known_hosts', f'{user}@ssh.instabox.sh', cmd], capture_output=True, check=True, timeout=600).stdout
 
+LOCAL = '/opt/wordsync/results' # reciters measured on this server itself (word-sync/vps)
+def collect_local():
+    for r in sorted(os.listdir(LOCAL)) if os.path.isdir(LOCAL) else []:
+        if r not in CAT or os.path.exists(f'{DATA}/reports/{r}.json') or not os.path.exists(f'{LOCAL}/{r}/report.json'): continue
+        take(r, {'report.json': load(f'{LOCAL}/{r}/report.json'), **{f'word-timings/{f}': load(f'{LOCAL}/{r}/word-timings/{f}') for f in os.listdir(f'{LOCAL}/{r}/word-timings') if re.fullmatch(r'\d{1,3}\.json', f)}})
+
 def collect():
     if os.path.exists(f'{DATA}/all-collected'): return
     q = urllib.request.Request('https://api.instabox.sh/v1/machines', headers={'X-API-Key': open(f'{CRED}/key').read().strip(), 'User-Agent': 'curl/8.5.0'})
@@ -102,6 +108,7 @@ if __name__ == '__main__':
         for f in os.listdir(f'{DATA}/waiting/{r}'): save(f'{DATA}/word-times/{r}/{f}', load(f'{DATA}/waiting/{r}/{f}'))
         save(f'{DATA}/reports/{r}.json', {**rep, 'published': True})
     else:
+        collect_local()
         try: collect()
         except Exception as e: log('not collected, trying again in an hour:', type(e).__name__, str(e)[:200] if not isinstance(e, subprocess.SubprocessError) else '')
     listing()

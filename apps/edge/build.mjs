@@ -59,6 +59,8 @@ await access(path.join(hisnAudio, '75.mp3')).catch(() => {
   throw new Error('apps/edge/media/hisn-audio is missing: the Hisn al-Muslim recordings are needed.');
 });
 await cp(hisnAudio, path.join(site, 'audio/hisn'), { recursive: true });
+// Quranic duas (made by duas/cut.py; also on audio.quranstudio.org).
+await cp(path.join(here, 'media/dua-audio'), path.join(site, 'audio/duas'), { recursive: true });
 
 // Compact verified-text search index (text copied unchanged from the exported files).
 const index = [];

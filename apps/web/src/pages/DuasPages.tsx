@@ -1,6 +1,6 @@
 /**
- * Daily Adhkar (design 09) and Dua Library (design 10). Content: UmmahAPI duas (Arabic,
- * transliteration, translation, source reference and repeat count), served through our API.
+ * Daily Adhkar (design 09). Content: Hisn al-Muslim, and UmmahAPI duas (Arabic, transliteration,
+ * translation, source reference and repeat count), served through our API.
  * Favourites, progress and the tasbeeh counter stay in this browser only.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -87,7 +87,7 @@ function useRecitedWord(dhikrId: number, el: HTMLAudioElement | null) {
 }
 
 /** Keep the recited word on screen; leaves the page alone for a while after the visitor scrolls. */
-function useFollowWord(word: string | null) {
+export function useFollowWord(word: string | null) {
   const box = useRef<HTMLParagraphElement>(null);
   const scrolledAt = useRef(0);
   useEffect(() => {
@@ -203,14 +203,14 @@ function useCategory(id: string | null) {
   return useContent<{ category: DuaCategory; total: number; duas: Dua[] }>(id ? `/duas/${id}` : null);
 }
 
-function useFavourites() {
+export function useFavourites() {
   const [favs, setFavs] = useLocalState<Dua[]>('qs.duas.favourites', []);
   const isFav = (d: Dua) => favs.some((f) => f.id === d.id);
   const toggle = (d: Dua) => setFavs((list) => (list.some((f) => f.id === d.id) ? list.filter((f) => f.id !== d.id) : [d, ...list].slice(0, 200)));
   return { favs, isFav, toggle };
 }
 
-async function shareDua(d: Dua) {
+export async function shareDua(d: Dua) {
   const text = `${d.title}\n\n${d.arabic}\n\n${d.translation ?? ''}\n${d.reference || d.source ? `— ${d.reference || d.source}` : ''}\n\nQuran Studio`;
   try {
     if (navigator.share) await navigator.share({ title: d.title, text, url: location.href });
@@ -257,7 +257,7 @@ function DuaText({ dua, size = 'lg', player = null }: { dua: Dua; size?: 'lg' | 
   );
 }
 
-function IconBtn({ label, onClick, children, on }: { label: string; onClick: () => void; children: React.ReactNode; on?: boolean }) {
+export function IconBtn({ label, onClick, children, on }: { label: string; onClick: () => void; children: React.ReactNode; on?: boolean }) {
   return (
     <button type="button" aria-label={label} title={label} onClick={onClick} className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${on ? 'border-[#E9C46A] bg-[#E9C46A]/15 text-[#F5D27A]' : 'border-white/15 bg-white/5 text-[#E3E8EE] hover:border-[#D4AF6A]/60'}`}>
       {children}
@@ -673,193 +673,4 @@ export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
       </div>
     </PageShell>
   );
-}
-
-// =====================================================================
-// Dua Library
-// =====================================================================
-const GROUPS: (Tile & { cats: string[] })[] = [
-  { key: 'all', label: 'All Duas', arabic: 'جميع الأدعية', icon: Hand, cats: [] },
-  { key: 'daily', label: 'Daily Life', arabic: 'الحياة اليومية', icon: Sun, cats: ['morning', 'evening', 'sleep', 'food', 'home', 'masjid', 'wudu', 'weather', 'travel'] },
-  { key: 'worship', label: 'Worship', arabic: 'العبادات', icon: Home, cats: ['prayer', 'after_prayer', 'night_prayer', 'quran_recitation', 'dhikr', 'hajj'] },
-  { key: 'family', label: 'Family & Home', arabic: 'الأسرة', icon: Users, cats: ['parents', 'marriage', 'children', 'home'] },
-  { key: 'health', label: 'Health & Healing', arabic: 'الصحة والشفاء', icon: HeartPulse, cats: ['illness', 'distress', 'grief'] },
-  { key: 'protection', label: 'Protection', arabic: 'الحفظ', icon: Shield, cats: ['protection'] },
-  { key: 'travel', label: 'Travel', arabic: 'السفر', icon: Plane, cats: ['travel', 'hajj'] },
-  { key: 'forgiveness', label: 'Forgiveness', arabic: 'الاستغفار', icon: Feather, cats: ['forgiveness'] },
-  { key: 'guidance', label: 'Knowledge & Guidance', arabic: 'العلم والهداية', icon: BookOpen, cats: ['knowledge', 'guidance', 'gratitude'] },
-  { key: 'provision', label: 'Provision', arabic: 'الرزق', icon: Briefcase, cats: ['business'] },
-];
-
-export function DuasPage({ isAuthenticated }: { isAuthenticated: boolean }) {
-  const { lang } = useLang();
-  const [params, setParams] = useSearchParams();
-  const group = GROUPS.find((g) => g.key === params.get('g')) ?? GROUPS[0];
-  const cats = useDuaCategories();
-  const visible = useMemo(() => {
-    const all = cats.data?.categories ?? [];
-    return group.cats.length ? all.filter((c) => group.cats.includes(c.id)) : all;
-  }, [cats.data, group]);
-  const catId = params.get('c') && visible.some((c) => c.id === params.get('c')) ? params.get('c')! : visible[0]?.id ?? null;
-  const list = useCategory(catId);
-  const [index, setIndex] = useState(0);
-  const { favs, isFav, toggle } = useFavourites();
-  const [recent, setRecent] = useLocalState<Dua[]>('qs.duas.recent', []);
-  const daily = useContent<{ category: DuaCategory; dua: Dua }>('/dua-of-the-day');
-
-  useEffect(() => setPageSeo({ title: 'Dua Library — Authentic Duas from the Quran and Sunnah | Quran Studio', description: 'Authentic duas for every situation in life, with Arabic, transliteration, meaning and source reference.', path: '/duas' }), []);
-  useEffect(() => setIndex(0), [catId]);
-  const duas = list.data?.duas ?? [];
-  const dua = duas[Math.min(index, duas.length - 1)];
-  useEffect(() => {
-    if (dua) setRecent((r) => [dua, ...r.filter((x) => x.id !== dua.id)].slice(0, 6));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dua?.id]);
-
-  const open = (d: Dua) => {
-    setParams({ g: group.key, c: d.category }, { replace: true });
-    const i = (list.data?.category.id === d.category ? duas : []).findIndex((x) => x.id === d.id);
-    setIndex(Math.max(0, i));
-    if (list.data?.category.id !== d.category) pendingId.current = d.id;
-  };
-  const pendingId = useMemoRef<number | null>(null);
-  useEffect(() => {
-    if (pendingId.current !== null && duas.length) {
-      const i = duas.findIndex((x) => x.id === pendingId.current);
-      if (i >= 0) setIndex(i);
-      pendingId.current = null;
-    }
-  }, [duas, pendingId]);
-
-  const total = cats.data?.total;
-  const groupCount = (g: (typeof GROUPS)[number]) => (g.cats.length ? (cats.data?.categories ?? []).filter((c) => g.cats.includes(c.id)).reduce((s, c) => s + c.count, 0) : total);
-
-  const MiniList = ({ items, empty }: { items: Dua[]; empty: string }) =>
-    items.length ? (
-      <ul className="flex flex-col gap-1">
-        {items.slice(0, 5).map((d) => (
-          <li key={d.id}>
-            <button type="button" onClick={() => open(d)} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start text-sm text-[#E3E8EE] hover:bg-white/5">
-              <ChevronRight className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
-              <span className="truncate">{d.title}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    ) : (
-      <p className="text-sm text-[#9FB0C2]">{empty}</p>
-    );
-
-  return (
-    <PageShell isAuthenticated={isAuthenticated}>
-      <PageHero crumb="Dua Library" title="Dua" gold="Library" arabic="مكتبة الأدعية" subtitle="Authentic duas from the Quran and Sunnah for every situation in life." icon={Hand} />
-      <TileRow tiles={GROUPS} value={group.key} onChange={(g) => setParams({ g }, { replace: true })} label="Dua groups" />
-
-      <div className={`${CONTAINER} grid gap-4 py-5 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_330px]`}>
-        <div className="flex flex-col gap-4">
-          <Panel title="Dua Categories" icon={LayoutGrid} right={total ? <span className="text-xs text-[#9FB0C2]">{groupCount(group)} duas</span> : undefined}>
-            {cats.loading && <Loading />}
-            {cats.error && <Failed message={cats.error} retry={cats.retry} />}
-            <div className="flex max-h-[560px] flex-col gap-1 overflow-y-auto pe-1">
-              {visible.map((c) => (
-                <ListButton key={c.id} active={c.id === catId} onClick={() => setParams({ g: group.key, c: c.id }, { replace: true })} icon={catIcon(c.id)} label={catName(c.id, c.name, lang)} count={c.count} />
-              ))}
-            </div>
-          </Panel>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-4">
-          <section className="rounded-2xl border border-[#D4AF6A]/30 bg-gradient-to-b from-[#0C1C28]/95 to-[#08141E]/95 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.35)]">
-            {list.loading && <Loading />}
-            {list.error && <Failed message={list.error} retry={list.retry} />}
-            {dua && (
-              <>
-                <div className="mb-3 flex items-start gap-3">
-                  <Hand className="h-9 w-9 shrink-0 text-[#E9C46A]" aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <h2 className="font-serif text-2xl font-bold text-white">{dua.title}</h2>
-                    <p className="text-sm text-[#C8D2DC]">{list.data && catName(list.data.category.id, list.data.category.name, lang)}</p>
-                  </div>
-                  <IconBtn label={isFav(dua) ? 'Remove from favourites' : 'Save to favourites'} onClick={() => toggle(dua)} on={isFav(dua)}>
-                    {isFav(dua) ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
-                  </IconBtn>
-                  <IconBtn label="Share" onClick={() => shareDua(dua)}>
-                    <Share2 className="h-4 w-4" />
-                  </IconBtn>
-                  <IconBtn label="Copy" onClick={() => navigator.clipboard?.writeText(`${dua.arabic}\n${dua.translation ?? ''}`)}>
-                    <Copy className="h-4 w-4" />
-                  </IconBtn>
-                </div>
-                <GoldFrame>
-                  <DuaText dua={dua} />
-                  {(dua.repeat ?? 1) > 1 && <p className="mt-2 text-end text-sm text-[#C8D2DC]">Repeat: {dua.repeat}×</p>}
-                </GoldFrame>
-                <div className="mt-3 flex items-center justify-between gap-2">
-                  <button type="button" disabled={index === 0} onClick={() => setIndex((i) => i - 1)} className="inline-flex items-center gap-1 rounded-full border border-white/15 px-4 py-1.5 text-sm text-white disabled:opacity-30">
-                    <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Previous
-                  </button>
-                  <span className="text-sm tabular-nums text-[#C8D2DC]">
-                    {index + 1} / {duas.length}
-                  </span>
-                  <button type="button" disabled={index >= duas.length - 1} onClick={() => setIndex((i) => i + 1)} className="inline-flex items-center gap-1 rounded-full border border-[#34D399]/60 bg-[#10B981]/20 px-4 py-1.5 text-sm text-white disabled:opacity-30">
-                    Next <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-              </>
-            )}
-          </section>
-
-          {duas.length > 1 && (
-            <Panel title="More Duas in this Category" icon={Sparkles}>
-              <ul className="flex flex-col gap-1.5">
-                {duas.map((d, i) => (
-                  <li key={d.id}>
-                    <button type="button" onClick={() => setIndex(i)} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-start ${i === index ? 'border-[#34D399]/70 bg-[#10B981]/15' : 'border-white/8 hover:border-[#D4AF6A]/40'}`}>
-                      <span className="min-w-0 flex-1 truncate text-sm text-white">{d.title}</span>
-                      <span lang="ar" dir="rtl" className="hidden max-w-[50%] truncate font-quran text-lg text-[#F5F1E8] sm:block">
-                        {d.arabic}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-3">
-                <SourceNote sources={list.sources} />
-              </div>
-            </Panel>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-4 lg:col-span-2 lg:grid lg:grid-cols-3 xl:col-span-1 xl:flex">
-          <Panel title="My Favorites" icon={Star} right={<span className="text-xs text-[#9FB0C2]">{favs.length} duas</span>}>
-            <MiniList items={favs} empty="Tap the bookmark on a dua to save it here." />
-          </Panel>
-          <Panel title="Recently Viewed" icon={Clock}>
-            <MiniList items={recent.filter((r) => r.id !== dua?.id)} empty="Duas you open will appear here." />
-          </Panel>
-          <Panel title="Dua of the Day" icon={Sparkles}>
-            {daily.loading && <Loading />}
-            {daily.data && (
-              <button type="button" onClick={() => open(daily.data!.dua)} className="w-full rounded-xl border border-[#34D399]/40 bg-gradient-to-b from-[#ECFDF5]/95 to-[#D1FAE5]/90 p-4 text-start text-[#06281F]">
-                <span lang="ar" dir="rtl" className="block font-quran text-xl leading-loose">
-                  {daily.data.dua.arabic.length > 140 ? `${daily.data.dua.arabic.slice(0, 140)}…` : daily.data.dua.arabic}
-                </span>
-                <span className="mt-1 block text-sm font-semibold">{daily.data.dua.title}</span>
-              </button>
-            )}
-            {daily.data && (daily.data.dua.reference || daily.data.dua.source) && (
-              <p className="mt-2 text-xs text-[#C8D2DC]">
-                Source: <span className="text-[#F5D27A]">{arabicRef(daily.data.dua.reference || daily.data.dua.source || '', lang)}</span>
-              </p>
-            )}
-          </Panel>
-        </div>
-      </div>
-    </PageShell>
-  );
-}
-
-/** A ref that survives renders without triggering them (useRef with a stable identity for effects). */
-function useMemoRef<T>(initial: T) {
-  return useMemo(() => ({ current: initial }), []); // eslint-disable-line react-hooks/exhaustive-deps
 }

@@ -1,0 +1,3 @@
+# Reciters measured on our VPS, top to bottom. Comment them out in ../server/queue.txt.
+ar.ahmedajamy.hafs
+ar.abdulsamad.hafs

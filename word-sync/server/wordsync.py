@@ -8,7 +8,7 @@ Ready timings come first: quran.com publishes word times for some reciters. Its 
 pauses than ours, so the times are fitted to our recording ayah by ayah and used as the second source;
 the second model then runs only for surahs where they do not confirm enough words.
 """
-import json, os, sys, time, subprocess, traceback
+import gc, json, os, sys, time, subprocess, traceback
 import numpy as np
 from core import Letters, spoken, align_surah, viterbi
 HOME = os.path.dirname(os.path.abspath(__file__)); os.chdir(HOME)
@@ -31,22 +31,45 @@ class Models:
         from torchaudio.pipelines import MMS_FA
         torch.set_num_threads(int(os.environ.get('THREADS', '3'))); self.t = torch
         name = 'jonatasgrosman/wav2vec2-large-xlsr-53-arabic'
-        self.p = Wav2Vec2Processor.from_pretrained(name); self.a = Wav2Vec2ForCTC.from_pretrained(name).eval()
+        # an old processor (our VPS) has neither int8 nor bfloat16: both models then run in full precision
+        self.fast = 'fbgemm' in torch.backends.quantized.supported_engines; self.one = os.environ.get('ONE_MODEL') == '1'; self.m = {}
+        self.p = Wav2Vec2Processor.from_pretrained(name)
+        def b():
+            m = MMS_FA.get_model().eval()
+            return torch.ao.quantization.quantize_dynamic(m, {torch.nn.Linear}, dtype=torch.qint8) if self.fast else m
         # b is accurate with int8 layers but not in bfloat16; a is accurate in bfloat16
-        self.b = torch.ao.quantization.quantize_dynamic(MMS_FA.get_model().eval(), {torch.nn.Linear}, dtype=torch.qint8)
+        self.make = {'a': lambda: Wav2Vec2ForCTC.from_pretrained(name).eval(), 'b': b}
         k = self.p.tokenizer; self.letters = {'a': Letters('a', k.get_vocab(), k.pad_token_id, k.word_delimiter_token_id), 'b': Letters('b', MMS_FA.get_dict(), 0)}
+    def get(self, kind):
+        if kind not in self.m:
+            if self.one:
+                # ONE_MODEL=1, for little memory: one at a time, read from disk as needed (made once by prepare())
+                self.m.clear(); gc.collect(); self.m[kind] = self.t.load(f'models/{kind}.pt', mmap=True, weights_only=False)
+            else: self.m[kind] = self.make[kind]()
+        return self.m[kind]
     def run(self, kind, x, n=16000 * 15, c=16000 * 2):
-        t, out = self.t, []
+        t, out, model = self.t, [], self.get(kind)
         for s in range(0, len(x), n):
             a = max(0, s - c); y = x[a:min(len(x), s + n + c)]
             if len(y) < 800: y = np.pad(y, (0, 800 - len(y)))
             with t.inference_mode():
                 if kind == 'a':
-                    with t.autocast('cpu', t.bfloat16): l = self.a(self.p(y, sampling_rate=16000, return_tensors='pt').input_values).logits[0]
-                else: l = self.b(t.from_numpy(y)[None])[0][0]
+                    with t.autocast('cpu', t.bfloat16, enabled=self.fast): l = model(self.p(y, sampling_rate=16000, return_tensors='pt').input_values).logits[0]
+                else: l = model(t.from_numpy(y)[None])[0][0]
                 e = t.log_softmax(l.float(), -1).numpy()
             k = (s - a) // 320; out.append(e[k:k + (n // 320 if s + n < len(x) else len(e))])
         return np.concatenate(out).astype('f4')
+
+def prepare():
+    m = Models(); os.makedirs('models', exist_ok=True)
+    from torch.nn.utils import parametrize
+    for k in 'ab':
+        net = m.make[k]()
+        for x in list(net.modules()):  # the weight of the position layer is computed on every use; store its value
+            if parametrize.is_parametrized(x):
+                for n in list(x.parametrizations): parametrize.remove_parametrizations(x, n)
+                x._load_state_dict_pre_hooks.clear()  # only for loading old weight files, and cannot be saved
+        m.t.save(net, f'models/{k}.pt'); del net, x; gc.collect()
 
 class SourceDown(Exception): pass
 
@@ -201,7 +224,7 @@ def main():
         print(now(), 'RECITER DONE', r, f'{100 * V / max(W, 1):.1f}% verified', flush=True)
 
 if __name__ == '__main__':
-    try: main()
+    try: prepare() if sys.argv[1:] == ['prepare'] else main()
     except SourceDown as e:
         # nothing is marked as done; the service stays off until it is started again
         print(now(), 'SOURCE DOWN', e, flush=True); status(state='stopped: recordings not available', detail=str(e))

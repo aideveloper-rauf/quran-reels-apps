@@ -9,7 +9,8 @@
 #   word-sync/box.sh pull REMOTE LOCAL          copy a file or folder back
 #
 # Free-plan limits, handled within InstaBox's rules:
-#   - Idle pause (30 min): a lease (InstaBox's own feature for this) is held only while a job runs.
+#   - Idle pause (30 min): only real work keeps the machine awake. No leases from here: the terms (2e) forbid renewing
+#     them from outside the machine, and also forbid extra accounts for more free machines (2b).
 #   - Maximum runtime (2 h, growing to 8 h with use): InstaBox pauses the machine with its programs
 #     kept in memory. We wait for the full cooldown, resume, and the job carries on. If the machine
 #     was stopped instead, the job's command is started again, so commands should skip finished work.
@@ -76,7 +77,6 @@ job_state() { # NAME -> done N | running | dead | missing
 watch_job() {
   local name=$1 restarts=0 st
   JOB=$name # global: the trap runs after this function has returned
-  trap 'api DELETE "/$ID/activity-leases/$JOB" >/dev/null 2>&1' EXIT
   trap 'exit 130' INT TERM
   while :; do
     ensure_up
@@ -94,7 +94,6 @@ watch_job() {
       *) sleep 10; continue ;;
     esac
     # Held only while the job runs; expires by itself within an hour if this script is closed.
-    api PUT "/$ID/activity-leases/$name" '{"ttlSeconds":3600}' >/dev/null
     say "job '$name' is running: $(remote "tail -n 1 ~/jobs/$name/log | cut -c1-150" 2>/dev/null)"
     # One quiet connection that returns when the job ends, or drops when the machine pauses.
     remote "cd ~/jobs/$name; for i in \$(seq 1 600); do [ -f exit ] && break; kill -0 \$(cat pid) 2>/dev/null || break; sleep 5; done" >/dev/null 2>&1 || sleep 5

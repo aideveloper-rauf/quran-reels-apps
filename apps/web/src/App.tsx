@@ -48,6 +48,7 @@ function prefetchSitePages() {
     for (const imp of [
       () => import('./pages/QuranListenPage.tsx'),
       () => import('./pages/DuasPages.tsx'),
+      () => import('./pages/DuaLibraryPage.tsx'),
       () => import('./pages/HadithPage.tsx'),
       () => import('./pages/UmmahPage.tsx'),
       () => import('./pages/QuranExtrasPages.tsx'),
@@ -60,7 +61,7 @@ function prefetchSitePages() {
   else window.setTimeout(load, 2000);
 }
 const AdhkarPage = lazy(() => import('./pages/DuasPages.tsx').then((m) => ({ default: m.AdhkarPage })));
-const DuasPage = lazy(() => import('./pages/DuasPages.tsx').then((m) => ({ default: m.DuasPage })));
+const DuasPage = lazy(() => import('./pages/DuaLibraryPage.tsx').then((m) => ({ default: m.DuasPage })));
 const HadithPage = lazy(() => import('./pages/HadithPage.tsx').then((m) => ({ default: m.HadithPage })));
 const UmmahPage = lazy(() => import('./pages/UmmahPage.tsx').then((m) => ({ default: m.UmmahPage })));
 const ManzilPage = lazy(() => import('./pages/QuranExtrasPages.tsx').then((m) => ({ default: m.ManzilPage })));

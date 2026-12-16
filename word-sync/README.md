@@ -16,6 +16,12 @@ receives finished, checked files.
 
 `./sync.sh collect` is the older way, into `apps/edge/data`; the site no longer reads that.
 
+Second worker: our VPS (`vps/`, service `wordsync-vps`, folder `/opt/wordsync`)
+- Takes its own reciters from `vps/queue.txt`; those are commented out in `server/queue.txt`, so nothing is measured twice.
+- Runs all day at the lowest priority, behind the website and the recitation copies. Its processor (2013, no AVX2) is slow: measured
+  16 Dec 2026 about 70 s of work for 15 s of recitation with nothing beside it. The publisher collects its reciters like the others.
+- Log: `/opt/wordsync/log`. Pause: `systemctl stop wordsync-vps`; finished surahs are kept.
+
 Limits
 - InstaBox pauses a free machine after at most 8 hours of work, then it must rest (minutes, up to about 2 h 15 for runs in a row).
   `waker/` runs on the VPS (`wordsync-waker.timer`): it reads the machine's state and resumes it once the whole rest is over,

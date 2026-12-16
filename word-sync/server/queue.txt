@@ -8,8 +8,8 @@ ar.abdulbasitmurattal.hafs
 ar.yasseraldossari.hafs
 ar.saoodshuraym.hafs
 ar.ghamdi.hafs
-ar.ahmedajamy.hafs
-ar.abdulsamad.hafs
+# ar.ahmedajamy.hafs  (on the VPS)
+# ar.abdulsamad.hafs  (on the VPS)
 ar.obeikan.hafs
 ar.abdulrahmanbinabdulrazzaqalbadr.hafs
 ar.sufi.hafs
