@@ -143,8 +143,8 @@ export const FEATURES: Record<FeatureKey, Feature> = {
     navLabel: 'Quizzes',
     path: '/competitions',
     icon: Trophy,
-    blurb: 'Test your knowledge and join friendly challenges.',
-    source: 'Questions written or approved by a named reviewer.',
+    blurb: 'Quran, hadith and Seerah quizzes, with daily, weekly and monthly challenges.',
+    source: 'Every answer names its ayah or hadith.',
   },
   nasheeds: {
     key: 'nasheeds',

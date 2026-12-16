@@ -52,7 +52,7 @@ function prefetchSitePages() {
       () => import('./pages/HadithPage.tsx'),
       () => import('./pages/UmmahPage.tsx'),
       () => import('./pages/QiraatPage.tsx'),
-      () => import('./pages/QuranExtrasPages.tsx'),
+      () => import('./pages/QuizPage.tsx'),
     ]) {
       void imp().catch(() => undefined);
     }
@@ -70,7 +70,7 @@ const NasheedsPage = lazy(() => import('./pages/MediaPage.tsx').then((m) => ({ d
 const UmmahPage = lazy(() => import('./pages/UmmahPage.tsx').then((m) => ({ default: m.UmmahPage })));
 const ManzilPage = lazy(() => import('./pages/ManzilPage.tsx').then((m) => ({ default: m.ManzilPage })));
 const QiraatPage = lazy(() => import('./pages/QiraatPage.tsx').then((m) => ({ default: m.QiraatPage })));
-const QuizPage = lazy(() => import('./pages/QuranExtrasPages.tsx').then((m) => ({ default: m.QuizPage })));
+const QuizPage = lazy(() => import('./pages/QuizPage.tsx').then((m) => ({ default: m.QuizPage })));
 const KidsPage = lazy(() => import('./pages/KidsPage.tsx').then((m) => ({ default: m.KidsPage })));
 import { upcomingFeatures } from './features.ts';
 
