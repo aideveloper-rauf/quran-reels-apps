@@ -1,5 +1,5 @@
 /**
- * Manzil (design 16), Qira'at (design 02), Quiz (design 14) and Kids (design 15).
+ * Qira'at (design 02), Quiz (design 14) and Kids (design 15).
  * Quran text always comes from our verified edition; translations from the reader's sources.
  * Narration groups come from the reciter catalogue; quiz questions are built from real data
  * (the 99 Names and the surah list), never invented.
@@ -21,102 +21,6 @@ function useSurahs() {
     api.getSurahs().then((r) => setSurahs(r.surahs)).catch(() => undefined);
   }, []);
   return surahs;
-}
-
-// =====================================================================
-// Manzil
-// =====================================================================
-const MANZIL: { surah: number; from: number; to: number }[] = [
-  { surah: 1, from: 1, to: 7 }, { surah: 2, from: 1, to: 5 }, { surah: 2, from: 163, to: 164 }, { surah: 2, from: 255, to: 257 }, { surah: 2, from: 284, to: 286 },
-  { surah: 3, from: 18, to: 18 }, { surah: 3, from: 26, to: 27 }, { surah: 7, from: 54, to: 56 }, { surah: 17, from: 110, to: 111 }, { surah: 23, from: 115, to: 118 },
-  { surah: 37, from: 1, to: 11 }, { surah: 55, from: 33, to: 40 }, { surah: 59, from: 21, to: 24 }, { surah: 72, from: 1, to: 4 }, { surah: 109, from: 1, to: 6 },
-  { surah: 112, from: 1, to: 4 }, { surah: 113, from: 1, to: 5 }, { surah: 114, from: 1, to: 6 },
-];
-const partKey = (p: (typeof MANZIL)[number]) => `${p.surah}:${p.from}-${p.to}`;
-
-function ManzilPart({ part, name, translation }: { part: (typeof MANZIL)[number]; name: string; translation: string }) {
-  const [ayahs, setAyahs] = useState<QuranAyah[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const { map } = usePassage(part.surah, translation);
-  useEffect(() => {
-    api
-      .getSurahAyahs(part.surah)
-      .then((r) => setAyahs(r.ayahs.filter((a) => a.ayahNumber >= part.from && a.ayahNumber <= part.to)))
-      .catch(() => setError('Could not load these ayahs.'));
-  }, [part]);
-  return (
-    <GoldFrame>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold text-[#F5D27A]">
-          {name} · {part.surah}:{part.from}
-          {part.to !== part.from ? `–${part.to}` : ''}
-        </h3>
-        <Link to={`/quran/${part.surah}?ayah=${part.from}`} className="inline-flex items-center gap-1.5 rounded-full border border-[#34D399]/60 bg-[#10B981]/20 px-3 py-1 text-sm text-white hover:bg-[#10B981]/30">
-          <Headphones className="h-4 w-4" aria-hidden="true" /> Listen
-        </Link>
-      </div>
-      {error && <p className="text-sm text-rose-200">{error}</p>}
-      {!ayahs && !error && <Loading />}
-      {ayahs?.map((a) => (
-        <div key={a.ayahNumber} className="border-t border-white/5 py-3 first:border-0 first:pt-0">
-          <p lang="ar" dir="rtl" className="font-quran text-[24px] leading-[2.1] text-[#F5F1E8] sm:text-[28px]">
-            {a.textCanonical} <span className="text-[0.7em] text-[#E9C46A]">﴿{a.ayahNumber.toLocaleString('ar-EG')}﴾</span>
-          </p>
-          {map?.get(a.ayahNumber) && <p className="mt-1 text-[15px] leading-relaxed text-[#C8D2DC]">{map.get(a.ayahNumber)}</p>}
-        </div>
-      ))}
-    </GoldFrame>
-  );
-}
-
-export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
-  const surahs = useSurahs();
-  const [done, setDone] = useLocalState<Record<string, string[]>>('qs.manzil.done', {});
-  const today = done[todayKey()] ?? [];
-  const [show, setShow] = useState<string>('all');
-  const translation = listenStorage.prefs().translations[0] ?? 'en.sahih';
-  useEffect(() => setPageSeo({ title: 'Manzil — Ayat for Protection and Healing | Quran Studio', description: 'The Manzil: a collection of ayat from the Quran recited for protection, with translation and recitation.', path: '/manzil' }), []);
-  const nameOf = (n: number) => surahs.find((s) => s.surahNumber === n)?.nameTransliteration ?? `Surah ${n}`;
-  const toggle = (k: string) => setDone((d) => ({ [todayKey()]: today.includes(k) ? today.filter((x) => x !== k) : [...today, k], ...Object.fromEntries(Object.entries(d).filter(([day]) => day !== todayKey()).slice(-30)) }));
-  const parts = show === 'all' ? MANZIL : MANZIL.filter((p) => partKey(p) === show);
-
-  return (
-    <PageShell isAuthenticated={isAuthenticated}>
-      <PageHero crumb="Manzil" title="The" gold="Manzil" arabic="المنزل" subtitle="Ayat from the Quran that Muslims recite daily for protection and healing, with translation." icon={Shield} />
-      <div className={`${CONTAINER} grid gap-4 py-5 lg:grid-cols-[300px_minmax(0,1fr)]`}>
-        <div className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-          <Panel title="Today's Recitation" icon={CheckCircle2} right={<span className="text-sm text-[#C8D2DC]">{today.length} / {MANZIL.length}</span>}>
-            <div className="h-2 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399] rtl:bg-gradient-to-l" style={{ width: `${(today.length / MANZIL.length) * 100}%` }} />
-            </div>
-            <div className="mt-3 flex max-h-[520px] flex-col gap-1 overflow-y-auto pe-1">
-              <ListButton active={show === 'all'} onClick={() => setShow('all')} icon={Layers} label="Whole Manzil" count={MANZIL.length} />
-              {MANZIL.map((p) => {
-                const k = partKey(p);
-                return (
-                  <div key={k} className="flex items-center gap-1">
-                    <button type="button" aria-label={today.includes(k) ? 'Mark as not read' : 'Mark as read'} onClick={() => toggle(k)} className="p-1">
-                      {today.includes(k) ? <CheckCircle2 className="h-5 w-5 text-[#34D399]" /> : <Circle className="h-5 w-5 text-white/30" />}
-                    </button>
-                    <div className="min-w-0 flex-1">
-                      <ListButton active={show === k} onClick={() => setShow(k)} label={nameOf(p.surah)} sub={`${p.surah}:${p.from}${p.to !== p.from ? `–${p.to}` : ''}`} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <p className="mt-2 text-[11px] text-[#9FB0C2]">Your progress is saved on this device only.</p>
-          </Panel>
-        </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          {parts.map((p) => (
-            <ManzilPart key={partKey(p)} part={p} name={nameOf(p.surah)} translation={translation} />
-          ))}
-          <SourceNote sources={[]} extra="Arabic text: our verified Uthmani edition (Tanzil). Translation: the one chosen in the reader or the language menu." />
-        </div>
-      </div>
-    </PageShell>
-  );
 }
 
 // =====================================================================

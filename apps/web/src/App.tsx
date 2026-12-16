@@ -64,7 +64,7 @@ const AdhkarPage = lazy(() => import('./pages/DuasPages.tsx').then((m) => ({ def
 const DuasPage = lazy(() => import('./pages/DuaLibraryPage.tsx').then((m) => ({ default: m.DuasPage })));
 const HadithPage = lazy(() => import('./pages/HadithPage.tsx').then((m) => ({ default: m.HadithPage })));
 const UmmahPage = lazy(() => import('./pages/UmmahPage.tsx').then((m) => ({ default: m.UmmahPage })));
-const ManzilPage = lazy(() => import('./pages/QuranExtrasPages.tsx').then((m) => ({ default: m.ManzilPage })));
+const ManzilPage = lazy(() => import('./pages/ManzilPage.tsx').then((m) => ({ default: m.ManzilPage })));
 const QiraatPage = lazy(() => import('./pages/QuranExtrasPages.tsx').then((m) => ({ default: m.QiraatPage })));
 const QuizPage = lazy(() => import('./pages/QuranExtrasPages.tsx').then((m) => ({ default: m.QuizPage })));
 const KidsPage = lazy(() => import('./pages/QuranExtrasPages.tsx').then((m) => ({ default: m.KidsPage })));

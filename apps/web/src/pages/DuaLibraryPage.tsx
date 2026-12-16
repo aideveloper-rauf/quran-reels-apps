@@ -6,7 +6,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  ArrowRight, BookOpen, BookOpenText, Bookmark, BookmarkCheck, CalendarDays, Check, ChevronDown, Clock, Coins, Compass, Copy, Ellipsis, Feather, HeartPulse, House, Languages, LayoutGrid,
+  ArrowRight, BookOpen, BookOpenText, Bookmark, BookmarkCheck, CalendarDays, Check, ChevronDown, Clock, Coins, Compass, Copy, Ellipsis, Feather, HeartPulse, Languages, LayoutGrid,
   Loader2, Maximize, Minimize, Pause, Plane, Play, Search, Share2, ShieldCheck, Shuffle, SkipBack, SkipForward, Sparkles, Star, Tags, Users, Volume2, VolumeX, createLucideIcon, type LucideIcon,
 } from 'lucide-react';
 import { CONTAINER, Failed, ListButton, Loading, PageShell, Panel, TileRow, useLocalState, type Tile } from '../components/site/PageKit.tsx';
@@ -14,10 +14,9 @@ import { IconBtn, shareDua, useFavourites, useFollowWord } from './DuasPages.tsx
 import { HISN_CREDIT, HISN_URL, HisnArabic, Words, previewArabic, useHisnTimings, wordAt } from '../components/adhkar/hisn.tsx';
 import { HISN_ID_BASE, MEANINGS, duaOfTheDay, useDuaLibrary, useMeanings, type LibraryDua } from '../components/duas/library.ts';
 import { REPEATS, useDuaPlayer } from '../components/duas/useDuaPlayer.ts';
+import { CTL, SectionBanner, THUMB, track } from '../components/site/SectionBanner.tsx';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
-import banner from '../assets/dua-banner.webp';
-import bannerRtl from '../assets/dua-banner-rtl.webp';
 import arch from '../assets/dua-arch.webp';
 import corner from '../assets/dua-corner.webp';
 
@@ -185,36 +184,6 @@ function SourceLine({ dua }: { dua: LibraryDua }) {
   );
 }
 
-function Banner() {
-  const { rtl, lang } = useLang();
-  return (
-    <section className="relative overflow-hidden border-b border-[#D4AF6A]/30 bg-[#04101A]">
-      <img src={rtl ? bannerRtl : banner} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-[78%_50%] xl:object-left rtl:object-[22%_50%] rtl:xl:object-right" />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#04101A] via-[#04101A]/70 to-transparent rtl:bg-gradient-to-l xl:hidden" />
-      <div className="relative flex min-h-[142px] items-center px-4 py-3 sm:px-8 xl:min-h-[max(142px,9.3vw)] xl:ps-[21.5%]">
-        <div>
-          <nav aria-label="Breadcrumb" className="mb-1 flex items-center gap-1.5 text-sm text-white">
-            <Link to="/" className="inline-flex items-center gap-1.5 hover:text-[#F5D27A]">
-              <House className="h-4 w-4" aria-hidden="true" /> Home
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span className="text-[#FACC15]">Dua Library</span>
-          </nav>
-          <h1 data-no-translate className={`font-bold leading-tight text-white ${lang === 'ar' ? 'py-1 font-quran text-[34px] sm:text-[44px]' : 'font-serif text-[34px] sm:text-[42px]'}`}>
-            {lang === 'ar' ? 'مكتبة ' : 'Dua '}
-            <span className="bg-gradient-to-b from-[#FDE68A] to-[#E0A82E] bg-clip-text text-transparent">{lang === 'ar' ? 'الأدعية' : 'Library'}</span>
-          </h1>
-          <p className="mt-1 max-w-[360px] text-[15px] leading-snug text-[#F1F5F9] [text-shadow:0_1px_8px_rgba(0,0,0,0.8)] sm:text-base">Authentic duas from the Quran and Sunnah for every situation in life.</p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const CTL = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/10';
-const THUMB = '[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4';
-const track = (part: number) => ({ background: `linear-gradient(to right, #22C55E ${part * 100}%, rgba(255,255,255,0.2) 0)` });
-
 function PlayerBar({ dua, player, full, onFull }: { dua: LibraryDua; player: Player; full: boolean; onFull: (() => void) | null }) {
   const on = player.isOn(dua);
   const at = on ? player.time : 0;
@@ -224,11 +193,11 @@ function PlayerBar({ dua, player, full, onFull }: { dua: LibraryDua; player: Pla
         <Shuffle className="h-5 w-5" />
       </button>
       <button type="button" aria-label="Previous dua" title="Previous dua" onClick={() => player.step(-1)} className={CTL}>
-        <SkipBack className="h-5 w-5 rtl:rotate-180" fill="currentColor" />
+        <SkipBack className="h-5 w-5" fill="currentColor" />
       </button>
       <PlayButton dua={dua} player={player} size="lg" />
       <button type="button" aria-label="Next dua" title="Next dua" onClick={() => player.step(1)} className={CTL}>
-        <SkipForward className="h-5 w-5 rtl:rotate-180" fill="currentColor" />
+        <SkipForward className="h-5 w-5" fill="currentColor" />
       </button>
       <span dir="ltr" className="ms-auto shrink-0 px-1 text-sm tabular-nums text-white sm:ms-2">
         {clock(at)} / {on && player.duration ? clock(player.duration) : '-:--'}
@@ -375,7 +344,7 @@ export function DuasPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const wide = 'flex w-full items-center justify-center gap-2 rounded-xl border border-[#34D399]/35 bg-[#0B2A26]/70 py-2 text-sm font-medium text-white hover:border-[#34D399]/80';
   const allButton = (label: string, to: string) => (
     <button type="button" onClick={() => pick(to)} className={`mt-2.5 ${wide}`}>
-      <span>{label}</span> <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+      <span>{label}</span> <ArrowRight className="h-4 w-4" aria-hidden="true" />
     </button>
   );
 
@@ -389,7 +358,7 @@ export function DuasPage({ isAuthenticated }: { isAuthenticated: boolean }) {
 
   return (
     <PageShell isAuthenticated={isAuthenticated}>
-      <Banner />
+      <SectionBanner crumb="Dua Library" ar={['مكتبة', 'الأدعية']} en={['Dua', 'Library']} subtitle="Authentic duas from the Quran and Sunnah for every situation in life." />
       <TileRow tiles={TILES} value={view} onChange={setView} label="Dua groups" />
 
       <div className={`${CONTAINER} grid items-start gap-4 py-4 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_330px]`}>

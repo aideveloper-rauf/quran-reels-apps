@@ -152,7 +152,7 @@ export interface Tile {
   arabic?: string;
   icon: LucideIcon;
 }
-export function TileRow({ tiles, value, onChange, label }: { tiles: Tile[]; value: string; onChange: (k: string) => void; label: string }) {
+export function TileRow({ tiles, value, onChange, label, wide = false }: { tiles: Tile[]; value: string; onChange: (k: string) => void; label: string; /** Icon beside the text. */ wide?: boolean }) {
   // On the Arabic site the tile's Arabic name is its label, not a second line under it.
   const ar = useLang().lang === 'ar';
   return (
@@ -168,19 +168,21 @@ export function TileRow({ tiles, value, onChange, label }: { tiles: Tile[]; valu
               role="tab"
               aria-selected={on}
               onClick={() => onChange(t.key)}
-              className={`flex min-w-[118px] shrink-0 flex-col items-center gap-1 rounded-2xl border px-2 py-3 text-center transition xl:min-w-0 ${
+              className={`flex shrink-0 items-center rounded-2xl border transition xl:min-w-0 ${wide ? 'min-w-[170px] justify-center gap-3 px-3 py-2.5' : 'min-w-[118px] flex-col gap-1 px-2 py-3 text-center'} ${
                 on
                   ? 'border-[#34D399]/80 bg-gradient-to-b from-[#10B981]/45 to-[#065F46]/40 text-white shadow-[0_0_22px_rgba(16,185,129,0.35)]'
                   : 'border-white/10 bg-[#0B1A26]/80 text-[#E3E8EE] hover:border-[#D4AF6A]/50'
               }`}
             >
-              <Icon className={`h-6 w-6 ${on ? 'text-white' : 'text-[#E9C46A]'}`} aria-hidden="true" />
-              <span className="text-[13px] font-semibold leading-tight">{(ar && t.arabic) || t.label}</span>
-              {t.arabic && !ar && (
-                <span lang="ar" dir="rtl" className="font-quran text-[13px] leading-tight text-[#E9C46A]/90">
-                  {t.arabic}
-                </span>
-              )}
+              <Icon className={`${wide ? 'h-8 w-8 shrink-0' : 'h-6 w-6'} ${on ? 'text-white' : 'text-[#E9C46A]'}`} aria-hidden="true" />
+              <span className={wide ? 'flex flex-col items-center gap-0.5' : 'contents'}>
+                <span className={`${wide ? 'text-[15px]' : 'text-[13px]'} font-semibold leading-tight`}>{(ar && t.arabic) || t.label}</span>
+                {t.arabic && !ar && (
+                  <span lang="ar" dir="rtl" className={`font-quran leading-tight ${wide ? 'text-[15px] text-[#E3E8EE]' : 'text-[13px] text-[#E9C46A]/90'}`}>
+                    {t.arabic}
+                  </span>
+                )}
+              </span>
             </button>
           );
         })}

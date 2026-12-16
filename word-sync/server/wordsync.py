@@ -15,8 +15,8 @@ HOME = os.path.dirname(os.path.abspath(__file__)); os.chdir(HOME)
 HZ = 50; AGREE = 200  # frames a second; ms within which both models must place a word
 TEXT = json.load(open('text.json', encoding='utf-8'))  # surah -> [[wordId, ayah, word], ...]
 CATALOG = json.load(open('catalog.json', encoding='utf-8'))  # recitations/catalog.json
-# the most-read surahs first, so a new reciter can be tested early; then the last juz, then the rest
-ORDER = list(dict.fromkeys([1, 67, 36, 112, 113, 114, 18, 55, 56, 32, 44, 78, *range(79, 112), *range(1, 115)]))
+# the most-read surahs first, so a new reciter can be tested early; then the last juz, the rest of the Manzil, and the others
+ORDER = list(dict.fromkeys([1, 67, 36, 112, 113, 114, 18, 55, 56, 32, 44, 78, *range(79, 112), 59, 37, 72, 17, 23, *range(1, 115)]))
 now = lambda: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 
 def save(path, obj):

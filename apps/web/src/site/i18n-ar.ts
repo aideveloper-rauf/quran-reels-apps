@@ -4,6 +4,52 @@
  * Quranic text is never here: the Quran is always shown from our verified Arabic text.
  */
 export const PHRASES: Record<string, string> = {
+ "A collection of selected Quranic verses for protection, healing and peace.": "مجموعة من آيات القرآن الكريم تُقرأ للحفظ والشفاء والسكينة.",
+ "Manzil Surahs (14)": "سور المنزل (14)",
+ "View Complete List (14)": "عرض القائمة كاملة (14)",
+ "Manzil Recitation": "تلاوة المنزل",
+ "Recite the complete Manzil or selected passages.": "اتلُ المنزل كاملًا أو مقاطع مختارة منه.",
+ "Reciter:": "القارئ:",
+ "Tafsir:": "التفسير:",
+ "Listen to these ayahs": "استمع إلى هذه الآيات",
+ "Benefits & Virtues": "الفضائل والفوائد",
+ "Daily Recitation": "المداومة اليومية",
+ "My Manzil Progress": "تقدّمي في المنزل",
+ "Mark this surah as read": "وضع علامة مقروءة على هذه السورة",
+ "Mark this surah as not read": "إزالة علامة مقروءة عن هذه السورة",
+ "Play Full Manzil": "تشغيل المنزل كاملًا",
+ "About Manzil": "عن المنزل",
+ "Manzil is a collection of selected verses from the Holy Quran, often recited for protection, healing, and spiritual well-being.": "المنزل مجموعة من آيات القرآن الكريم، كثيرًا ما تُقرأ طلبًا للحفظ والشفاء وراحة النفس.",
+ "Total Surahs": "عدد السور",
+ "Total Verses (Ayahs)": "عدد الآيات",
+ "Estimated Time": "المدة التقريبية",
+ "View Full Manzil (PDF)": "عرض المنزل كاملًا (PDF)",
+ "Recitation Options": "خيارات التلاوة",
+ "Auto Next Surah": "الانتقال إلى السورة التالية تلقائيًا",
+ "Repeat Manzil": "تكرار المنزل",
+ "Show Tafsir": "إظهار التفسير",
+ "Arabic Font Size": "حجم الخط العربي",
+ "These passages cannot be played with this reciter. Please choose another reciter.": "لا يمكن تشغيل هذه المقاطع بصوت هذا القارئ. الرجاء اختيار قارئ آخر.",
+ "Arabic: our verified Uthmani text. Selection of ayahs: as compiled in the family of Shaykh Muhammad Zakariyya al-Kandhlawi. Translations and tafsir: Qurani.ai.": "النص العربي: نصنا العثماني الموثّق. اختيار الآيات: كما جُمعت في أسرة الشيخ محمد زكريا الكاندهلوي. الترجمات والتفاسير: Qurani.ai.",
+ "Recitations:": "التلاوات:",
+ "Continue": "متابعة",
+ "Link copied": "تم نسخ الرابط",
+ "Ayat al-Kursi (2:255)": "آية الكرسي (البقرة 255)",
+ "The last two ayahs of Al-Baqarah (2:285–286)": "الآيتان من آخر سورة البقرة (285–286)",
+ "Al-Ikhlas, Al-Falaq and An-Nas": "الإخلاص والفلق والناس",
+ "A Companion recited it over a man who had been stung, and he recovered. The Prophet ﷺ approved of it as a ruqyah.": "قرأها أحد الصحابة على رجل لديغ فبرأ، وأقرّ النبي ﷺ أنها رقية.",
+ "Whoever recites it on going to bed has a guardian from Allah, and no devil comes near until morning.": "من قرأها إذا أوى إلى فراشه كان عليه من الله حافظ، ولا يقربه شيطان حتى يصبح.",
+ "For whoever recites them at night, they are sufficient.": "من قرأهما في ليلة كفتاه.",
+ "The Prophet ﷺ advised reciting it before sleep, as it is a declaration of freedom from shirk.": "أوصى النبي ﷺ بقراءتها قبل النوم، فإنها براءة من الشرك.",
+ "It is equal to one third of the Quran.": "تعدل ثلث القرآن.",
+ "Every night before sleeping, the Prophet ﷺ recited them, blew into his hands and wiped over his body, three times.": "كان النبي ﷺ كل ليلة إذا أوى إلى فراشه يقرؤها وينفث في كفيه ويمسح بهما جسده، ثلاث مرات.",
+ "Sahih al-Bukhari 5736": "صحيح البخاري 5736",
+ "Sahih al-Bukhari 2311": "صحيح البخاري 2311",
+ "Sahih al-Bukhari 5009": "صحيح البخاري 5009",
+ "Sunan Abi Dawud 5055": "سنن أبي داود 5055",
+ "Sahih al-Bukhari 5013": "صحيح البخاري 5013",
+ "Sahih al-Bukhari 5017": "صحيح البخاري 5017",
+ "These hadith are about single surahs and ayahs. The Manzil as a set was compiled by scholars; we know of no hadith that prescribes the whole set.": "هذه الأحاديث واردة في سور وآيات مفردة. أما المنزل بمجموعه فقد جمعه العلماء، ولا نعلم حديثًا يحدد المجموعة كاملة.",
  "Hisn al-Muslim is available to us in Arabic and English only.": "حصن المسلم متاح لدينا بالعربية والإنجليزية فقط.",
  "Meaning of the whole verse": "معنى الآية كاملة",
  "1 dua": "دعاء واحد",
@@ -2421,6 +2467,10 @@ export const PHRASES: Record<string, string> = {
 };
 
 export const PATTERNS: [string, string][] = [
+ [
+  "{x} / {x} Surahs Completed ({x}%)",
+  "اكتملت {1} من {2} سورة ({3}%)"
+ ],
  [
   "Text size {x}",
   "حجم الخط {1}"
