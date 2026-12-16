@@ -152,7 +152,7 @@ export function QiraatPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const navigate = useNavigate();
   useEffect(() => setPageSeo({ title: "Qira'at — The Authentic Readings of the Quran | Quran Studio", description: "Listen to the Quran in different authentic narrations: Hafs, Warsh, Qalun, ad-Duri and more.", path: '/qiraat' }), []);
   useEffect(() => {
-    fetch('/api/v1/discover/reciters?v=4')
+    fetch('/api/v1/discover/reciters?v=5')
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: { reciters: Reciter[] }) => setReciters(d.reciters))
       .catch(() => setError('The reciter list is not available right now.'));
