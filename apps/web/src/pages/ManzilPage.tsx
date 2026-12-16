@@ -14,11 +14,12 @@ import { api } from '../services/api.ts';
 import { ReciterAvatar } from '../components/listen/ListenChrome.tsx';
 import { DEFAULT_RECITER, DEFAULT_TAFSIR, arabicNumber, formatClock, listenStorage, type ListenPrefs } from '../components/listen/listenData.ts';
 import { ReciterPickerModal } from '../components/quran-explorer/ReciterPicker.tsx';
-import { CONTAINER, Failed, Loading, PageShell, Panel, TileRow, todayKey, useLocalState, type Tile } from '../components/site/PageKit.tsx';
+import { Failed, Loading, PageShell, Panel, TileRow, todayKey, useLocalState, type Tile } from '../components/site/PageKit.tsx';
+import { BAR, Board, GREEN, ListPanel, ProgressLine } from '../components/site/Board.tsx';
 import { CTL, SectionBanner, THUMB, track } from '../components/site/SectionBanner.tsx';
 import { ManzilMeaning, ManzilText } from '../components/manzil/ManzilReader.tsx';
 import { MANZIL, TOTAL_AYAHS, VIRTUES, ayahCount, rangesText, useManzilPlayer } from '../components/manzil/manzil.ts';
-import { IconBtn } from './DuasPages.tsx';
+import { IconBtn } from '../components/site/IconBtn.tsx';
 import { setPageSeo } from '../seo.ts';
 import { LANGUAGES, useLang } from '../site/lang.ts';
 import arch from '../assets/dua-arch.webp';
@@ -33,11 +34,8 @@ const TILES: Tile[] = [
   { key: 'benefits', label: 'Benefits & Virtues', arabic: 'الفضائل والفوائد', icon: ShieldCheck },
   { key: 'download', label: 'Download (PDF)', arabic: 'تحميل (PDF)', icon: Download },
 ];
-/** Surahs shown before "View Complete List". */
-const FIRST = 9;
 /** Minutes, with Mishary Rashid Alafasy's recording. */
 const MINUTES = 18;
-const GREEN = 'bg-gradient-to-b from-[#10B981] to-[#047857] text-white border-[#6EE7B7]/70 shadow-[0_0_18px_rgba(16,185,129,0.4)] hover:shadow-[0_0_28px_rgba(16,185,129,0.7)]';
 const SMALL = 'flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 hover:border-[#34D399] disabled:opacity-40';
 
 interface Options {
@@ -51,7 +49,7 @@ interface Options {
 
 function Switch({ icon: Icon, label, on, onChange }: { icon: LucideIcon; label: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center gap-3 border-b border-white/8 py-2 text-start text-[15px] text-[#E9EEF3]">
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center gap-3 border-b border-white/8 py-3.5 text-start text-[15px] text-[#E9EEF3]">
       <Icon className="h-5 w-5 shrink-0 text-white" aria-hidden="true" />
       <span className="flex-1">{label}</span>
       <span aria-hidden="true" className={`flex h-6 w-11 items-center rounded-full p-0.5 transition ${on ? 'justify-end bg-gradient-to-r from-[#10B981] to-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.5)]' : 'justify-start bg-white/20'}`}>
@@ -87,7 +85,6 @@ export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const [bismillah, setBismillah] = useState<string | null>(null);
   const [chosen, setChosen] = useState<{ surah: number; ayah: number } | null>(null);
   const [picking, setPicking] = useState(false);
-  const [all, setAll] = useState(false);
   const [full, setFull] = useState(false);
   const [toast, setToast] = useState('');
   const [marks, setMarks] = useState(() => listenStorage.bookmarks());
@@ -256,10 +253,11 @@ export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
       <SectionBanner crumb="Manzil" en={['Manzil', '(منزل)']} ar={['آيات', 'المنزل']} subtitle="A collection of selected Quranic verses for protection, healing and peace." />
       <TileRow tiles={TILES} value={view} onChange={choose} label="Manzil" wide />
 
-      <div className={`${CONTAINER} grid items-start gap-4 py-4 lg:grid-cols-[290px_minmax(0,1fr)] xl:grid-cols-[310px_minmax(0,1fr)_330px]`}>
-        <Panel title={`Manzil Surahs (${MANZIL.length})`} icon={BookOpen} className="order-2 lg:order-none">
+      <Board
+        left={
+          <ListPanel title={`Manzil Surahs (${MANZIL.length})`} icon={BookOpen}>
           <ol className="flex flex-col">
-            {(all ? MANZIL : MANZIL.slice(0, FIRST)).map((x, i) => {
+            {MANZIL.map((x, i) => {
               const here = i === index;
               return (
                 <li key={x.surah} className="border-b border-white/8 last:border-0">
@@ -270,9 +268,9 @@ export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                       open(i);
                       toCard();
                     }}
-                    className={`flex w-full items-center gap-3 rounded-xl border px-2.5 py-1.5 text-start transition ${here ? 'border-[#34D399]/80 bg-gradient-to-b from-[#10B981]/45 to-[#065F46]/40 shadow-[0_0_18px_rgba(16,185,129,0.35)]' : 'border-transparent hover:bg-white/5'}`}
+                    className={`flex w-full items-center gap-3 rounded-xl border px-2.5 py-1 text-start transition ${here ? 'border-[#34D399]/80 bg-gradient-to-b from-[#10B981]/45 to-[#065F46]/40 shadow-[0_0_18px_rgba(16,185,129,0.35)]' : 'border-transparent hover:bg-white/5'}`}
                   >
-                    <span data-no-translate className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full tabular-nums text-white ${isDone(i) ? 'bg-[#10B981]' : here ? 'border-2 border-[#34D399]' : 'bg-white/12'}`}>
+                    <span data-no-translate className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full tabular-nums text-white ${isDone(i) ? 'bg-[#10B981]' : here ? 'border-2 border-[#34D399]' : 'bg-white/12'}`}>
                       {isDone(i) ? <Check className="h-5 w-5" aria-hidden="true" /> : digits(i + 1)}
                     </span>
                     <span data-no-translate className="min-w-0 flex-1">
@@ -285,14 +283,57 @@ export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               );
             })}
           </ol>
-          <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-2.5 text-[15px] font-medium text-white hover:border-[#34D399]/70">
-            <List className="h-5 w-5" aria-hidden="true" /> <span>{all ? 'Show less' : `View Complete List (${MANZIL.length})`}</span>{' '}
-            <ChevronRight className={`h-4 w-4 transition ${all ? '-rotate-90' : ''}`} aria-hidden="true" />
-          </button>
-        </Panel>
-
-        <div className="order-1 flex min-w-0 flex-col gap-4 lg:order-none">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-white/10 bg-gradient-to-b from-[#0C1C28]/95 to-[#08141E]/95 px-4 py-3">
+          </ListPanel>
+        }
+        right={
+          <>
+          <Panel title="About Manzil" icon={ShieldCheck}>
+            <p className="text-[15px] leading-relaxed text-[#E3E8EE]">Manzil is a collection of selected verses from the Holy Quran, often recited for protection, healing, and spiritual well-being.</p>
+            <dl className="mt-2">
+              {(
+                [
+                  [BookOpen, 'Total Surahs', digits(MANZIL.length)],
+                  [Layers, 'Total Verses (Ayahs)', digits(TOTAL_AYAHS)],
+                  [Clock, 'Estimated Time', `~ ${digits(MINUTES)} ${ar ? 'دقيقة' : 'min'}`],
+                ] as [LucideIcon, string, string][]
+              ).map(([Icon, label, value]) => (
+                <div key={label} className="flex items-center gap-3 border-b border-white/8 py-2 text-[15px]">
+                  <Icon className="h-5 w-5 text-white" aria-hidden="true" />
+                  <dt className="flex-1 text-[#E3E8EE]">{label}</dt>
+                  <dd data-no-translate className="tabular-nums text-white">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <a href={pdf} target="_blank" rel="noopener" className={`mt-3.5 flex items-center justify-center gap-2.5 rounded-xl border py-2.5 text-[15px] font-semibold ${GREEN}`}>
+              <Download className="h-5 w-5" aria-hidden="true" /> <span>View Full Manzil (PDF)</span>
+            </a>
+          </Panel>
+          <Panel title="Recitation Options" icon={Settings}>
+            <Switch icon={ListVideo} label="Auto Next Surah" on={options.autoNext} onChange={(v) => set({ autoNext: v })} />
+            <Switch icon={Repeat} label="Repeat Manzil" on={options.repeat} onChange={(v) => set({ repeat: v })} />
+            <Switch icon={Languages} label="Show Translation" on={options.translation} onChange={(v) => set({ translation: v })} />
+            <Switch icon={Layers} label="Show Tafsir" on={options.tafsir} onChange={(v) => set({ tafsir: v })} />
+            <div className="flex items-center gap-3 pt-4 text-[15px] text-[#E9EEF3]">
+              <AArrowUp className="h-5 w-5" aria-hidden="true" /> <span className="flex-1">Arabic Font Size</span>
+              <button type="button" aria-label="Smaller text" disabled={options.size <= 18} onClick={() => set({ size: options.size - 2 })} className={SMALL}>
+                <Minus className="h-4 w-4" />
+              </button>
+              <span data-no-translate className="w-6 text-center tabular-nums">{digits(options.size)}</span>
+              <button type="button" aria-label="Larger text" disabled={options.size >= 48} onClick={() => set({ size: options.size + 2 })} className={SMALL}>
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+          </Panel>
+          </>
+        }
+        foot={
+          <p>
+          <span>Arabic: our verified Uthmani text. Selection of ayahs: as compiled in the family of Shaykh Muhammad Zakariyya al-Kandhlawi. Translations and tafsir: Qurani.ai.</span> <span>Recitations:</span>{' '}
+          <a href="https://mp3quran.net" target="_blank" rel="noopener noreferrer" className="text-[#E9C46A] hover:underline">MP3Quran.net</a>. <span>Your progress is saved on this device only.</span>
+          </p>
+        }
+      >
+          <div className={`${BAR} px-4 py-3`}>
             <BookOpenText className="hidden h-12 w-12 shrink-0 text-[#FACC15] drop-shadow-[0_0_12px_rgba(250,204,21,0.45)] sm:block" strokeWidth={1.2} aria-hidden="true" />
             <div className="min-w-0 flex-1 basis-[220px]">
               <h2 className="font-serif text-2xl font-bold text-white">Manzil Recitation</h2>
@@ -306,12 +347,12 @@ export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
             </button>
           </div>
 
-          <section ref={card} aria-label="Manzil Recitation" className={`relative scroll-mt-24 border-2 border-[#E0B44C]/80 bg-gradient-to-b from-[#0A1B26] to-[#04101A] shadow-[0_0_30px_rgba(233,196,106,0.16)] ${full ? 'flex flex-col overflow-y-auto' : 'overflow-hidden rounded-[22px]'}`}>
-            <div className={`relative overflow-hidden ${full ? 'flex flex-1 flex-col' : ''}`}>
+          <section ref={card} aria-label="Manzil Recitation" className={`relative scroll-mt-24 border-2 border-[#E0B44C]/80 bg-gradient-to-b from-[#0A1B26] to-[#04101A] flex flex-1 flex-col shadow-[0_0_30px_rgba(233,196,106,0.16)] ${full ? 'overflow-y-auto' : 'overflow-hidden rounded-[22px]'}`}>
+            <div className="relative flex flex-1 flex-col overflow-hidden">
               <img src="/images/home/hero-arch.webp" alt="" aria-hidden="true" className="absolute inset-x-0 top-0 h-32 w-full object-cover object-[50%_46%] opacity-45 [mask-image:linear-gradient(to_bottom,#000_30%,transparent)] md:hidden" />
               <img src={arch} alt="" aria-hidden="true" className="absolute start-0 top-0 hidden h-full w-[30%] max-w-[330px] object-cover object-bottom [mask-image:linear-gradient(to_right,#000_76%,transparent)] rtl:-scale-x-100 md:block" />
               <img src={corner} alt="" aria-hidden="true" className="pointer-events-none absolute -end-px -top-px w-[60px] opacity-90 rtl:-scale-x-100 sm:w-[84px]" />
-              <div className="relative flex flex-wrap items-center gap-x-3 gap-y-2 px-3 pt-3 sm:px-5 sm:pe-14">
+              <div className="relative flex flex-wrap items-center gap-x-3 gap-y-2 px-3 pt-3 sm:px-5 sm:pe-14 md:ps-[96px]">
                 <h3 data-no-translate className="min-w-0 flex-1 basis-[200px] text-base font-medium text-white [text-shadow:0_1px_6px_#000] sm:text-lg">
                   {heading} ({digits(m.surah)}) — {ayahs(index)}
                 </h3>
@@ -357,7 +398,12 @@ export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               player={shown} surah={m.surah} ayah={chosen?.surah === m.surah ? chosen.ayah : first}
               showTranslation={options.translation && view !== 'translation'} showTafsir={options.tafsir}
               translation={translation} tafsir={tafsir} translations={translations} tafsirs={tafsirs}
-              onTranslation={(id) => savePrefs({ translations: [id] })} onTafsir={(id) => savePrefs({ tafsir: id })} bare={full}
+              onTranslation={(id) => savePrefs({ translations: [id] })} bare={full}
+              onTafsir={(id) => {
+                savePrefs({ tafsir: id });
+                set({ tafsir: true });
+              }}
+              onShowTafsir={() => set({ tafsir: !options.tafsir })}
             />
 
             <div className="relative flex flex-wrap items-center gap-x-1 gap-y-2 rounded-t-[16px] border-t-2 border-[#E0B44C]/70 bg-[#071723] px-2 py-2.5 sm:flex-nowrap sm:gap-x-2 sm:px-5" role="group" aria-label="Player">
@@ -450,21 +496,13 @@ export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
             </Panel>
           )}
 
-          <section aria-label="My Manzil Progress" className="flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 bg-gradient-to-b from-[#0C1C28]/95 to-[#08141E]/95 p-4">
-            <div className="min-w-0 flex-1 basis-[240px]">
-              <h2 className="flex items-center gap-2.5 text-[17px] font-semibold text-white">
-                <Target className="h-6 w-6 text-[#FACC15]" aria-hidden="true" /> <span>My Manzil Progress</span>
-              </h2>
-              <div role="progressbar" aria-label="My Manzil Progress" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="mt-2.5 h-4 overflow-hidden rounded-full border border-white/20 bg-white/10">
-                <div className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399] transition-[width]" style={{ width: `${percent}%` }} />
-              </div>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-[#E3E8EE]">
+          <section aria-label="My Manzil Progress" className={`${BAR} p-4`}>
+            <ProgressLine icon={Target} title="My Manzil Progress" value={today.length} of={MANZIL.length}>
                 <p>{`${today.length} / ${MANZIL.length} Surahs Completed (${percent}%)`}</p>
                 <button type="button" onClick={() => mark(index, !isDone(index))} className="inline-flex items-center gap-1.5 text-[#6EE7B7] hover:underline">
                   <CircleCheck className="h-4 w-4" aria-hidden="true" /> <span>{isDone(index) ? 'Mark this surah as not read' : 'Mark this surah as read'}</span>
                 </button>
-              </div>
-            </div>
+            </ProgressLine>
             <button
               type="button"
               onClick={() => {
@@ -492,53 +530,7 @@ export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               </span>
             </button>
           </section>
-        </div>
-
-        <div className="order-3 flex min-w-0 flex-col gap-4 md:grid md:grid-cols-2 md:items-start lg:order-none lg:col-span-2 xl:col-span-1 xl:flex xl:items-stretch">
-          <Panel title="About Manzil" icon={ShieldCheck}>
-            <p className="text-[15px] leading-relaxed text-[#E3E8EE]">Manzil is a collection of selected verses from the Holy Quran, often recited for protection, healing, and spiritual well-being.</p>
-            <dl className="mt-2">
-              {(
-                [
-                  [BookOpen, 'Total Surahs', digits(MANZIL.length)],
-                  [Layers, 'Total Verses (Ayahs)', digits(TOTAL_AYAHS)],
-                  [Clock, 'Estimated Time', `~ ${digits(MINUTES)} ${ar ? 'دقيقة' : 'min'}`],
-                ] as [LucideIcon, string, string][]
-              ).map(([Icon, label, value]) => (
-                <div key={label} className="flex items-center gap-3 border-b border-white/8 py-2 text-[15px]">
-                  <Icon className="h-5 w-5 text-white" aria-hidden="true" />
-                  <dt className="flex-1 text-[#E3E8EE]">{label}</dt>
-                  <dd data-no-translate className="tabular-nums text-white">{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <a href={pdf} target="_blank" rel="noopener" className={`mt-3.5 flex items-center justify-center gap-2.5 rounded-xl border py-2.5 text-[15px] font-semibold ${GREEN}`}>
-              <Download className="h-5 w-5" aria-hidden="true" /> <span>View Full Manzil (PDF)</span>
-            </a>
-          </Panel>
-          <Panel title="Recitation Options" icon={Settings}>
-            <Switch icon={ListVideo} label="Auto Next Surah" on={options.autoNext} onChange={(v) => set({ autoNext: v })} />
-            <Switch icon={Repeat} label="Repeat Manzil" on={options.repeat} onChange={(v) => set({ repeat: v })} />
-            <Switch icon={Languages} label="Show Translation" on={options.translation} onChange={(v) => set({ translation: v })} />
-            <Switch icon={Layers} label="Show Tafsir" on={options.tafsir} onChange={(v) => set({ tafsir: v })} />
-            <div className="flex items-center gap-3 pt-2.5 text-[15px] text-[#E9EEF3]">
-              <AArrowUp className="h-5 w-5" aria-hidden="true" /> <span className="flex-1">Arabic Font Size</span>
-              <button type="button" aria-label="Smaller text" disabled={options.size <= 18} onClick={() => set({ size: options.size - 2 })} className={SMALL}>
-                <Minus className="h-4 w-4" />
-              </button>
-              <span data-no-translate className="w-6 text-center tabular-nums">{digits(options.size)}</span>
-              <button type="button" aria-label="Larger text" disabled={options.size >= 48} onClick={() => set({ size: options.size + 2 })} className={SMALL}>
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
-          </Panel>
-        </div>
-
-        <p className="order-4 text-xs leading-relaxed text-[#9FB0C2] lg:order-none lg:col-span-2 xl:col-span-3">
-          <span>Arabic: our verified Uthmani text. Selection of ayahs: as compiled in the family of Shaykh Muhammad Zakariyya al-Kandhlawi. Translations and tafsir: Qurani.ai.</span> <span>Recitations:</span>{' '}
-          <a href="https://mp3quran.net" target="_blank" rel="noopener noreferrer" className="text-[#E9C46A] hover:underline">MP3Quran.net</a>. <span>Your progress is saved on this device only.</span>
-        </p>
-      </div>
+      </Board>
       {picking && (
         <ReciterPickerModal
           reciters={reciters} selectedId={reciterId} onClose={() => setPicking(false)}

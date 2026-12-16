@@ -30,7 +30,7 @@ import type {
   QuranSurah,
   TranslationItem,
 } from '@quran-reels/shared-types';
-import { api, ApiError } from '../services/api.ts';
+import { api, ApiError, isMachineTafsir } from '../services/api.ts';
 import { DEFAULT_RECITER, LIBRARY_AVAILABLE } from './listen/listenData.ts';
 import { ReciterPickerButton, ReciterPickerModal } from './quran-explorer/ReciterPicker.tsx';
 
@@ -248,7 +248,10 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
   // reciter plays ayah by ayah from per-ayah files, so the highlighted ayah is always exact.
   const [quraniTranslations, setQuraniTranslations] = useState<DiscoverEdition[]>([]);
   const [tafsirEditions, setTafsirEditions] = useState<DiscoverEdition[]>([]);
-  const [tafsirId, setTafsirId] = useState(() => localStorage.getItem('quran-library-tafsir') ?? 'en.ibnkathir');
+  const [tafsirId, setTafsirId] = useState(() => {
+    const saved = localStorage.getItem('quran-library-tafsir');
+    return saved && !isMachineTafsir(saved) ? saved : 'en.mukhtasar';
+  });
   const [tafsirByAyah, setTafsirByAyah] = useState<{ key: string; map: Map<number, string> } | null>(null);
   const [tafsirError, setTafsirError] = useState<string | null>(null);
   const [searchScope, setSearchScope] = useState<'verified' | 'any'>('verified');

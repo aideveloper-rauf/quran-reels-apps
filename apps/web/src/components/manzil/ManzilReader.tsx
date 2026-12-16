@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { BookOpenText, ChevronDown, Languages, Layers, type LucideIcon } from 'lucide-react';
 import type { DiscoverEdition, QuranAyah } from '@quran-reels/shared-types';
 import { BrandSelect } from '../BrandSelect.tsx';
+import { GREEN } from '../site/Board.tsx';
 import { centerAyah, languageName, useBasmalaWords, usePassage } from '../listen/ReaderPanel.tsx';
 import { arabicNumber } from '../listen/listenData.ts';
 import { useCurrentAyah, useCurrentWord, useInBismillah, type ListenPlayer } from '../listen/useListenPlayer.ts';
@@ -82,7 +83,7 @@ function Text({ m, verses, bismillah, size, inline, full, onAyah, current, word,
       role="region"
       aria-label="Ayahs"
       className={`relative flex flex-col overflow-y-auto px-4 py-4 outline-none [scrollbar-color:rgba(233,196,106,0.5)_transparent] [scrollbar-width:thin] focus-visible:ring-1 focus-visible:ring-[#E9C46A]/60 sm:px-6 md:ms-[28%] md:pe-10 ${
-        full ? 'min-h-[40vh] flex-1' : 'max-h-[52vh] min-h-[240px] md:h-[330px] md:max-h-none'
+        full ? 'min-h-[40vh] flex-1' : 'max-h-[52vh] min-h-[240px] md:h-[330px] md:max-h-none md:flex-auto'
       }`}
     >
       <div lang="ar" dir="rtl" className="my-auto text-center font-quran leading-[2.15] text-[#F5F1E8]" style={{ fontSize: size }}>
@@ -135,6 +136,7 @@ interface MeaningProps {
   tafsirs: DiscoverEdition[];
   onTranslation: (id: string) => void;
   onTafsir: (id: string) => void;
+  onShowTafsir: () => void;
   /** Full screen: the lists open outside the card, so they are left out. */
   bare: boolean;
 }
@@ -159,7 +161,7 @@ function Picker({ icon: Icon, label, value, editions, onChange }: { icon: Lucide
   );
 }
 
-function Meaning({ surah, ayah, showTranslation, showTafsir, translation, tafsir, translations, tafsirs, onTranslation, onTafsir, bare }: MeaningProps) {
+function Meaning({ surah, ayah, showTranslation, showTafsir, translation, tafsir, translations, tafsirs, onTranslation, onTafsir, onShowTafsir, bare }: MeaningProps) {
   const t = usePassage(surah, showTranslation ? translation : null);
   const x = usePassage(surah, showTafsir ? tafsir : null);
   const ref = <bdi data-no-translate className="tabular-nums">{surah}:{ayah}</bdi>;
@@ -201,6 +203,12 @@ function Meaning({ surah, ayah, showTranslation, showTafsir, translation, tafsir
         <div className="flex flex-wrap gap-3">
           <Picker icon={BookOpenText} label="Translation:" value={translation} editions={translations} onChange={onTranslation} />
           <Picker icon={Layers} label="Tafsir:" value={tafsir} editions={tafsirs} onChange={onTafsir} />
+          <button
+            type="button" onClick={onShowTafsir} aria-expanded={showTafsir}
+            className={`flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold text-white max-sm:w-full ${showTafsir ? 'border-[#E0B44C]/80 bg-[#E0B44C]/20' : GREEN}`}
+          >
+            <Layers className="h-4.5 w-4.5" aria-hidden="true" /> <span>{showTafsir ? 'Hide Tafsir' : 'View Tafsir'}</span>
+          </button>
         </div>
       )}
     </div>

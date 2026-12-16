@@ -25,17 +25,17 @@ const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const page = (arOnly) => `<style>
  *{box-sizing:border-box;margin:0} html,body{background:#fff!important;color:#111!important;-webkit-print-color-adjust:exact} body{font-family:Georgia,serif}
  header{text-align:center;border:2px solid #C9962E;border-radius:14px;padding:16px;margin-bottom:18px;background:#F6FBF8}
- h1{font-size:30px;color:#065F46;line-height:1.5} h1 .font-quran{color:#A9761B} header p{font-size:12.5px;margin-top:6px;color:#333}
+ h1{font-size:30px;color:#065F46;line-height:1.5} h1 .font-quran{color:#A9761B} header p{font-size:14px;margin-top:6px;color:#333}
  h2{font-size:16px;color:#fff;background:#065F46;border-radius:8px;padding:5px 14px;display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px;break-after:avoid;font-weight:600} h2 .font-quran{font-size:19px;line-height:1.7}
- .b{text-align:center;font-size:22px;line-height:2;color:#A9761B;break-after:avoid} .a{break-inside:avoid;padding:5px 2px 9px;border-bottom:1px solid #E5DCC5}
- .ar{direction:rtl;text-align:right;font-size:25px;line-height:2.1} .n{color:#A9761B;font-size:.75em;white-space:nowrap} .en{font-size:12.5px;line-height:1.55;color:#333;margin-top:2px}
+ .b{text-align:center;font-size:22px;line-height:2;color:#A9761B;break-after:avoid} .a{break-inside:avoid;padding:8px 2px 13px;border-bottom:1px solid #E5DCC5}
+ .ar{direction:rtl;text-align:right;font-size:27px;line-height:2.15} .n{color:#A9761B;font-size:.75em;white-space:nowrap} .en{display:grid;grid-template-columns:62px 1fr;align-items:baseline;font-size:16.5px;line-height:1.6;color:#222;margin-top:5px} .en b{color:#065F46;font-size:14.5px}
  .run+.run{border-top:1px solid #E5DCC5;margin-top:6px;padding-top:4px} .run{direction:rtl;text-align:justify;font-size:27px;line-height:2.25} footer{margin-top:18px;font-size:10.5px;color:#555;line-height:1.6;text-align:center}
 </style>
 <header>${arOnly ? '<h1 class="font-quran" dir="rtl">آيات المنزل</h1>' : '<h1>Manzil <span class="font-quran">(منزل)</span></h1>'}
 <p ${arOnly ? 'dir="rtl"' : ''}>${arOnly ? 'آيات من القرآن الكريم تُقرأ طلبًا للحفظ والشفاء — ١٤ سورة، ٧٩ آية' : 'Selected ayahs of the Quran, recited for protection and healing — 14 surahs, 79 ayahs'}</p></header>
 ${parts.map((x) => `<section><h2 ${arOnly ? 'dir="rtl"' : ''}>${arOnly ? `<span class="font-quran">سورة ${x.info.nameArabic}</span><span>${refs(x, num, '، ')}</span>` : `<span>Surah ${x.info.nameTransliteration} · ${x.s}:${refs(x, String, ', ')}</span><span class="font-quran" dir="rtl">${x.info.nameArabic}</span>`}</h2>
 ${x.lead ? `<p class="b font-quran" dir="rtl">${x.lead}</p>` : ''}
-${arOnly ? x.r.map(([a, b]) => `<p class="run font-quran">${x.rows.filter((v) => v.n >= a && v.n <= b).map((v) => `${esc(v.ar)} <span class="n">﴿${num(v.n)}﴾</span>`).join(' ')}</p>`).join('') : x.rows.map((v) => `<div class="a"><p class="ar font-quran">${esc(v.ar)} <span class="n">﴿${num(v.n)}﴾</span></p><p class="en"><b>${x.s}:${v.n}</b> ${esc(v.en)}</p></div>`).join('')}</section>`).join('')}
+${arOnly ? x.r.map(([a, b]) => `<p class="run font-quran">${x.rows.filter((v) => v.n >= a && v.n <= b).map((v) => `${esc(v.ar)} <span class="n">﴿${num(v.n)}﴾</span>`).join(' ')}</p>`).join('') : x.rows.map((v) => `<div class="a"><p class="ar font-quran">${esc(v.ar)} <span class="n">﴿${num(v.n)}﴾</span></p><p class="en"><b>${x.s}:${v.n}</b><span>${esc(v.en)}</span></p></div>`).join('')}</section>`).join('')}
 <footer>${arOnly ? '<span dir="rtl">النص القرآني: الرسم العثماني الموثّق (تنزيل) · quranstudio.org/manzil</span>' : 'Quran text: verified Uthmani edition (Tanzil) · Translation: Saheeh International · Selection as compiled in the family of Shaykh Muhammad Zakariyya al-Kandhlawi<br>Listen with word-by-word highlighting: quranstudio.org/manzil'}</footer>`;
 const b = await p.launch({ executablePath: process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
 const g = await b.newPage();

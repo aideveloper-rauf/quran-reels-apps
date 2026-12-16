@@ -2,6 +2,7 @@
  * Quran Listen & Read: reference data and the listener's own data (bookmarks, progress,
  * playlists, preferences), stored in this browser so nobody needs an account.
  */
+import { isMachineTafsir } from '../../services/api.ts';
 
 /** First ayah of each Juz' (Hafs), [surah, ayah]. Verified against Qurani.ai juz passages. */
 export const JUZ_STARTS: Array<[number, number]> = [
@@ -26,7 +27,7 @@ export const STUDIO_AVAILABLE = import.meta.env.VITE_STUDIO_ENABLED !== 'false';
 export const LIBRARY_AVAILABLE = import.meta.env.VITE_LIBRARY_AUDIO === 'true';
 /** One translation is shown at a time (kept as a list for stored preferences). */
 export const DEFAULT_TRANSLATIONS = ['en.sahih'];
-export const DEFAULT_TAFSIR = 'en.ibnkathir';
+export const DEFAULT_TAFSIR = 'en.mukhtasar';
 export const TRANSLITERATION_EDITION = 'en.transliteration';
 
 /** Quick translation-language switch in the header (first edition of each language). */
@@ -141,6 +142,7 @@ export const listenStorage = {
     }
     // '' was the recitation library, which has no recordings here.
     if (!p.reciter && !LIBRARY_AVAILABLE) p.reciter = DEFAULT_RECITER;
+    if (isMachineTafsir(p.tafsir)) p.tafsir = DEFAULT_TAFSIR;
     // Earlier versions allowed several translations; only the first one is shown now.
     return { ...p, translations: (Array.isArray(p.translations) && p.translations.length ? p.translations : DEFAULT_TRANSLATIONS).slice(0, 1) };
   },

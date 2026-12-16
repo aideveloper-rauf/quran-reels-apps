@@ -232,6 +232,12 @@ function cachedStatic<T>(key: string, load: () => Promise<T>): Promise<T> {
   return value;
 }
 /**
+ * The source offers these tafsirs in five languages as raw machine translations with serious mistakes, so they are never
+ * shown. Its other translated tafsirs (Al-Mukhtasar, Ma'ariful Qur'an, Tazkirul Quran, …) are published works.
+ */
+export const isMachineTafsir = (id: string) => /^(en|es|id|tr|ur)\.(muyassar|wasit|muyassarghareeb|ibnkathir|baghawi|jalalayn|saddi|tabari|osaimi|qurtubi|tanwiralmiqbas|qatayba)$/.test(id);
+
+/**
  * The recording to play: our own copy where the browser can play it, with the source's file as the fallback.
  * Both have the same time line, so a switch in the middle of a surah goes on at the same word.
  */
@@ -342,7 +348,10 @@ export const api = {
     editions: (filter: { format?: 'text' | 'audio'; type?: string; language?: string }) => {
       const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();
       const path = `/discover/editions?${qs}`;
-      return cachedStatic(path, () => request<{ editions: DiscoverEdition[]; source: DiscoverSource }>(path));
+      return cachedStatic(path, async () => {
+        const r = await request<{ editions: DiscoverEdition[]; source: DiscoverSource }>(path);
+        return { ...r, editions: r.editions.filter((e) => !isMachineTafsir(e.identifier)) };
+      });
     },
     /**
      * The "v" parameter changes whenever the reciter fields change, so a browser never reuses a

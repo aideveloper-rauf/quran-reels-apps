@@ -168,7 +168,7 @@ export function TileRow({ tiles, value, onChange, label, wide = false }: { tiles
               role="tab"
               aria-selected={on}
               onClick={() => onChange(t.key)}
-              className={`flex shrink-0 items-center rounded-2xl border transition xl:min-w-0 ${wide ? 'min-w-[170px] justify-center gap-3 px-3 py-2.5' : 'min-w-[118px] flex-col gap-1 px-2 py-3 text-center'} ${
+              className={`flex shrink-0 items-center rounded-2xl border transition xl:min-w-0 ${wide ? 'min-w-[170px] justify-center gap-2.5 px-2 py-2.5' : 'min-w-[118px] flex-col gap-1 px-2 py-3 text-center'} ${
                 on
                   ? 'border-[#34D399]/80 bg-gradient-to-b from-[#10B981]/45 to-[#065F46]/40 text-white shadow-[0_0_22px_rgba(16,185,129,0.35)]'
                   : 'border-white/10 bg-[#0B1A26]/80 text-[#E3E8EE] hover:border-[#D4AF6A]/50'
@@ -176,7 +176,7 @@ export function TileRow({ tiles, value, onChange, label, wide = false }: { tiles
             >
               <Icon className={`${wide ? 'h-8 w-8 shrink-0' : 'h-6 w-6'} ${on ? 'text-white' : 'text-[#E9C46A]'}`} aria-hidden="true" />
               <span className={wide ? 'flex flex-col items-center gap-0.5' : 'contents'}>
-                <span className={`${wide ? 'text-[15px]' : 'text-[13px]'} font-semibold leading-tight`}>{(ar && t.arabic) || t.label}</span>
+                <span className={`${wide ? 'text-[15px] xl:text-[14px] 2xl:text-[15px] xl:whitespace-nowrap' : 'text-[13px]'} font-semibold leading-tight`}>{(ar && t.arabic) || t.label}</span>
                 {t.arabic && !ar && (
                   <span lang="ar" dir="rtl" className={`font-quran leading-tight ${wide ? 'text-[15px] text-[#E3E8EE]' : 'text-[13px] text-[#E9C46A]/90'}`}>
                     {t.arabic}

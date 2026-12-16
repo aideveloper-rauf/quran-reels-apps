@@ -1,28 +1,21 @@
 /**
- * Daily Adhkar (design 09). Content: Hisn al-Muslim, and UmmahAPI duas (Arabic, transliteration,
- * translation, source reference and repeat count), served through our API.
+ * Daily Adhkar: the sets of Hisn al-Muslim that fold out to their adhkar, the open dhikr in the shared gold frame
+ * (components/duas/DuaReader.tsx), its repeat count, today's progress and a tasbeeh counter.
  * Favourites, progress and the tasbeeh counter stay in this browser only.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  Bed, BookHeart, BookOpen, Bookmark, BookmarkCheck, Briefcase, Check, ChevronLeft, ChevronRight, CircleCheck, Circle, Clock, Copy, Feather,
-  Hand, HeartPulse, Home, LayoutGrid, Library, Minus, Moon, Pause, Plane, Play, Plus, Repeat, RotateCcw, Share2, Shield, Sparkles, Star, Sun, Sunrise, Target, Users,
-  type LucideIcon,
-} from 'lucide-react';
-import {
-  CONTAINER, Failed, GoldFrame, ListButton, Loading, PageHero, PageShell, Panel, SourceNote, TileRow, todayKey, useContent, useLocalState, type Tile,
-} from '../components/site/PageKit.tsx';
+import { Bed, Check, Circle, CircleCheck, Clock, Feather, Hand, Home, LayoutGrid, Library, Minus, Moon, Plane, Plus, Repeat, RotateCcw, Shield, Star, Sunrise, Target } from 'lucide-react';
+import { Failed, Loading, PageShell, Panel, TileRow, todayKey, useLocalState, type Tile } from '../components/site/PageKit.tsx';
+import { BAR, Board, FoldList, GREEN, ListPanel, ProgressLine, SearchBox } from '../components/site/Board.tsx';
+import { SectionBanner } from '../components/site/SectionBanner.tsx';
+import { DuaReader, PlayButton, titleOf } from '../components/duas/DuaReader.tsx';
+import { HISN_ID_BASE, useDuaLibrary, type LibraryDua } from '../components/duas/library.ts';
+import { useDuaPlayer } from '../components/duas/useDuaPlayer.ts';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
-import { ChapterPicker, HISN_CREDIT, HISN_SETS, HISN_URL, HisnArabic, previewArabic, useHisn, useHisnTimings, wordAt, type HisnChapter, type HisnData, type HisnItem, type QuranRef } from '../components/adhkar/hisn.tsx';
+import { ChapterPicker, HISN_CREDIT, HISN_SETS, HISN_URL, previewArabic, useHisn, type QuranRef } from '../components/adhkar/hisn.tsx';
 
-interface DuaCategory {
-  id: string;
-  name: string;
-  description?: string;
-  count: number;
-}
 export interface Dua {
   id: number;
   category: string;
@@ -38,169 +31,6 @@ export interface Dua {
   audio?: string;
   quran?: QuranRef[][];
   hisn?: boolean;
-}
-
-/** Keeps Hisn al-Muslim ids apart from the UmmahAPI duas. */
-const HISN_ID_BASE = 100000;
-/** A Hisn al-Muslim dhikr in the page's dua shape. */
-function hisnDua(it: HisnItem, ch: HisnChapter | undefined, cat: string): Dua {
-  return {
-    id: HISN_ID_BASE + it.id,
-    category: cat,
-    title: ch?.en ?? 'Hisn al-Muslim',
-    arabic: it.ar,
-    transliteration: it.tr,
-    translation: it.en,
-    source: `Hisn al-Muslim ${it.id}`,
-    repeat: it.r,
-    audio: it.au,
-    quran: it.q,
-    hisn: true,
-  };
-}
-function hisnDuas(data: HisnData | null, chapters: number[], cat: string): Dua[] {
-  if (!data) return [];
-  const byId = new Map(data.items.map((i) => [i.id, i]));
-  return chapters.flatMap((cid) => {
-    const ch = data.chapters.find((c) => c.id === cid);
-    return (ch?.items ?? []).map((id) => byId.get(id)).filter((x): x is HisnItem => Boolean(x)).map((it) => hisnDua(it, ch, cat));
-  });
-}
-
-/** The word of this dhikr being recited; `el` is its player while it plays, otherwise null. */
-function useRecitedWord(dhikrId: number, el: HTMLAudioElement | null) {
-  const timings = useHisnTimings();
-  const [word, setWord] = useState<string | null>(null);
-  const t = timings?.[dhikrId - HISN_ID_BASE];
-  useEffect(() => {
-    if (!el || !t) return setWord(null);
-    // Frame by frame: the player's own 'timeupdate' (about 4 a second) is too coarse for words.
-    let raf = 0;
-    const follow = () => {
-      setWord(wordAt(t, el.currentTime * 1000));
-      raf = requestAnimationFrame(follow);
-    };
-    follow();
-    return () => cancelAnimationFrame(raf);
-  }, [el, t]);
-  return word;
-}
-
-/** Keep the recited word on screen; leaves the page alone for a while after the visitor scrolls. */
-export function useFollowWord(word: string | null) {
-  const box = useRef<HTMLParagraphElement>(null);
-  const scrolledAt = useRef(0);
-  useEffect(() => {
-    const mark = () => {
-      scrolledAt.current = Date.now();
-    };
-    window.addEventListener('wheel', mark, { passive: true });
-    window.addEventListener('touchmove', mark, { passive: true });
-    return () => {
-      window.removeEventListener('wheel', mark);
-      window.removeEventListener('touchmove', mark);
-    };
-  }, []);
-  useEffect(() => {
-    if (!word || Date.now() - scrolledAt.current < 5000) return;
-    const el = box.current?.querySelector('[data-reciting]');
-    if (!el) return;
-    const { top, bottom } = el.getBoundingClientRect();
-    // Clear of the site header and of the phone's bottom bar.
-    if (top >= 90 && bottom <= window.innerHeight - 110) return;
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
-  }, [word]);
-  return box;
-}
-
-/** Play / pause one dhikr's recitation (only on a tap). */
-function useDhikrAudio() {
-  const [playing, setPlaying] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState<string | null>(null);
-  const [progress, setProgress] = useState(0);
-  const [el] = useState(() => (typeof Audio === 'undefined' ? null : new Audio()));
-  useEffect(() => {
-    if (!el) return;
-    const stopped = () => setPlaying(null);
-    const end = () => {
-      setPlaying(null);
-      setProgress(0);
-    };
-    const tick = () => setProgress(el.duration ? el.currentTime / el.duration : 0);
-    el.addEventListener('ended', end);
-    el.addEventListener('pause', stopped);
-    el.addEventListener('timeupdate', tick);
-    return () => {
-      el.pause();
-      el.removeEventListener('ended', end);
-      el.removeEventListener('pause', stopped);
-      el.removeEventListener('timeupdate', tick);
-    };
-  }, [el]);
-  const toggle = (url: string) => {
-    if (!el) return;
-    if (playing === url) return el.pause();
-    if (el.src !== new URL(url, location.href).href) {
-      el.src = url;
-      setLoaded(url);
-      setProgress(0);
-    }
-    void el.play().then(() => setPlaying(url)).catch(() => setPlaying(null));
-  };
-  const stop = () => el?.pause();
-  /** 0–1 position of this recitation; kept while paused, because play resumes from there. */
-  const progressOf = (url: string) => (loaded === url ? progress : 0);
-  return { el, playing, progressOf, toggle, stop };
-}
-
-const CAT_ICON: Record<string, LucideIcon> = {
-  morning: Sunrise, evening: Moon, wudu: Sparkles, prayer: Hand, after_prayer: Hand, sleep: Bed, food: Sparkles, travel: Plane, home: Home,
-  masjid: Home, distress: HeartPulse, forgiveness: Feather, illness: HeartPulse, weather: Sun, knowledge: BookOpen, parents: Users, guidance: Star,
-  gratitude: Sparkles, protection: Shield, dhikr: Feather, marriage: Users, hajj: Plane, grief: HeartPulse, children: Users, business: Briefcase,
-  night_prayer: Moon, quran_recitation: BookOpen,
-};
-const catIcon = (id: string) => CAT_ICON[id] ?? BookHeart;
-
-const ARABIC_CAT: Record<string, string> = {
-  morning: 'أذكار الصباح', evening: 'أذكار المساء', after_prayer: 'أذكار بعد الصلاة', sleep: 'أذكار النوم', travel: 'أذكار السفر', home: 'أذكار المنزل',
-  dhikr: 'أذكار عامة', protection: 'الحفظ والرقية', favorites: 'المفضلة', all: 'جميع الأدعية',
-};
-
-// ---------- shared pieces ----------
-
-/** A hadith or Quran reference ("Sahih Muslim 2723, Quran 2:201") with the book names in Arabic. */
-const REF_BOOKS: [RegExp, string][] = [
-  [/Sahih al-Bukhari|Sahih Al-Bukhari/g, 'صحيح البخاري'],
-  [/Sahih Muslim/g, 'صحيح مسلم'],
-  [/Sunan Abi Dawud|Abu Dawud/g, 'سنن أبي داود'],
-  [/Jami at-Tirmidhi|At-Tirmidhi/g, 'جامع الترمذي'],
-  [/Sunan Ibn Majah|Ibn Majah/g, 'سنن ابن ماجه'],
-  [/An-Nasai/g, 'سنن النسائي'],
-  [/Al-Kubra/g, 'الكبرى'],
-  [/Al-Hakim/g, 'الحاكم'],
-  [/Ibn Hibban/g, 'ابن حبان'],
-  [/Ibn As-Sunni/g, 'ابن السني'],
-  [/Al-Bayhaqi/g, 'البيهقي'],
-  [/Al-Azraqi/g, 'الأزرقي'],
-  [/Al-Muwatta' \(Malik\)|Al-Muwatta'/g, 'الموطأ'],
-  [/Ahmad/g, 'أحمد'],
-  [/Based on Quran/g, 'استنادًا إلى القرآن'],
-  [/Quran/g, 'القرآن'],
-  [/ and /g, ' و'],
-  [/, /g, '، '],
-];
-/** "Home" as a dua category is the house (البيت), not the site's home page. */
-const catName = (id: string, name: string, lang: string) => (lang === 'ar' && id === 'home' ? 'البيت' : name);
-export function arabicRef(ref: string, lang: string) {
-  return lang === 'ar' ? REF_BOOKS.reduce((s, [re, ar]) => s.replace(re, ar), ref) : ref;
-}
-
-function useDuaCategories() {
-  return useContent<{ total: number; categories: DuaCategory[] }>('/duas');
-}
-function useCategory(id: string | null) {
-  return useContent<{ category: DuaCategory; total: number; duas: Dua[] }>(id ? `/duas/${id}` : null);
 }
 
 export function useFavourites() {
@@ -220,54 +50,6 @@ export async function shareDua(d: Dua) {
   }
 }
 
-function DuaText({ dua, size = 'lg', player = null }: { dua: Dua; size?: 'lg' | 'md'; player?: HTMLAudioElement | null }) {
-  const word = useRecitedWord(dua.id, player);
-  const textRef = useFollowWord(word);
-  const { lang } = useLang();
-  return (
-    <>
-      <p ref={textRef} lang="ar" dir="rtl" className={`font-quran text-center leading-[2.05] text-[#F5F1E8] ${size === 'lg' && dua.arabic.length < 160 ? 'text-[26px] sm:text-[34px]' : 'text-[22px] sm:text-[27px]'}`}>
-        {dua.hisn ? <HisnArabic ar={dua.arabic} q={dua.quran} active={word} /> : dua.arabic}
-      </p>
-      {dua.transliteration && <p className="en-only mt-3 text-center text-[15px] italic leading-relaxed text-[#C8D2DC]">{dua.transliteration}</p>}
-      {dua.translation && (
-        <blockquote className="en-only mt-4 rounded-xl border border-[#34D399]/30 bg-[#0B3B2E]/45 px-4 py-3 text-[15px] leading-relaxed text-[#ECFDF5]">
-          <span className="me-1 font-serif text-2xl leading-none text-[#34D399]" aria-hidden="true">
-            “
-          </span>
-          {dua.translation}
-        </blockquote>
-      )}
-      {dua.hisn ? (
-        <p className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-[#C8D2DC]">
-          <BookOpen className="h-4 w-4 text-[#E9C46A]" aria-hidden="true" /> Source:{' '}
-          <a href={HISN_URL} target="_blank" rel="noopener noreferrer" className="text-[#F5D27A] hover:underline">
-            {HISN_CREDIT}
-          </a>
-          {dua.quran?.length ? <span className="text-[#9FB0C2]">· Quran verses shown from our verified Quran text.</span> : null}
-        </p>
-      ) : (dua.reference || dua.source) && (
-        <p className="mt-3 flex items-center gap-1.5 text-sm text-[#C8D2DC]">
-          <BookOpen className="h-4 w-4 text-[#E9C46A]" aria-hidden="true" /> Source: <span className="text-[#F5D27A]">{arabicRef(dua.reference || dua.source || '', lang)}</span>
-          {dua.reference && dua.source && dua.source !== dua.reference && <span className="text-[#9FB0C2]">({arabicRef(dua.source, lang)})</span>}
-        </p>
-      )}
-      {dua.authenticity_note && <p className="mt-1 text-xs text-[#F5D27A]/90">{dua.authenticity_note}</p>}
-    </>
-  );
-}
-
-export function IconBtn({ label, onClick, children, on }: { label: string; onClick: () => void; children: React.ReactNode; on?: boolean }) {
-  return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${on ? 'border-[#E9C46A] bg-[#E9C46A]/15 text-[#F5D27A]' : 'border-white/15 bg-white/5 text-[#E3E8EE] hover:border-[#D4AF6A]/60'}`}>
-      {children}
-    </button>
-  );
-}
-
-// =====================================================================
-// Daily Adhkar
-// =====================================================================
 const ADHKAR_TILES: Tile[] = [
   { key: 'morning', label: 'Morning Adhkar', arabic: 'أذكار الصباح', icon: Sunrise },
   { key: 'evening', label: 'Evening Adhkar', arabic: 'أذكار المساء', icon: Moon },
@@ -281,7 +63,8 @@ const ADHKAR_TILES: Tile[] = [
   { key: 'favorites', label: 'Favorites', arabic: 'المفضلة', icon: Star },
 ];
 const DAILY_SETS = ['morning', 'evening', 'after_prayer', 'sleep'];
-const ADHKAR_IDS = ADHKAR_TILES.map((t) => t.key).filter((k) => k !== 'favorites');
+
+const IDS = ADHKAR_TILES.map((t) => t.key);
 
 type DoneLog = Record<string, Record<string, number[]>>; // date -> category -> dua ids done
 
@@ -377,300 +160,275 @@ function TasbeehCounter() {
   );
 }
 
-export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
-  const [params, setParams] = useSearchParams();
-  const cat = ADHKAR_TILES.some((t) => t.key === params.get('c')) ? params.get('c')! : 'morning';
-  const setCat = (c: string) => setParams({ c }, { replace: true });
-  const cats = useDuaCategories();
-  const fromHisn = cat === 'hisn' || cat in HISN_SETS;
-  const list = useCategory(cat === 'favorites' || fromHisn ? null : cat);
-  const hisn = useHisn();
-  const chapterId = Number(params.get('h')) || 27;
-  const setChapter = (h: number) => setParams({ c: 'hisn', h: String(h) }, { replace: true });
-  const audio = useDhikrAudio();
+interface AdhkarRow {
+  key: string;
+  d: LibraryDua;
+  i: number;
+}
+
+function Week({ log, totals }: { log: DoneLog; totals: Record<string, number> }) {
   const { lang } = useLang();
-  const { favs, isFav, toggle } = useFavourites();
+  const now = new Date();
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(now);
+    day.setDate(now.getDate() - ((now.getDay() + 6) % 7) + i);
+    const entry = log[day.toISOString().slice(0, 10)] ?? {};
+    // A day counts when at least one daily set was completed.
+    return { day, done: DAILY_SETS.some((c) => totals[c] && (entry[c]?.length ?? 0) >= totals[c]), future: day > now };
+  });
+  return (
+    <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] text-[#C8D2DC]">
+      {days.map((w) => (
+        <div key={w.day.getTime()} className="rounded-lg border border-white/10 bg-white/[0.03] py-1.5">
+          <span data-no-translate className="block truncate">{w.day.toLocaleDateString(lang, { weekday: lang === 'ar' ? 'narrow' : 'short' })}</span>
+          <span className="mt-1 flex justify-center">
+            {w.done ? <CircleCheck className="h-4 w-4 text-[#34D399]" aria-label="done" /> : <Circle className={`h-4 w-4 ${w.future ? 'text-white/15' : 'text-white/35'}`} aria-label="not done" />}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
+  const { lang } = useLang();
+  const ar = lang === 'ar';
+  const [params, setParams] = useSearchParams();
+  const cat = IDS.includes(params.get('c') ?? '') ? params.get('c')! : 'morning';
+  const chapterId = Number(params.get('h')) || 27;
+  const hisn = useHisn();
+  const { duas: library, failed } = useDuaLibrary();
+  const { favs, isFav, toggle: toggleFav } = useFavourites();
   const { log, doneToday, mark } = useDoneLog();
-  const [index, setIndex] = useState(0);
-  const [reps, setReps] = useState(0);
-  const [totals, setTotals] = useLocalState<Record<string, number>>('qs.adhkar.totals', {});
+  const [, setTotals] = useLocalState<Record<string, number>>('qs.adhkar.totals', {});
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [query, setQuery] = useState('');
+  const card = useRef<HTMLElement>(null);
 
   useEffect(() => setPageSeo({ title: 'Daily Adhkar — Morning, Evening and After Salah | Quran Studio', description: 'Authentic remembrances of Allah for every moment of the day, with Arabic, transliteration, meaning and source.', path: '/daily-adhkar' }), []);
-  useEffect(() => setIndex(0), [cat]);
 
-  const duas: Dua[] = useMemo(
-    () => (cat === 'favorites' ? favs : cat === 'hisn' ? hisnDuas(hisn.data, [chapterId], cat) : fromHisn ? hisnDuas(hisn.data, HISN_SETS[cat], cat) : (list.data?.duas ?? [])),
-    [cat, favs, hisn.data, chapterId, fromHisn, list.data],
-  );
-  // Set sizes for progress: Hisn al-Muslim sets are counted from the book itself.
-  const hisnTotals = useMemo(() => (hisn.data ? Object.fromEntries(DAILY_SETS.map((c) => [c, hisnDuas(hisn.data, HISN_SETS[c], c).length])) : null), [hisn.data]);
+  const byId = useMemo(() => new Map((library ?? []).map((d) => [d.id, d])), [library]);
+  const ofChapters = (ids: number[]) =>
+    ids.flatMap((id) => hisn.data?.chapters.find((c) => c.id === id)?.items ?? []).flatMap((id) => byId.get(HISN_ID_BASE + id) ?? []);
+  const inSet = (key: string): LibraryDua[] =>
+    key === 'favorites' ? favs.map((f) => byId.get(f.id) ?? { ...f, cats: [], slug: '', titleAr: '', audio: undefined }) : ofChapters(key === 'hisn' ? [chapterId] : HISN_SETS[key]);
+  const list = inSet(cat);
+  const totals = useMemo(() => {
+    const count = (c: number) => hisn.data?.chapters.find((x) => x.id === c)?.items.length ?? 0;
+    return Object.fromEntries(Object.entries(HISN_SETS).map(([k, ids]) => [k, ids.reduce((n, c) => n + count(c), 0)]));
+  }, [hisn.data]);
+  // The home page shows today's progress from these sizes.
   useEffect(() => {
-    if (hisnTotals && DAILY_SETS.some((c) => totals[c] !== hisnTotals[c])) setTotals((t) => ({ ...t, ...hisnTotals }));
-  }, [hisnTotals, totals, setTotals]);
-  useEffect(() => {
-    if (!fromHisn && list.data && totals[cat] !== list.data.duas.length) setTotals((t) => ({ ...t, [cat]: list.data!.duas.length }));
-  }, [list.data, cat, totals, setTotals, fromHisn]);
-  useEffect(() => setIndex(0), [chapterId]);
-  useEffect(() => audio.stop(), [cat, index]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chapter = hisn.data?.chapters.find((c) => c.id === chapterId);
-  const dua = duas[Math.min(index, duas.length - 1)];
-  useEffect(() => setReps(dua?.repeat ?? 1), [dua]);
+    if (hisn.data) setTotals(Object.fromEntries(DAILY_SETS.map((c) => [c, totals[c]])));
+  }, [hisn.data, totals, setTotals]);
 
-  const counts = useMemo(() => Object.fromEntries((cats.data?.categories ?? []).map((c) => [c.id, c.count])), [cats.data]);
-  // Know every set's size from the start (not only after it is opened), so progress shows at once.
+  const dua = list.find((d) => d.id === openId) ?? list[0];
+  const at = list.findIndex((d) => d.id === dua?.id);
+  const player = useDuaPlayer(list, dua, (d) => setOpenId(d.id));
+  const [reps, setReps] = useState(0);
+  useEffect(() => setReps(dua?.repeat ?? 1), [dua?.id, dua?.repeat]);
 
+  const stop = () => player.el?.pause();
+  const setCat = (c: string) => {
+    if (c !== cat) stop();
+    setOpenId(null);
+    setParams(c === 'hisn' ? { c, h: String(chapterId) } : { c }, { replace: true });
+  };
+  const toCard = () => {
+    const top = card.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0 || top > window.innerHeight * 0.6) card.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const open = (key: string, d: LibraryDua) => {
+    if (key !== cat) setParams(key === 'hisn' ? { c: key, h: String(chapterId) } : { c: key }, { replace: true });
+    if (!player.isOn(d)) stop();
+    setOpenId(d.id);
+    toCard();
+  };
+  const step = (by: 1 | -1) => {
+    const next = list[(at + by + list.length) % list.length];
+    if (!next) return;
+    if (player.playing && next.audio) return player.toggle(next);
+    stop();
+    setOpenId(next.id);
+  };
+
+  const doneIn = (c: string) => doneToday[c] ?? [];
+  const isDone = dua ? doneIn(cat).includes(dua.id) : false;
+  const finish = () => {
+    if (!dua) return;
+    mark(cat, dua.id, !isDone);
+    if (!isDone && at < list.length - 1) window.setTimeout(() => step(1), 450);
+  };
+  const countDown = () => {
+    const left = Math.max(0, reps - 1);
+    setReps(left);
+    if (left === 0 && reps > 0 && cat !== 'favorites' && !isDone) finish();
+  };
+  const setsDone = DAILY_SETS.filter((c) => totals[c] && doneIn(c).length >= totals[c]).length;
   const hour = new Date().getHours();
   const nowSet = hour >= 3 && hour < 12 ? 'morning' : hour >= 15 && hour < 20 ? 'evening' : hour >= 20 || hour < 3 ? 'sleep' : null;
-  const catInfo = cats.data?.categories.find((c) => c.id === cat);
-  const doneIds = new Set(doneToday[cat] ?? []);
   const tile = ADHKAR_TILES.find((t) => t.key === cat)!;
-  const setsDone = DAILY_SETS.filter((c) => totals[c] && (doneToday[c]?.length ?? 0) >= totals[c]).length;
+  const ready = Boolean(library && hisn.data);
 
-  // Week view: a day counts when at least one daily set was completed.
-  const week = useMemo(() => {
-    const now = new Date();
-    const monday = new Date(now);
-    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-    return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => {
-      const day = new Date(monday);
-      day.setDate(monday.getDate() + i);
-      const key = day.toISOString().slice(0, 10);
-      const entry = log[key] ?? {};
-      const any = DAILY_SETS.some((c) => totals[c] && (entry[c]?.length ?? 0) >= totals[c]);
-      return { d, any, future: day > now };
-    });
-  }, [log, totals]);
+  const row = (key: string, d: LibraryDua, i?: number) => {
+    const here = key === cat && d.id === dua?.id;
+    return (
+      <div className={`flex items-center gap-2.5 rounded-lg px-1 py-1 ${here ? 'bg-[#10B981]/20' : 'hover:bg-white/5'}`}>
+        {d.audio ? <PlayButton dua={d} player={player} size="sm" onPlay={() => open(key, d)} /> : <span className="w-8" />}
+        <button type="button" data-no-translate aria-current={here || undefined} onClick={() => open(key, d)} className="min-w-0 flex-1 py-0.5 text-start">
+          <span lang="ar" dir="rtl" className="block truncate font-quran text-[17px] leading-[1.8] text-[#F5F1E8]">{previewArabic(d.arabic).replace(/^[\s(]+/, '')}</span>
+          <span className="block truncate text-xs text-[#9FB0C2]">
+            {i !== undefined && `${(i + 1).toLocaleString(ar ? 'ar-EG' : 'en')}. `}
+            {ar ? titleOf(d, true) : d.translation?.replace(/[()[\]]/g, '').slice(0, 70) || d.title}
+          </span>
+        </button>
+        <span className="shrink-0 text-xs tabular-nums text-[#C8D2DC]">{d.repeat ?? 1}×</span>
+        {doneIn(key).includes(d.id) && <CircleCheck className="h-4 w-4 shrink-0 text-[#34D399]" aria-label="done" />}
+      </div>
+    );
+  };
+  const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯؐ-ؚـً-ٰٟۖ-ۭ]/g, '').replace(/[ٱأإآ]/g, 'ا');
+  const q = norm(query.trim());
+  const found = q ? (library ?? []).filter((d) => d.hisn && norm(`${d.title} ${d.titleAr} ${d.translation} ${d.arabic}`).includes(q)).slice(0, 60) : null;
+  /** A search result opens in its own chapter. */
+  const openFound = (d: LibraryDua) => {
+    const chapter = hisn.data?.chapters.find((c) => c.items.includes(d.id - HISN_ID_BASE));
+    stop();
+    if (chapter) setParams({ c: 'hisn', h: String(chapter.id) }, { replace: true });
+    setOpenId(d.id);
+    toCard();
+  };
 
   return (
     <PageShell isAuthenticated={isAuthenticated}>
-      <PageHero crumb="Daily Adhkar" title="Daily" gold="Adhkar" arabic="أذكار اليوم" subtitle="Authentic remembrances of Allah for every moment of your day." icon={Sunrise} />
+      <SectionBanner crumb="Daily Adhkar" en={['Daily', 'Adhkar']} ar={['أذكار', 'اليوم']} subtitle="Authentic remembrances of Allah for every moment of your day." />
       <TileRow tiles={ADHKAR_TILES} value={cat} onChange={setCat} label="Adhkar sets" />
 
-      <div className={`${CONTAINER} grid gap-4 py-5 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_330px]`}>
-        {/* Left */}
-        <div className="flex flex-col gap-4">
-          <Panel title="Adhkar Categories" icon={LayoutGrid}>
-            {cats.loading && <Loading />}
-            <div className="flex flex-col gap-1">
-              {ADHKAR_TILES.map((t) => (
-                <ListButton key={t.key} active={t.key === cat} onClick={() => setCat(t.key)} icon={t.icon} label={t.label} count={t.key === 'favorites' ? favs.length : t.key === 'hisn' ? hisn.data?.chapters.length : hisn.data && t.key in HISN_SETS ? hisnDuas(hisn.data, HISN_SETS[t.key], t.key).length : counts[t.key]} />
-              ))}
+      <Board
+        left={
+          <>
+            <ListPanel title="Adhkar Categories" icon={LayoutGrid} top={<SearchBox value={query} onChange={setQuery} label="Search adhkar" />}>
+              {found ? (
+                <ul>
+                  {found.length === 0 && <li className="py-4 text-center text-sm text-[#9FB0C2]">No dhikr matches your search.</li>}
+                  {found.map((d) => (
+                    <li key={d.id}>
+                      <button type="button" data-no-translate onClick={() => openFound(d)} className="w-full rounded-lg px-2 py-1.5 text-start hover:bg-white/5">
+                        <span className="block text-sm text-[#E9EEF3]">{titleOf(d, ar)}</span>
+                        <span lang="ar" dir="rtl" className="block truncate font-quran text-base leading-[1.8] text-[#C8D2DC]">{previewArabic(d.arabic)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <FoldList
+                  groups={ADHKAR_TILES.map((t) => ({ key: t.key, label: t.label, icon: t.icon, count: t.key === 'favorites' ? favs.length : t.key === 'hisn' ? (hisn.data?.chapters.length ?? '…') : (totals[t.key] ?? '…') }))}
+                  active={cat} onPick={setCat} keyOf={(x: AdhkarRow) => x.d.id} empty="Tap the bookmark on a dua to save it here."
+                  items={(key) => inSet(key).map((d, i) => ({ key, d, i }))} row={(x: AdhkarRow) => row(x.key, x.d, x.i)}
+                />
+              )}
+            </ListPanel>
+            <Panel title="My Progress" icon={Target}>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-[#C8D2DC]">Daily adhkar sets</span>
+                <span className="font-semibold text-white">{setsDone} / {DAILY_SETS.length} sets</span>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+                <div className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399] transition-all" style={{ width: `${(setsDone / DAILY_SETS.length) * 100}%` }} />
+              </div>
+              <Week log={log} totals={totals} />
+              <p className="mt-2 text-[11px] text-[#9FB0C2]">Saved on this device only.</p>
+            </Panel>
+          </>
+        }
+        right={
+          <>
+            <TasbeehCounter />
+            <Panel title="Today's Adhkar" icon={Clock}>
+              <ul className="flex flex-col gap-2.5">
+                {DAILY_SETS.map((c) => {
+                  const t = ADHKAR_TILES.find((x) => x.key === c)!;
+                  const n = doneIn(c).length;
+                  const total = totals[c] ?? 0;
+                  const complete = Boolean(total && n >= total);
+                  return (
+                    <li key={c}>
+                      <button type="button" onClick={() => setCat(c)} aria-current={cat === c || undefined} className={`flex w-full items-center gap-3 rounded-xl border px-2.5 py-4 text-start transition hover:bg-white/5 ${cat === c ? 'border-[#D4AF6A]/50 bg-white/[0.04]' : 'border-transparent'}`}>
+                        <t.icon className="h-6 w-6 shrink-0 text-[#E9C46A]" aria-hidden="true" />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-2 text-[15px] text-white">
+                            <span>{t.label}</span>
+                            {c === nowSet && !complete && <span className="rounded-full bg-[#D4AF6A]/20 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#F5D27A]" data-no-translate>{ar ? 'الآن' : 'Now'}</span>}
+                          </span>
+                          <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+                            <span className={`block h-full rounded-full ${complete ? 'bg-[#34D399]' : 'bg-[#D4AF6A]'}`} style={{ width: `${total ? Math.min(100, (n / total) * 100) : 0}%` }} />
+                          </span>
+                        </span>
+                        {complete ? <CircleCheck className="h-5 w-5 shrink-0 text-[#34D399]" aria-label="Completed" /> : <span className="shrink-0 text-xs tabular-nums text-[#C8D2DC]">{total ? `${n} / ${total}` : '…'}</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Panel>
+          </>
+        }
+        foot={
+          <p>
+            <span>Source:</span> <a href={HISN_URL} target="_blank" rel="noopener noreferrer" className="text-[#E9C46A] hover:underline">{HISN_CREDIT}</a>. <span>Quran verses inside the adhkar are shown from our verified Quran text.</span>
+          </p>
+        }
+      >
+        {(failed || hisn.error) && <Failed message="The adhkar could not be loaded. Please try again." retry={() => location.reload()} />}
+        {!ready && !failed && !hisn.error && <Loading />}
+        {ready && (
+          <div className={`${BAR} px-4 py-3`}>
+            <tile.icon className="hidden h-12 w-12 shrink-0 text-[#FACC15] drop-shadow-[0_0_12px_rgba(250,204,21,0.45)] sm:block" strokeWidth={1.2} aria-hidden="true" />
+            <div className="min-w-0 flex-1 basis-[200px]">
+              <h2 className="font-serif text-2xl font-bold text-white">{tile.label}</h2>
+              <p className="text-sm text-[#D5DCE6]">{cat === 'favorites' ? 'The adhkar and duas you saved on this device.' : 'Press + beside a category to see its adhkar.'}</p>
             </div>
-          </Panel>
-          <Panel title="My Progress" icon={Target}>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-[#C8D2DC]">Daily adhkar sets</span>
-              <span className="font-semibold text-white">
-                {setsDone} / {DAILY_SETS.length} sets
-              </span>
-            </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399] transition-all" style={{ width: `${(setsDone / DAILY_SETS.length) * 100}%` }} />
-            </div>
-            <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] text-[#C8D2DC]">
-              {week.map((w) => (
-                <div key={w.d} className="rounded-lg border border-white/10 bg-white/[0.03] py-1.5">
-                  {w.d}
-                  <span className="mt-1 flex justify-center">
-                    {w.any ? <CircleCheck className="h-4 w-4 text-[#34D399]" aria-label="done" /> : <Circle className={`h-4 w-4 ${w.future ? 'text-white/15' : 'text-white/35'}`} aria-label="not done" />}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <p className="mt-2 text-[11px] text-[#9FB0C2]">Saved on this device only.</p>
-          </Panel>
-        </div>
-
-        {/* Centre */}
-        <section aria-labelledby="set-title" className="min-w-0 rounded-2xl border border-[#D4AF6A]/30 bg-gradient-to-b from-[#0C1C28]/95 to-[#08141E]/95 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.35)]">
-          <div className="mb-3 flex flex-wrap items-start gap-3">
-            <tile.icon className="h-9 w-9 shrink-0 text-[#E9C46A]" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <h2 id="set-title" className="font-serif text-2xl font-bold text-white">
-                {tile.label}{' '}
-                {lang !== 'ar' && (
-                  <span lang="ar" dir="rtl" className="font-quran text-lg font-normal text-[#F5D27A]">
-                    ({ARABIC_CAT[cat] ?? tile.arabic})
-                  </span>
-                )}
-              </h2>
-              <p className="text-sm text-[#C8D2DC]">
-                {cat === 'favorites' ? 'The adhkar and duas you saved on this device.' : fromHisn ? (lang === 'ar' ? `من حصن المسلم · ${duas.length.toLocaleString('ar-EG')} ذكرًا` : `From Hisn al-Muslim · ${duas.length} adhkar`) : catInfo?.description}
-              </p>
-            </div>
+            <span className="hidden shrink-0 items-center gap-2 rounded-full border border-white/20 bg-[#0B1A26] px-4 py-2 text-[15px] text-white sm:flex">
+              <Library className="h-5 w-5 text-[#FACC15]" aria-hidden="true" /> <span>{cat === 'favorites' ? 'Favorites' : 'Hisn al-Muslim'}</span>
+            </span>
           </div>
-          {cat === 'hisn' && hisn.data && <ChapterPicker chapters={hisn.data.chapters} value={chapterId} onChange={setChapter} lang={lang} />}
-
-          {cat !== 'favorites' && (fromHisn ? !hisn.data && !hisn.error : list.loading) && <Loading />}
-          {fromHisn && hisn.error && <Failed message={hisn.error} retry={() => location.reload()} />}
-          {!fromHisn && cat !== 'favorites' && list.error && <Failed message={list.error} retry={list.retry} />}
-          {cat === 'favorites' && !favs.length && <p className="py-10 text-center text-sm text-[#9FB0C2]">Tap the bookmark on any dua to keep it here.</p>}
-
-          {dua && (
-            <>
-              <GoldFrame>
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-semibold text-[#F5D27A]">
-                    {dua.hisn && lang === 'ar' ? (hisn.data?.chapters.find((c) => c.en === dua.title)?.ar ?? dua.title) : dua.title}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button type="button" aria-label="Previous" disabled={index === 0} onClick={() => setIndex((i) => i - 1)} className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 text-white disabled:opacity-30">
-                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <span className="min-w-[52px] text-center text-sm tabular-nums text-[#C8D2DC]">
-                      {Math.min(index, duas.length - 1) + 1} / {duas.length}
-                    </span>
-                    <button type="button" aria-label="Next" disabled={index >= duas.length - 1} onClick={() => setIndex((i) => i + 1)} className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 text-white disabled:opacity-30">
-                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <IconBtn label={isFav(dua) ? 'Remove from favourites' : 'Save to favourites'} onClick={() => toggle(dua)} on={isFav(dua)}>
-                      {isFav(dua) ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
-                    </IconBtn>
-                    <IconBtn label="Share" onClick={() => shareDua(dua)}>
-                      <Share2 className="h-4 w-4" />
-                    </IconBtn>
-                  </div>
-                </div>
-                {dua.audio && (
-                  <div className="mb-4 flex items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => audio.toggle(dua.audio!)}
-                      aria-label={audio.playing === dua.audio ? 'Pause recitation' : 'Listen to this dhikr'}
-                      title={audio.playing === dua.audio ? 'Pause recitation' : 'Listen to this dhikr'}
-                      className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[#6EE7B7] bg-gradient-to-b from-[#10B981] to-[#047857] text-white shadow-[0_0_28px_rgba(16,185,129,0.6)] transition hover:scale-105 hover:shadow-[0_0_36px_rgba(16,185,129,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D27A]"
-                    >
-                      {audio.playing === dua.audio && <span className="absolute inset-0 animate-ping rounded-full border-2 border-[#34D399]/60" aria-hidden="true" />}
-                      {audio.playing === dua.audio ? <Pause className="h-6 w-6" fill="currentColor" /> : <Play className="h-6 w-6 translate-x-0.5" fill="currentColor" />}
-                    </button>
-                    <div className="min-w-0 max-w-[260px] flex-1">
-                      <p className="text-sm font-semibold text-white">{audio.playing === dua.audio ? 'Playing recitation' : 'Listen to this dhikr'}</p>
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-                        <div className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399] transition-[width] duration-300" style={{ width: `${audio.progressOf(dua.audio) * 100}%` }} />
-                      </div>
-                    </div>
-                  </div>
-                )}
-                <DuaText dua={dua} player={audio.playing === dua.audio ? audio.el : null} />
-              </GoldFrame>
-
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2 rounded-full border border-[#34D399]/60 bg-[#10B981]/15 px-3 py-1.5 text-white">
-                  <Repeat className="h-4 w-4 text-[#6EE7B7]" aria-hidden="true" />
-                  <span className="text-sm font-semibold">Repeat</span>
-                  <button type="button" aria-label="One less" onClick={() => {
-                      const left = Math.max(0, reps - 1);
-                      setReps(left);
-                      // Finished the count: mark this dhikr done and move to the next one.
-                      if (left === 0 && reps > 0 && cat !== 'favorites' && !doneIds.has(dua.id)) {
-                        mark(cat, dua.id, true);
-                        if (index < duas.length - 1) window.setTimeout(() => setIndex((i) => i + 1), 450);
-                      }
-                    }} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 hover:bg-white/20">
-                    <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                  <span className="min-w-[24px] text-center text-lg font-bold tabular-nums" aria-live="polite">
-                    {reps}
-                  </span>
-                  <span className="text-xs text-[#A7F3D0]">left</span>
-                </div>
-                {cat !== 'favorites' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      mark(cat, dua.id, !doneIds.has(dua.id));
-                      if (!doneIds.has(dua.id) && index < duas.length - 1) setIndex((i) => i + 1);
-                    }}
-                    className={`inline-flex items-center gap-2 rounded-full border px-5 py-2 text-sm font-semibold transition ${doneIds.has(dua.id) ? 'border-[#34D399] bg-[#10B981]/30 text-white' : 'border-white/20 bg-white/5 text-white hover:border-[#34D399]/70'}`}
-                  >
-                    <Check className="h-4 w-4" aria-hidden="true" /> {doneIds.has(dua.id) ? 'Done' : 'Mark as Done'}
-                  </button>
-                )}
-                {(dua.repeat ?? 1) > 1 && <span className="text-xs text-[#9FB0C2]">Recite {dua.repeat} times</span>}
-              </div>
-
-              <ol className="mt-4 flex flex-col gap-1.5">
-                {duas.map((d, i) => (
-                  <li key={d.id}>
-                    <button
-                      type="button"
-                      onClick={() => setIndex(i)}
-                      className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-start transition ${i === index ? 'border-[#34D399]/70 bg-[#10B981]/15' : 'border-white/8 bg-white/[0.02] hover:border-[#D4AF6A]/40'}`}
-                    >
-                      <span className="w-6 shrink-0 text-center text-xs tabular-nums text-[#9FB0C2]">{i + 1}</span>
-                      <span className="min-w-0 flex-1">
-                        <span lang="ar" dir="rtl" className="block truncate font-quran text-lg text-[#F5F1E8]">
-                          {d.hisn ? previewArabic(d.arabic) : d.arabic}
-                        </span>
-                        <span className="block truncate text-xs text-[#9FB0C2]" data-no-translate={d.hisn ? true : undefined}>
-                          {d.hisn ? (lang === 'ar' ? hisn.data?.chapters.find((c) => c.en === d.title)?.ar : d.translation?.replace(/[()]/g, '').slice(0, 90)) : d.title}
-                        </span>
-                      </span>
-                      <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-xs text-[#C8D2DC]">{d.repeat ?? 1}×</span>
-                      {cat !== 'favorites' &&
-                        (doneIds.has(d.id) ? <CircleCheck className="h-5 w-5 shrink-0 text-[#34D399]" aria-label="done" /> : <Circle className="h-5 w-5 shrink-0 text-white/30" aria-label="not done" />)}
-                    </button>
-                  </li>
-                ))}
-              </ol>
-              <div className="mt-3">
-                {fromHisn ? (
-                  <p className="text-xs text-[#9FB0C2]">
-                    Source:{' '}
-                    <a href={HISN_URL} target="_blank" rel="noopener noreferrer" className="text-[#F5D27A] hover:underline">
-                      {HISN_CREDIT}
-                    </a>
-                    . Quran verses inside the adhkar are shown from our verified Quran text.
-                  </p>
-                ) : (
-                  <SourceNote sources={list.sources} />
-                )}
-              </div>
-            </>
-          )}
-        </section>
-
-        {/* Right */}
-        <div className="flex flex-col gap-4 lg:col-span-2 lg:grid lg:grid-cols-2 xl:col-span-1 xl:flex">
-          <TasbeehCounter />
-          <Panel title="Today's Adhkar" icon={Clock}>
-            <ul className="flex flex-col gap-1.5">
-              {DAILY_SETS.map((c) => {
-                const t = ADHKAR_TILES.find((x) => x.key === c)!;
-                const n = doneToday[c]?.length ?? 0;
-                const total = hisnTotals?.[c] ?? totals[c] ?? 0;
-                const complete = Boolean(total && n >= total);
-                const pct = total ? Math.min(100, Math.round((n / total) * 100)) : 0;
-                return (
-                  <li key={c}>
-                    <button type="button" onClick={() => setCat(c)} aria-current={cat === c ? 'true' : undefined} className={`flex w-full items-center gap-3 rounded-xl border px-2.5 py-2 text-start transition hover:bg-white/5 ${cat === c ? 'border-[#D4AF6A]/50 bg-white/[0.04]' : 'border-transparent'}`}>
-                      <t.icon className="h-5 w-5 shrink-0 text-[#E9C46A]" aria-hidden="true" />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2 text-sm text-white">
-                          {t.label}
-                          {c === nowSet && !complete && <span className="rounded-full bg-[#D4AF6A]/20 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#F5D27A]" data-no-translate>{lang === 'ar' ? 'الآن' : 'Now'}</span>}
-                        </span>
-                        <span className="mt-1 block h-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-                          <span className={`block h-full rounded-full ${complete ? 'bg-[#34D399]' : 'bg-[#D4AF6A]'}`} style={{ width: `${pct}%` }} />
-                        </span>
-                      </span>
-                      {complete ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#34D399]/60 bg-[#10B981]/20 px-2 py-0.5 text-xs text-[#A7F3D0]">
-                          <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" /> Completed
-                        </span>
-                      ) : (
-                        <span className="shrink-0 text-xs tabular-nums text-[#C8D2DC]">{total ? `${n} / ${total}` : '…'}</span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </Panel>
-        </div>
-      </div>
+        )}
+        {ready && cat === 'hisn' && (
+          <div className="-mb-4">
+            <ChapterPicker
+              chapters={hisn.data!.chapters} value={chapterId} lang={lang}
+              onChange={(h) => {
+                stop();
+                setOpenId(null);
+                setParams({ c: 'hisn', h: String(h) }, { replace: true });
+              }}
+            />
+          </div>
+        )}
+        {ready && !dua && <p className="rounded-2xl border border-white/10 bg-[#0B1A26]/80 p-6 text-center text-[#C8D2DC]">Tap the bookmark on any dua to keep it here.</p>}
+        {ready && dua && (
+          <>
+            <DuaReader dua={dua} player={player} at={at} total={list.length} onStep={step} saved={isFav(dua)} onSave={() => toggleFav(dua)} onShare={() => void shareDua({ ...dua, title: titleOf(dua, ar), arabic: previewArabic(dua.arabic) })} cardRef={card} />
+            <section aria-label="My Progress" className={`${BAR} p-4`}>
+              <ProgressLine icon={Target} title={tile.label} value={cat === 'favorites' ? at + 1 : list.filter((d) => doneIn(cat).includes(d.id)).length} of={list.length}>
+                <p>{cat === 'favorites' ? `${at + 1} / ${list.length}` : `${list.filter((d) => doneIn(cat).includes(d.id)).length} / ${list.length} done today`}</p>
+              </ProgressLine>
+              <button type="button" onClick={countDown} aria-label={`Count one recitation. ${reps} left`} className="flex min-h-[56px] flex-1 items-center justify-center gap-3 rounded-xl border border-[#34D399]/60 bg-[#10B981]/15 px-5 text-white hover:border-[#34D399] sm:flex-none">
+                <Repeat className="h-5 w-5 text-[#6EE7B7]" aria-hidden="true" />
+                <span className="text-center leading-tight">
+                  <span className="block text-xl font-bold tabular-nums" aria-live="polite">{reps}</span>
+                  <span className="block text-xs text-[#A7F3D0]">times left</span>
+                </span>
+              </button>
+              {cat !== 'favorites' && (
+                <button type="button" onClick={finish} className={`flex min-h-[56px] flex-1 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl border px-5 text-base font-semibold sm:flex-none ${GREEN}`}>
+                  {isDone ? <CircleCheck className="h-6 w-6" aria-hidden="true" /> : <Check className="h-6 w-6" aria-hidden="true" />} <span>{isDone ? 'Done' : 'Mark as Done'}</span>
+                </button>
+              )}
+            </section>
+          </>
+        )}
+      </Board>
     </PageShell>
   );
 }

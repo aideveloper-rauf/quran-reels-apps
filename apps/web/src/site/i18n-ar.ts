@@ -10,7 +10,20 @@ export const PHRASES: Record<string, string> = {
  "Manzil Recitation": "تلاوة المنزل",
  "Recite the complete Manzil or selected passages.": "اتلُ المنزل كاملًا أو مقاطع مختارة منه.",
  "Reciter:": "القارئ:",
- "Tafsir:": "التفسير:",
+ "Press + beside a category to see its duas.": "اضغط + بجانب التصنيف لعرض أدعيته.",
+  "Press + beside a category to see its adhkar.": "اضغط + بجانب التصنيف لعرض أذكاره.",
+  "Next in this category": "التالي في هذا التصنيف",
+  "Close the list": "إغلاق القائمة",
+  "Show the list": "عرض القائمة",
+  "Arabic text": "النص العربي",
+  "Place in this category": "الموضع في هذا التصنيف",
+  "times left": "متبقٍّ",
+  "Search adhkar": "ابحث في الأذكار",
+  "Quran verses inside the adhkar are shown from our verified Quran text.": "تُعرض الآيات القرآنية في الأذكار من نصنا القرآني الموثّق.",
+  "View Tafsir": "عرض التفسير",
+  "Hide Tafsir": "إخفاء التفسير",
+  "Learn the authentic Qira'at of the Holy Quran, their readers, methods and beautiful recitation styles.": "تعلّم القراءات الصحيحة للقرآن الكريم، وقرّاءها وأصولها وأساليب تلاوتها الجميلة.",
+  "Tafsir:": "التفسير:",
  "Listen to these ayahs": "استمع إلى هذه الآيات",
  "Benefits & Virtues": "الفضائل والفوائد",
  "Daily Recitation": "المداومة اليومية",
@@ -2914,5 +2927,21 @@ export const PATTERNS: [string, string][] = [
  [
   "{x} · {x} آيات",
   "{1} · {2} آيات"
+ ],
+ [
+  "Dua {x} of {x}",
+  "الدعاء {1} من {2}"
+ ],
+ [
+  "{x} / {x} done today",
+  "أُنجز اليوم {1} من {2}"
+ ],
+ [
+  "Count one recitation. {x} left",
+  "احسب قراءة واحدة. المتبقي {1}"
+ ],
+ [
+  "Quran {x} \u2014 verified text",
+  "القرآن {1} — نص موثّق"
  ]
 ];

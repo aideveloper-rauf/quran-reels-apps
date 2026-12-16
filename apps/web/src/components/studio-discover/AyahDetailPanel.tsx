@@ -25,7 +25,7 @@ interface Props {
 /** Everything about one ayah: verified Arabic, translations, tafsir, tajweed colouring and recitation. */
 export function AyahDetailPanel({ reference, translations, onClose }: Props) {
   const [translationIds, setTranslationIds] = useState<string[]>([DEFAULT_TRANSLATION]);
-  const [tafsirId, setTafsirId] = useState('en.ibnkathir');
+  const [tafsirId, setTafsirId] = useState('en.mukhtasar');
   const [showTafsir, setShowTafsir] = useState(false);
   const [showTajweed, setShowTajweed] = useState(false);
   const [reciter, setReciter] = useState('ar.alafasy.hafs');
