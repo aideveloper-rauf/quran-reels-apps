@@ -62,6 +62,19 @@ def collect_local():
         if r not in CAT or os.path.exists(f'{DATA}/reports/{r}.json') or not os.path.exists(f'{LOCAL}/{r}/report.json'): continue
         take(r, {'report.json': load(f'{LOCAL}/{r}/report.json'), **{f'word-timings/{f}': load(f'{LOCAL}/{r}/word-timings/{f}') for f in os.listdir(f'{LOCAL}/{r}/word-timings') if re.fullmatch(r'\d{1,3}\.json', f)}})
 
+def unpack(tar):
+    files = {}
+    with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+        for m in t: # read in memory, by exact name only
+            if m.isfile() and m.size < 5e6 and re.fullmatch(r'report\.json|word-timings/\d{1,3}\.json', m.name): files[m.name] = json.load(t.extractfile(m))
+    return files
+
+SECOND = 'collector@135.126.87.94' # the second VPS (word-sync/vps2); its key there can only run serve.sh
+def collect_second():
+    ask = lambda cmd: subprocess.run(['ssh', '-F', '/dev/null', '-T', '-i', f'{CRED}/vps2-key', '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=30', '-o', 'StrictHostKeyChecking=yes', '-o', f'UserKnownHostsFile={HERE}/known_hosts', SECOND, cmd], capture_output=True, check=True, timeout=600).stdout
+    for r in ask('list').decode().split():
+        if r in CAT and not os.path.exists(f'{DATA}/reports/{r}.json'): take(r, unpack(ask(f'get {r}')))
+
 def collect():
     if os.path.exists(f'{DATA}/all-collected'): return
     q = urllib.request.Request('https://api.instabox.sh/v1/machines', headers={'X-API-Key': open(f'{CRED}/key').read().strip(), 'User-Agent': 'curl/8.5.0'})
@@ -70,11 +83,7 @@ def collect():
     early()
     for r in [x.split('/')[0] for x in names.split()]:
         if r not in CAT or os.path.exists(f'{DATA}/reports/{r}.json'): continue
-        files = {}
-        with tarfile.open(fileobj=io.BytesIO(box(f'cd ~/wordsync/results/{r} && tar cf - report.json word-timings'))) as t:
-            for m in t: # read in memory, by exact name only
-                if m.isfile() and m.size < 5e6 and re.fullmatch(r'report\.json|word-timings/\d{1,3}\.json', m.name): files[m.name] = json.load(t.extractfile(m))
-        take(r, files)
+        take(r, unpack(box(f'cd ~/wordsync/results/{r} && tar cf - report.json word-timings')))
     if json.loads(state).get('state') == 'all done': save(f'{DATA}/all-collected', True); log('every reciter is collected')
 
 def early():
@@ -109,6 +118,7 @@ if __name__ == '__main__':
         save(f'{DATA}/reports/{r}.json', {**rep, 'published': True})
     else:
         collect_local()
-        try: collect()
-        except Exception as e: log('not collected, trying again in an hour:', type(e).__name__, str(e)[:200] if not isinstance(e, subprocess.SubprocessError) else '')
+        for f in (collect_second, collect):
+          try: f()
+          except Exception as e: log(f.__name__, 'failed, trying again in an hour:', type(e).__name__, str(e)[:200] if not isinstance(e, subprocess.SubprocessError) else '')
     listing()

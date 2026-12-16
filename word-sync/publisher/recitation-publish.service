@@ -6,6 +6,7 @@ Type=oneshot
 User=recitations
 LoadCredential=key:/etc/wordsync-waker/key
 LoadCredential=ssh-user:/etc/recitation-publish/ssh-user
+LoadCredential=vps2-key:/etc/recitation-publish/vps2-key
 ExecStart=/usr/bin/python3 /opt/recitations/publish.py
 ProtectSystem=strict
 ReadWritePaths=/srv/recitation-data

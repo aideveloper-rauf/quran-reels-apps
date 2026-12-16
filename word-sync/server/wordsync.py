@@ -147,7 +147,7 @@ def retry(out, em, ids, N):
         lo, hi = (0 if i is None else i), (N if j is None else j)
         if hi - lo < 4 or i is None and hi < 7: continue
         fa, fb = (0 if i is None else st[i] // 20), (T if j is None else st[j] // 20)
-        if fb - fa < 25 or fb - fa > 15000: continue
+        if fb - fa < 25 or fb - fa > 45000: continue
         for m in 'ab':
             have = {x[0] for x in out[m] if lo <= x[0] < hi and fa * 20 <= x[1] < fb * 20}
             if len(have) > .8 * (hi - lo): continue
