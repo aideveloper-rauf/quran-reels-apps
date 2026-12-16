@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 
 export type LegalDoc = 'privacy' | 'terms' | 'content-policy' | 'sources';
 
-const LAST_UPDATED = '2026-12-07';
+const LAST_UPDATED = '2026-12-16';
 const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL ?? '';
 
 const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string; body: string[] }> }> = {
@@ -15,6 +15,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
         body: [
           'Account data: your email address, display name and a salted Argon2id hash of your password. We never store your password in plain text.',
           'Content you create: projects, selected verses, design settings, uploaded audio, images and video, and rendered exports.',
+          'Talks and nasheeds play in YouTube’s own player (privacy-enhanced mode). Nothing is loaded from YouTube until you press play; from then on Google’s privacy policy applies to the player.',
           'Technical data: IP address and timestamps for security, abuse prevention and audit logs.',
         ],
       },
@@ -104,6 +105,12 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
           'Hadith collections with Arabic, English and Urdu come from HadithAPI. The Dua Library uses Hisn al-Muslim (text, translation and audio from HisnMuslim.com) and duas from the Quran with the Saheeh International meaning, recited by Mishary Rashid Alafasy (MP3Quran.net). Hadith of the day, some adhkar, the 99 Names, prayer times and the Islamic calendar come from UmmahAPI. Hadith search by meaning is provided by Kalimat.',
           'Hadith translations in Tamil, Urdu, Bengali, Indonesian, Turkish, French and Russian come from the public-domain hadith-api collection by Fawaz Ahmed, as do Muwatta Malik, the 40 Hadith of an-Nawawi and the 40 Hadith Qudsi. Because collections are numbered differently by different publishers, a translation is shown only when its Arabic matches the hadith on screen.',
           'Hadith explanations (with translations and lessons in more than 70 languages) are republished unchanged from HadeethEnc.com, the Encyclopedia of Translated Prophetic Hadiths, with credit, as its terms require.',
+        ],
+      },
+      {
+        heading: 'Talks and nasheeds',
+        body: [
+          'Talks and nasheeds are listed from the public feeds of the speakers’ and artists’ own YouTube channels, with their titles, dates and view counts. The videos are not copied; they play in YouTube’s player. Listing a channel does not mean we agree with everything in it.',
         ],
       },
       {

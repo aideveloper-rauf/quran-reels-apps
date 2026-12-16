@@ -27,6 +27,7 @@ import {
 } from '../../api/src/integrations/qurani/qurani.service.js';
 import type { DiscoverAudioManifest, DiscoverAyahTimings, DiscoverPassageKind, DiscoverReciter, DiscoverSource } from '@quran-reels/shared-types';
 import { setEdgeQuranSource } from '../stubs/mysql.ts';
+import { liveMedia, mediaImage, type MediaFile, type MediaKind } from './media.ts';
 
 interface Env {
   ASSETS: { fetch(input: Request | string): Promise<Response> };
@@ -360,6 +361,14 @@ async function route(url: URL, env: Env): Promise<Response | null> {
     return passThrough(res, CACHE.long);
   }
   if (p === '/quran/search') return quranSearch(env, origin, q.get('q') ?? '');
+
+  // --- Talks and Nasheeds: the speakers' and artists' own channels ---
+  if ((m = p.match(/^\/content\/(talks|nasheeds)$/))) {
+    const kind = m[1] as MediaKind;
+    const data = await liveMedia(kind, await dataJson<MediaFile>(env, origin, `media/${kind}.json`));
+    return json({ data, sources: [{ name: 'YouTube', url: 'https://www.youtube.com' }] }, 200, CACHE.medium);
+  }
+  if ((m = p.match(/^\/media\/([vhc])\/([\w-]{2,16})\.jpg$/))) return (await mediaImage(m[1], m[2])) ?? new Response('Not found', { status: 404 });
 
   // --- Discover (Qurani.ai via the shared service code) ---
   if (p === '/discover/status') return json(getDiscoverStatus());

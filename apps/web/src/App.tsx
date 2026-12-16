@@ -64,6 +64,8 @@ function prefetchSitePages() {
 const AdhkarPage = lazy(() => import('./pages/DuasPages.tsx').then((m) => ({ default: m.AdhkarPage })));
 const DuasPage = lazy(() => import('./pages/DuaLibraryPage.tsx').then((m) => ({ default: m.DuasPage })));
 const HadithPage = lazy(() => import('./pages/HadithPage.tsx').then((m) => ({ default: m.HadithPage })));
+const TalksPage = lazy(() => import('./pages/MediaPage.tsx').then((m) => ({ default: m.TalksPage })));
+const NasheedsPage = lazy(() => import('./pages/MediaPage.tsx').then((m) => ({ default: m.NasheedsPage })));
 const UmmahPage = lazy(() => import('./pages/UmmahPage.tsx').then((m) => ({ default: m.UmmahPage })));
 const ManzilPage = lazy(() => import('./pages/ManzilPage.tsx').then((m) => ({ default: m.ManzilPage })));
 const QiraatPage = lazy(() => import('./pages/QiraatPage.tsx').then((m) => ({ default: m.QiraatPage })));
@@ -300,6 +302,8 @@ export default function App() {
             ['/daily-adhkar', AdhkarPage],
             ['/duas', DuasPage],
             ['/hadith', HadithPage],
+            ['/talks', TalksPage],
+            ['/nasheeds', NasheedsPage],
             ['/ummah', UmmahPage],
             ['/manzil', ManzilPage],
             ['/qiraat', QiraatPage],

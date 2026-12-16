@@ -117,6 +117,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   talks: {
     key: 'talks',
+    ready: true,
     label: 'Islamic Talks & Bayans',
     navLabel: 'Talks & Bayans',
     path: '/talks',
@@ -146,12 +147,13 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   nasheeds: {
     key: 'nasheeds',
+    ready: true,
     label: 'Qasidah & Nasheeds',
     navLabel: 'Qasidah & Nasheeds',
     path: '/nasheeds',
     icon: Music,
-    blurb: 'Qasidahs and nasheeds shared with the artists’ permission.',
-    source: 'Only recordings we have the rights to share.',
+    blurb: 'Qasidahs and nasheeds from the artists’ own channels.',
+    source: 'Played from the artists’ own official channels.',
   },
   ummah: {
     key: 'ummah',
@@ -177,8 +179,8 @@ export function isLive(key: FeatureKey): boolean {
 }
 
 /** Top-bar order (spec §1.2). */
-export const PRIMARY_NAV: FeatureKey[] = ['quran', 'listen', 'adhkar', 'duas', 'manzil', 'qiraat', 'hadith', 'kids'];
-export const LEARN_MENU: FeatureKey[] = ['news', 'talks', 'quiz', 'nasheeds'];
+export const PRIMARY_NAV: FeatureKey[] = ['quran', 'listen', 'adhkar', 'duas', 'manzil', 'qiraat', 'hadith', 'talks', 'kids'];
+export const LEARN_MENU: FeatureKey[] = ['news', 'quiz', 'nasheeds'];
 
 /** Sections that are not built yet: their addresses show the coming-soon page. */
 export function upcomingFeatures(): Feature[] {

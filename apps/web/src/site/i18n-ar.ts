@@ -4,6 +4,9 @@
  * Quranic text is never here: the Quran is always shown from our verified Arabic text.
  */
 export const PHRASES: Record<string, string> = {
+ "Talks and nasheeds play in YouTube’s own player (privacy-enhanced mode). Nothing is loaded from YouTube until you press play; from then on Google’s privacy policy applies to the player.": "تُشغَّل المحاضرات والأناشيد في مشغّل يوتيوب نفسه (وضع الخصوصية المعزّز). لا يُحمَّل شيء من يوتيوب قبل أن تضغط على التشغيل، وبعدها تسري سياسة خصوصية Google على المشغّل.",
+ "Talks and nasheeds are listed from the public feeds of the speakers’ and artists’ own YouTube channels, with their titles, dates and view counts. The videos are not copied; they play in YouTube’s player. Listing a channel does not mean we agree with everything in it.": "تُعرض المحاضرات والأناشيد من القوائم العامة لقنوات أصحابها على يوتيوب بعناوينها وتواريخها وعدد مشاهداتها. لا ننسخ المقاطع، بل تُشغَّل في مشغّل يوتيوب. وإدراج قناة لا يعني موافقتنا على كل ما فيها.",
+ "Talks and nasheeds": "المحاضرات والأناشيد",
  "A collection of selected Quranic verses for protection, healing and peace.": "مجموعة من آيات القرآن الكريم تُقرأ للحفظ والشفاء والسكينة.",
  "Manzil Surahs (14)": "سور المنزل (14)",
  "View Complete List (14)": "عرض القائمة كاملة (14)",
