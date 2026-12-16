@@ -32,7 +32,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { DiscoverReciter } from '@quran-reels/shared-types';
-import { formatClock, LANGUAGE_PRESETS, LIBRARY_AVAILABLE, type RepeatMode } from './listenData.ts';
+import { formatClock, LANGUAGE_PRESETS, STUDIO_AVAILABLE, type RepeatMode } from './listenData.ts';
 import { useClockValue, type ListenPlayer } from './useListenPlayer.ts';
 
 export const card = 'rounded-2xl border border-[#D4AF6A]/25 bg-[#0A1624]/90 shadow-[0_0_30px_rgba(0,0,0,0.25)]';
@@ -133,7 +133,7 @@ export function ListenHeader({ active, isAuthenticated, language, onLanguage, on
               </div>
             )}
           </div>
-          {!LIBRARY_AVAILABLE ? null : isAuthenticated ? (
+          {!STUDIO_AVAILABLE ? null : isAuthenticated ? (
             <Link to="/app/studio" className="hidden rounded-xl border border-[#10B981]/70 px-3.5 py-2 text-sm font-semibold text-[#6EE7B7] hover:bg-[#0D806A]/20 sm:inline-flex">
               Open Studio
             </Link>

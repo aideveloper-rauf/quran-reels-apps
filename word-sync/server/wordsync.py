@@ -15,6 +15,8 @@ HOME = os.path.dirname(os.path.abspath(__file__)); os.chdir(HOME)
 HZ = 50; AGREE = 200  # frames a second; ms within which both models must place a word
 TEXT = json.load(open('text.json', encoding='utf-8'))  # surah -> [[wordId, ayah, word], ...]
 CATALOG = json.load(open('catalog.json', encoding='utf-8'))  # recitations/catalog.json
+# the most-read surahs first, so a new reciter can be tested early; then the last juz, then the rest
+ORDER = list(dict.fromkeys([1, 67, 36, 112, 113, 114, 18, 55, 56, 32, 44, 78, *range(79, 112), *range(1, 115)]))
 now = lambda: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 
 def save(path, obj):
@@ -179,7 +181,7 @@ def main():
         queue = [only[0]] if only else [l.split('#')[0].strip() for l in open('queue.txt') if l.split('#')[0].strip()]
         todo = [r for r in queue if only or not os.path.exists(f'results/{r}/report.json')]
         if not todo: status(state='all done', queued=0); print(now(), 'queue finished', flush=True); return
-        r = todo[0]; surahs = [int(x) for x in only[1:]] or range(1, 115); report, missing = {}, []
+        r = todo[0]; surahs = [int(x) for x in only[1:]] or ORDER; report, missing = {}, []
         for n in surahs:
             f = f'work/{r}/{n}.json'
             if not os.path.exists(f):

@@ -237,7 +237,7 @@ function cachedStatic<T>(key: string, load: () => Promise<T>): Promise<T> {
  */
 export function pickRecording(m: { surahAudioUrl?: string | null; ownAudioUrl?: string | null }): { url: string | null; fallback: string | null } {
   const source = m.surahAudioUrl ?? null;
-  const plays = Boolean(m.ownAudioUrl) && document.createElement('audio').canPlayType('audio/ogg; codecs="opus"') !== '';
+  const plays = Boolean(m.ownAudioUrl) && document.createElement('audio').canPlayType('audio/webm; codecs="opus"') !== '';
   return plays ? { url: m.ownAudioUrl!, fallback: source } : { url: source, fallback: null };
 }
 
@@ -378,7 +378,7 @@ export const api = {
       return cachedStatic(path, () => request<DiscoverTajweedResult>(path));
     },
     audio: (reciter: string, surah: number, from?: number, to?: number) => {
-      const qs = new URLSearchParams({ reciter, surah: String(surah), v: '3' });
+      const qs = new URLSearchParams({ reciter, surah: String(surah), v: '4' });
       if (from) qs.set('from', String(from));
       if (to) qs.set('to', String(to));
       const path = `/discover/audio?${qs.toString()}`;

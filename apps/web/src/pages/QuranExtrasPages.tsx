@@ -189,7 +189,7 @@ export function QiraatPage({ isAuthenticated }: { isAuthenticated: boolean }) {
     setSurah(s);
     setState('loading');
     try {
-      const res = await fetch(`/api/v1/discover/audio?reciter=${encodeURIComponent(r.identifier)}&surah=${s}&v=3`);
+      const res = await fetch(`/api/v1/discover/audio?reciter=${encodeURIComponent(r.identifier)}&surah=${s}&v=4`);
       const m = (await res.json()) as { surahAudioUrl?: string; ownAudioUrl?: string | null };
       if (!res.ok || !m.surahAudioUrl) throw new Error();
       const { url, fallback } = pickRecording(m);

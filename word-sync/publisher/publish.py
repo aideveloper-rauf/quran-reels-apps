@@ -61,6 +61,7 @@ def collect():
     q = urllib.request.Request('https://api.instabox.sh/v1/machines', headers={'X-API-Key': open(f'{CRED}/key').read().strip(), 'User-Agent': 'curl/8.5.0'})
     if json.load(urllib.request.urlopen(q, timeout=60))['machines'][0]['state'] != 'running': return
     o = box('cd ~/wordsync/results && for f in */report.json; do [ -f "$f" ] && echo "$f"; done; echo "== $(cat ../status.json)"').decode(); names, state = o.split('== ')
+    early()
     for r in [x.split('/')[0] for x in names.split()]:
         if r not in CAT or os.path.exists(f'{DATA}/reports/{r}.json'): continue
         files = {}
@@ -70,15 +71,36 @@ def collect():
         take(r, files)
     if json.loads(state).get('state') == 'all done': save(f'{DATA}/all-collected', True); log('every reciter is collected')
 
+def early():
+    """The reciter named in /etc/recitation-publish/early: finished surahs go live one by one, for the owner to test."""
+    p = '/etc/recitation-publish/early'; r = open(p).read().strip() if os.path.exists(p) else ''
+    if r not in CAT or os.path.exists(f'{DATA}/reports/{r}.json'): return
+    ref = load(f'{HERE}/ayah-times/{r}.json'); have = set(os.listdir(f'{DATA}/word-times/{r}')) if os.path.isdir(f'{DATA}/word-times/{r}') else set()
+    files, pct = {}, {}
+    with tarfile.open(fileobj=io.BytesIO(box(f'cd ~/wordsync/results/{r} && tar cf - word-timings'))) as t:
+        for m in t:
+            k = re.fullmatch(r'word-timings/(\d{1,3})\.json', m.name)
+            if k and m.isfile() and m.size < 5e6 and f'{k[1]}.json' not in have: files[k[1]] = json.load(t.extractfile(m))
+    for l in box(f"grep -F ' {r} ' ~/wordsync/log").decode().splitlines():
+        k = re.search(r" (\d+) audio .*'percent': ([\d.]+)", l)
+        if k: pct[k[1]] = float(k[2]) # the last measurement counts
+    for n, w in files.items():
+        f, why = check(n, w, {'percent': pct.get(n, 0)}, ref.get(n))
+        if f: save(f'{DATA}/word-times/{r}/{n}.json', {'reciter': r, **f})
+        log('early', r, n, why or 'published')
+
 def listing():
     ls = lambda p: sorted(os.listdir(p)) if os.path.isdir(p) else []
-    new = {'words': [r for r in ls(f'{DATA}/word-times') if r in CAT], 'audio': [r for r in ls(AUDIO) if r in CAT and os.path.exists(f'{AUDIO}/{r}/complete')]}
+    done = lambda r: os.path.exists(f'{DATA}/reports/{r}.json') and load(f'{DATA}/reports/{r}.json')['published']
+    W = [r for r in ls(f'{DATA}/word-times') if r in CAT]; new = {'words': [r for r in W if done(r)], 'early': [r for r in W if not done(r)], 'audio': [r for r in ls(AUDIO) if r in CAT and os.path.exists(f'{AUDIO}/{r}/ready')]}
     p = f'{DATA}/ready.json'
     if not os.path.exists(p) or load(p) != new: save(p, new); log('site list:', len(new['words']), 'reciters with words,', len(new['audio']), 'copied recitations')
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['approve']: # publish a waiting reciter
-        r = sys.argv[2]; os.makedirs(f'{DATA}/word-times', exist_ok=True); os.rename(f'{DATA}/waiting/{r}', f'{DATA}/word-times/{r}')
+        r = sys.argv[2]; rep = load(f'{DATA}/reports/{r}.json')
+        for f in os.listdir(f'{DATA}/waiting/{r}'): save(f'{DATA}/word-times/{r}/{f}', load(f'{DATA}/waiting/{r}/{f}'))
+        save(f'{DATA}/reports/{r}.json', {**rep, 'published': True})
     else:
         try: collect()
         except Exception as e: log('not collected, trying again in an hour:', type(e).__name__, str(e)[:200] if not isinstance(e, subprocess.SubprocessError) else '')

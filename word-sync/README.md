@@ -10,6 +10,7 @@ receives finished, checked files.
 4. Every hour `publisher/publish.py` runs on the VPS (`recitation-publish.timer`): it fetches finished reciters, checks each surah
    and puts the good ones in `/srv/recitation-data/word-times`. The site reads them through `api.quranstudio.org/sync/`; no build needed.
    A surah that fails a check keeps ayah highlighting. Results: `/srv/recitation-data/reports/RECITER.json`, `journalctl -u recitation-publish`.
+   The reciter named in `/etc/recitation-publish/early` goes live surah by surah while still being measured.
 5. Without the file `/etc/recitation-publish/auto` a checked reciter waits in `/srv/recitation-data/waiting`. Publish one by hand:
    `sudo -u recitations python3 /opt/recitations/publish.py approve RECITER`.
 

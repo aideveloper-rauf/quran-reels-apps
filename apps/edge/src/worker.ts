@@ -131,6 +131,8 @@ async function recitation(env: Env, origin: string, id: string): Promise<Recitat
 /** What the VPS has ready (word-sync/publisher): reciters with word timings, and recitations copied in full. */
 interface Ready {
   words: string[];
+  /** Still being measured: the surahs finished so far already have word timings. */
+  early?: string[];
   audio: string[];
 }
 let readyState: { at: number; value: Ready } | null = null;
@@ -146,7 +148,7 @@ async function readyOnServer(env: Env): Promise<Ready> {
   readyState = { at: Date.now(), value };
   return value;
 }
-const ownRecordingUrl = (id: string, surah: number) => `https://audio.quranstudio.org/${id}/${String(surah).padStart(3, '0')}.opus`;
+const ownRecordingUrl = (id: string, surah: number) => `https://audio.quranstudio.org/${id}/${String(surah).padStart(3, '0')}.webm`;
 const recordingUrl = (r: Recitation, surah: number) => `${r.url}${String(surah).padStart(3, '0')}.mp3`;
 const recitationSource = (c: Recitations): DiscoverSource => ({
   provider: 'mp3quran.net',
@@ -440,7 +442,8 @@ async function route(url: URL, env: Env): Promise<Response | null> {
       if (surah !== 1 && surah !== 9 && starts[0] > 2500) timings.bismillah = { startMs: 0, endMs: starts[0] };
       return json(timings, 200, CACHE.long);
     }
-    const ready = (await readyOnServer(env)).words.includes(reciter);
+    const server = await readyOnServer(env);
+    const ready = server.words.includes(reciter) || server.early?.includes(reciter);
     const res = ready
       ? await fetch(`${env.API_ORIGIN}/sync/word-times/${reciter}/${surah}.json`, { signal: AbortSignal.timeout(10_000), cf: { cacheTtlByStatus: { '200-299': 86400, '400-599': 0 } } } as RequestInit).catch(() => null)
       : null;

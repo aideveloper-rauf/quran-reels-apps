@@ -31,6 +31,7 @@ import type {
   TranslationItem,
 } from '@quran-reels/shared-types';
 import { api, ApiError } from '../services/api.ts';
+import { DEFAULT_RECITER, LIBRARY_AVAILABLE } from './listen/listenData.ts';
 import { ReciterPickerButton, ReciterPickerModal } from './quran-explorer/ReciterPicker.tsx';
 
 // Qurani.ai-backed views load on demand so the Studio's first load stays small.
@@ -255,7 +256,7 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
   const [reciterPickerOpen, setReciterPickerOpen] = useState(false);
   const pendingAyahRef = useRef<number | null>(null);
   const [quraniReciters, setQuraniReciters] = useState<DiscoverReciter[]>([]);
-  const [reciterId, setReciterId] = useState<string>(() => localStorage.getItem('quran-library-reciter') ?? '');
+  const [reciterId, setReciterId] = useState<string>(() => localStorage.getItem('quran-library-reciter') || (LIBRARY_AVAILABLE ? '' : DEFAULT_RECITER));
   const [reciterManifest, setReciterManifest] = useState<DiscoverAudioManifest | null>(null);
   const [reciterNotice, setReciterNotice] = useState<string | null>(null);
   const [trackIndex, setTrackIndex] = useState(0);

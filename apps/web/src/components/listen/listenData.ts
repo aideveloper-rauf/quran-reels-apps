@@ -21,8 +21,9 @@ export function juzOf(surah: number, ayah: number): number {
 }
 
 export const DEFAULT_RECITER = 'ar.alafasy.hafs';
-/** Our own Recitation Library audio is served by the Studio server (Phase 2); hidden without it. */
-export const LIBRARY_AVAILABLE = import.meta.env.VITE_STUDIO_ENABLED !== 'false';
+export const STUDIO_AVAILABLE = import.meta.env.VITE_STUDIO_ENABLED !== 'false';
+/** Our own uploaded recordings. The live server has none, so the choice is shown only where a build asks for it. */
+export const LIBRARY_AVAILABLE = import.meta.env.VITE_LIBRARY_AUDIO === 'true';
 /** One translation is shown at a time (kept as a list for stored preferences). */
 export const DEFAULT_TRANSLATIONS = ['en.sahih'];
 export const DEFAULT_TAFSIR = 'en.ibnkathir';
@@ -138,6 +139,8 @@ export const listenStorage = {
       p.autoNext = true;
       p.prefsVersion = 2;
     }
+    // '' was the recitation library, which has no recordings here.
+    if (!p.reciter && !LIBRARY_AVAILABLE) p.reciter = DEFAULT_RECITER;
     // Earlier versions allowed several translations; only the first one is shown now.
     return { ...p, translations: (Array.isArray(p.translations) && p.translations.length ? p.translations : DEFAULT_TRANSLATIONS).slice(0, 1) };
   },
