@@ -108,11 +108,12 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   news: {
     key: 'news',
+    ready: true,
     label: 'Islamic World News',
     navLabel: 'Islamic News',
     path: '/news',
     icon: Newspaper,
-    blurb: 'Islamic news from trusted sources, checked by our editors before it is published.',
+    blurb: 'News of the Muslim world from named publishers, by subject and region.',
     source: 'Headlines and summaries link back to the original publisher.',
   },
   talks: {

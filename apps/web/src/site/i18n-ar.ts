@@ -4,6 +4,8 @@
  * Quranic text is never here: the Quran is always shown from our verified Arabic text.
  */
 export const PHRASES: Record<string, string> = {
+ "News headlines and short excerpts come from the publishers’ public feeds and link to the full story on their sites. They are selected automatically by words about Islam and Muslims. We do not write, rewrite or check them, and the pictures are illustrations.": "تأتي عناوين الأخبار ومقتطفاتها القصيرة من الخلاصات العامة للناشرين وتؤدي إلى الخبر كاملًا في مواقعهم. تُختار آليًا حسب كلمات عن الإسلام والمسلمين. لا نكتبها ولا نعيد صياغتها ولا نراجعها، والصور توضيحية.",
+ "News": "الأخبار",
  "Talks and nasheeds play in YouTube’s own player (privacy-enhanced mode). Nothing is loaded from YouTube until you press play; from then on Google’s privacy policy applies to the player.": "تُشغَّل المحاضرات والأناشيد في مشغّل يوتيوب نفسه (وضع الخصوصية المعزّز). لا يُحمَّل شيء من يوتيوب قبل أن تضغط على التشغيل، وبعدها تسري سياسة خصوصية Google على المشغّل.",
  "Talks and nasheeds are listed from the public feeds of the speakers’ and artists’ own YouTube channels, with their titles, dates and view counts. The videos are not copied; they play in YouTube’s player. Listing a channel does not mean we agree with everything in it.": "تُعرض المحاضرات والأناشيد من القوائم العامة لقنوات أصحابها على يوتيوب بعناوينها وتواريخها وعدد مشاهداتها. لا ننسخ المقاطع، بل تُشغَّل في مشغّل يوتيوب. وإدراج قناة لا يعني موافقتنا على كل ما فيها.",
  "Talks and nasheeds": "المحاضرات والأناشيد",

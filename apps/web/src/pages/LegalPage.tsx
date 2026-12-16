@@ -108,6 +108,12 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
         ],
       },
       {
+        heading: 'News',
+        body: [
+          'News headlines and short excerpts come from the publishers’ public feeds and link to the full story on their sites. They are selected automatically by words about Islam and Muslims. We do not write, rewrite or check them, and the pictures are illustrations.',
+        ],
+      },
+      {
         heading: 'Talks and nasheeds',
         body: [
           'Talks and nasheeds are listed from the public feeds of the speakers’ and artists’ own YouTube channels, with their titles, dates and view counts. The videos are not copied; they play in YouTube’s player. Listing a channel does not mean we agree with everything in it.',

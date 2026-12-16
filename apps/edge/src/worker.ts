@@ -27,6 +27,7 @@ import {
 } from '../../api/src/integrations/qurani/qurani.service.js';
 import type { DiscoverAudioManifest, DiscoverAyahTimings, DiscoverPassageKind, DiscoverReciter, DiscoverSource } from '@quran-reels/shared-types';
 import { setEdgeQuranSource } from '../stubs/mysql.ts';
+import { liveNews } from './news.ts';
 import { liveMedia, mediaImage, type MediaFile, type MediaKind } from './media.ts';
 
 interface Env {
@@ -367,6 +368,19 @@ async function route(url: URL, env: Env): Promise<Response | null> {
     const kind = m[1] as MediaKind;
     const data = await liveMedia(kind, await dataJson<MediaFile>(env, origin, `media/${kind}.json`));
     return json({ data, sources: [{ name: 'YouTube', url: 'https://www.youtube.com' }] }, 200, CACHE.medium);
+  }
+  // --- News: the list saved at build time, then each publisher's feed ---
+  if (p === '/content/news') {
+    const res = await dataFile(env, origin, 'media/news.json');
+    if (!res) throw new HttpError(503, 'DATA_UNAVAILABLE', 'The news is not available right now.');
+    return passThrough(res, CACHE.medium);
+  }
+  if ((m = p.match(/^\/content\/news\/([a-z]{2,16})$/))) {
+    const live = await liveNews(m[1]).catch(() => {
+      throw new HttpError(502, 'FEED_UNAVAILABLE', 'This source is not available right now.');
+    });
+    if (!live) throw new HttpError(404, 'NOT_FOUND', 'Unknown source.');
+    return json({ data: live, sources: [] }, 200, 'public, max-age=1800');
   }
   if ((m = p.match(/^\/media\/([vhc])\/([\w-]{2,16})\.jpg$/))) return (await mediaImage(m[1], m[2])) ?? new Response('Not found', { status: 404 });
 

@@ -17,7 +17,8 @@ import talksArt from '../assets/talks-banner.webp';
 import talksArtRtl from '../assets/talks-banner-rtl.webp';
 import nasheedArt from '../assets/nasheeds-banner.webp';
 import nasheedArtRtl from '../assets/nasheeds-banner-rtl.webp';
-import nasheedHero from '../assets/nasheeds-hero.webp';
+import nasheedHero from '../assets/topics/hero-nasheeds.webp';
+import nasheedHeroRtl from '../assets/topics/hero-nasheeds-rtl.webp';
 
 const STEP = 8;
 const SELECT = 'h-10 w-full min-w-0 rounded-xl border border-white/15 bg-[#0A1826] px-3 text-sm text-white outline-none focus:border-[#34D399]';
@@ -483,7 +484,7 @@ function MediaPage({ kind, isAuthenticated }: { kind: MediaKind; isAuthenticated
           {current && songs && (
             <>
               <section className="relative min-h-[230px] overflow-hidden rounded-2xl border border-[#D4AF6A]/40 bg-[#14203A]">
-                <img src={nasheedHero} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-right" />
+                <img src={ar ? nasheedHeroRtl : nasheedHero} alt="" aria-hidden="true" className={`absolute inset-0 h-full w-full object-cover ${ar ? 'object-left' : 'object-right'}`} />
                 <div className="absolute inset-0 bg-gradient-to-r from-[#101A30]/80 to-transparent rtl:bg-gradient-to-l sm:hidden" />
                 <div className="relative flex max-w-[80%] flex-col items-start gap-3 p-5 sm:max-w-[54%] sm:p-7">
                   <span className="inline-flex items-center gap-2 rounded-full border border-[#34D399]/70 bg-[#064E3B]/90 px-3.5 py-1.5 text-sm font-semibold text-white">
