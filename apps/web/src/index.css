@@ -104,3 +104,21 @@ html {
 @keyframes qs-flicker { 0%, 100% { opacity: 1; } 40% { opacity: 0.78; } 60% { opacity: 0.92; } 80% { opacity: 0.84; } }
 .qs-flicker { animation: qs-flicker 3.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .qs-flicker { animation: none; } }
+
+/* Printing one sheet (Hadith Library, "Download PDF"): only the sheet, black on white. */
+.print-sheet {
+  display: none;
+}
+@media print {
+  body:has(> .print-sheet) {
+    background: #fff;
+  }
+  body:has(> .print-sheet) > *:not(.print-sheet) {
+    display: none !important;
+  }
+  .print-sheet {
+    display: block;
+    color: #111;
+    padding: 6mm;
+  }
+}

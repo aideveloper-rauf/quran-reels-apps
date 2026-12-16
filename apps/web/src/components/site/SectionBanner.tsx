@@ -7,11 +7,11 @@ import bannerRtl from '../../assets/dua-banner-rtl.webp';
 const GOLD = 'bg-gradient-to-b from-[#FDE68A] to-[#E0A82E] bg-clip-text text-transparent';
 
 /** The banner of the designed section pages: lantern and Quran at the start, the mosque at dusk at the end. */
-export function SectionBanner({ crumb, en, ar, subtitle }: { crumb: string; en: [string, string]; ar: [string, string]; subtitle: string }) {
+export function SectionBanner({ crumb, en, ar, subtitle, art }: { /** Another picture: [left to right, right to left]. */ art?: [string, string]; crumb: string; en: [string, string]; ar: [string, string]; subtitle: string }) {
   const { rtl, lang } = useLang();
   return (
     <section className="relative overflow-hidden border-b border-[#D4AF6A]/30 bg-[#04101A]">
-      <img src={rtl ? bannerRtl : banner} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-[78%_50%] xl:object-left rtl:object-[22%_50%] rtl:xl:object-right" />
+      <img src={(art ?? [banner, bannerRtl])[rtl ? 1 : 0]} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-[78%_50%] xl:object-left rtl:object-[22%_50%] rtl:xl:object-right" />
       <div className="absolute inset-0 bg-gradient-to-r from-[#04101A] via-[#04101A]/70 to-transparent rtl:bg-gradient-to-l xl:hidden" />
       <div className="relative flex min-h-[142px] items-center px-4 py-3 sm:px-8 xl:min-h-[max(142px,9.3vw)] xl:ps-[21.5%]">
         <div>

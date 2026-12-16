@@ -6,7 +6,6 @@
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { fetchContent } from '../site/PageKit.tsx';
-import { getLang, useLang } from '../../site/lang.ts';
 
 export interface HadithLang {
   code: string;
@@ -30,28 +29,6 @@ export const HADITH_LANGS: HadithLang[] = [
 ];
 export const langInfo = (code: string) => HADITH_LANGS.find((l) => l.code === code) ?? HADITH_LANGS[0];
 
-const SITE_TO_HADITH: Record<string, string> = { ar: 'ara', ur: 'urd', id: 'ind', tr: 'tur', fr: 'fra' };
-const KEY = 'qs.hadith.lang';
-export function initialHadithLang() {
-  const saved = localStorage.getItem(KEY);
-  if (saved && HADITH_LANGS.some((l) => l.code === saved)) return saved;
-  return SITE_TO_HADITH[getLang()] ?? 'eng';
-}
-/** One language choice for the whole Hadith page: search, browsing and Hadith Explained follow it. */
-export function useHadithLang() {
-  const [lang, set] = useState(initialHadithLang);
-  useEffect(() => {
-    const on = (e: Event) => set((e as CustomEvent<string>).detail);
-    window.addEventListener('qs:hadith-lang', on);
-    return () => window.removeEventListener('qs:hadith-lang', on);
-  }, []);
-  const setLang = (code: string) => {
-    localStorage.setItem(KEY, code);
-    window.dispatchEvent(new CustomEvent('qs:hadith-lang', { detail: code }));
-  };
-  return [lang, setLang] as const;
-}
-
 /** The language a search was typed in, when its script says so. */
 export function detectLang(text: string): string | null {
   if (/[஀-௿]/.test(text)) return 'tam';
@@ -61,13 +38,6 @@ export function detectLang(text: string): string | null {
   return null;
 }
 
-/** Collection names in hadith-api, from Kalimat's and HadithAPI's names. */
-const LIB_BOOK: Record<string, string> = {
-  bukhari: 'bukhari', muslim: 'muslim', abudaud: 'abudawud', tirmizi: 'tirmidhi', nesai: 'nasai', ibnmaja: 'ibnmajah',
-  'sahih-bukhari': 'bukhari', 'sahih-muslim': 'muslim', 'abu-dawood': 'abudawud', 'al-tirmidhi': 'tirmidhi', 'sunan-nasai': 'nasai', 'ibn-e-majah': 'ibnmajah',
-};
-export const libBook = (name?: string) => (name ? LIB_BOOK[name.toLowerCase()] : undefined);
-
 export const AVAILABLE: Record<string, string[]> = {
   bukhari: ['eng', 'urd', 'tam', 'ben', 'ind', 'tur', 'fra', 'rus'],
   muslim: ['eng', 'urd', 'tam', 'ben', 'ind', 'tur', 'fra', 'rus'],
@@ -75,6 +45,9 @@ export const AVAILABLE: Record<string, string[]> = {
   tirmidhi: ['eng', 'urd', 'ben', 'ind', 'tur'],
   nasai: ['eng', 'urd', 'ben', 'ind', 'tur', 'fra'],
   ibnmajah: ['eng', 'urd', 'ben', 'ind', 'tur', 'fra'],
+  malik: ['eng', 'urd', 'ben', 'ind', 'tur', 'fra'],
+  nawawi: ['eng', 'ben', 'tur', 'fra'],
+  qudsi: ['eng', 'fra'],
 };
 
 const wordList = (s: string) =>
@@ -162,18 +135,5 @@ export function HadithTranslation({ book, number, lang, arabic, clamp, english }
         </details>
       )}
     </>
-  );
-}
-
-export function LangSelect({ value, onChange, id, codes }: { value: string; onChange: (code: string) => void; id?: string; codes?: string[] }) {
-  const ar = useLang().lang === 'ar';
-  return (
-    <select id={id} aria-label="Translation language" value={value} onChange={(e) => onChange(e.target.value)} className="min-w-0 rounded-xl border border-white/15 bg-[#06101C] px-3 py-3 text-sm text-white">
-      {HADITH_LANGS.filter((l) => !codes || l.code === 'ara' || codes.includes(l.code)).map((l) => (
-        <option key={l.code} value={l.code}>
-          {l.label === l.english || ar ? l.label : `${l.label} · ${l.english}`}
-        </option>
-      ))}
-    </select>
   );
 }

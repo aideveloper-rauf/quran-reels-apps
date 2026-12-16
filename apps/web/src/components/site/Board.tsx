@@ -80,16 +80,19 @@ interface FoldProps<T> {
   row: (item: T) => ReactNode;
   keyOf: (item: T) => string | number;
   empty: string;
+  /** Called when a group is folded out, to load what is in it. */
+  onOpen?: (key: string) => void;
 }
 const STEP = 40;
 
 /** Categories that fold out with a + to show what is in them; one is open at a time. */
-export function FoldList<T>({ groups, active, onPick, items, row, keyOf, empty }: FoldProps<T>) {
+export function FoldList<T>({ groups, active, onPick, items, row, keyOf, empty, onOpen }: FoldProps<T>) {
   const [open, setOpen] = useState<string | null>(null);
   const [count, setCount] = useState(STEP);
   const box = useRef<HTMLDivElement>(null);
   const toggle = (key: string) => {
     setCount(STEP);
+    if (key !== open) onOpen?.(key);
     setOpen((o) => (o === key ? null : key));
   };
   // The opened category moves to the top of the list, so its contents are in sight.
