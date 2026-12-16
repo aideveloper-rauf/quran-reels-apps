@@ -1,15 +1,26 @@
 /**
- * Ummah (design 29, first part): prayer times, Qibla direction, the Islamic (Hijri) calendar with
- * upcoming events, and the 99 Names of Allah. Data from UmmahAPI through our API. The visitor's
- * location is used only after they ask for it (or pick a city) and is kept on this device.
- * Community posts (design 29's feed) need moderation and come later.
+ * Islamic Ummah (design 29): the community page (components/ummah/UmmahHome), relief bodies, organisations, and the tools:
+ * prayer times, Qibla, the Hijri calendar and the 99 Names of Allah. Data from UmmahAPI through our API; Hijri dates are worked
+ * out on the device. The visitor's location is used only after they ask for it (or pick a city) and is kept on this device.
+ * Posts written by members need moderators and come later.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { CalendarDays, Clock, Compass, LocateFixed, MapPin, MoonStar, Search, Sparkles, Users } from 'lucide-react';
-import { CONTAINER, Failed, Loading, PageHero, PageShell, Panel, SourceNote, TileRow, useContent, useLocalState, type Tile } from '../components/site/PageKit.tsx';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowRight, Bookmark, Building2, CalendarDays, Clock, Compass, HandHeart, HeartHandshake, LocateFixed, MapPin, Newspaper, Search, Sparkles, Users, type LucideIcon } from 'lucide-react';
+import { Board } from '../components/site/Board.tsx';
+import { SectionBanner } from '../components/site/SectionBanner.tsx';
+import { OrgsList, ReliefList, ReliefPanel, UmmahFeed, UmmahNumbers, WorldPanel, useUmmahData } from '../components/ummah/UmmahHome.tsx';
+import { Failed, Loading, PageShell, Panel, SourceNote, TileRow, useContent, useLocalState, type Tile } from '../components/site/PageKit.tsx';
 import { setPageSeo } from '../seo.ts';
+import { MONTHS, comingDays, hijri as hijriOf, localDay } from '../site/hijri.ts';
 import { useLang } from '../site/lang.ts';
+import art from '../assets/ummah-banner.webp';
+import artRtl from '../assets/ummah-banner-rtl.webp';
+import avatar from '../assets/topics/madinah.webp';
+import kaaba from '../assets/topics/kaaba.webp';
+import lamps from '../assets/topics/lamps.webp';
+import moon from '../assets/topics/moon.webp';
+import mosque from '../assets/topics/mosque.webp';
 
 export interface Place {
   name: string;
@@ -94,13 +105,18 @@ interface Name {
   meaning?: string;
 }
 
+const PRAYER_AR: Record<string, string> = { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
 const TILES: Tile[] = [
+  { key: 'community', label: 'Community', arabic: 'المجتمع', icon: Users },
+  { key: 'calendar', label: 'Islamic Events', arabic: 'المناسبات الإسلامية', icon: CalendarDays },
+  { key: 'relief', label: 'Charity & Relief', arabic: 'الإغاثة والخير', icon: HandHeart },
+  { key: 'orgs', label: 'Organizations', arabic: 'منظمات', icon: Building2 },
   { key: 'prayer', label: 'Prayer Times', arabic: 'مواقيت الصلاة', icon: Clock },
   { key: 'qibla', label: 'Qibla', arabic: 'القبلة', icon: Compass },
-  { key: 'calendar', label: 'Islamic Calendar', arabic: 'التقويم الهجري', icon: CalendarDays },
   { key: 'names', label: '99 Names', arabic: 'الأسماء الحسنى', icon: Sparkles },
-  { key: 'community', label: 'Community', arabic: 'المجتمع', icon: Users },
 ];
+/** Pictures beside the Hijri events. */
+const EVENT_ART: Record<number, string> = { 7: mosque, 8: lamps, 9: moon, 10: moon, 12: kaaba, 3: avatar };
 
 function PlacePicker({ ctl }: { ctl: ReturnType<typeof usePlace> }) {
   return (
@@ -134,7 +150,7 @@ function PlacePicker({ ctl }: { ctl: ReturnType<typeof usePlace> }) {
 
 export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const [params, setParams] = useSearchParams();
-  const tab = TILES.some((t) => t.key === params.get('t')) ? params.get('t')! : 'prayer';
+  const tab = TILES.some((t) => t.key === params.get('t')) ? params.get('t')! : 'community';
   const ctl = usePlace();
   const prayer = useContent<PrayerData>(ctl.place ? `/prayer-times?lat=${ctl.place.lat}&lng=${ctl.place.lng}` : null);
   const cal = useContent<CalendarData>('/calendar');
@@ -145,7 +161,7 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
     const id = setInterval(() => tick((n) => n + 1), 30_000);
     return () => clearInterval(id);
   }, []);
-  useEffect(() => setPageSeo({ title: 'Ummah — Prayer Times, Qibla, Hijri Calendar and 99 Names | Quran Studio', description: 'Prayer times for your city, Qibla direction, the Hijri calendar with upcoming Islamic events, and the 99 Names of Allah.', path: '/ummah' }), []);
+  useEffect(() => setPageSeo({ title: 'Islamic Ummah — News, Relief, Prayer Times, Qibla and Hijri Calendar | Quran Studio', description: 'Prayer times for your city, Qibla direction, the Hijri calendar with upcoming Islamic events, and the 99 Names of Allah.', path: '/ummah' }), []);
 
   const next = nextPrayer(prayer.data?.prayer);
   const filtered = useMemo(() => {
@@ -153,27 +169,146 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
     const all = names.data?.names ?? [];
     return s ? all.filter((n) => `${n.transliteration} ${n.english} ${n.meaning ?? ''} ${n.arabic}`.toLowerCase().includes(s)) : all;
   }, [names.data, q]);
-  const hijri = cal.data?.current_hijri_date.hijri;
   const { lang } = useLang();
-  const gIso = cal.data?.current_hijri_date.gregorian.date;
-  const gDate = gIso ? new Date(`${gIso}T00:00:00Z`) : null;
-  const upcoming = useMemo(() => {
-    if (!cal.data || !hijri) return [];
-    const ord = (m: number, d: number) => ((m - hijri.month + 12) % 12) * 30 + (d - hijri.day);
-    return [...cal.data.events].map((e) => ({ ...e, o: ord(e.month, e.day) < 0 ? ord(e.month, e.day) + 360 : ord(e.month, e.day) })).sort((a, b) => a.o - b.o);
-  }, [cal.data, hijri]);
+  const ar = lang === 'ar';
+  const say = (t: [string, string]) => t[ar ? 1 : 0];
+  const data = useUmmahData();
+  const today = hijriOf(localDay());
+  const upcoming = useMemo(() => comingDays(cal.data?.events ?? []), [cal.data]);
+  const date = (d: Date, long = false) => new Intl.DateTimeFormat(ar ? 'ar-u-nu-latn' : 'en', { weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short', year: 'numeric', timeZone: 'UTC' }).format(d);
+  const inDays = (n: number) => new Intl.RelativeTimeFormat(ar ? 'ar-u-nu-latn' : 'en', { numeric: 'auto' }).format(n, 'day');
+  const goTo = (t: string) => {
+    setParams(t === 'community' ? {} : { t });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const show = (k: string) => tab === k;
 
+  const menu = (label: [string, string], Icon: LucideIcon, t: string) => (
+    <li key={t}>
+      <button type="button" aria-current={tab === t ? 'page' : undefined} onClick={() => goTo(t)} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-start ${tab === t ? 'border-[#34D399]/80 bg-gradient-to-b from-[#10B981]/45 to-[#065F46]/40 font-semibold text-white' : 'border-transparent text-[#E3E8EE] hover:bg-white/5'}`}>
+        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" /> {say(label)}
+      </button>
+    </li>
+  );
+  const link = (label: [string, string], Icon: LucideIcon, to: string) => (
+    <li key={to}>
+      <Link to={to} className="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[#E3E8EE] hover:bg-white/5">
+        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" /> {say(label)}
+      </Link>
+    </li>
+  );
+  const left = (
+    <>
+      <section data-no-translate className="rounded-2xl border border-white/10 bg-gradient-to-b from-[#0C1C28]/95 to-[#08141E]/95 p-4">
+        <div className="flex items-center gap-4">
+          <img src={avatar} alt="" className="h-20 w-20 shrink-0 rounded-full border-2 border-[#E9C46A] object-cover" />
+          <div className="min-w-0">
+            <p className={ar ? 'font-quran text-xl text-white' : 'text-lg font-semibold text-white'}>{say(['Assalamu alaikum', 'السلام عليكم'])}</p>
+            <p className="text-[#F5D27A]">
+              {today.day} {say(MONTHS[today.month - 1])} {today.year}
+            </p>
+            <p className="text-xs text-[#B6C2CE]">{date(localDay(), true)}</p>
+          </div>
+        </div>
+        {next ? (
+          <button type="button" onClick={() => goTo('prayer')} className="mt-3 flex w-full items-center justify-between gap-2 rounded-xl border border-[#34D399]/40 bg-[#10B981]/15 px-3 py-2 text-sm text-white">
+            <span className="inline-flex items-center gap-2">
+              <Clock className="h-4 w-4 text-[#6EE7B7]" aria-hidden="true" /> {ar ? PRAYER_AR[next.key] : next.label}
+            </span>
+            <strong className="tabular-nums">{next.time}</strong>
+          </button>
+        ) : (
+          !ctl.place && (
+            <button type="button" onClick={() => goTo('prayer')} className="mt-3 flex w-full items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm text-[#E3E8EE] hover:border-[#34D399]">
+              <MapPin className="h-4 w-4 text-[#E9C46A]" aria-hidden="true" /> {say(['Set your city for prayer times', 'اختر مدينتك لمواقيت الصلاة'])}
+            </button>
+          )
+        )}
+        <ul className="mt-3 border-t border-white/10 pt-3 text-[15px]">
+          {menu(['Community Feed', 'الجديد'], Users, 'community')}
+          {menu(['Prayer Times', 'مواقيت الصلاة'], Clock, 'prayer')}
+          {menu(['Qibla', 'القبلة'], Compass, 'qibla')}
+          {menu(['99 Names of Allah', 'أسماء الله الحسنى'], Sparkles, 'names')}
+          {link(['Islamic News', 'الأخبار الإسلامية'], Newspaper, '/news')}
+          {link(['Saved Articles', 'الأخبار المحفوظة'], Bookmark, '/news?saved=1')}
+        </ul>
+      </section>
+      <UmmahNumbers data={data} />
+    </>
+  );
+  const name = names.data?.names[localDay().getUTCDate() % (names.data.names.length || 1)];
+  const right = (
+    <>
+      <Panel
+        title={say(['Upcoming Events', 'المناسبات القادمة'])}
+        icon={CalendarDays}
+        right={
+          <button type="button" onClick={() => goTo('calendar')} className="inline-flex items-center gap-1 text-sm text-[#E3E8EE] hover:text-[#F5D27A]">
+            {say(['View All', 'عرض الكل'])} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        }
+      >
+        {cal.loading && <Loading />}
+        {cal.error && <Failed message={cal.error} retry={cal.retry} />}
+        <ul>
+          {upcoming.slice(0, 3).map((e) => (
+            <li key={e.name} className="flex items-center gap-3 border-b border-white/8 py-2.5 first:pt-0 last:border-0">
+              <img src={EVENT_ART[e.month] ?? lamps} alt="" loading="lazy" className="h-[68px] w-[92px] shrink-0 rounded-xl border border-white/15 object-cover" />
+              <div className="min-w-0 flex-1">
+                <h3 className="font-semibold leading-snug text-white">{e.name}</h3>
+                <p data-no-translate className="text-sm text-[#D5DCE6]">
+                  {e.day} {say(MONTHS[e.month - 1])}
+                </p>
+                <p data-no-translate className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-[#B6C2CE]">
+                  {date(e.date)} <span className="rounded-full border border-[#34D399]/60 bg-[#065F46]/60 px-2 py-0.5 text-white">{inDays(e.inDays)}</span>
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {upcoming.length > 0 && (
+          <p data-no-translate className="mt-1 text-xs text-[#9FB0C2]">
+            {say(['Umm al-Qura dates; they can differ by a day or two with the moon sighting.', 'حسب تقويم أم القرى، وقد تختلف يومًا أو يومين حسب رؤية الهلال.'])}
+          </p>
+        )}
+      </Panel>
+      {tab !== 'relief' && <ReliefPanel goTo={goTo} />}
+      {tab !== 'names' && name && (
+        <Panel title={say(['A Name of Allah', 'من أسماء الله الحسنى'])} icon={Sparkles}>
+          <p lang="ar" dir="rtl" className="font-quran text-3xl text-[#F5D27A]">
+            {name.arabic}
+          </p>
+          <p className="en-only font-semibold text-white">
+            {name.transliteration} — {name.english}
+          </p>
+        </Panel>
+      )}
+      <WorldPanel />
+      <Panel title={say(['Community Posts', 'مشاركات الأعضاء'])} icon={HeartHandshake}>
+        <p data-no-translate className="text-sm leading-relaxed text-[#D5DCE6]">
+          {say(['Posts and discussions by members will open when moderators are ready to read them first.', 'تُفتح مشاركات الأعضاء ونقاشاتهم عندما يكون المشرفون جاهزين لمراجعتها أولًا.'])}
+        </p>
+      </Panel>
+    </>
+  );
+
   return (
     <PageShell isAuthenticated={isAuthenticated}>
-      <PageHero crumb="Ummah" title="The" gold="Ummah" arabic="الأمة" subtitle="Prayer times, Qibla, the Hijri calendar and the beautiful Names of Allah — for Muslims everywhere." icon={Users} />
-      <TileRow tiles={TILES} value={tab} onChange={(t) => setParams({ t }, { replace: true })} label="Ummah tools" />
-
-      <div className={`${CONTAINER} grid gap-4 py-5 xl:grid-cols-[minmax(0,1fr)_380px]`}>
-        <div className="flex min-w-0 flex-col gap-4">
+      <SectionBanner
+        crumb={say(['Islamic Ummah', 'الأمة الإسلامية'])}
+        en={['Islamic', 'Ummah']}
+        ar={['الأمة', 'الإسلامية']}
+        subtitle={say(['One Ummah: learn, support one another, and keep the times of prayer together.', 'أمة واحدة: نتعلّم ويدعم بعضنا بعضًا ونحافظ على مواقيت الصلاة معًا.'])}
+        art={[art, artRtl]}
+      />
+      <TileRow tight tiles={TILES} value={tab} onChange={(t) => setParams(t === 'community' ? {} : { t }, { replace: true })} label="Ummah" />
+      <Board flow left={left} right={right}>
+        {show('community') && <UmmahFeed data={data} goTo={goTo} />}
+        {show('relief') && <ReliefList news={data.news.data} />}
+        {show('orgs') && <OrgsList />}
           {(show('prayer') || show('qibla')) && (
-            <Panel title={show('prayer') ? 'Prayer Times' : 'Qibla Direction'} icon={show('prayer') ? Clock : Compass} right={ctl.place && <span className="inline-flex items-center gap-1 text-sm text-[#C8D2DC]"><MapPin className="h-4 w-4 text-[#E9C46A]" aria-hidden="true" />{ctl.place.name}</span>}>
+            <Panel className="flex-1" title={show('prayer') ? 'Prayer Times' : 'Qibla Direction'} icon={show('prayer') ? Clock : Compass} right={ctl.place && <span className="inline-flex items-center gap-1 text-sm text-[#C8D2DC]"><MapPin className="h-4 w-4 text-[#E9C46A]" aria-hidden="true" />{ctl.place.name}</span>}>
               <PlacePicker ctl={ctl} />
               {!ctl.place && <p className="mt-4 text-sm text-[#9FB0C2]">Choose your city, or share your location, to see today's prayer times and the Qibla. Your location stays on this device.</p>}
               {prayer.loading && <Loading />}
@@ -227,22 +362,24 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
           )}
 
           {show('calendar') && (
-            <Panel title="Islamic Calendar" icon={CalendarDays}>
+            <Panel className="flex-1" title="Islamic Calendar" icon={CalendarDays}>
               {cal.loading && <Loading />}
               {cal.error && <Failed message={cal.error} retry={cal.retry} />}
               {cal.data && (
                 <>
                   <ul className="grid gap-2 sm:grid-cols-2">
                     {upcoming.map((e) => (
-                      <li key={e.name} className={`rounded-xl border p-3 ${e.name === cal.data!.next_event?.name ? 'border-[#E9C46A]/70 bg-[#E9C46A]/10' : 'border-white/10 bg-white/[0.03]'}`}>
+                      <li key={e.name} className={`rounded-xl border p-3 ${e === upcoming[0] ? 'border-[#E9C46A]/70 bg-[#E9C46A]/10' : 'border-white/10 bg-white/[0.03]'}`}>
                         <p className="flex items-center justify-between gap-2 font-semibold text-white">
                           {e.name}
                           <span className="shrink-0 text-xs font-normal text-[#F5D27A]">
-                            {e.day} {monthName(e.month)}
+                            {e.day} <span data-no-translate>{say(MONTHS[e.month - 1])}</span>
                           </span>
                         </p>
                         <p className="mt-1 text-sm text-[#C8D2DC]">{e.description}</p>
-                        <p className="mt-1 text-xs text-[#9FB0C2]">{e.o === 0 ? 'Today' : `in about ${e.o} days`}</p>
+                        <p className="mt-1 text-xs text-[#9FB0C2]"><span data-no-translate>
+                            {date(e.date, true)} · {inDays(e.inDays)}
+                          </span></p>
                       </li>
                     ))}
                   </ul>
@@ -257,6 +394,7 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
 
           {show('names') && (
             <Panel
+              className="flex-1"
               title="The 99 Names of Allah"
               icon={Sparkles}
               right={
@@ -290,69 +428,7 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
             </Panel>
           )}
 
-          {show('community') && (
-            <Panel title="Community" icon={Users}>
-              <p className="text-sm leading-relaxed text-[#D5DCE6]">
-                Sharing stories, initiatives and good news from the Ummah needs careful moderation, so community posts will open once our review team and tools are ready. Until then, the prayer times, Qibla, calendar and 99 Names here are free for
-                everyone.
-              </p>
-            </Panel>
-          )}
-        </div>
-
-        <aside className="flex flex-col gap-4">
-          <Panel title="Today" icon={MoonStar}>
-            {cal.data ? (
-              <>
-                <p lang="ar" dir="rtl" className="font-quran text-2xl text-[#F5D27A]">
-                  {hijri!.day} {hijri!.month_name_arabic} {hijri!.year}
-                </p>
-                <p className="en-only text-xl font-semibold text-white">{hijri!.formatted}</p>
-                <p className="text-sm text-[#C8D2DC]">{lang === 'ar' && gDate ? new Intl.DateTimeFormat('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(gDate) : cal.data.current_hijri_date.gregorian.formatted}</p>
-                {cal.data.next_event && (
-                  <p className="mt-3 rounded-xl border border-[#E9C46A]/40 bg-[#E9C46A]/10 px-3 py-2 text-sm text-[#FDE68A]">
-                    Next: {cal.data.next_event.name} · {cal.data.next_event.hijri_date}
-                  </p>
-                )}
-              </>
-            ) : (
-              <Loading />
-            )}
-          </Panel>
-          {prayer.data && tab !== 'prayer' && (
-            <Panel title="Prayer Times" icon={Clock}>
-              <ul className="flex flex-col gap-1 text-sm">
-                {PRAYERS.map(([k, label]) => (
-                  <li key={k} className={`flex justify-between rounded-lg px-2 py-1.5 ${next?.key === k ? 'bg-[#10B981]/20 text-white' : 'text-[#D5DCE6]'}`}>
-                    {label} <span className="tabular-nums">{prayer.data!.prayer.prayer_times[k]}</span>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
-          {names.data && tab !== 'names' && (
-            <Panel title="A Name of Allah" icon={Sparkles}>
-              {(() => {
-                const n = names.data.names[new Date().getDate() % names.data.names.length];
-                return (
-                  <>
-                    <p lang="ar" dir="rtl" className="font-quran text-3xl text-[#F5D27A]">
-                      {n.arabic}
-                    </p>
-                    <p className="en-only font-semibold text-white">
-                      {n.transliteration} — {n.english}
-                    </p>
-                    {n.meaning && <p className="en-only mt-1 text-sm text-[#C8D2DC]">{n.meaning}</p>}
-                  </>
-                );
-              })()}
-            </Panel>
-          )}
-        </aside>
-      </div>
+      </Board>
     </PageShell>
   );
 }
-
-const MONTHS = ['Muharram', 'Safar', "Rabi' al-Awwal", "Rabi' al-Thani", 'Jumada al-Ula', 'Jumada al-Akhirah', 'Rajab', "Sha'ban", 'Ramadan', 'Shawwal', "Dhu al-Qa'dah", 'Dhu al-Hijjah'];
-const monthName = (m: number) => MONTHS[m - 1] ?? '';

@@ -145,7 +145,7 @@ export const SECTION_SEO: SectionSeo[] = [
   },
   {
     route: '/ummah',
-    name: 'Prayer Times & Ummah',
+    name: 'Islamic Ummah & Prayer Times',
     nameAr: 'مواقيت الصلاة والأمة',
     title: 'Prayer Times, Qibla Direction, Hijri Calendar & 99 Names of Allah | Quran Studio',
     description: 'Prayer times for your city, Qibla direction, today’s Hijri date with upcoming Islamic events, and the 99 Names of Allah with meanings.',
@@ -153,7 +153,7 @@ export const SECTION_SEO: SectionSeo[] = [
     descriptionAr: 'مواقيت الصلاة لمدينتك واتجاه القبلة والتاريخ الهجري اليوم مع المناسبات الإسلامية القادمة، وأسماء الله الحسنى بمعانيها.',
     keywords: ['prayer times', 'qibla direction', 'Hijri calendar', 'Hijri date today', '99 names of Allah', 'Islamic events'],
     keywordsAr: ['مواقيت الصلاة', 'اتجاه القبلة', 'التقويم الهجري', 'التاريخ الهجري اليوم', 'أسماء الله الحسنى'],
-    points: ['Prayer times for your city', 'Qibla direction', 'Hijri calendar and Islamic events', 'The 99 Names of Allah'],
+    points: ['Prayer times for your city', 'Qibla direction', 'Latest talks, nasheeds and news', 'Relief organizations and their official sites', 'Hijri calendar and Islamic events', 'The 99 Names of Allah'],
     changefreq: 'daily',
     priority: '0.8',
   },

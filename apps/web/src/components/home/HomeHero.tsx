@@ -170,7 +170,7 @@ function NextPrayerChip({ card = false }: { card?: boolean }) {
         </button>
       );
     return (
-      <Link to="/ummah" className={cls} data-no-translate title={d ? `${d.calculation_method} · ${d.madhab}` : undefined}>
+      <Link to="/ummah?t=prayer" className={cls} data-no-translate title={d ? `${d.calculation_method} · ${d.madhab}` : undefined}>
         {ring}
         <span>{body}</span>
       </Link>
@@ -178,7 +178,7 @@ function NextPrayerChip({ card = false }: { card?: boolean }) {
   }
   if (!place) {
     return error ? (
-      <Link to="/ummah" className={`${chip} hover:border-[#34D399]`}>
+      <Link to="/ummah?t=prayer" className={`${chip} hover:border-[#34D399]`}>
         <MapPin className={icon} aria-hidden="true" /> {ar ? 'اختر مدينتك لمواقيت الصلاة' : 'Choose your city for prayer times'}
       </Link>
     ) : (
@@ -196,7 +196,7 @@ function NextPrayerChip({ card = false }: { card?: boolean }) {
   const next = nextPrayer(d);
   const tomorrowFajr = !next && d.prayer_datetimes.fajr ? new Date(Date.parse(d.prayer_datetimes.fajr) + 86_400_000).toISOString() : null;
   return (
-    <Link to="/ummah" className={`${chip} hover:border-[#34D399]`} data-no-translate title={`${d.calculation_method} · ${d.madhab}`}>
+    <Link to="/ummah?t=prayer" className={`${chip} hover:border-[#34D399]`} data-no-translate title={`${d.calculation_method} · ${d.madhab}`}>
       <Clock className={icon} aria-hidden="true" />
       <span>{ar ? 'الصلاة القادمة:' : 'Next prayer:'}</span>
       {next ? (

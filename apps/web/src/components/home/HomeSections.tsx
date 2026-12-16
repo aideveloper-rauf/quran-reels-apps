@@ -191,7 +191,7 @@ export function TodayAtAGlance() {
           tone="gold"
           icon={CalendarDays}
           title="Prayer & Islamic Calendar"
-          to="/ummah"
+          to="/ummah?t=calendar"
           text={
             hijri ? (
               <>
