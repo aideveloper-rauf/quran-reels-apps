@@ -11,5 +11,8 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+/boot.js
+  Cache-Control: public, max-age=3600
+
 /_data/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800

@@ -516,11 +516,22 @@ async function rangedAudio(request: Request, env: Env): Promise<Response> {
   return new Response(request.method === 'HEAD' ? null : body.slice(start, end + 1), { status: 206, headers });
 }
 
+/**
+ * Addresses without a file of their own: pages get the app shell; a missing style, script or picture is a plain 404.
+ * (It used to get the app shell too, which Safari then kept for a year as our styles: a page of bare text.)
+ */
+async function page(request: Request, url: URL, env: Env): Promise<Response> {
+  const res = await env.ASSETS.fetch(request);
+  if (res.status !== 404) return res;
+  if (url.pathname.startsWith('/assets/') || /\.[a-z0-9]{2,11}$/i.test(url.pathname)) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+  return env.ASSETS.fetch(new Request(`${url.origin}/`, { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers: request.headers }));
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/audio/')) return rangedAudio(request, env);
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (!url.pathname.startsWith('/api/')) return page(request, url, env);
 
     // Approximate place of the visitor, from Cloudflare's own lookup of their connection, so the home page
     // can show local prayer times before (or without) the browser's location prompt. Nothing is stored.

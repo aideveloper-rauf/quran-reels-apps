@@ -6,7 +6,7 @@
  *   stale-while-revalidate, so surahs read once open offline.
  * Never cached: anything with credentials, audio, uploads, renders and every other API call.
  */
-const VERSION = 'qlr-v4';
+const VERSION = 'qlr-v5';
 const SHELL = `${VERSION}-shell`;
 const STATIC = `${VERSION}-static`;
 const DATA = `${VERSION}-data`;
@@ -67,7 +67,8 @@ self.addEventListener('fetch', (event) => {
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            if (res.ok && res.type === 'basic') {
+            // Never keep a web page under the name of a style or code file.
+            if (res.ok && res.type === 'basic' && !/text\/html/.test(res.headers.get('content-type') || '')) {
               const copy = res.clone();
               caches.open(STATIC).then((c) => c.put(req, copy));
             }
