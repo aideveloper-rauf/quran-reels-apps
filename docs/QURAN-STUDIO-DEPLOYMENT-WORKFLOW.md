@@ -2,7 +2,7 @@
 
 > **Start here to continue the work.** This file records how quranstudio.org is built and deployed,
 > what is live, what is pending, and how the Phase 2 Studio server is set up and operated.
-> Last updated: 13 December 2026.
+> Last updated: 16 December 2026.
 
 ---
 
@@ -12,8 +12,8 @@
 |---|---|
 | Domain | `quranstudio.org` bought at Namecheap, DNS moved to Cloudflare (Free plan), **Active** |
 | Phase 1 (public reader) | **Live** at https://quranstudio.org on a Cloudflare Worker, $0/month |
-| Reciters with word-by-word highlighting | Alafasy and Abdul Basit (Murattal) ready; more preparing (see §5) |
-| All other reciters | Listed and playable (audio only, "highlight coming soon") |
+| Reciters with word-by-word highlighting | Alafasy (114 surahs) and Al-Husary (113) live; about 150 more Hafs reciters can follow from MP3Quran after the owner's test (`word-sync/README.md`) |
+| All other reciters | Playable; most light up ayah by ayah |
 | `www.quranstudio.org` | **Pending:** DNS record + redirect rule (see §7, step 1) |
 | Google Search Console / Bing | **Pending** (see §7, step 2) |
 | Studio server (VPS) | **Running** — HostKey, Spain, 82.22.131.39, API + render worker + MySQL (see §8) |
@@ -22,6 +22,33 @@
 | Admin account | `admin@quranstudio.org` created (admin role); owner changes the password after first login |
 | Email | **Own mail server live on the VPS** (mailboxes; **Zerone Mail https://inbox.quranstudio.org** (§8.5c); backup webmail https://webmail.quranstudio.org, admin /admin/); SMTP ports unblocked by HostKey 13 Dec 2026; **MX switched to mail.quranstudio.org 13 Dec 2026** — all incoming mail lands on the VPS (see §8.5b) |
 | Reverse DNS (PTR) `mail.quranstudio.org` | Set; HostKey confirmed, propagating (up to 24 h from 13 Dec 2026) |
+
+### Servers
+
+| Server | Work | Notes |
+|---|---|---|
+| Cloudflare Worker | The public website and edge API | Free plan |
+| Website VPS, HostKey 82.22.131.39 | Studio API, database, mail, our copy of the recitations (`recitation-mirror`), word timings, hourly publisher | Key-only SSH |
+| Word sync VPS 135.126.87.94 | Measures recitations that have no published word timings (`wordsync`) | Nothing else runs there |
+| InstaBox | Second measuring server and other heavy jobs | Free; pauses itself after 8 hours and must rest |
+
+The owner's PC is needed only to write and publish code.
+
+### Pages rebuilt to the owner's designs
+
+| Page | State |
+|---|---|
+| Home, Quran / Listen | Live |
+| Daily Adhkar, Duas, Manzil, Qira'at, Hadith | Live, one shared template (`components/site/Board.tsx`) |
+| Kids | Live 16 Dec 2026 (`pages/KidsPage.tsx`, `components/kids/`) |
+| Next | The design the owner sends next |
+| Later | Mobile app, admin panel, Studio |
+
+### How a page is made
+
+1. The owner sends a design. 2. It is built on the shared template with real numbers, verified text and named sources.
+3. Checked in English and Arabic, on computer and phone, with its sound. 4. Committed, pushed, deployed (§4) and tested again on the live site.
+5. Report to the owner, who then sends the next design.
 
 ---
 

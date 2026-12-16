@@ -1,0 +1,8 @@
+[Unit]
+Description=Look for new or corrected word timings every day
+[Timer]
+OnCalendar=*-*-* 03:20:00 UTC
+RandomizedDelaySec=20min
+Persistent=true
+[Install]
+WantedBy=timers.target

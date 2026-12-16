@@ -1,0 +1,16 @@
+[Unit]
+Description=Copy MP3Quran's published word timings
+After=network-online.target
+[Service]
+Type=oneshot
+User=recitations
+ExecStart=/usr/bin/python3 /opt/recitations/import_timings.py
+ProtectSystem=strict
+ReadWritePaths=/srv/recitation-data
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+Environment=PYTHONDONTWRITEBYTECODE=1
+Nice=10
+MemoryMax=700M
+TimeoutStartSec=4h

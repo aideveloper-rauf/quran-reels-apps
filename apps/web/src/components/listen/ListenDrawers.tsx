@@ -446,7 +446,7 @@ export function MoreMenu({
         </>
       )}
       <p className="mt-6 text-[11px] leading-relaxed text-[#7E8EA1]">
-        Arabic text: our verified Uthmani edition (unaltered). Recitations and ayah timings: MP3Quran.net. Translations, tafsir, tajweed and reciter photos: Qurani.ai. Word timings come from our synchronization engine.
+        Arabic text: our verified Uthmani edition (unaltered). Recitations and ayah timings: MP3Quran.net. Translations, tafsir, tajweed and reciter photos: Qurani.ai. Word timings are made automatically, by MP3Quran.net and our synchronization engine, and can be slightly off.
       </p>
     </Drawer>
   );

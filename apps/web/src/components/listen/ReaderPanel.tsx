@@ -607,7 +607,7 @@ function TafsirTab({ surah, ayah, prefs, editions, onPrefs }: { surah: number; a
 function WordsTab({ surah, ayah, verse, player }: { surah: number; ayah: number; verse: QuranAyah | null; player: ListenPlayer }) {
   const { map } = usePassage(surah, TRANSLITERATION_EDITION);
   const currentWord = useCurrentWord(player);
-  const timing = useMemo(() => new Map((player.wordTimings?.words ?? []).map((w) => [w.wordId, w])), [player.wordTimings]);
+  const timing = useMemo(() => new Map([...(player.wordTimings?.words ?? [])].reverse().map((w) => [w.wordId, w])) /* a repeated word: its first time */, [player.wordTimings]);
   if (!verse) return <p className="py-3 text-center text-xs text-[#8FA0B5]">Loading…</p>;
   return (
     <div className="rounded-xl bg-[#0A1624] p-3">
@@ -639,7 +639,7 @@ function WordsTab({ surah, ayah, verse, player }: { surah: number; ayah: number;
           {map.get(ayah)}
         </p>
       )}
-      <p className="mt-2 text-[10px] text-[#7E8EA1]">Tap a word to hear it. Words are our verified text; timings come from the sync engine.</p>
+      <p className="mt-2 text-[10px] text-[#7E8EA1]">Tap a word to hear it. Words are our verified text; timings are made automatically (MP3Quran.net and our sync engine).</p>
     </div>
   );
 }

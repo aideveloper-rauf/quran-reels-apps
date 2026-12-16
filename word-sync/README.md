@@ -1,7 +1,19 @@
 # Word sync
 
-Separate sub-project: finds when each word is recited, reciter by reciter, on the InstaBox server. The website only
-receives finished, checked files.
+Finds when each word is recited. The website only receives finished, checked files. Two sources:
+
+**A. MP3Quran's published word timings (first choice, since 16 Dec 2026).** `publisher/import_timings.py`, on the website's VPS.
+- Copying is allowed (mp3quran.net/eng/privacy, "Copyrights"). Their documents ask for a note that the times are made automatically: it stands
+  in the reader, the source list and the content page.
+- Nearly all Hafs recitations are covered. Other riwayahs are skipped: their words are numbered by another text.
+- A surah is used only when the recording file has the same size, every word is in our text, the times run forwards and the ayah starts
+  agree with the ayah timings. Otherwise it keeps ayah highlighting. A repeated phrase appears twice, in the order heard.
+- One reciter: `cd /opt/recitations && sudo -u recitations env PYTHONDONTWRITEBYTECODE=1 python3 import_timings.py RECITER`.
+  All, then daily: install `publisher/timings-import.service` and `.timer`. Live so far: Alafasy and Al-Husary; the others wait for the owner's test.
+- It overwrites older files. Back up first: `tar czf /root/backup-word-times-DATE.tgz -C /srv recitation-data`.
+- The edge keeps timing files for a day. When files of a live reciter change, raise `?v=` in `apps/edge/src/worker.ts` and `&v=` in `services/api.ts`.
+
+**B. Our own measuring**, for what MP3Quran does not cover, reciter by reciter, on the servers below.
 
 1. `server/queue.txt` is the order of work, one reciter at a time.
 2. The `wordsync` service on the server handles each surah: downloads the recording listed in `recitations/catalog.json`,

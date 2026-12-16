@@ -1,4 +1,9 @@
 # Second VPS: one reciter at a time, top to bottom. The others are in ../server/queue.txt; a reciter stands in one list only.
+# MP3Quran has no word timings for these three: they come first.
+ar.mahmoudkhalilalhussarymuallim.hafs
+ar.saberabdulhakm.hafs
+ar.saberabdulhakmmujawwad.hafs
+# The others are covered by MP3Quran (publisher/import_timings.py) and leave this list once they are imported.
 ar.abdurrahmaansudais.hafs
 ar.mahermuaiqly.hafs
 ar.ahmedajamy.hafs
@@ -67,7 +72,6 @@ ar.mahmoodalrifai.hafs
 ar.mahmoudabdulhakam.hafs
 ar.mahmoudalialbannamujawwad.hafs
 ar.mahmoudharfoush.hafs
-ar.mahmoudkhalilalhussarymuallim.hafs
 ar.majedalzamil.hafs
 ar.mansouralsalmi.hafs
 ar.moeedhalharthi.hafs
@@ -95,7 +99,6 @@ ar.omaraldarweez.hafs
 ar.peshawaqadiralkurdi.hafs
 ar.ramialdeais.hafs
 ar.saadalmuqrin.hafs
-ar.saberabdulhakm.hafs
 ar.saberabdulhakmmuallim.hafs
 ar.sahlyasin.hafs
 ar.salahalbudair.hafs

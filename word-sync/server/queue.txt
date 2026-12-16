@@ -1,7 +1,5 @@
 # InstaBox: one reciter at a time, top to bottom. Ids: recitations/catalog.json. The others are in ../vps2/queue.txt;
 # a reciter stands in one list only.
-ar.alafasy.hafs
-ar.husary.hafs
 ar.yasseraldossari.hafs
 ar.obeikan.hafs
 ar.abdulwadoodhaneef.hafs
@@ -48,7 +46,6 @@ ar.nasseralqatami.hafs
 ar.neamahalhassan.hafs
 ar.raadalkurdi.hafs
 ar.saberabdulhakam.hafs
-ar.saberabdulhakmmujawwad.hafs
 ar.salahalhashem.hafs
 ar.salehalquraishi.hafs
 ar.sayedramadan.hafs

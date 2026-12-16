@@ -445,7 +445,7 @@ async function route(url: URL, env: Env): Promise<Response | null> {
     const server = await readyOnServer(env);
     const ready = server.words.includes(reciter) || server.early?.includes(reciter);
     const res = ready
-      ? await fetch(`${env.API_ORIGIN}/sync/word-times/${reciter}/${surah}.json`, { signal: AbortSignal.timeout(10_000), cf: { cacheTtlByStatus: { '200-299': 86400, '400-599': 0 } } } as RequestInit).catch(() => null)
+      ? await fetch(`${env.API_ORIGIN}/sync/word-times/${reciter}/${surah}.json?v=2`, { signal: AbortSignal.timeout(10_000), cf: { cacheTtlByStatus: { '200-299': 86400, '400-599': 0 } } } as RequestInit).catch(() => null)
       : null;
     if (!res?.ok) throw new HttpError(404, 'TIMINGS_NOT_READY', 'Highlighting is not available for this reciter yet.');
     return passThrough(res, CACHE.long);
