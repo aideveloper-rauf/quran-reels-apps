@@ -28,11 +28,11 @@ export function ProgressLine({ icon: Icon, title, value, of, children }: { icon:
   );
 }
 
-export function Board({ left, right, foot, children }: { left: ReactNode; right: ReactNode; foot?: ReactNode; children: ReactNode }) {
+export function Board({ left, right, foot, children, flow }: { /** The left column has its own height, instead of following the middle. */ flow?: boolean; left: ReactNode; right: ReactNode; foot?: ReactNode; children: ReactNode }) {
   return (
     <div className={`${CONTAINER} grid gap-4 py-4 lg:grid-cols-[290px_minmax(0,1fr)] xl:grid-cols-[310px_minmax(0,1fr)_330px]`}>
       <div className="order-2 min-w-0 lg:relative lg:order-none">
-        <div className="flex flex-col gap-4 lg:absolute lg:inset-0">{left}</div>
+        <div className={`flex flex-col gap-4 ${flow ? 'h-full' : 'lg:absolute lg:inset-0'}`}>{left}</div>
       </div>
       <div className="order-1 flex min-w-0 flex-col gap-4 lg:order-none lg:min-h-[720px]">{children}</div>
       <div className="order-3 flex min-w-0 flex-col gap-4 md:grid md:grid-cols-2 lg:order-none lg:col-span-2 xl:col-span-1 xl:flex xl:[&>*:last-child]:flex-1">{right}</div>

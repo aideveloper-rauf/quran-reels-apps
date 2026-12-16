@@ -1,12 +1,12 @@
 /**
- * Quiz (design 14) and Kids (design 15).
+ * Quiz (design 14).
  * Quran text always comes from our verified edition; translations from the reader's sources.
  * Quiz questions are built from real data
  * (the 99 Names and the surah list), never invented.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Play, CheckCircle2, GraduationCap, Headphones, Layers, RotateCcw, Sparkles, Star, Trophy, XCircle } from 'lucide-react';
+import { BookOpen, CheckCircle2, GraduationCap, Layers, RotateCcw, Sparkles, Star, Trophy, XCircle } from 'lucide-react';
 import type { QuranSurah } from '@quran-reels/shared-types';
 import { api } from '../services/api.ts';
 import { CONTAINER, Failed, GoldFrame, Loading, PageHero, PageShell, Panel, SourceNote, TileRow, useContent, useLocalState, type Tile } from '../components/site/PageKit.tsx';
@@ -206,95 +206,6 @@ export function QuizPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               </Link>
             </div>
             {kind === 'names' && <SourceNote sources={names.sources} />}
-          </Panel>
-        </aside>
-      </div>
-    </PageShell>
-  );
-}
-
-// =====================================================================
-// Kids
-// =====================================================================
-const KIDS_SURAHS = [1, 114, 113, 112, 111, 110, 109, 108, 107, 106, 105, 104, 103, 102, 101, 100, 99, 97, 95, 94, 93];
-
-export function KidsPage({ isAuthenticated }: { isAuthenticated: boolean }) {
-  const { lang } = useLang();
-  const surahs = useSurahs();
-  const [learned, setLearned] = useLocalState<number[]>('qs.kids.learned', []);
-  const duas = useContent<{ duas: { id: number; title: string; arabic: string; translation?: string; reference?: string }[] }>('/duas/food');
-  const sleep = useContent<{ duas: { id: number; title: string; arabic: string; translation?: string; reference?: string }[] }>('/duas/sleep');
-  useEffect(() => setPageSeo({ title: "Children's Quran — Learn short surahs | Quran Studio", description: 'Short surahs to learn and memorise, everyday duas and the 99 Names, for children and families.', path: '/kids/quran' }), []);
-  const list = KIDS_SURAHS.map((n) => surahs.find((s) => s.surahNumber === n)).filter(Boolean) as QuranSurah[];
-  const kidDuas = [...(duas.data?.duas.slice(0, 2) ?? []), ...(sleep.data?.duas.slice(0, 2) ?? [])];
-  const colors = ['from-[#10B981]/30', 'from-[#6366F1]/30', 'from-[#F59E0B]/30', 'from-[#EC4899]/25', 'from-[#0EA5E9]/30'];
-
-  return (
-    <PageShell isAuthenticated={isAuthenticated}>
-      <PageHero crumb="Kids" title="Children's" gold="Quran" arabic="قرآن الأطفال" subtitle="Short surahs to learn and memorise, everyday duas, and the beautiful Names of Allah — for young Muslims and their families." icon={GraduationCap} />
-      <div className={`${CONTAINER} grid gap-4 py-5 lg:grid-cols-[minmax(0,1fr)_360px]`}>
-        <Panel title="Short surahs to memorise" icon={Star} right={<span className="text-sm text-[#C8D2DC]">{learned.length} learned</span>}>
-          {!list.length && <Loading />}
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {list.map((s, k) => (
-              <li key={s.surahNumber} className={`rounded-2xl border border-white/10 bg-gradient-to-br ${colors[k % colors.length]} to-transparent p-4`}>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-lg font-bold text-white">{s.nameTransliteration}</p>
-                    <p className="text-sm text-[#D5DCE6]">
-                      {lang === 'ar' ? `${s.ayahCount} ayahs` : `${s.nameEnglish} · ${s.ayahCount} ayahs`}
-                    </p>
-                  </div>
-                  <span lang="ar" dir="rtl" className="font-quran text-2xl text-[#F5D27A]">
-                    {s.nameArabic}
-                  </span>
-                </div>
-                <div className="mt-3 flex items-center gap-2">
-                  <Link to={`/quran/${s.surahNumber}`} className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#0EA371]">
-                    <Headphones className="h-4 w-4" aria-hidden="true" /> Listen & read
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setLearned((l) => (l.includes(s.surahNumber) ? l.filter((x) => x !== s.surahNumber) : [...l, s.surahNumber]))}
-                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm ${learned.includes(s.surahNumber) ? 'border-[#E9C46A] bg-[#E9C46A]/20 text-[#FDE68A]' : 'border-white/20 text-white hover:border-[#E9C46A]/60'}`}
-                  >
-                    <Star className={`h-4 w-4 ${learned.includes(s.surahNumber) ? 'fill-[#E9C46A] text-[#E9C46A]' : ''}`} aria-hidden="true" /> {learned.includes(s.surahNumber) ? 'Learned!' : 'I learned it'}
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-        <aside className="flex flex-col gap-4">
-          <Panel title="Everyday duas" icon={Sparkles}>
-            {(duas.loading || sleep.loading) && <Loading />}
-            <ul className="flex flex-col gap-3">
-              {kidDuas.map((d) => (
-                <li key={d.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                  <p className="text-sm font-semibold text-white">{d.title}</p>
-                  <p lang="ar" dir="rtl" className="mt-1 font-quran text-xl leading-loose text-[#F5F1E8]">
-                    {d.arabic}
-                  </p>
-                  {d.translation && <p className="en-only text-sm text-[#C8D2DC]">{d.translation}</p>}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-2">
-              <SourceNote sources={duas.sources} />
-            </div>
-          </Panel>
-          <Panel title="Play and learn" icon={Trophy}>
-            <div className="flex flex-col gap-1.5 text-sm">
-              <Link to="/competitions" className="rounded-lg px-2 py-1.5 text-[#E9C46A] hover:bg-white/5">
-                Take a quiz →
-              </Link>
-              <Link to="/ummah?t=names" className="rounded-lg px-2 py-1.5 text-[#E9C46A] hover:bg-white/5">
-                Learn the 99 Names →
-              </Link>
-              <Link to="/daily-adhkar" className="rounded-lg px-2 py-1.5 text-[#E9C46A] hover:bg-white/5">
-                Morning and evening adhkar →
-              </Link>
-            </div>
           </Panel>
         </aside>
       </div>

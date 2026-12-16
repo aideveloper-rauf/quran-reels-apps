@@ -177,8 +177,8 @@ export function isLive(key: FeatureKey): boolean {
 }
 
 /** Top-bar order (spec §1.2). */
-export const PRIMARY_NAV: FeatureKey[] = ['quran', 'listen', 'adhkar', 'duas', 'manzil', 'qiraat', 'hadith'];
-export const LEARN_MENU: FeatureKey[] = ['news', 'talks', 'kids', 'quiz', 'nasheeds'];
+export const PRIMARY_NAV: FeatureKey[] = ['quran', 'listen', 'adhkar', 'duas', 'manzil', 'qiraat', 'hadith', 'kids'];
+export const LEARN_MENU: FeatureKey[] = ['news', 'talks', 'quiz', 'nasheeds'];
 
 /** Sections that are not built yet: their addresses show the coming-soon page. */
 export function upcomingFeatures(): Feature[] {

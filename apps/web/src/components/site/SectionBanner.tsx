@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { House } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLang } from '../../site/lang.ts';
@@ -7,7 +8,7 @@ import bannerRtl from '../../assets/dua-banner-rtl.webp';
 const GOLD = 'bg-gradient-to-b from-[#FDE68A] to-[#E0A82E] bg-clip-text text-transparent';
 
 /** The banner of the designed section pages: lantern and Quran at the start, the mosque at dusk at the end. */
-export function SectionBanner({ crumb, en, ar, subtitle, art }: { /** Another picture: [left to right, right to left]. */ art?: [string, string]; crumb: string; en: [string, string]; ar: [string, string]; subtitle: string }) {
+export function SectionBanner({ crumb, en, ar, subtitle, art, badge }: { /** Stands at the far end, from tablets up. */ badge?: ReactNode; /** Another picture: [left to right, right to left]. */ art?: [string, string]; crumb: string; en: [string, string]; ar: [string, string]; subtitle: string }) {
   const { rtl, lang } = useLang();
   return (
     <section className="relative overflow-hidden border-b border-[#D4AF6A]/30 bg-[#04101A]">
@@ -28,6 +29,7 @@ export function SectionBanner({ crumb, en, ar, subtitle, art }: { /** Another pi
           </h1>
           <p className="mt-1 max-w-[360px] text-[15px] leading-snug text-[#F1F5F9] [text-shadow:0_1px_8px_rgba(0,0,0,0.8)] sm:text-base">{subtitle}</p>
         </div>
+        {badge && <div className="absolute bottom-4 end-[3.5%] hidden md:block">{badge}</div>}
       </div>
     </section>
   );

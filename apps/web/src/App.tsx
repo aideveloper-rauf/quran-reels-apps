@@ -68,7 +68,7 @@ const UmmahPage = lazy(() => import('./pages/UmmahPage.tsx').then((m) => ({ defa
 const ManzilPage = lazy(() => import('./pages/ManzilPage.tsx').then((m) => ({ default: m.ManzilPage })));
 const QiraatPage = lazy(() => import('./pages/QiraatPage.tsx').then((m) => ({ default: m.QiraatPage })));
 const QuizPage = lazy(() => import('./pages/QuranExtrasPages.tsx').then((m) => ({ default: m.QuizPage })));
-const KidsPage = lazy(() => import('./pages/QuranExtrasPages.tsx').then((m) => ({ default: m.KidsPage })));
+const KidsPage = lazy(() => import('./pages/KidsPage.tsx').then((m) => ({ default: m.KidsPage })));
 import { upcomingFeatures } from './features.ts';
 
 /** False while the site runs on Cloudflare alone (Phase 1): sign-in and Studio show "coming soon". */
