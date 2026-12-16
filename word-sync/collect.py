@@ -12,6 +12,7 @@ for n in map(int, rep['surahs']):
     if [x['ayah'] for x in a['ayahs']] != sorted({t[1] for t in T}): bad.append((n, 'ayahs missing'))
 weak = [n for n in rep['review'] if rep['surahs'][str(n)]['percent'] < 60]
 print(f"{r}: {len(rep['surahs'])} surahs, {rep['percent']}% of words confirmed by two sources; no recording: {rep['missing'] or 'none'}; to listen to: {rep['review'] or 'none'}")
+if not rep['surahs'] or rep['missing']: print('NOT copied: surahs are missing'); sys.exit(1)
 if bad: print('NOT copied:', bad); sys.exit(1)
 if weak: print('kept as they were (under 60% confirmed):', weak)
 for kind in ('word-timings', 'timings'):

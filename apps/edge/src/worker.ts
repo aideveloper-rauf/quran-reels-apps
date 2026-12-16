@@ -15,7 +15,6 @@ import { QuraniProviderError } from '../../api/src/integrations/qurani/qurani.cl
 import {
   DEFAULT_QURAN_EDITION,
   DiscoverInputError,
-  getAudioManifest,
   getAyah,
   getDiscoverStatus,
   getPassage,
@@ -23,11 +22,10 @@ import {
   getTajweed,
   listEditions,
   listLanguages,
-  listReciters,
   parseEditionList,
   search,
 } from '../../api/src/integrations/qurani/qurani.service.js';
-import type { DiscoverPassageKind } from '@quran-reels/shared-types';
+import type { DiscoverAudioManifest, DiscoverAyahTimings, DiscoverPassageKind, DiscoverReciter, DiscoverSource } from '@quran-reels/shared-types';
 import { setEdgeQuranSource } from '../stubs/mysql.ts';
 
 interface Env {
@@ -106,6 +104,52 @@ function preparedReciters(env: Env, origin: string): Promise<Set<string>> {
   );
   return preparedPromise;
 }
+
+/** Our own catalogue of complete recordings (recitations/): who recites, and the folder with 001.mp3 to 114.mp3. */
+interface Recitation {
+  id: string;
+  name: string;
+  englishName: string;
+  narrator: string;
+  style: string;
+  nationality: DiscoverReciter['nationality'];
+  url: string;
+  ayahSync: boolean;
+}
+interface Recitations {
+  source: { name: string; url: string };
+  reciters: Recitation[];
+}
+let recitationsPromise: Promise<Recitations | null> | null = null;
+async function recitations(env: Env, origin: string): Promise<Recitations> {
+  recitationsPromise ??= dataJson<Recitations>(env, origin, 'recitations.json').catch(() => null);
+  const r = await recitationsPromise;
+  if (!r) {
+    recitationsPromise = null;
+    throw new HttpError(503, 'RECITERS_UNAVAILABLE', 'The reciter list is not available right now. Please try again.');
+  }
+  return r;
+}
+async function recitation(env: Env, origin: string, id: string): Promise<Recitation> {
+  const r = (await recitations(env, origin)).reciters.find((x) => x.id === id);
+  if (!r) throw new HttpError(404, 'RECITER_NOT_FOUND', 'This reciter is not available. Please choose another reciter.');
+  return r;
+}
+const recordingUrl = (r: Recitation, surah: number) => `${r.url}${String(surah).padStart(3, '0')}.mp3`;
+const recitationSource = (c: Recitations): DiscoverSource => ({
+  provider: 'mp3quran.net',
+  providerName: c.source.name,
+  providerUrl: c.source.url,
+  editionIdentifier: null,
+  editionName: null,
+  cached: true,
+  fetchedAt: new Date().toISOString(),
+});
+/** Listed first, until word timings decide the order. */
+const WELL_KNOWN = [
+  'ar.alafasy.hafs', 'ar.abdulbasitmurattal.hafs', 'ar.husary.hafs', 'ar.minshawi.hafs', 'ar.abdurrahmaansudais.hafs',
+  'ar.mahermuaiqly.hafs', 'ar.saoodshuraym.hafs', 'ar.yasseraldossari.hafs', 'ar.ghamdi.hafs', 'ar.ahmedajamy.hafs',
+];
 
 // Our verified text for the shared code's integrity check (canonicalMatch, e.g. tajweed colouring).
 const surahTextCache = new Map<number, Promise<Map<number, string> | null>>();
@@ -221,12 +265,10 @@ const COMING_SOON = new HttpError(
   'Quran Studio video creation is coming soon. Reading and listening are available now.',
 );
 
-async function downloadAudio(url: URL): Promise<Response> {
+async function downloadAudio(url: URL, env: Env, origin: string): Promise<Response> {
   const reciter = reciterParam(url.searchParams.get('reciter'));
   const surah = int(url.searchParams.get('surah'), 'surah', 1, 114);
-  const manifest = await getAudioManifest(reciter, surah, 1, SURAHS_114[surah - 1].ayahs);
-  if (!manifest.surahAudioUrl) throw new HttpError(404, 'AUDIO_NOT_FOUND', 'This reciter has no recording of this surah.');
-  const upstream = await fetch(manifest.surahAudioUrl);
+  const upstream = await fetch(recordingUrl(await recitation(env, origin, reciter), surah));
   if (!upstream.ok || !upstream.body) {
     throw new HttpError(502, 'PROVIDER_UNAVAILABLE', 'The recording could not be downloaded right now. Please try again.');
   }
@@ -316,16 +358,32 @@ async function route(url: URL, env: Env): Promise<Response | null> {
   }
   if (p === '/discover/languages') return json(await listLanguages(), 200, CACHE.long);
   if (p === '/discover/reciters') {
-    // Every Arabic Quran recitation with whole-surah audio. Reciters with prepared timings come
-    // first and carry syncReady (word-by-word highlighting); the rest play audio only for now.
-    const [all, ready] = await Promise.all([listReciters(), preparedReciters(env, origin)]);
-    const order = [...ready];
-    const rank = (id: string) => (ready.has(id) ? order.indexOf(id) : order.length);
-    const reciters = all.reciters
-      .filter((r) => r.language === 'ar' && r.wholeSurahAudio)
-      .map((r) => ({ ...r, syncReady: ready.has(r.identifier) }))
+    // Reciters with word timings first (syncReady), then everyone else by name.
+    const [catalog, ready] = await Promise.all([recitations(env, origin), preparedReciters(env, origin)]);
+    const order = [...new Set([...ready, ...WELL_KNOWN])];
+    const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+    const reciters: DiscoverReciter[] = catalog.reciters
+      .map((r) => ({
+        identifier: r.id,
+        name: r.name,
+        englishName: r.englishName,
+        imageUrl: null,
+        description: null,
+        nationality: r.nationality,
+        narratorIdentifier: `quran-${r.narrator}`,
+        recitationType: r.style,
+        hasSurahAudio: true,
+        hasVerseByVerseAudio: false,
+        hasWordByWordAudio: false,
+        language: 'ar',
+        isQuranRecitation: r.narrator === 'hafs',
+        perAyahAudio: false,
+        wholeSurahAudio: true,
+        syncReady: ready.has(r.id),
+        ayahSync: r.ayahSync,
+      }))
       .sort((a, b) => rank(a.identifier) - rank(b.identifier) || a.englishName.localeCompare(b.englishName));
-    return json({ ...all, reciters }, 200, CACHE.medium);
+    return json({ reciters, source: recitationSource(catalog) }, 200, CACHE.medium);
   }
   if (p === '/discover/ayah/random') {
     return json(await getRandomAyah(parseEditionList(q.get('editions') ?? undefined, [DEFAULT_QURAN_EDITION])));
@@ -356,18 +414,44 @@ async function route(url: URL, env: Env): Promise<Response | null> {
   if (p === '/discover/timings' || p === '/discover/word-timings') {
     const reciter = reciterParam(q.get('reciter'));
     const surah = int(q.get('surah'), 'surah', 1, 114);
-    const res = await dataFile(env, origin, `${p.slice('/discover/'.length)}/${reciter}/${surah}.json`);
+    if (p === '/discover/timings') {
+      const starts = (await dataJson<Record<string, number[]>>(env, origin, `ayah-times/${reciter}.json`))?.[surah];
+      if (!starts) throw new HttpError(404, 'TIMINGS_NOT_READY', 'Highlighting is not available for this reciter yet.');
+      const timings: DiscoverAyahTimings = {
+        reciter,
+        surahNumber: surah,
+        durationMs: 0, // not known: the times are those of the file itself
+        method: 'aligned',
+        ayahs: starts.slice(0, -1).map((startMs, i) => ({ ayah: i + 1, startMs, endMs: starts[i + 1] })),
+      };
+      if (surah !== 1 && surah !== 9 && starts[0] > 2500) timings.bismillah = { startMs: 0, endMs: starts[0] };
+      return json(timings, 200, CACHE.long);
+    }
+    const res = await dataFile(env, origin, `word-times/${reciter}/${surah}.json`);
     if (!res) throw new HttpError(404, 'TIMINGS_NOT_READY', 'Highlighting is not available for this reciter yet.');
     return passThrough(res, CACHE.long);
   }
-  if (p === '/discover/audio-download') return downloadAudio(url);
+  if (p === '/discover/audio-download') return downloadAudio(url, env, origin);
   if (p === '/discover/audio') {
     const reciter = reciterParam(q.get('reciter'));
     const surah = int(q.get('surah'), 'surah', 1, 114);
     const last = SURAHS_114[surah - 1].ayahs;
     const from = q.get('from') ? int(q.get('from'), 'from', 1, last) : 1;
     const to = q.get('to') ? int(q.get('to'), 'to', 1, last) : last;
-    return json(await getAudioManifest(reciter, surah, from, to), 200, CACHE.long);
+    const [catalog, r] = await Promise.all([recitations(env, origin), recitation(env, origin, reciter)]);
+    const manifest: DiscoverAudioManifest = {
+      reciter,
+      surahNumber: surah,
+      fromAyah: from,
+      toAyah: to,
+      surahAudioUrl: recordingUrl(r, surah),
+      tracks: [],
+      narration: `quran-${r.narrator}`,
+      numberingNotice: null,
+      source: recitationSource(catalog),
+    };
+    // Short: the address changes when our own copy of a recording is ready.
+    return json(manifest, 200, CACHE.short);
   }
   if ((m = p.match(/^\/discover\/([a-z-]+)\/(\d+)$/)) && PASSAGE_KINDS[m[1]]) {
     return json(await getPassage(PASSAGE_KINDS[m[1]], Number(m[2]), q.get('edition') || DEFAULT_QURAN_EDITION), 200, CACHE.long);

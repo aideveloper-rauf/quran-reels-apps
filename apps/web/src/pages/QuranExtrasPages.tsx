@@ -137,6 +137,10 @@ const NARRATIONS: Record<string, { label: string; arabic: string; qari: string; 
   albazzi: { label: 'Al-Bazzi', arabic: 'البزي عن ابن كثير', qari: 'Al-Bazzi, from Ibn Kathir of Makkah', note: 'The reading of Makkah.' },
   qunbul: { label: 'Qunbul', arabic: 'قنبل عن ابن كثير', qari: 'Qunbul, from Ibn Kathir of Makkah', note: 'The second narration of Makkah.' },
   aldouri: { label: 'Ad-Duri', arabic: 'الدوري عن أبي عمرو', qari: "Ad-Duri, from Abu 'Amr of Basra", note: 'Recited in parts of Sudan and West Africa.' },
+  kisai: { label: "Ad-Duri (al-Kisa'i)", arabic: 'الدوري عن الكسائي', qari: "Ad-Duri, from al-Kisa'i of Kufa", note: "One of the two narrations of al-Kisa'i." },
+  khalaf: { label: 'Khalaf', arabic: 'خلف عن حمزة', qari: 'Khalaf, from Hamzah of Kufa', note: "One of the two narrations of Hamzah's reading." },
+  ibndhakwan: { label: 'Ibn Dhakwan', arabic: 'ابن ذكوان عن ابن عامر', qari: "Ibn Dhakwan, from Ibn 'Amir of Damascus", note: 'The reading of Syria.' },
+  yaqub: { label: "Ya'qub", arabic: 'رويس وروح عن يعقوب', qari: "Ruways and Rawh, from Ya'qub of Basra", note: 'One of the ten readings.' },
   alsoosi: { label: 'As-Susi', arabic: 'السوسي عن أبي عمرو', qari: "As-Susi, from Abu 'Amr of Basra", note: "The second narration of Abu 'Amr." },
 };
 const narrationOf = (r: Reciter) => (r.narratorIdentifier?.replace(/^quran-/, '') || r.identifier.split('.').pop() || 'hafs').toLowerCase();
@@ -148,7 +152,7 @@ export function QiraatPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const navigate = useNavigate();
   useEffect(() => setPageSeo({ title: "Qira'at — The Authentic Readings of the Quran | Quran Studio", description: "Listen to the Quran in different authentic narrations: Hafs, Warsh, Qalun, ad-Duri and more.", path: '/qiraat' }), []);
   useEffect(() => {
-    fetch('/api/v1/discover/reciters')
+    fetch('/api/v1/discover/reciters?v=4')
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: { reciters: Reciter[] }) => setReciters(d.reciters))
       .catch(() => setError('The reciter list is not available right now.'));
@@ -185,7 +189,7 @@ export function QiraatPage({ isAuthenticated }: { isAuthenticated: boolean }) {
     setSurah(s);
     setState('loading');
     try {
-      const res = await fetch(`/api/v1/discover/audio?reciter=${encodeURIComponent(r.identifier)}&surah=${s}`);
+      const res = await fetch(`/api/v1/discover/audio?reciter=${encodeURIComponent(r.identifier)}&surah=${s}&v=2`);
       const m = (await res.json()) as { surahAudioUrl?: string };
       if (!res.ok || !m.surahAudioUrl) throw new Error();
       a.src = m.surahAudioUrl;
@@ -245,7 +249,7 @@ export function QiraatPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-[#9FB0C2]">Recitations from QuranHub by Qurani.ai. The written text in the reader follows the Hafs narration; for other narrations, listen to the audio.</p>
+          <p className="mt-3 text-xs text-[#9FB0C2]">Recitations from MP3Quran.net. The written text in the reader follows the Hafs narration; for other narrations, listen to the audio.</p>
         </Panel>
         <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
           <Panel title="Now Playing" icon={Headphones}>

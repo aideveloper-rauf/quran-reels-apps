@@ -1,0 +1,3380 @@
+[
+ {
+  "id": "ar.abdelmoujibbenkirane.warsh",
+  "name": "عبد المجيب بنكيران",
+  "englishName": "Abdelmoujib Benkirane",
+  "narrator": "warsh",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/abdelmoujib-benkirane/r1/",
+  "mp3quran": {
+   "moshaf": 10920,
+   "read": 10920
+  }
+ },
+ {
+  "id": "ar.abdulsamad.warsh",
+  "name": "عبدالباسط عبدالصمد",
+  "englishName": "Abdul Basit Abdul Samad",
+  "narrator": "warsh",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r2/",
+  "mp3quran": {
+   "moshaf": 52,
+   "read": 52
+  }
+ },
+ {
+  "id": "ar.abdulsamad.hafs",
+  "name": "عبدالباسط عبدالصمد (المجود)",
+  "englishName": "Abdul Basit Abdul Samad Mujawwad",
+  "narrator": "hafs",
+  "style": "mujawwad",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/",
+  "mp3quran": {
+   "moshaf": 51,
+   "read": 51
+  }
+ },
+ {
+  "id": "ar.abdulbasitmurattal.hafs",
+  "name": "(عبدالباسط عبدالصمد (المرتل",
+  "englishName": "Abdul Basit Abdul Samad Murattal",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/",
+  "mp3quran": {
+   "moshaf": 53,
+   "read": 53
+  }
+ },
+ {
+  "id": "ar.obeikan.hafs",
+  "name": "عبدالمحسن العبيكان",
+  "englishName": "Abdul Mohsen Al-Obeikan",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulmohsen-obaikan/r1/",
+  "mp3quran": {
+   "moshaf": 69,
+   "read": 69
+  }
+ },
+ {
+  "id": "ar.abdulrahmanbinabdulrazzaqalbadr.hafs",
+  "name": "عبدالرحمن بن عبدالرزاق البدر",
+  "englishName": "Abdul Rahman bin Abdul Razzaq Al Badr",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/abdulrahman-badr/r1/",
+  "mp3quran": {
+   "moshaf": 10913,
+   "read": 10913
+  }
+ },
+ {
+  "id": "ar.sufi.hafs",
+  "name": "عبدالرشيد صوفي",
+  "englishName": "Abdul Rashid Sufi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "قطر",
+   "en": "Qatar",
+   "code": "QA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulrasheed-sufi/r3/",
+  "mp3quran": {
+   "moshaf": 258,
+   "read": 258
+  }
+ },
+ {
+  "id": "ar.sufi.alsoosi",
+  "name": "عبدالرشيد صوفي",
+  "englishName": "Abdul Rashid Sufi",
+  "narrator": "alsoosi",
+  "style": "murattal",
+  "nationality": {
+   "ar": "قطر",
+   "en": "Qatar",
+   "code": "QA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulrasheed-sufi/r2/",
+  "mp3quran": {
+   "moshaf": 65,
+   "read": 65
+  }
+ },
+ {
+  "id": "ar.abdulwadoodhaneef.hafs",
+  "name": "عبدالودود حنيف",
+  "englishName": "Abdul Wadood Haneef",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulwadood-haneef/r1/",
+  "mp3quran": {
+   "moshaf": 71,
+   "read": 71
+  }
+ },
+ {
+  "id": "ar.abdulwalialarkani.hafs",
+  "name": "عبدالولي الأركاني",
+  "englishName": "Abdul Wali Al Arkani",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulwali-arkani/r1/",
+  "mp3quran": {
+   "moshaf": 72,
+   "read": 72
+  }
+ },
+ {
+  "id": "ar.abdulazizalahmad.hafs",
+  "name": "عبدالعزيز الأحمد",
+  "englishName": "Abdulaziz Al-Ahmad",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulaziz-ahmad/r1/",
+  "mp3quran": {
+   "moshaf": 55,
+   "read": 55
+  }
+ },
+ {
+  "id": "ar.abdulazizalturki.hafs",
+  "name": "عبدالعزيز التركي",
+  "englishName": "Abdulaziz Alturki",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/abdulaziz-turki/r1/",
+  "mp3quran": {
+   "moshaf": 282,
+   "read": 282
+  }
+ },
+ {
+  "id": "ar.abdulazizazzahrani.hafs",
+  "name": "عبدالعزيز الزهراني",
+  "englishName": "Abdulaziz Az-Zahrani",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulaziz-zahrani/r1/",
+  "mp3quran": {
+   "moshaf": 56,
+   "read": 56
+  }
+ },
+ {
+  "id": "ar.abdulbadighailan.hafs",
+  "name": "عبدالبديع غيلان",
+  "englishName": "Abdulbadi Ghailan",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/abdulbadi-ghailan/r1/",
+  "mp3quran": {
+   "moshaf": 10915,
+   "read": 10915
+  }
+ },
+ {
+  "id": "ar.abdulbariaththubaity.hafs",
+  "name": "عبدالبارئ الثبيتي",
+  "englishName": "Abdulbari ath-Thubaity",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulbari-thubaiti/r1/",
+  "mp3quran": {
+   "moshaf": 49,
+   "read": 49
+  }
+ },
+ {
+  "id": "ar.abdulbarimohammed.hafs",
+  "name": "عبدالبارئ محمد",
+  "englishName": "Abdulbari Mohammad",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulbari-muhammad/r1/",
+  "mp3quran": {
+   "moshaf": 50,
+   "read": 50
+  }
+ },
+ {
+  "id": "ar.abdulelahbinaoun.hafs",
+  "name": "عبدالإله بن عون",
+  "englishName": "Abdulelah bin Aoun",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulelah-aoun/r1/",
+  "mp3quran": {
+   "moshaf": 136,
+   "read": 136
+  }
+ },
+ {
+  "id": "ar.abdulhadikanakeri.hafs",
+  "name": "عبدالهادي أحمد كناكري",
+  "englishName": "Abdulhadi Kanakeri",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "سوريا",
+   "en": "Syria",
+   "code": "SY"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulhadi-kanakeri/r1/",
+  "mp3quran": {
+   "moshaf": 70,
+   "read": 70
+  }
+ },
+ {
+  "id": "ar.abdulkareemalhazmi.hafs",
+  "name": "عبدالكريم الحازمي",
+  "englishName": "Abdulkareem Al-Hazmi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulkareem-hazmi/r1/",
+  "mp3quran": {
+   "moshaf": 316,
+   "read": 316
+  }
+ },
+ {
+  "id": "ar.abdullahabdal.hafs",
+  "name": "عبدالله عبدل",
+  "englishName": "Abdullah Abdal",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdullah-abdal/r1/",
+  "mp3quran": {
+   "moshaf": 284,
+   "read": 284
+  }
+ },
+ {
+  "id": "ar.abdullahalkandari.hafs",
+  "name": "عبدالله الكندري",
+  "englishName": "Abdullah Al-Kandari",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "الكويت",
+   "en": "Kuwait",
+   "code": "KW"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdullah-kandari/r1/",
+  "mp3quran": {
+   "moshaf": 202,
+   "read": 202
+  }
+ },
+ {
+  "id": "ar.abdullahalkhalaf.hafs",
+  "name": "عبدالله الخلف",
+  "englishName": "Abdullah Al-Khalaf",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdullah-khalaf/r1/",
+  "mp3quran": {
+   "moshaf": 244,
+   "read": 244
+  }
+ },
+ {
+  "id": "ar.abdullahalmatrood.hafs",
+  "name": "عبدالله المطرود",
+  "englishName": "Abdullah Al-Matrood",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdullah-matrood/r1/",
+  "mp3quran": {
+   "moshaf": 59,
+   "read": 59
+  }
+ },
+ {
+  "id": "ar.abdullahalmousa.hafs",
+  "name": "عبدالله الموسى",
+  "englishName": "Abdullah Al-Mousa",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/abdullah-mousa/r1/",
+  "mp3quran": {
+   "moshaf": 243,
+   "read": 243
+  }
+ },
+ {
+  "id": "ar.abdullahalbuajan.hafs",
+  "name": "عبدالله البعيجان",
+  "englishName": "Abdullah Albuajan",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/abdullah-buaijan/r1/",
+  "mp3quran": {
+   "moshaf": 58,
+   "read": 58
+  }
+ },
+ {
+  "id": "ar.abdullahalqarafi.hafs",
+  "name": "عبدالله القرافي",
+  "englishName": "Abdullah Alqarafi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/abdullah-qarafi/r1/",
+  "mp3quran": {
+   "moshaf": 10914,
+   "read": 10914
+  }
+ },
+ {
+  "id": "ar.abdullahawadaljuhani.hafs",
+  "name": "عبدالله عواد الجهني",
+  "englishName": "Abdullah Awad Al Juhany",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdullah-juhani/r1/",
+  "mp3quran": {
+   "moshaf": 62,
+   "read": 62
+  }
+ },
+ {
+  "id": "ar.abdullahbasfar.hafs",
+  "name": "عبد الله بصفر",
+  "englishName": "Abdullah Basfar",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdullah-basfar/r1/",
+  "mp3quran": {
+   "moshaf": 60,
+   "read": 60
+  }
+ },
+ {
+  "id": "ar.abdullahghailan.hafs",
+  "name": "عبدالله غيلان",
+  "englishName": "Abdullah Ghailan",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdullah-ghailan/r1/",
+  "mp3quran": {
+   "moshaf": 63,
+   "read": 63
+  }
+ },
+ {
+  "id": "ar.abdullahkamel.hafs",
+  "name": "عبدالله كامل",
+  "englishName": "Abdullah Kamel",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdullah-kamel/r1/",
+  "mp3quran": {
+   "moshaf": 267,
+   "read": 267
+  }
+ },
+ {
+  "id": "ar.abdullahkhayat.hafs",
+  "name": "عبدالله خياط",
+  "englishName": "Abdullah Khayat",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdullah-khayyat/r1/",
+  "mp3quran": {
+   "moshaf": 61,
+   "read": 61
+  }
+ },
+ {
+  "id": "ar.abdulmohsenalharthy.hafs",
+  "name": "عبدالمحسن الحارثي",
+  "englishName": "Abdulmohsen Al-Harthy",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulmohsen-harthi/r1/",
+  "mp3quran": {
+   "moshaf": 66,
+   "read": 66
+  }
+ },
+ {
+  "id": "ar.abdulmohsenalqasim.hafs",
+  "name": "عبدالمحسن القاسم",
+  "englishName": "Abdulmohsen Al-Qasim",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulmohsen-qasim/r1/",
+  "mp3quran": {
+   "moshaf": 67,
+   "read": 67
+  }
+ },
+ {
+  "id": "ar.abdulrahmanalmajed.hafs",
+  "name": "عبدالرحمن الماجد",
+  "englishName": "Abdulrahman Al-Majed",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulrahman-majed/r1/",
+  "mp3quran": {
+   "moshaf": 236,
+   "read": 236
+  }
+ },
+ {
+  "id": "ar.abdulrahmanalshahat.hafs",
+  "name": "عبدالرحمن الشحات",
+  "englishName": "Abdulrahman Al-Shahat",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulrahman-shahat/r1/",
+  "mp3quran": {
+   "moshaf": 302,
+   "read": 302
+  }
+ },
+ {
+  "id": "ar.abdulrahmanaloosi.hafs",
+  "name": "عبدالرحمن العوسي",
+  "englishName": "Abdulrahman Aloosi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulrahman-oosi/r1/",
+  "mp3quran": {
+   "moshaf": 225,
+   "read": 225
+  }
+ },
+ {
+  "id": "ar.abdulrasheedsoufi.khalaf",
+  "name": "عبدالرشيد صوفي",
+  "englishName": "Abdulrasheed Soufi",
+  "narrator": "khalaf",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/abdulrasheed-sufi/r1/",
+  "mp3quran": {
+   "moshaf": 64,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.abdurrahmaansudais.hafs",
+  "name": "عبدالرحمن السديس",
+  "englishName": "Abdurrahmaan As-Sudais",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/",
+  "mp3quran": {
+   "moshaf": 54,
+   "read": 54
+  }
+ },
+ {
+  "id": "ar.shaatree.hafs",
+  "name": "أبو بكر الشاطري",
+  "englishName": "Abu Bakr Ash-Shaatree",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "اليمن",
+   "en": "Yemen",
+   "code": "YE"
+  },
+  "url": "https://cdn.mp3quran.net/audio/abubakr-shatri/r1/",
+  "mp3quran": {
+   "moshaf": 4,
+   "read": 4
+  }
+ },
+ {
+  "id": "ar.addokalimohammadalalim.qaloon",
+  "name": "الدوكالي محمد العالم",
+  "englishName": "Addokali Mohammad Alalim",
+  "narrator": "qaloon",
+  "style": "murattal",
+  "nationality": {
+   "ar": "ليبيا",
+   "en": "Libya",
+   "code": "LY"
+  },
+  "url": "https://cdn.mp3quran.net/audio/dokali-alim/r1/",
+  "mp3quran": {
+   "moshaf": 208,
+   "read": 208
+  }
+ },
+ {
+  "id": "ar.adelrayan.hafs",
+  "name": "عادل ريان",
+  "englishName": "Adel Rayan",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/adel-rayyan/r1/",
+  "mp3quran": {
+   "moshaf": 48,
+   "read": 48
+  }
+ },
+ {
+  "id": "ar.adilkalbani.hafs",
+  "name": "عادل الكلباني",
+  "englishName": "Adil al-Kalbani",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/adel-kalbani/r1/",
+  "mp3quran": {
+   "moshaf": 160,
+   "read": 160
+  }
+ },
+ {
+  "id": "ar.ahmadalhawashy.hafs",
+  "name": "أحمد الحواشي",
+  "englishName": "Ahmad Al-Hawashi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ahmad-hawashi/r1/",
+  "mp3quran": {
+   "moshaf": 6,
+   "read": 6
+  }
+ },
+ {
+  "id": "ar.ahmadalswailem.hafs",
+  "name": "أحمد السويلم",
+  "englishName": "Ahmad Al-Swailem",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ahmad-suwailem/r1/",
+  "mp3quran": {
+   "moshaf": 252,
+   "read": 252
+  }
+ },
+ {
+  "id": "ar.ahmadalnufais.hafs",
+  "name": "أحمد النفيس",
+  "englishName": "Ahmad Alnufais",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "الكويت",
+   "en": "Kuwait",
+   "code": "KW"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ahmad-nufais/r1/",
+  "mp3quran": {
+   "moshaf": 259,
+   "read": 259
+  }
+ },
+ {
+  "id": "ar.ahmaddeban.aldouri",
+  "name": "أحمد ديبان",
+  "englishName": "Ahmad Deban",
+  "narrator": "aldouri",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/ahmad-deeban/r6/",
+  "mp3quran": {
+   "moshaf": 285,
+   "read": 285
+  }
+ },
+ {
+  "id": "ar.ahmaddeban.qaloon",
+  "name": "أحمد ديبان",
+  "englishName": "Ahmad Deban",
+  "narrator": "qaloon",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/ahmad-deeban/r5/",
+  "mp3quran": {
+   "moshaf": 280,
+   "read": 280
+  }
+ },
+ {
+  "id": "ar.ahmaddeban.albazzi",
+  "name": "أحمد ديبان",
+  "englishName": "Ahmad Deban",
+  "narrator": "albazzi",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/ahmad-deeban/r4/",
+  "mp3quran": {
+   "moshaf": 279,
+   "read": 279
+  }
+ },
+ {
+  "id": "ar.ahmaddeban.qunbul",
+  "name": "أحمد ديبان",
+  "englishName": "Ahmad Deban",
+  "narrator": "qunbul",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/ahmad-deeban/r3/",
+  "mp3quran": {
+   "moshaf": 278,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.ahmaddeban.shoba",
+  "name": "أحمد ديبان",
+  "englishName": "Ahmad Deban",
+  "narrator": "shoba",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/ahmad-deeban/r2/",
+  "mp3quran": {
+   "moshaf": 276,
+   "read": 276
+  }
+ },
+ {
+  "id": "ar.ahmaddeban.warsh",
+  "name": "أحمد ديبان",
+  "englishName": "Ahmad Deban (al-Azraq route)",
+  "narrator": "warsh",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/ahmad-deeban/r7/",
+  "mp3quran": {
+   "moshaf": 301,
+   "read": 301
+  }
+ },
+ {
+  "id": "ar.ahmadkhaderaltarabulsi.hafs",
+  "name": "أحمد الطرابلسي",
+  "englishName": "Ahmad Khader Al-Tarabulsi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "الكويت",
+   "en": "Kuwait",
+   "code": "KW"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ahmad-tarabulsi/r2/",
+  "mp3quran": {
+   "moshaf": 201,
+   "read": 201
+  }
+ },
+ {
+  "id": "ar.ahmadkhalilshaheen.hafs",
+  "name": "أحمد خليل شاهين",
+  "englishName": "Ahmad Khalil Shaheen",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ahmad-shaheen/r1/",
+  "mp3quran": {
+   "moshaf": 256,
+   "read": 256
+  }
+ },
+ {
+  "id": "ar.ahmedaltrabulsi.qaloon",
+  "name": "أحمد الطرابلسي",
+  "englishName": "Ahmed Al-trabulsi",
+  "narrator": "qaloon",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/ahmad-tarabulsi/r1/",
+  "mp3quran": {
+   "moshaf": 199,
+   "read": 199
+  }
+ },
+ {
+  "id": "ar.ahmedamir.hafs",
+  "name": "أحمد عامر",
+  "englishName": "Ahmed Amer",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ahmad-amer/r1/",
+  "mp3quran": {
+   "moshaf": 203,
+   "read": 203
+  }
+ },
+ {
+  "id": "ar.ahmeddeban.hafs",
+  "name": "أحمد ديبان",
+  "englishName": "Ahmed Deban",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ahmad-deeban/r1/",
+  "mp3quran": {
+   "moshaf": 265,
+   "read": 265
+  }
+ },
+ {
+  "id": "ar.ahmedajamy.hafs",
+  "name": "أحمد بن علي العجمي",
+  "englishName": "Ahmed ibn Ali al-Ajamy",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ahmad-ajmi/r1/",
+  "mp3quran": {
+   "moshaf": 5,
+   "read": 5
+  }
+ },
+ {
+  "id": "ar.ahmedissaalmasarawi.hafs",
+  "name": "أحمد عيسى المعصراوي",
+  "englishName": "Ahmed Issa Al-Masarawi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ahmad-masarawi/r1/",
+  "mp3quran": {
+   "moshaf": 289,
+   "read": 289
+  }
+ },
+ {
+  "id": "ar.ahmednaina.hafs",
+  "name": "أحمد نعينع",
+  "englishName": "Ahmed Naina",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ahmad-naina/r1/",
+  "mp3quran": {
+   "moshaf": 9,
+   "read": 9
+  }
+ },
+ {
+  "id": "ar.ahmedsaber.hafs",
+  "name": "أحمد صابر",
+  "englishName": "Ahmed Saber",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ahmad-saber/r1/",
+  "mp3quran": {
+   "moshaf": 8,
+   "read": 8
+  }
+ },
+ {
+  "id": "ar.akramalalaqmi.hafs",
+  "name": "أكرم العلاقمي",
+  "englishName": "Akram Al-Alaqmi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/akram-alaqmi/r1/",
+  "mp3quran": {
+   "moshaf": 10,
+   "read": 10
+  }
+ },
+ {
+  "id": "ar.qanyouh.qaloon",
+  "name": "الأمين محمد قنيوه",
+  "englishName": "Al Ameen Muhammad Qanyouh",
+  "narrator": "qaloon",
+  "style": "murattal",
+  "nationality": {
+   "ar": "ليبيا",
+   "en": "Libya",
+   "code": "LY"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-qeniwa/r1/",
+  "mp3quran": {
+   "moshaf": 275,
+   "read": 275
+  }
+ },
+ {
+  "id": "ar.alkouchi.warsh",
+  "name": "العيون الكوشي",
+  "englishName": "Al-Ayoune Al-Kouchi",
+  "narrator": "warsh",
+  "style": "murattal",
+  "nationality": {
+   "ar": "المغرب",
+   "en": "Morocco",
+   "code": "MA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/laayoun-kouchi/r1/",
+  "mp3quran": {
+   "moshaf": 16,
+   "read": 16
+  }
+ },
+ {
+  "id": "ar.alafasy.hafs",
+  "name": "مشاري العفاسي",
+  "englishName": "Alafasy",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "الكويت",
+   "en": "Kuwait",
+   "code": "KW"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/",
+  "mp3quran": {
+   "moshaf": 123,
+   "read": 123
+  }
+ },
+ {
+  "id": "ar.alfatehalzubair.aldouri",
+  "name": "الفاتح محمد الزبير",
+  "englishName": "Alfateh Alzubair",
+  "narrator": "aldouri",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السودان",
+   "en": "Sudan",
+   "code": "SD"
+  },
+  "url": "https://cdn.mp3quran.net/audio/fateh-zubair/r1/",
+  "mp3quran": {
+   "moshaf": 211,
+   "read": 211
+  }
+ },
+ {
+  "id": "ar.alialhuthaifi.shoba",
+  "name": "علي بن عبدالرحمن الحذيفي",
+  "englishName": "Ali Alhuthaifi",
+  "narrator": "shoba",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/ali-hudhaifi/r3/",
+  "mp3quran": {
+   "moshaf": 305,
+   "read": 305
+  }
+ },
+ {
+  "id": "ar.alialhuthaifi.qaloon",
+  "name": "علي بن عبدالرحمن الحذيفي",
+  "englishName": "Ali Alhuthaifi",
+  "narrator": "qaloon",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/ali-hudhaifi/r2/",
+  "mp3quran": {
+   "moshaf": 75,
+   "read": 75
+  }
+ },
+ {
+  "id": "ar.alihajjajsouissi.hafs",
+  "name": "علي حجاج السويسي",
+  "englishName": "Ali Hajjaj Souissi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ali-souissi/r1/",
+  "mp3quran": {
+   "moshaf": 77,
+   "read": 77
+  }
+ },
+ {
+  "id": "ar.alijaber.hafs",
+  "name": "علي جابر",
+  "englishName": "Ali Jaber",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ali-jaber/r1/",
+  "mp3quran": {
+   "moshaf": 76,
+   "read": 76
+  }
+ },
+ {
+  "id": "ar.alijonqori.hafs",
+  "name": "عليجان قوري حمدان",
+  "englishName": "Alijon Qori",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/alijon-hamdan/r1/",
+  "mp3quran": {
+   "moshaf": 10917,
+   "read": 10917
+  }
+ },
+ {
+  "id": "ar.alzainmohamedahmed.hafs",
+  "name": "الزين محمد أحمد",
+  "englishName": "Alzain Mohamed Ahmed",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السودان",
+   "en": "Sudan",
+   "code": "SD"
+  },
+  "url": "https://cdn.mp3quran.net/audio/zain-ahmad/r1/",
+  "mp3quran": {
+   "moshaf": 13,
+   "read": 13
+  }
+ },
+ {
+  "id": "ar.anasalemadi.hafs",
+  "name": "أنس العمادي",
+  "englishName": "Anas Al-Emadi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "البحرين",
+   "en": "Bahrain",
+   "code": "BH"
+  },
+  "url": "https://cdn.mp3quran.net/audio/anas-emadi/r1/",
+  "mp3quran": {
+   "moshaf": 314,
+   "read": 314
+  }
+ },
+ {
+  "id": "ar.asimalluhaidan.hafs",
+  "name": "عاصم اللحیدان",
+  "englishName": "Asim Al-Luhaidan",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/asim-luhaidan/r1/",
+  "mp3quran": {
+   "moshaf": 10922,
+   "read": 10922
+  }
+ },
+ {
+  "id": "ar.aymanswoaid.hafs",
+  "name": "أيمن سويد",
+  "englishName": "Ayman Sowaid",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "سوريا",
+   "en": "Syria",
+   "code": "SY"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ayman-rushdi-swaid/r1/",
+  "mp3quran": {
+   "moshaf": 10925,
+   "read": 10925
+  }
+ },
+ {
+  "id": "ar.badralturki.hafs",
+  "name": "بدر التركي",
+  "englishName": "Badr Al-Turki",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/badr-turki/r1/",
+  "mp3quran": {
+   "moshaf": 254,
+   "read": 254
+  }
+ },
+ {
+  "id": "ar.bandarbaleela.hafs",
+  "name": "بندر بليله",
+  "englishName": "Bandar Baleela",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/bandar-baleela/r1/",
+  "mp3quran": {
+   "moshaf": 217,
+   "read": 217
+  }
+ },
+ {
+  "id": "ar.dawoodhamza.hafs",
+  "name": "داود حمزة",
+  "englishName": "Dawood Hamza",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/dawood-hamza/r1/",
+  "mp3quran": {
+   "moshaf": 25,
+   "read": 25
+  }
+ },
+ {
+  "id": "ar.faisalalhajri.hafs",
+  "name": "فيصل الهاجري",
+  "englishName": "Faisal Al-Hajri",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/faisal-hajri/r1/",
+  "mp3quran": {
+   "moshaf": 307,
+   "read": 307
+  }
+ },
+ {
+  "id": "ar.faresabbad.hafs",
+  "name": "فارس عباد",
+  "englishName": "Fares Abbad",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "اليمن",
+   "en": "Yemen",
+   "code": "YE"
+  },
+  "url": "https://cdn.mp3quran.net/audio/fares-abbad/r1/",
+  "mp3quran": {
+   "moshaf": 81,
+   "read": 81
+  }
+ },
+ {
+  "id": "ar.fouadalkhamiri.hafs",
+  "name": "فؤاد الخامري",
+  "englishName": "Fouad Al-Khamiri",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "اليمن",
+   "en": "Yemen",
+   "code": "YE"
+  },
+  "url": "https://cdn.mp3quran.net/audio/fouad-khamiri/r1/",
+  "mp3quran": {
+   "moshaf": 293,
+   "read": 293
+  }
+ },
+ {
+  "id": "ar.haithamaldokhin.hafs",
+  "name": "هيثم الدخين",
+  "englishName": "Haitham Al-Dokhin",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "اليمن",
+   "en": "Yemen",
+   "code": "YE"
+  },
+  "url": "https://cdn.mp3quran.net/audio/haitham-dukhain/r1/",
+  "mp3quran": {
+   "moshaf": 273,
+   "read": 273
+  }
+ },
+ {
+  "id": "ar.hanirifai.hafs",
+  "name": "هاني الرفاعي",
+  "englishName": "Hani Rifai",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/hani-rifai/r1/",
+  "mp3quran": {
+   "moshaf": 89,
+   "read": 89
+  }
+ },
+ {
+  "id": "ar.hashimabudalal.hafs",
+  "name": "هاشم أبو دلال",
+  "englishName": "Hashim Abu Dalal",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "فلسطين",
+   "en": "Palestine",
+   "code": "PS"
+  },
+  "url": "https://cdn.mp3quran.net/audio/hashim-abudalal/r1/",
+  "mp3quran": {
+   "moshaf": 292,
+   "read": 292
+  }
+ },
+ {
+  "id": "ar.hassanaldaghriri.hafs",
+  "name": "حسن الدغريري",
+  "englishName": "Hassan Aldaghriri",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/hassan-daghriri/r1/",
+  "mp3quran": {
+   "moshaf": 10905,
+   "read": 10905
+  }
+ },
+ {
+  "id": "ar.hassansaleh.hafs",
+  "name": "حسن صالح",
+  "englishName": "Hassan Saleh",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/hassan-saleh/r1/",
+  "mp3quran": {
+   "moshaf": 299,
+   "read": 299
+  }
+ },
+ {
+  "id": "ar.hatemfarid.hafs",
+  "name": "حاتم فريد الواعر",
+  "englishName": "Hatem Farid",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/hatem-waer/r1/",
+  "mp3quran": {
+   "moshaf": 163,
+   "read": 163
+  }
+ },
+ {
+  "id": "ar.hudhaify.hafs",
+  "name": "علي بن عبدالرحمن الحذيفي",
+  "englishName": "Hudhaify",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ali-hudhaifi/r1/",
+  "mp3quran": {
+   "moshaf": 74,
+   "read": 74
+  }
+ },
+ {
+  "id": "ar.ibrahimakhdar.hafs",
+  "name": "إبراهيم الأخضر",
+  "englishName": "Ibrahim Akhdar",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ibrahim-akhdar/r1/",
+  "mp3quran": {
+   "moshaf": 1,
+   "read": 1
+  }
+ },
+ {
+  "id": "ar.ibrahimalasiri.hafs",
+  "name": "إبراهيم العسيري",
+  "englishName": "Ibrahim Al-Asiri",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/ibrahim-asiri/r1/",
+  "mp3quran": {
+   "moshaf": 3,
+   "read": 3
+  }
+ },
+ {
+  "id": "ar.ibrahimaldossari.hafs",
+  "name": "إبراهيم الدوسري",
+  "englishName": "Ibrahim Al-Dossari",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ibrahim-dosari/r2/",
+  "mp3quran": {
+   "moshaf": 232,
+   "read": 232
+  }
+ },
+ {
+  "id": "ar.ibrahimaljormy.hafs",
+  "name": "إبراهيم الجرمي",
+  "englishName": "Ibrahim Al-Jormy",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "الأردن",
+   "en": "Jordan",
+   "code": "JO"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ibrahim-jormy/r1/",
+  "mp3quran": {
+   "moshaf": 164,
+   "read": 164
+  }
+ },
+ {
+  "id": "ar.ibrahimalshahri.hafs",
+  "name": "إبراهيم الشهري",
+  "englishName": "Ibrahim Al-Shahri",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/ibrahim-shahri/r1/",
+  "mp3quran": {
+   "moshaf": 10911,
+   "read": 10911
+  }
+ },
+ {
+  "id": "ar.ibrahimaldosari.warsh",
+  "name": "إبراهيم الدوسري",
+  "englishName": "Ibrahim Aldosari",
+  "narrator": "warsh",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/ibrahim-dosari/r1/",
+  "mp3quran": {
+   "moshaf": 178,
+   "read": 178
+  }
+ },
+ {
+  "id": "ar.ibrahimkshidan.qaloon",
+  "name": "إبراهيم كشيدان",
+  "englishName": "Ibrahim Kshidan",
+  "narrator": "qaloon",
+  "style": "murattal",
+  "nationality": {
+   "ar": "ليبيا",
+   "en": "Libya",
+   "code": "LY"
+  },
+  "url": "https://cdn.mp3quran.net/audio/ibrahim-kshidan/r1/",
+  "mp3quran": {
+   "moshaf": 291,
+   "read": 291
+  }
+ },
+ {
+  "id": "ar.idreesabkr.hafs",
+  "name": "إدريس أبكر",
+  "englishName": "Idrees Abkr",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/idrees-abkar/r1/",
+  "mp3quran": {
+   "moshaf": 12,
+   "read": 12
+  }
+ },
+ {
+  "id": "ar.imadzuhairhafez.hafs",
+  "name": "عماد زهير حافظ",
+  "englishName": "Imad Zuhair Hafez",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/imad-hafez/r1/",
+  "mp3quran": {
+   "moshaf": 78,
+   "read": 78
+  }
+ },
+ {
+  "id": "ar.issaomarsanankoua.hafs",
+  "name": "عيسى عمر سناكو",
+  "englishName": "Issa Omar Sanankoua",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/issa-sanankoua/r1/",
+  "mp3quran": {
+   "moshaf": 303,
+   "read": 303
+  }
+ },
+ {
+  "id": "ar.jamaanalosaimi.hafs",
+  "name": "جمعان العصيمي",
+  "englishName": "Jamaan Al-Osaimi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/jamaan-osaimi/r1/",
+  "mp3quran": {
+   "moshaf": 181,
+   "read": 181
+  }
+ },
+ {
+  "id": "ar.jamalshakerabdullah.hafs",
+  "name": "جمال شاكر عبدالله",
+  "englishName": "Jamal Shaker Abdullah",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "الأردن",
+   "en": "Jordan",
+   "code": "JO"
+  },
+  "url": "https://cdn.mp3quran.net/audio/jamal-abdullah/r1/",
+  "mp3quran": {
+   "moshaf": 18,
+   "read": 18
+  }
+ },
+ {
+  "id": "ar.junaidadamabdullah.hafs",
+  "name": "جنيد آدم عبدالله",
+  "englishName": "Junaid Adam Abdullah",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/junaid-abdullah/r1/",
+  "mp3quran": {
+   "moshaf": 10908,
+   "read": 10908
+  }
+ },
+ {
+  "id": "ar.khaledalqahtani.hafs",
+  "name": "خالد القحطاني",
+  "englishName": "Khaled Al-Qahtani",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/khalid-qahtani/r1/",
+  "mp3quran": {
+   "moshaf": 21,
+   "read": 21
+  }
+ },
+ {
+  "id": "ar.khalidabdulkafi.hafs",
+  "name": "خالد عبدالكافي",
+  "englishName": "Khalid Abdulkafi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/khalid-abdulkafi/r1/",
+  "mp3quran": {
+   "moshaf": 22,
+   "read": 22
+  }
+ },
+ {
+  "id": "ar.khalidaljalil.hafs",
+  "name": "خالد الجليل",
+  "englishName": "Khalid Al-Jalil",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/khalid-jalil/r1/",
+  "mp3quran": {
+   "moshaf": 20,
+   "read": 20
+  }
+ },
+ {
+  "id": "ar.khalidalmohanna.hafs",
+  "name": "خالد المهنا",
+  "englishName": "Khalid Al-Mohanna",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/khalid-mohanna/r1/",
+  "mp3quran": {
+   "moshaf": 159,
+   "read": 159
+  }
+ },
+ {
+  "id": "ar.khalidalziyadi.hafs",
+  "name": "خالد الزيادي",
+  "englishName": "Khalid Alziyadi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/khalid-ziyadi/r1/",
+  "mp3quran": {
+   "moshaf": 10909,
+   "read": 10909
+  }
+ },
+ {
+  "id": "ar.khalidmohammadi.hafs",
+  "name": "خالد كريم محمدي",
+  "englishName": "Khalid Mohammadi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/khalid-mohammadi/r1/",
+  "mp3quran": {
+   "moshaf": 295,
+   "read": 295
+  }
+ },
+ {
+  "id": "ar.khalifaaltunaiji.hafs",
+  "name": "خليفة الطنيجي",
+  "englishName": "Khalifa Al Tunaiji",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "الإمارات العربية المتحدة",
+   "en": "United Arab Emirates",
+   "code": "AE"
+  },
+  "url": "https://cdn.mp3quran.net/audio/khalifa-tunaiji/r1/",
+  "mp3quran": {
+   "moshaf": 24,
+   "read": 24
+  }
+ },
+ {
+  "id": "ar.maheralmeaqlimujawwad.hafs",
+  "name": "ماهر المعيقلي",
+  "englishName": "Maher Al Meaqli (Mujawwad)",
+  "narrator": "hafs",
+  "style": "mujawwad",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/maher-muaiqly/r3/",
+  "mp3quran": {
+   "moshaf": 133,
+   "read": 133
+  }
+ },
+ {
+  "id": "ar.mahermuaiqly.hafs",
+  "name": "ماهر المعيقلي",
+  "englishName": "Maher Al Muaiqly",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/maher-muaiqly/r1/",
+  "mp3quran": {
+   "moshaf": 102,
+   "read": 102
+  }
+ },
+ {
+  "id": "ar.mahershakhashiro.hafs",
+  "name": "ماهر شخاشيرو",
+  "englishName": "Maher Shakhashiro",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "سوريا",
+   "en": "Syria",
+   "code": "SY"
+  },
+  "url": "https://cdn.mp3quran.net/audio/maher-shakhashiro/r1/",
+  "mp3quran": {
+   "moshaf": 149,
+   "read": 149
+  }
+ },
+ {
+  "id": "ar.mahmoodalrifai.hafs",
+  "name": "محمود الرفاعي",
+  "englishName": "Mahmood Al-Rifai",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "الكويت",
+   "en": "Kuwait",
+   "code": "KW"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mahmoud-rifai/r1/",
+  "mp3quran": {
+   "moshaf": 165,
+   "read": 165
+  }
+ },
+ {
+  "id": "ar.mahmoodalsheimy.kisai",
+  "name": "محمود الشيمي",
+  "englishName": "Mahmood AlSheimy",
+  "narrator": "kisai",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/mahmoud-sheimy/r1/",
+  "mp3quran": {
+   "moshaf": 151,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.mahmoudabdulhakam.hafs",
+  "name": "محمود عبدالحكم",
+  "englishName": "Mahmoud Abdul Hakam",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/mahmoud-abdulhakam/r1/",
+  "mp3quran": {
+   "moshaf": 277,
+   "read": 277
+  }
+ },
+ {
+  "id": "ar.mahmoudalialbanna.hafs",
+  "name": "محمود علي البنا",
+  "englishName": "Mahmoud Ali Al-Banna",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mahmoud-banna/r1/",
+  "mp3quran": {
+   "moshaf": 121,
+   "read": 121
+  }
+ },
+ {
+  "id": "ar.mahmoudalialbannamujawwad.hafs",
+  "name": "محمود علي البنا (المجود)",
+  "englishName": "Mahmoud Ali Al-Banna Mujawwad",
+  "narrator": "hafs",
+  "style": "mujawwad",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mahmoud-banna/r2/",
+  "mp3quran": {
+   "moshaf": 122,
+   "read": 122
+  }
+ },
+ {
+  "id": "ar.mahmoudharfoush.hafs",
+  "name": "محمود حرفوش",
+  "englishName": "Mahmoud Harfoush",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/mahmoud-harfoush/r1/",
+  "mp3quran": {
+   "moshaf": 10923,
+   "read": 10923
+  }
+ },
+ {
+  "id": "ar.husary.qaloon",
+  "name": "محمود خليل الحصري",
+  "englishName": "Mahmoud Khalil Al-Husary",
+  "narrator": "qaloon",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mahmoud-husary/r5/",
+  "mp3quran": {
+   "moshaf": 270,
+   "read": 270
+  }
+ },
+ {
+  "id": "ar.husary.aldouri",
+  "name": "محمود خليل الحصري",
+  "englishName": "Mahmoud Khalil Al-Husary",
+  "narrator": "aldouri",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mahmoud-husary/r4/",
+  "mp3quran": {
+   "moshaf": 269,
+   "read": 269
+  }
+ },
+ {
+  "id": "ar.husary.warsh",
+  "name": "محمود خليل الحصري",
+  "englishName": "Mahmoud Khalil Al-Husary",
+  "narrator": "warsh",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mahmoud-husary/r3/",
+  "mp3quran": {
+   "moshaf": 120,
+   "read": 120
+  }
+ },
+ {
+  "id": "ar.husary.hafs",
+  "name": "محمود خليل الحصري",
+  "englishName": "Mahmoud Khalil Al-Husary",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/",
+  "mp3quran": {
+   "moshaf": 118,
+   "read": 118
+  }
+ },
+ {
+  "id": "ar.husarymujawwad.hafs",
+  "name": "محمود خليل الحصري (المجود)",
+  "englishName": "Mahmoud Khalil Al-Husary Mujawwad",
+  "narrator": "hafs",
+  "style": "mujawwad",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mahmoud-husary/r2/",
+  "mp3quran": {
+   "moshaf": 119,
+   "read": 119
+  }
+ },
+ {
+  "id": "ar.mahmoudkhalilalhussarymuallim.hafs",
+  "name": "محمود خليل الحصري",
+  "englishName": "Mahmoud Khalil Al-Hussary (Teaching recitation)",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/mahmoud-husary/r6/",
+  "mp3quran": {
+   "moshaf": 332,
+   "read": 332
+  }
+ },
+ {
+  "id": "ar.majedalzamil.hafs",
+  "name": "ماجد الزامل",
+  "englishName": "Majed Al-Zamil",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/majed-zamil/r1/",
+  "mp3quran": {
+   "moshaf": 139,
+   "read": 139
+  }
+ },
+ {
+  "id": "ar.malallahaljaber.hafs",
+  "name": "مال الله عبدالرحمن الجابر",
+  "englishName": "Malallah Al-Jaber",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "قطر",
+   "en": "Qatar",
+   "code": "QA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/malallah-jaber/r1/",
+  "mp3quran": {
+   "moshaf": 297,
+   "read": 297
+  }
+ },
+ {
+  "id": "ar.mansouralsalmi.hafs",
+  "name": "منصور السالمي",
+  "englishName": "Mansour Al-Salmi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mansour-salimi/r1/",
+  "mp3quran": {
+   "moshaf": 245,
+   "read": 245
+  }
+ },
+ {
+  "id": "ar.marwanalakri.qaloon",
+  "name": "مروان العكري",
+  "englishName": "Marwan Alakri",
+  "narrator": "qaloon",
+  "style": "murattal",
+  "nationality": {
+   "ar": "تونس",
+   "en": "Tunisia",
+   "code": "TN"
+  },
+  "url": "https://cdn.mp3quran.net/audio/marwan-akri/r1/",
+  "mp3quran": {
+   "moshaf": 287,
+   "read": 287
+  }
+ },
+ {
+  "id": "ar.moeedhalharthi.hafs",
+  "name": "معيض الحارثي",
+  "englishName": "Moeedh Al-Harthi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/moeedh-harthi/r1/",
+  "mp3quran": {
+   "moshaf": 197,
+   "read": 197
+  }
+ },
+ {
+  "id": "ar.mohamedosmankhan.hafs",
+  "name": "محمد عثمان خان",
+  "englishName": "Mohamed Osman Khan",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "الهند",
+   "en": "India",
+   "code": "IN"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-khan/r1/",
+  "mp3quran": {
+   "moshaf": 206,
+   "read": 206
+  }
+ },
+ {
+  "id": "ar.mohamedtablawi.hafs",
+  "name": "محمد الطبلاوي",
+  "englishName": "Mohamed Tablawi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-tablawi/r1/",
+  "mp3quran": {
+   "moshaf": 106,
+   "read": 106
+  }
+ },
+ {
+  "id": "ar.mohamedtablawimujawwad.hafs",
+  "name": "محمد الطبلاوي (المجود)",
+  "englishName": "Mohamed Tablawi Mujawwad",
+  "narrator": "hafs",
+  "style": "mujawwad",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-tablawi/r2/",
+  "mp3quran": {
+   "moshaf": 10912,
+   "read": 10912
+  }
+ },
+ {
+  "id": "ar.mohammadabdullkarem.hafs",
+  "name": "محمد عبدالكريم",
+  "englishName": "Mohammad Abdullkarem",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muhammad-abdulkareem/r1/",
+  "mp3quran": {
+   "moshaf": 115,
+   "read": 115
+  }
+ },
+ {
+  "id": "ar.mohammadabdullkarem.warsh",
+  "name": "محمد عبدالكريم",
+  "englishName": "Mohammad Abdullkarem (al-Asbahani route)",
+  "narrator": "warsh",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muhammad-abdulkareem/r2/",
+  "mp3quran": {
+   "moshaf": 210,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.mohammadalabdullah.kisai",
+  "name": "محمد عبدالحكيم سعيد العبدالله",
+  "englishName": "Mohammad Al-Abdullah",
+  "narrator": "kisai",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muhammad-abdullah/r2/",
+  "mp3quran": {
+   "moshaf": 117,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.mohammadalbukheet.hafs",
+  "name": "محمد البخيت",
+  "englishName": "Mohammad Albukheet",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muhammad-bukhait/r1/",
+  "mp3quran": {
+   "moshaf": 250,
+   "read": 250
+  }
+ },
+ {
+  "id": "ar.mohammadkhalilalqari.hafs",
+  "name": "محمد خليل القارئ",
+  "englishName": "Mohammad Khalil Al-Qari",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muhammad-khalil/r1/",
+  "mp3quran": {
+   "moshaf": 229,
+   "read": 229
+  }
+ },
+ {
+  "id": "ar.mohammadsaayed.warsh",
+  "name": "محمد سايد",
+  "englishName": "Mohammad Saayed",
+  "narrator": "warsh",
+  "style": "murattal",
+  "nationality": {
+   "ar": "المغرب",
+   "en": "Morocco",
+   "code": "MA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-saayed/r1/",
+  "mp3quran": {
+   "moshaf": 134,
+   "read": 134
+  }
+ },
+ {
+  "id": "ar.mohammedalmuhasny.hafs",
+  "name": "محمد المحيسني",
+  "englishName": "Mohammed Al-Muhasny",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muhammad-muhaisni/r1/",
+  "mp3quran": {
+   "moshaf": 108,
+   "read": 108
+  }
+ },
+ {
+  "id": "ar.mohammedalzubaidi.hafs",
+  "name": "محمد الزبيدي",
+  "englishName": "Mohammed Al-Zubaidi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muhammad-zubaidi/r1/",
+  "mp3quran": {
+   "moshaf": 10918,
+   "read": 10918
+  }
+ },
+ {
+  "id": "ar.mohammedayyub.hafs",
+  "name": "محمد أيوب",
+  "englishName": "Mohammed Ayyub (Featured recitation)",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muhammad-ayyub/r2/",
+  "mp3quran": {
+   "moshaf": 320,
+   "read": 320
+  }
+ },
+ {
+  "id": "ar.mohammedsiddiqalminshawimuallim.hafs",
+  "name": "محمد صديق المنشاوي",
+  "englishName": "Mohammed Siddiq Al-Minshawi (Teaching recitation)",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r3/",
+  "mp3quran": {
+   "moshaf": 114,
+   "read": 114
+  }
+ },
+ {
+  "id": "ar.muftahalsaltany.ibndhakwan",
+  "name": "مفتاح السلطني",
+  "englishName": "Muftah Alsaltany",
+  "narrator": "ibndhakwan",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muftah-saltani/r5/",
+  "mp3quran": {
+   "moshaf": 196,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.muftahalsaltany.hafs",
+  "name": "مفتاح السلطني",
+  "englishName": "Muftah Alsaltany",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muftah-saltani/r3/",
+  "mp3quran": {
+   "moshaf": 182,
+   "read": 182
+  }
+ },
+ {
+  "id": "ar.muftahalsaltany.kisai",
+  "name": "مفتاح السلطني",
+  "englishName": "Muftah Alsaltany",
+  "narrator": "kisai",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muftah-saltani/r2/",
+  "mp3quran": {
+   "moshaf": 180,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.muftahalsaltany.aldouri",
+  "name": "مفتاح السلطني",
+  "englishName": "Muftah Alsaltany",
+  "narrator": "aldouri",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muftah-saltani/r1/",
+  "mp3quran": {
+   "moshaf": 129,
+   "read": 129
+  }
+ },
+ {
+  "id": "ar.muhammadabdulhakim.albazzi",
+  "name": "محمد عبدالحكيم",
+  "englishName": "Muhammad Abdul Hakim",
+  "narrator": "albazzi",
+  "style": "murattal",
+  "nationality": {
+   "ar": "سوريا",
+   "en": "Syria",
+   "code": "SY"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-abdullah/r1/",
+  "mp3quran": {
+   "moshaf": 116,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.abusneineh.qaloon",
+  "name": "محمد أبو سنينة",
+  "englishName": "Muhammad Abu Sneineh",
+  "narrator": "qaloon",
+  "style": "murattal",
+  "nationality": {
+   "ar": "ليبيا",
+   "en": "Libya",
+   "code": "LY"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-abusnaina/r1/",
+  "mp3quran": {
+   "moshaf": 274,
+   "read": 274
+  }
+ },
+ {
+  "id": "ar.muhammadalfaqih.hafs",
+  "name": "محمد الفقيه",
+  "englishName": "Muhammad Al Faqih",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/muhammad-faqih/r1/",
+  "mp3quran": {
+   "moshaf": 10906,
+   "read": 10906
+  }
+ },
+ {
+  "id": "ar.muhammadalluhaidan.hafs",
+  "name": "محمد اللحيدان",
+  "englishName": "Muhammad Al-Luhaidan",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1/",
+  "mp3quran": {
+   "moshaf": 107,
+   "read": 107
+  }
+ },
+ {
+  "id": "ar.muhammadayyoub.hafs",
+  "name": "محمد أيوب",
+  "englishName": "Muhammad Ayyoub",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-ayyub/r1/",
+  "mp3quran": {
+   "moshaf": 109,
+   "read": 109
+  }
+ },
+ {
+  "id": "ar.muhammadbarhaji.hafs",
+  "name": "محمد برهجي",
+  "englishName": "Muhammad Barhaji",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-burhaji/r1/",
+  "mp3quran": {
+   "moshaf": 340,
+   "read": 340
+  }
+ },
+ {
+  "id": "ar.muhammadjibreel.hafs",
+  "name": "محمد جبريل",
+  "englishName": "Muhammad Jibreel",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/",
+  "mp3quran": {
+   "moshaf": 111,
+   "read": 111
+  }
+ },
+ {
+  "id": "ar.mohammadrashadalshareef.hafs",
+  "name": "محمد رشاد الشريف",
+  "englishName": "Muhammad Rashad Al-Shareef",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "فلسطين",
+   "en": "Palestine",
+   "code": "PS"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-shareef/r1/",
+  "mp3quran": {
+   "moshaf": 198,
+   "read": 198
+  }
+ },
+ {
+  "id": "ar.muhammadsalehalimshah.hafs",
+  "name": "محمد صالح عالم شاه",
+  "englishName": "Muhammad Saleh Alim Shah",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "باكستان",
+   "en": "Pakistan",
+   "code": "PK"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-shah/r1/",
+  "mp3quran": {
+   "moshaf": 110,
+   "read": 110
+  }
+ },
+ {
+  "id": "ar.minshawi.hafs",
+  "name": "محمد صديق المنشاوي",
+  "englishName": "Muhammad Siddiq Al Minshawi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/",
+  "mp3quran": {
+   "moshaf": 112,
+   "read": 112
+  }
+ },
+ {
+  "id": "ar.minshawimujawwad.hafs",
+  "name": "محمد صديق المنشاوي (المجود)",
+  "englishName": "Muhammad Siddiq Al Minshawi Mujawwad",
+  "narrator": "hafs",
+  "style": "mujawwad",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r2/",
+  "mp3quran": {
+   "moshaf": 113,
+   "read": 113
+  }
+ },
+ {
+  "id": "ar.mukhtaralhaj.hafs",
+  "name": "مختار الحاج",
+  "englishName": "Mukhtar Al-Haj",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/mukhtar-haj/r1/",
+  "mp3quran": {
+   "moshaf": 283,
+   "read": 283
+  }
+ },
+ {
+  "id": "ar.musabilal.hafs",
+  "name": "موسى بلال",
+  "englishName": "Musa Bilal",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/musa-bilal/r1/",
+  "mp3quran": {
+   "moshaf": 161,
+   "read": 161
+  }
+ },
+ {
+  "id": "ar.mustafaallahouni.hafs",
+  "name": "مصطفى اللاهوني",
+  "englishName": "Mustafa Al-Lahouni",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mustafa-lahouni/r1/",
+  "mp3quran": {
+   "moshaf": 126,
+   "read": 126
+  }
+ },
+ {
+  "id": "ar.mustafaismail.hafs",
+  "name": "مصطفى إسماعيل",
+  "englishName": "Mustafa Ismail",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mustafa-ismail/r1/",
+  "mp3quran": {
+   "moshaf": 125,
+   "read": 125
+  }
+ },
+ {
+  "id": "ar.mustafaismailmujawwad.hafs",
+  "name": "مصطفى إسماعيل (المجود)",
+  "englishName": "Mustafa Ismail Mujawwad",
+  "narrator": "hafs",
+  "style": "mujawwad",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mustafa-ismail/r2/",
+  "mp3quran": {
+   "moshaf": 288,
+   "read": 288
+  }
+ },
+ {
+  "id": "ar.mustafaraadalazzawi.hafs",
+  "name": "مصطفى رعد العزاوي",
+  "englishName": "Mustafa Raad Al-Azzawi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "العراق",
+   "en": "Iraq",
+   "code": "IQ"
+  },
+  "url": "https://cdn.mp3quran.net/audio/mustafa-azzawi/r1/",
+  "mp3quran": {
+   "moshaf": 127,
+   "read": 127
+  }
+ },
+ {
+  "id": "ar.mustaphagharbi.warsh",
+  "name": "مصطفى غربي",
+  "englishName": "Mustapha Gharbi",
+  "narrator": "warsh",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/mustapha-gharbi/r1/",
+  "mp3quran": {
+   "moshaf": 10926,
+   "read": 10926
+  }
+ },
+ {
+  "id": "ar.nabilarrifai.hafs",
+  "name": "نبيل الرفاعي",
+  "englishName": "Nabil Ar-Rifai",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/nabil-rifai/r1/",
+  "mp3quran": {
+   "moshaf": 87,
+   "read": 87
+  }
+ },
+ {
+  "id": "ar.nadhiralmalki.hafs",
+  "name": "نذير المالكي",
+  "englishName": "Nadhir Al-Malki",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/nadhir-maliki/r1/",
+  "mp3quran": {
+   "moshaf": 271,
+   "read": 271
+  }
+ },
+ {
+  "id": "ar.nasseralqatami.hafs",
+  "name": "ناصر القطامي",
+  "englishName": "Nasser Al Qatami",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/nasser-qatami/r1/",
+  "mp3quran": {
+   "moshaf": 86,
+   "read": 86
+  }
+ },
+ {
+  "id": "ar.nasseralmajed.hafs",
+  "name": "ناصر الماجد",
+  "englishName": "Nasser Al-Majed",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/nasser-majed/r1/",
+  "mp3quran": {
+   "moshaf": 251,
+   "read": 251
+  }
+ },
+ {
+  "id": "ar.nasseralosfor.hafs",
+  "name": "ناصر العصفور",
+  "englishName": "Nasser Alosfor",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/nasser-asfour/r1/",
+  "mp3quran": {
+   "moshaf": 248,
+   "read": 248
+  }
+ },
+ {
+  "id": "ar.neamahalhassan.hafs",
+  "name": "نعمة الحسان",
+  "englishName": "Neamah Al-Hassan",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "العراق",
+   "en": "Iraq",
+   "code": "IQ"
+  },
+  "url": "https://cdn.mp3quran.net/audio/neama-hassan/r1/",
+  "mp3quran": {
+   "moshaf": 88,
+   "read": 88
+  }
+ },
+ {
+  "id": "ar.noreenmohammadsiddiq.aldouri",
+  "name": "نورين محمد صديق",
+  "englishName": "Noreen Mohammad Siddiq",
+  "narrator": "aldouri",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السودان",
+   "en": "Sudan",
+   "code": "SD"
+  },
+  "url": "https://cdn.mp3quran.net/audio/noreen-siddiq/r1/",
+  "mp3quran": {
+   "moshaf": 138,
+   "read": 138
+  }
+ },
+ {
+  "id": "ar.nouraldinalmaslati.qaloon",
+  "name": "نور الدين المسلاتي",
+  "englishName": "Nour Al-Din Al-Maslati",
+  "narrator": "qaloon",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/nour-al-din-al-maslati/r1/",
+  "mp3quran": {
+   "moshaf": 10927,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.okashakameny.albazzi",
+  "name": "عكاشة كميني",
+  "englishName": "Okasha Kameny",
+  "narrator": "albazzi",
+  "style": "murattal",
+  "nationality": {
+   "ar": "غانا",
+   "en": "Ghana",
+   "code": "GH"
+  },
+  "url": "https://cdn.mp3quran.net/audio/okasha-kameny/r2/",
+  "mp3quran": {
+   "moshaf": 296,
+   "read": 296
+  }
+ },
+ {
+  "id": "ar.omaraldarweez.hafs",
+  "name": "عمر الدريويز",
+  "englishName": "Omar Al Darweez",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/omar-duraiwiz/r1/",
+  "mp3quran": {
+   "moshaf": 260,
+   "read": 260
+  }
+ },
+ {
+  "id": "ar.omaralqazabri.warsh",
+  "name": "عمر القزابري",
+  "englishName": "Omar Al-Qazabri",
+  "narrator": "warsh",
+  "style": "murattal",
+  "nationality": {
+   "ar": "المغرب",
+   "en": "Morocco",
+   "code": "MA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/omar-kazabri/r1/",
+  "mp3quran": {
+   "moshaf": 80,
+   "read": 80
+  }
+ },
+ {
+  "id": "ar.peshawaqadiralkurdi.hafs",
+  "name": "بيشه وا قادر الكردي",
+  "englishName": "Peshawa Qadir Al-Kurdi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "العراق",
+   "en": "Iraq",
+   "code": "IQ"
+  },
+  "url": "https://cdn.mp3quran.net/audio/peshawa-kurdi/r1/",
+  "mp3quran": {
+   "moshaf": 268,
+   "read": 268
+  }
+ },
+ {
+  "id": "ar.raadalkurdi.hafs",
+  "name": "رعد محمد الكردي",
+  "englishName": "Raad Al Kurdi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/raad-kurdi/r1/",
+  "mp3quran": {
+   "moshaf": 221,
+   "read": 221
+  }
+ },
+ {
+  "id": "ar.belalya.warsh",
+  "name": "رشيد بلعالية",
+  "englishName": "Rachid Belalya",
+  "narrator": "warsh",
+  "style": "murattal",
+  "nationality": {
+   "ar": "الجزائر",
+   "en": "Algeria",
+   "code": "DZ"
+  },
+  "url": "https://cdn.mp3quran.net/audio/rachid-belalia/r1/",
+  "mp3quran": {
+   "moshaf": 27,
+   "read": 27
+  }
+ },
+ {
+  "id": "ar.ramialdeais.hafs",
+  "name": "رامي الدعيس",
+  "englishName": "Rami Aldeais",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/rami-duais/r1/",
+  "mp3quran": {
+   "moshaf": 230,
+   "read": 230
+  }
+ },
+ {
+  "id": "ar.ghamdi.hafs",
+  "name": "سعد الغامدي",
+  "englishName": "Sa'ad Al-Gamidi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/saad-ghamdi/r1/",
+  "mp3quran": {
+   "moshaf": 30,
+   "read": 30
+  }
+ },
+ {
+  "id": "ar.saadalmuqrin.hafs",
+  "name": "سعد المقرن",
+  "englishName": "Saad Al-Muqrin",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/saad-muqrin/r1/",
+  "mp3quran": {
+   "moshaf": 257,
+   "read": 257
+  }
+ },
+ {
+  "id": "ar.saberabdulhakam.hafs",
+  "name": "صابر عبدالحكم",
+  "englishName": "Saber Abdul Hakam",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r1/",
+  "mp3quran": {
+   "moshaf": 39,
+   "read": 39
+  }
+ },
+ {
+  "id": "ar.saberabdulhakm.hafs",
+  "name": "صابر عبدالحكم",
+  "englishName": "Saber Abdulhakm",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r2/",
+  "mp3quran": {
+   "moshaf": 322,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.saberabdulhakmmujawwad.aldouri",
+  "name": "صابر عبدالحكم",
+  "englishName": "Saber Abdulhakm (Mujawwad)",
+  "narrator": "aldouri",
+  "style": "mujawwad",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r8/",
+  "mp3quran": {
+   "moshaf": 328,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.saberabdulhakmmujawwad.shoba",
+  "name": "صابر عبدالحكم",
+  "englishName": "Saber Abdulhakm (Mujawwad)",
+  "narrator": "shoba",
+  "style": "mujawwad",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r7/",
+  "mp3quran": {
+   "moshaf": 327,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.saberabdulhakm329.qaloon",
+  "name": "صابر عبدالحكم",
+  "englishName": "Saber Abdulhakm (Mujawwad, 1)",
+  "narrator": "qaloon",
+  "style": "mujawwad",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r9/",
+  "mp3quran": {
+   "moshaf": 329,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.saberabdulhakmmujawwad.qaloon",
+  "name": "صابر عبدالحكم",
+  "englishName": "Saber Abdulhakm (Mujawwad, 2)",
+  "narrator": "qaloon",
+  "style": "mujawwad",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r10/",
+  "mp3quran": {
+   "moshaf": 330,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.saberabdulhakmmuallim.hafs",
+  "name": "صابر عبدالحكم",
+  "englishName": "Saber Abdulhakm (Mujawwad, Qasr)",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r6/",
+  "mp3quran": {
+   "moshaf": 326,
+   "read": 326
+  }
+ },
+ {
+  "id": "ar.saberabdulhakmmujawwad.hafs",
+  "name": "صابر عبدالحكم",
+  "englishName": "Saber Abdulhakm (Mujawwad, Tawassut)",
+  "narrator": "hafs",
+  "style": "mujawwad",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r5/",
+  "mp3quran": {
+   "moshaf": 325,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.saberabdulhakm.qaloon",
+  "name": "صابر عبدالحكم",
+  "englishName": "Saber Abdulhakm (Qasr)",
+  "narrator": "qaloon",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r3/",
+  "mp3quran": {
+   "moshaf": 323,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.saberabdulhakm.aldouri",
+  "name": "صابر عبدالحكم",
+  "englishName": "Saber Abdulhakm (Tawassut)",
+  "narrator": "aldouri",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r4/",
+  "mp3quran": {
+   "moshaf": 324,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.sahlyasin.hafs",
+  "name": "سهل ياسين",
+  "englishName": "Sahl Yasin",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/sahl-yassin/r1/",
+  "mp3quran": {
+   "moshaf": 32,
+   "read": 32
+  }
+ },
+ {
+  "id": "ar.salahalbudair.hafs",
+  "name": "صلاح البدير",
+  "englishName": "Salah Al Budair",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/salah-budair/r1/",
+  "mp3quran": {
+   "moshaf": 43,
+   "read": 43
+  }
+ },
+ {
+  "id": "ar.salahalhashem.hafs",
+  "name": "صلاح الهاشم",
+  "englishName": "Salah Al Hashem",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "الكويت",
+   "en": "Kuwait",
+   "code": "KW"
+  },
+  "url": "https://cdn.mp3quran.net/audio/salah-hashim/r1/",
+  "mp3quran": {
+   "moshaf": 44,
+   "read": 44
+  }
+ },
+ {
+  "id": "ar.salahbukhatir.hafs",
+  "name": "صلاح بو خاطر",
+  "englishName": "Salah Bukhatir",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "الإمارات العربية المتحدة",
+   "en": "United Arab Emirates",
+   "code": "AE"
+  },
+  "url": "https://cdn.mp3quran.net/audio/salah-bukhatir/r1/",
+  "mp3quran": {
+   "moshaf": 46,
+   "read": 46
+  }
+ },
+ {
+  "id": "ar.salehalhabdan.hafs",
+  "name": "صالح الهبدان",
+  "englishName": "Saleh Al-Habdan",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/saleh-habdan/r1/",
+  "mp3quran": {
+   "moshaf": 42,
+   "read": 42
+  }
+ },
+ {
+  "id": "ar.salehalquraishi.hafs",
+  "name": "صالح القريشي",
+  "englishName": "Saleh Alquraishi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/saleh-quraishi/r1/",
+  "mp3quran": {
+   "moshaf": 306,
+   "read": 306
+  }
+ },
+ {
+  "id": "ar.salehalsahood.hafs",
+  "name": "صالح الصاهود",
+  "englishName": "Saleh Alsahood",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/saleh-sahood/r1/",
+  "mp3quran": {
+   "moshaf": 40,
+   "read": 40
+  }
+ },
+ {
+  "id": "ar.saoodshuraym.hafs",
+  "name": "سعود الشريم",
+  "englishName": "Saood bin Ibraaheem Ash-Shuraym",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/saud-shuraim/r1/",
+  "mp3quran": {
+   "moshaf": 31,
+   "read": 31
+  }
+ },
+ {
+  "id": "ar.sayedahmadhashemi.hafs",
+  "name": "سيد أحمد هاشمي",
+  "englishName": "Sayed Ahmad Hashemi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "البحرين",
+   "en": "Bahrain",
+   "code": "BH"
+  },
+  "url": "https://cdn.mp3quran.net/audio/sayed-hashemi/r1/",
+  "mp3quran": {
+   "moshaf": 294,
+   "read": 294
+  }
+ },
+ {
+  "id": "ar.sayedramadan.hafs",
+  "name": "سيد رمضان",
+  "englishName": "Sayed Ramadan",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/sayed-ramadan/r1/",
+  "mp3quran": {
+   "moshaf": 36,
+   "read": 36
+  }
+ },
+ {
+  "id": "ar.sherzaadabdulrahman.hafs",
+  "name": "شيرزاد عبدالرحمن طاهر",
+  "englishName": "Sherzaad Abdulrahman",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "العراق",
+   "en": "Iraq",
+   "code": "IQ"
+  },
+  "url": "https://cdn.mp3quran.net/audio/shirzad-taher/r1/",
+  "mp3quran": {
+   "moshaf": 38,
+   "read": 38
+  }
+ },
+ {
+  "id": "ar.tareqabdulganidaawob.qaloon",
+  "name": "طارق عبدالغني دعوب",
+  "englishName": "Tareq Abdulgani Daawob",
+  "narrator": "qaloon",
+  "style": "murattal",
+  "nationality": {
+   "ar": "ليبيا",
+   "en": "Libya",
+   "code": "LY"
+  },
+  "url": "https://cdn.mp3quran.net/audio/tareq-daawob/r1/",
+  "mp3quran": {
+   "moshaf": 212,
+   "read": 212
+  }
+ },
+ {
+  "id": "ar.tawfeeqassayegh.hafs",
+  "name": "توفيق الصايغ",
+  "englishName": "Tawfeeq As-Sayegh",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "البحرين",
+   "en": "Bahrain",
+   "code": "BH"
+  },
+  "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/",
+  "mp3quran": {
+   "moshaf": 17,
+   "read": 17
+  }
+ },
+ {
+  "id": "ar.wadeealyamani.hafs",
+  "name": "وديع اليمني",
+  "englishName": "Wadee Al-Yamani",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "اليمن",
+   "en": "Yemen",
+   "code": "YE"
+  },
+  "url": "https://cdn.mp3quran.net/audio/wadee-yamani/r1/",
+  "mp3quran": {
+   "moshaf": 219,
+   "read": 219
+  }
+ },
+ {
+  "id": "ar.alnaehy.qaloon",
+  "name": "وليد النائحي",
+  "englishName": "Waleed Alnaehy",
+  "narrator": "qaloon",
+  "style": "murattal",
+  "nationality": {
+   "ar": "ليبيا",
+   "en": "Libya",
+   "code": "LY"
+  },
+  "url": "https://cdn.mp3quran.net/audio/waleed-naehi/r1/",
+  "mp3quran": {
+   "moshaf": 91,
+   "read": 91
+  }
+ },
+ {
+  "id": "ar.yahyahawwa.hafs",
+  "name": "يحيى حوا",
+  "englishName": "Yahya Hawwa",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "سوريا",
+   "en": "Syria",
+   "code": "SY"
+  },
+  "url": "https://cdn.mp3quran.net/audio/yahya-hawwa/r1/",
+  "mp3quran": {
+   "moshaf": 96,
+   "read": 96
+  }
+ },
+ {
+  "id": "ar.yasseraldossari.hafs",
+  "name": "ياسر الدوسري",
+  "englishName": "Yasser Al-Dosari",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/yasser-dosari/r1/",
+  "mp3quran": {
+   "moshaf": 92,
+   "read": 92
+  }
+ },
+ {
+  "id": "ar.yasseralmazroyee.yaqub",
+  "name": "ياسر المزروعي",
+  "englishName": "Yasser Al-Mazroyee",
+  "narrator": "yaqub",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/yasser-mazrouei/r1/",
+  "mp3quran": {
+   "moshaf": 95,
+   "read": null
+  }
+ },
+ {
+  "id": "ar.yasseralqurashi.hafs",
+  "name": "ياسر القرشي",
+  "englishName": "Yasser Al-Qurashi",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/yasser-qurashi/r1/",
+  "mp3quran": {
+   "moshaf": 93,
+   "read": 93
+  }
+ },
+ {
+  "id": "ar.yassersalama.hafs",
+  "name": "ياسر سلامة",
+  "englishName": "Yasser Salama",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "مصر",
+   "en": "Egypt",
+   "code": "EG"
+  },
+  "url": "https://cdn.mp3quran.net/audio/yasser-salama/r1/",
+  "mp3quran": {
+   "moshaf": 152,
+   "read": 152
+  }
+ },
+ {
+  "id": "ar.aljazairi.warsh",
+  "name": "ياسين الجزائري",
+  "englishName": "Yassin Al Jazairi",
+  "narrator": "warsh",
+  "style": "murattal",
+  "nationality": {
+   "ar": "الجزائر",
+   "en": "Algeria",
+   "code": "DZ"
+  },
+  "url": "https://cdn.mp3quran.net/audio/yassen-jazairi/r1/",
+  "mp3quran": {
+   "moshaf": 14,
+   "read": 14
+  }
+ },
+ {
+  "id": "ar.yousefalshoaey.hafs",
+  "name": "يوسف الشويعي",
+  "englishName": "Yousef Alshoaey",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/yousef-shoaey/r1/",
+  "mp3quran": {
+   "moshaf": 97,
+   "read": 97
+  }
+ },
+ {
+  "id": "ar.yousufbinnoahahmad.hafs",
+  "name": "يوسف بن نوح أحمد",
+  "englishName": "Yousef Bin Noah Ahmad",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "اليمن",
+   "en": "Yemen",
+   "code": "YE"
+  },
+  "url": "https://cdn.mp3quran.net/audio/yousef-ahmad/r1/",
+  "mp3quran": {
+   "moshaf": 193,
+   "read": 193
+  }
+ },
+ {
+  "id": "ar.yusufalaidroos.hafs",
+  "name": "يوسف العيدروس",
+  "englishName": "Yusuf ALaidroos",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": null,
+  "url": "https://cdn.mp3quran.net/audio/yousef-aidarous/r1/",
+  "mp3quran": {
+   "moshaf": 10904,
+   "read": 10904
+  }
+ },
+ {
+  "id": "ar.zakidaghistani.hafs",
+  "name": "زكي داغستاني",
+  "englishName": "Zaki Daghistani",
+  "narrator": "hafs",
+  "style": "murattal",
+  "nationality": {
+   "ar": "السعودية",
+   "en": "Saudi Arabia",
+   "code": "SA"
+  },
+  "url": "https://cdn.mp3quran.net/audio/zaki-daghistani/r1/",
+  "mp3quran": {
+   "moshaf": 33,
+   "read": 33
+  }
+ }
+]

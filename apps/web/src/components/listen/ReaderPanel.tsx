@@ -47,7 +47,7 @@ interface AyahProps {
 }
 
 export const AyahBlock = memo(function AyahBlock({ ayah, active, activeWordId, mode, showNumber, showHighlight, hidden, timed, skipWords, onWord, onAyah }: AyahProps) {
-  const ayahHighlight = active && showHighlight && mode !== 'word';
+  const ayahHighlight = active && showHighlight && (mode !== 'word' || !timed); // no word timings: the ayah lights up instead
   return (
     <span
       id={`listen-ayah-${ayah.ayahNumber}`}

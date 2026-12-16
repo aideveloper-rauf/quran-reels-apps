@@ -110,7 +110,7 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
   /** Timings were measured on the same file; rescale if the browser reports a different length. */
   const scale = useCallback(() => {
     const t = latest.current.ayahTimings;
-    return t && audio.duration > 0 && Number.isFinite(audio.duration) ? t.durationMs / (audio.duration * 1000) : 1;
+    return t && t.durationMs > 0 && audio.duration > 0 && Number.isFinite(audio.duration) ? t.durationMs / (audio.duration * 1000) : 1;
   }, [audio]);
 
   const ayahAt = useCallback(
@@ -472,8 +472,8 @@ export function useCurrentWord(player: ListenPlayer): number | null {
   const timings = player.ayahTimings;
   return useClockValue(player, (s) => {
     if (!words || !timings) return null;
-    const dur = s.duration > 0 ? s.duration * 1000 : timings.durationMs;
-    const ms = s.time * 1000 * (timings.durationMs / dur);
+    const rate = timings.durationMs > 0 && s.duration > 0 ? timings.durationMs / (s.duration * 1000) : 1;
+    const ms = s.time * 1000 * rate;
     // Binary search: words are in time order.
     let lo = 0;
     let hi = words.length - 1;
@@ -494,8 +494,8 @@ export function useInBismillah(player: ListenPlayer): boolean {
   const timings = player.ayahTimings;
   return useClockValue(player, (s) => {
     if (!b || !timings || !s.time) return false;
-    const dur = s.duration > 0 ? s.duration * 1000 : timings.durationMs;
-    const ms = s.time * 1000 * (timings.durationMs / dur);
+    const rate = timings.durationMs > 0 && s.duration > 0 ? timings.durationMs / (s.duration * 1000) : 1;
+    const ms = s.time * 1000 * rate;
     return ms >= b.startMs && ms < b.endMs;
   });
 }

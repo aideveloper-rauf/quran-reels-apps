@@ -23,6 +23,9 @@ function CoverageBadge({ reciter }: { reciter: DiscoverReciter }) {
       </span>
     );
   }
+  if (reciter.ayahSync) {
+    return <span className="rounded-full border border-sky-400/40 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-200">Ayah-by-ayah highlight</span>;
+  }
   if (reciter.syncReady === false) {
     return <span className="rounded-full border border-sky-400/40 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-200">Audio · highlight coming soon</span>;
   }
@@ -49,7 +52,7 @@ export function ReciterPickerButton({ reciter, onClick }: { reciter: DiscoverRec
         <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#D4AF6A]">Reciter</span>
         <span className="block max-w-[180px] truncate text-sm font-bold text-[#F5F1E8]">{reciter ? reciter.englishName : 'Library recitation'}</span>
         <span className="block text-[10px] text-[#AAB5C3]">
-          {reciter ? (reciter.perAyahAudio ? 'Exact ayah highlight' : 'Whole surah · approximate highlight') : 'Tap to choose from 130+ reciters'}
+          {!reciter ? 'Tap to choose from 170+ reciters' : reciter.syncReady ? 'Word-by-word highlight' : reciter.ayahSync ? 'Ayah-by-ayah highlight' : 'Audio only'}
         </span>
       </span>
       <ChevronDown className="h-4 w-4 shrink-0 text-[#D4AF6A] transition group-hover:translate-y-0.5" />
@@ -80,14 +83,13 @@ export function ReciterPickerModal({ reciters, selectedId, onSelect, onClose }: 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return reciters
-      .filter((r) => filter === 'all' || (filter === 'exact' ? r.perAyahAudio : (r.recitationType ?? '').toLowerCase() === filter))
+      .filter((r) => filter === 'all' || (filter === 'exact' ? r.syncReady || r.ayahSync : (r.recitationType ?? '').toLowerCase() === filter))
       .filter(
         (r) => !q || r.englishName.toLowerCase().includes(q) || r.name.includes(query.trim()) || (r.nationality?.en ?? '').toLowerCase().includes(q),
       )
       .sort(
         (a, b) =>
           Number(b.syncReady ?? false) - Number(a.syncReady ?? false) ||
-          Number(b.perAyahAudio) - Number(a.perAyahAudio) ||
           a.englishName.localeCompare(b.englishName),
       );
   }, [reciters, query, filter]);
@@ -152,8 +154,7 @@ export function ReciterPickerModal({ reciters, selectedId, onSelect, onClose }: 
           <div>
             <h2 className="text-lg font-bold text-[#F5F1E8]">Choose a reciter</h2>
             <p className="text-xs text-[#AAB5C3]">
-              <span className="text-emerald-200">Exact ayah highlight</span>: recorded ayah by ayah, the highlighted ayah always matches.{' '}
-              <span className="text-sky-200">Whole surah</span>: one recording per surah, highlighting is estimated.
+              Every reciter here has the complete Quran. The ayah being recited is highlighted as you listen.
             </p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg border border-slate-700 p-1.5 text-[#AAB5C3] hover:text-white" aria-label="Close">
@@ -172,7 +173,7 @@ export function ReciterPickerModal({ reciters, selectedId, onSelect, onClose }: 
             />
           </div>
           {chip('all', `All (${reciters.length})`)}
-          {chip('exact', `Exact highlight (${reciters.filter((r) => r.perAyahAudio).length})`)}
+          {chip('exact', `Highlighting (${reciters.filter((r) => r.syncReady || r.ayahSync).length})`)}
           {chip('murattal', 'Murattal')}
           {chip('mujawwad', 'Mujawwad')}
         </div>
@@ -183,10 +184,9 @@ export function ReciterPickerModal({ reciters, selectedId, onSelect, onClose }: 
         </div>
         <p className="mt-3 text-[10px] text-[#8FA0B5]">
           Recitations via{' '}
-          <a href="https://qurani.ai" target="_blank" rel="noreferrer" className="underline hover:text-[#D4AF6A]">
-            Qurani.ai
-          </a>{' '}
-          (QuranHub by Misraj AI).
+          <a href="https://www.mp3quran.net" target="_blank" rel="noreferrer" className="underline hover:text-[#D4AF6A]">
+            MP3Quran.net
+          </a>
         </p>
       </div>
     </div>

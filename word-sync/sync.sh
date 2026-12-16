@@ -10,7 +10,7 @@
 # makes it rest; the first 'status' after that rest wakes it and the work goes on where it stopped.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(dirname "$DIR")"; BOX="$DIR/box.sh"; HOST="${BOX_HOST:-reel-demo}"
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(dirname "$DIR")"; WIN="$(cygpath -m "$DIR" 2>/dev/null || echo "$DIR")"; BOX="$DIR/box.sh"; HOST="${BOX_HOST:-reel-demo}"
 remote() { ssh -o BatchMode=yes -o ConnectTimeout=40 "$HOST" "$@"; }
 up() { # wakes a machine that paused itself; during its rest nothing can
   local i; for i in 1 2 3 4; do remote true 2>/dev/null && return 0; sleep 12; done
@@ -33,6 +33,6 @@ case "${1:-status}" in
     r="${2:-}"; [[ "$r" =~ ^[a-z.]+$ ]] || { echo "usage: sync.sh collect RECITER"; exit 1; }
     up; t="$DIR/results/$r"; rm -rf "$t"; mkdir -p "$DIR/results"
     scp -rq "$HOST:wordsync/results/$r" "$DIR/results/" || { echo "no finished result for $r"; exit 1; }
-    python "$DIR/collect.py" "$r" "$ROOT" ;;
+    python "$WIN/collect.py" "$r" "$(dirname "$WIN")" ;;
   *) sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
 esac

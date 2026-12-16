@@ -8,7 +8,7 @@ A machine that paused because its work was finished (idle), or that the owner pa
 import json, os, time, uuid, urllib.request, urllib.error
 from datetime import datetime
 KEY = open(os.path.join(os.environ['CREDENTIALS_DIRECTORY'], 'key')).read().strip()
-MEMO = os.path.join(os.environ['STATE_DIRECTORY'], 'cooldown'); API = 'https://api.instabox.sh/v1/machines'
+MEMO = os.path.join(os.environ['STATE_DIRECTORY'], 'cooldown'); DONE = MEMO + '-done'; API = 'https://api.instabox.sh/v1/machines'
 
 def call(method, path='', body=None):
     q = urllib.request.Request(API + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={
@@ -17,15 +17,15 @@ def call(method, path='', body=None):
 
 def main():
     m = call('GET')['machines'][0]; state, until = m['state'], m.get('cooldownUntil')
-    if until: # remember it: the field may be empty once the rest is over
-        if not os.path.exists(MEMO) or open(MEMO).read() != until:
-            open(MEMO, 'w').write(until); print('runtime limit reached; resting until', until)
+    done = open(DONE).read() if os.path.exists(DONE) else ''
+    if until and until != done and not os.path.exists(MEMO): # each rest is handled once: the field stays set after it
+        open(MEMO, 'w').write(until); print('runtime limit reached; resting until', until)
     if not os.path.exists(MEMO): return
     end = datetime.fromisoformat(open(MEMO).read().replace('Z', '+00:00')).timestamp()
     if time.time() < end + 60: return
-    if state == 'running': os.remove(MEMO); return
+    if state == 'running': os.replace(MEMO, DONE); return
     if state in ('suspended', 'paused', 'stopped'):
-        call('POST', f"/{m['id']}/{'start' if state == 'stopped' else 'resume'}", {}); os.remove(MEMO); print('rest is over: work continues')
+        call('POST', f"/{m['id']}/{'start' if state == 'stopped' else 'resume'}", {}); os.replace(MEMO, DONE); print('rest is over: work continues')
 
 try: main()
 except (urllib.error.URLError, TimeoutError) as e: print('InstaBox not reached, trying again later:', e)

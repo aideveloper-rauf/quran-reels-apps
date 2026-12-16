@@ -20,7 +20,7 @@ import { SurahSidebar } from '../components/listen/SurahSidebar.tsx';
 import { ReaderPanel } from '../components/listen/ReaderPanel.tsx';
 import { ListenSettingsPanel } from '../components/listen/ListenSettingsPanel.tsx';
 import { LibraryDrawer, MoreMenu, PlaylistsDrawer, SearchOverlay } from '../components/listen/ListenDrawers.tsx';
-import { LANGUAGE_PRESETS, listenStorage, type Bookmark, type ListenPrefs, type Playlist, type ReadingProgress, type RepeatMode } from '../components/listen/listenData.ts';
+import { DEFAULT_RECITER, LANGUAGE_PRESETS, listenStorage, type Bookmark, type ListenPrefs, type Playlist, type ReadingProgress, type RepeatMode } from '../components/listen/listenData.ts';
 import { Drawer } from '../components/listen/ListenDrawers.tsx';
 import { MobileTabBar, useIsMobile } from '../components/mobile/MobileTabBar.tsx';
 import { MobilePlayer, MobileReaderHeader } from '../components/mobile/MobileReader.tsx';
@@ -100,7 +100,12 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
     api.getSurahAyahs(1).then((r) => setBismillah(r.ayahs[0]?.textCanonical ?? null)).catch(() => undefined);
     api.discover
       .reciters()
-      .then((r) => setReciters(r.reciters.filter((x) => x.isQuranRecitation && x.wholeSurahAudio)))
+      .then((r) => {
+        const list = r.reciters.filter((x) => x.isQuranRecitation && x.wholeSurahAudio);
+        setReciters(list);
+        const saved = listenStorage.prefs().reciter;
+        if (list.length > 0 && saved !== LIBRARY_RECITER && !r.reciters.some((x) => x.identifier === saved)) setPrefs({ reciter: DEFAULT_RECITER });
+      })
       .catch(() => undefined);
     api.discover.editions({ format: 'text', type: 'translation' }).then((r) => setTranslationEditions(r.editions)).catch(() => undefined);
     api.discover.editions({ format: 'text', type: 'tafsir' }).then((r) => setTafsirEditions(r.editions)).catch(() => undefined);

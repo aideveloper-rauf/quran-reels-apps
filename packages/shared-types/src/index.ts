@@ -753,7 +753,7 @@ export interface RenderHistoryItem {
 
 /** Attribution that must be shown wherever Discover content is displayed. */
 export interface DiscoverSource {
-  provider: 'qurani.ai';
+  provider: 'qurani.ai' | 'mp3quran.net';
   providerName: string;
   providerUrl: string;
   editionIdentifier: string | null;
@@ -897,6 +897,8 @@ export interface DiscoverReciter {
    * Absent from the full API, where timings are computed on demand.
    */
   syncReady?: boolean;
+  /** Set by the public edge site: ayah-by-ayah highlighting works for this recording. */
+  ayahSync?: boolean;
 }
 
 export interface DiscoverAudioTrack {

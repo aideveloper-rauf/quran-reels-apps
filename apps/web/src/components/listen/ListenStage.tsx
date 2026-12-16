@@ -547,7 +547,7 @@ export function ListenSidePanel({
     const s = q.trim().toLowerCase();
     let l = reciters.filter((r) => !s || `${r.englishName} ${r.name}`.toLowerCase().includes(s));
     if (tab === 'fav') l = l.filter((r) => favs.includes(r.identifier));
-    if (tab === 'sync') l = l.filter((r) => (r as DiscoverReciter & { syncReady?: boolean }).syncReady);
+    if (tab === 'sync') l = l.filter((r) => r.syncReady || r.ayahSync);
     if (tab === 'az') l = [...l].sort((a, b) => a.englishName.localeCompare(b.englishName));
     return [...l.filter((r) => favs.includes(r.identifier)), ...l.filter((r) => !favs.includes(r.identifier))];
   }, [reciters, q, tab, favs]);

@@ -41,7 +41,7 @@ import { BrandSelect, type SelectOption } from '../BrandSelect.tsx';
 import { MushafView } from './MushafView.tsx';
 import { createReelUrl } from '../studio-discover/reelPrefill.ts';
 import { AyahBlock, QURAN_FONT, useBasmalaWords, usePassage } from '../listen/ReaderPanel.tsx';
-import { formatClock, LIBRARY_AVAILABLE, listenStorage, type ListenMode, type ListenPrefs } from '../listen/listenData.ts';
+import { DEFAULT_RECITER, formatClock, LIBRARY_AVAILABLE, listenStorage, type ListenMode, type ListenPrefs } from '../listen/listenData.ts';
 import { LIBRARY_RECITER, useClockValue, useCurrentAyah, useCurrentWord, useInBismillah, useListenPlayer, type ListenPlayer } from '../listen/useListenPlayer.ts';
 import { PLAY_QURAN_EVENT } from './HomeHero.tsx';
 
@@ -188,7 +188,11 @@ export default function QuranHomeReader() {
     api.getSurahAyahs(1).then((r) => setBismillah(r.ayahs[0]?.textCanonical ?? null)).catch(() => undefined);
     api.discover
       .reciters()
-      .then((r) => setReciters(r.reciters.filter((x) => x.isQuranRecitation && x.wholeSurahAudio)))
+      .then((r) => {
+        setReciters(r.reciters.filter((x) => x.isQuranRecitation && x.wholeSurahAudio));
+        const saved = listenStorage.prefs().reciter;
+        if (r.reciters.length > 0 && saved !== LIBRARY_RECITER && !r.reciters.some((x) => x.identifier === saved)) updatePrefs({ reciter: DEFAULT_RECITER });
+      })
       .catch(() => undefined);
     api.discover.editions({ format: 'text', type: 'translation' }).then((r) => setEditions(r.editions)).catch(() => undefined);
   }, []);
@@ -440,7 +444,7 @@ export default function QuranHomeReader() {
       .map((r) => ({
         value: r.identifier,
         label: `${r.englishName}${r.recitationType === 'mujawwad' ? ' (Mujawwad)' : ''}`,
-        hint: r.syncReady === true ? '✓ Word-by-word highlighting' : r.syncReady === false ? 'Audio · highlighting coming soon' : undefined,
+        hint: r.syncReady === true ? '✓ Word-by-word highlighting' : r.ayahSync ? 'Ayah-by-ayah highlight' : r.syncReady === false ? 'Audio · highlighting coming soon' : undefined,
       }));
     if (!reciter && prefsState.reciter !== LIBRARY_RECITER) list.unshift({ value: prefsState.reciter, label: reciterName });
     if (LIBRARY_AVAILABLE) list.unshift({ value: LIBRARY_RECITER, label: 'Recitation Library', hint: 'Our own verified recordings' });

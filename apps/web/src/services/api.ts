@@ -231,7 +231,7 @@ function cachedStatic<T>(key: string, load: () => Promise<T>): Promise<T> {
   staticCache.set(key, { at: Date.now(), value });
   return value;
 }
-const RECITERS_SCHEMA = 3;
+const RECITERS_SCHEMA = 4;
 
 /** Fills coverage fields missing from an older/cached /discover/reciters response. */
 export function normalizeReciter(r: DiscoverReciter): DiscoverReciter {
@@ -368,7 +368,7 @@ export const api = {
       return cachedStatic(path, () => request<DiscoverTajweedResult>(path));
     },
     audio: (reciter: string, surah: number, from?: number, to?: number) => {
-      const qs = new URLSearchParams({ reciter, surah: String(surah) });
+      const qs = new URLSearchParams({ reciter, surah: String(surah), v: '2' });
       if (from) qs.set('from', String(from));
       if (to) qs.set('to', String(to));
       const path = `/discover/audio?${qs.toString()}`;
@@ -376,12 +376,12 @@ export const api = {
     },
     /** Ayah start/end times in a whole-surah recording ("library" = our own recording). */
     timings: (reciter: string, surah: number) => {
-      const path = `/discover/timings?reciter=${encodeURIComponent(reciter)}&surah=${surah}&v=4`;
+      const path = `/discover/timings?reciter=${encodeURIComponent(reciter)}&surah=${surah}&v=5`;
       return cachedStatic(path, () => request<DiscoverAyahTimings>(path));
     },
     /** Each verified word's time in a whole-surah recording (word-by-word highlighting). */
     wordTimings: (reciter: string, surah: number) => {
-      const path = `/discover/word-timings?reciter=${encodeURIComponent(reciter)}&surah=${surah}&v=9`;
+      const path = `/discover/word-timings?reciter=${encodeURIComponent(reciter)}&surah=${surah}&v=10`;
       return cachedStatic(path, () => request<DiscoverWordTimings>(path));
     },
     /** Builds a project recitation from a Qurani.ai Hafs reciter (exact ayah bounds for Auto Sync). */

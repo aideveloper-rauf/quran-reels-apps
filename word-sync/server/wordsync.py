@@ -45,18 +45,23 @@ class Models:
             k = (s - a) // 320; out.append(e[k:k + (n // 320 if s + n < len(x) else len(e))])
         return np.concatenate(out).astype('f4')
 
+class SourceDown(Exception): pass
+
 def audio(reciter, n):
-    url = f'https://quranhub.b-cdn.net/quran/audio/surah/128/{reciter}/{n}.mp3'
-    r = subprocess.run(['curl', '-sL', '--retry', '5', '--retry-delay', '10', '--retry-all-errors', '-o', 'audio.mp3', '-w', '%{http_code}', url], capture_output=True, text=True)
-    if r.stdout.strip() in ('403', '404'): return None
-    if r.returncode or r.stdout.strip() != '200': raise RuntimeError(f'download failed ({r.stdout.strip()}): {url}')
+    """The recording the site plays. None only if the catalogue has none; a refusal stops the work instead."""
+    get = lambda u, *a: subprocess.run(['curl', '-sL', '-m', '900', '--retry', '5', '--retry-delay', '10', *a, '-w', '%{http_code}', u], capture_output=True, text=True)
+    r = get(f'https://api.qurani.ai/gw/qh/v1/surah/{n}/{reciter}', '-o', 'info.json')
+    if r.stdout != '200': raise SourceDown(f'catalogue answers {r.stdout}')
+    url = json.load(open('info.json', encoding='utf-8'))['data'].get('audio')
+    if not url: return None
+    r = get(url, '-o', 'audio.mp3')
+    if r.stdout == '404': return None
+    if r.stdout != '200' or os.path.getsize('audio.mp3') < 5000: raise SourceDown(f'{url} answers {r.stdout}')
     pcm = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'audio.mp3', '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'], capture_output=True, check=True).stdout
     os.remove('audio.mp3'); return np.frombuffer(pcm, dtype=np.float32).copy()
 
 # our reciter -> quran.com recitation
-READY = {'ar.alafasy.hafs': 7, 'ar.abdulbasitmurattal.hafs': 2, 'ar.abdulsamad.hafs': 1, 'ar.husary.hafs': 6, 'ar.abdurrahmaansudais.hafs': 3,
-         'ar.shaatree.hafs': 4, 'ar.hanirifai.hafs': 5, 'ar.minshawi.hafs': 9, 'ar.minshawimujawwad.hafs': 8, 'ar.saoodshuraym.hafs': 10,
-         'ar.yasseraldossari.hafs': 97, 'ar.khalifaaltunaiji.hafs': 161}
+READY = {}  # off: Quran Foundation's terms (20 Nov 2026) do not allow keeping their timings over a week
 
 def ready(reciter, n, a):
     """quran.com's word times fitted to our recording with the times of model a: [[word, ms], ...]."""
@@ -100,7 +105,7 @@ def agreed(N, a, b):
     A, B = {}, {}
     for src, D in ((a, A), (b, B)):
         for x in src: D.setdefault(x[0], []).append(x[1])
-    c = sorted((k, min(x, y)) for k in range(N) for x in A.get(k, []) for y in B.get(k, []) if abs(x - y) < AGREE)
+    c = sorted((k, max(0, min(x, y))) for k in range(N) for x in A.get(k, []) for y in B.get(k, []) if abs(x - y) < AGREE)
     best, prev = [], []
     for i, (k, t) in enumerate(c):
         b, p = 1, -1
@@ -146,6 +151,9 @@ def finish(reciter, r, write=True):
         hi = next((st[j] for j in range(k + 1, N) if j in st), dur); t = [x for x in A.get(k, []) + B.get(k, []) if lo + 60 <= x <= hi - 60]
         if t: s[k] = t[0]; one += 1
         elif s[k] <= lo: s[k] = min(lo + 60, hi)
+    top = 0
+    for k in range(N):
+        if s[k] is not None: top = s[k] = min(max(s[k], top), dur)
     ends = {}; order = [k for k in range(N) if s[k] is not None]
     for k, q in zip(order, order[1:] + [None]): ends[k] = s[q] if q is not None else dur
     ayahs, starts = [], {}
@@ -185,9 +193,14 @@ def main():
             report[n] = finish(r, m)
             if t: print(now(), r, n, f"audio {m['audioMs'] / 1000:.0f}s in {time.time() - t:.0f}s", report[n], flush=True)
         if only: return
+        if not report: raise SourceDown(f'no recording of {r} at all')
         W = sum(x['words'] for x in report.values()); V = sum(x['verified'] for x in report.values())
         save(f'results/{r}/report.json', {'reciter': r, 'finished': now(), 'percent': round(100 * V / max(W, 1), 1), 'missing': missing,
              'review': [n for n, x in report.items() if x['percent'] < 85 or x['longestGap'] > 25], 'surahs': report})
         print(now(), 'RECITER DONE', r, f'{100 * V / max(W, 1):.1f}% verified', flush=True)
 
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    try: main()
+    except SourceDown as e:
+        # nothing is marked as done; the service stays off until it is started again
+        print(now(), 'SOURCE DOWN', e, flush=True); status(state='stopped: recordings not available', detail=str(e))
