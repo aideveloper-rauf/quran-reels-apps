@@ -41,6 +41,9 @@ The owner's PC is needed only to write and publish code.
 | Home, Quran / Listen | Live |
 | Daily Adhkar, Duas, Manzil, Qira'at, Hadith | Live, one shared template (`components/site/Board.tsx`) |
 | Kids | Live 16 Dec 2026 (`pages/KidsPage.tsx`, `components/kids/`) |
+| Talks, Nasheeds | Live 16 Dec 2026. The channels' own YouTube videos; nothing is loaded from YouTube before play |
+| News | Live 16 Dec 2026. Publishers' public feeds (`apps/edge/src/news.ts`). Before a build, refresh the kept list: `node --no-warnings scripts/news-feeds.mjs` in `apps/edge` |
+| Ummah, Quiz, Search | Live 16 Dec 2026 (`components/ummah/`, `components/quiz/`, `components/search/`) |
 | Next | The design the owner sends next |
 | Later | Mobile app, admin panel, Studio |
 
