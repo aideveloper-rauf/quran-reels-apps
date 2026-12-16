@@ -1,3 +1,4 @@
 results/
 backup/
 __pycache__/
+server/catalog.json

@@ -25,7 +25,7 @@ case "${1:-status}" in
       [ -f "$DIR/collected/$r.json" ] && echo "collected: $r" || echo "READY TO COLLECT: $r"
     done ;;
   setup)
-    up; remote 'mkdir -p ~/wordsync'; scp -q "$DIR"/server/* "$HOST:wordsync/" || exit 1
+    up; remote 'mkdir -p ~/wordsync'; cp "$ROOT/recitations/catalog.json" "$DIR/server/" && scp -q "$DIR"/server/* "$HOST:wordsync/" || exit 1
     remote 'sudo cp ~/wordsync/wordsync.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable -q wordsync && sudo systemctl restart wordsync; sleep 4; systemctl is-active wordsync' ;;
   queue)
     up; scp -q "$DIR/server/queue.txt" "$HOST:wordsync/queue.txt"; remote 'systemctl is-active -q wordsync || sudo systemctl start wordsync' ;;

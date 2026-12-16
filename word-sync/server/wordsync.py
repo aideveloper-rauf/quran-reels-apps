@@ -14,6 +14,7 @@ from core import Letters, spoken, align_surah, viterbi
 HOME = os.path.dirname(os.path.abspath(__file__)); os.chdir(HOME)
 HZ = 50; AGREE = 200  # frames a second; ms within which both models must place a word
 TEXT = json.load(open('text.json', encoding='utf-8'))  # surah -> [[wordId, ayah, word], ...]
+CATALOG = json.load(open('catalog.json', encoding='utf-8'))  # recitations/catalog.json
 now = lambda: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 
 def save(path, obj):
@@ -50,9 +51,7 @@ class SourceDown(Exception): pass
 def audio(reciter, n):
     """The recording the site plays. None only if the catalogue has none; a refusal stops the work instead."""
     get = lambda u, *a: subprocess.run(['curl', '-sL', '-m', '900', '--retry', '5', '--retry-delay', '10', *a, '-w', '%{http_code}', u], capture_output=True, text=True)
-    r = get(f'https://api.qurani.ai/gw/qh/v1/surah/{n}/{reciter}', '-o', 'info.json')
-    if r.stdout != '200': raise SourceDown(f'catalogue answers {r.stdout}')
-    url = json.load(open('info.json', encoding='utf-8'))['data'].get('audio')
+    url = next((f"{r['url']}{n:03d}.mp3" for r in CATALOG if r['id'] == reciter), None)
     if not url: return None
     r = get(url, '-o', 'audio.mp3')
     if r.stdout == '404': return None

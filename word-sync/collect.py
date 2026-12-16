@@ -15,20 +15,22 @@ print(f"{r}: {len(rep['surahs'])} surahs, {rep['percent']}% of words confirmed b
 if not rep['surahs'] or rep['missing']: print('NOT copied: surahs are missing'); sys.exit(1)
 if bad: print('NOT copied:', bad); sys.exit(1)
 if weak: print('kept as they were (under 60% confirmed):', weak)
-for kind in ('word-timings', 'timings'):
-    to = f'{data}/{kind}/{r}'
-    if os.path.isdir(to): shutil.copytree(to, f"{here}/backup/{time.strftime('%Y%m%d-%H%M')}/{kind}/{r}")
-    os.makedirs(to, exist_ok=True)
-    for n in rep['surahs']:
-        if int(n) in weak: continue
-        old = f'{to}/{n}.json'
-        if kind == 'timings' and os.path.exists(old) and load(old)['method'] == 'exact':
-            # the reciter's own ayah files gave these; keep them when the measured ayah starts agree
-            new = {x['ayah']: x['startMs'] for x in load(f'{src}/timings/{n}.json')['ayahs']}
-            if all(abs(x['startMs'] - new.get(x['ayah'], -9999)) < 600 for x in load(old)['ayahs'][1:]): continue
-        shutil.copyfile(f'{src}/{kind}/{n}.json', old)
+to = f'{data}/word-times/{r}'; at = f'{data}/ayah-times/{r}.json'; old = load(at) if os.path.exists(at) else {}
+if os.path.isdir(to) or old:
+    b = f"{here}/backup/{time.strftime('%Y%m%d-%H%M')}"; os.makedirs(b)
+    if os.path.isdir(to): shutil.copytree(to, f'{b}/{r}')
+    if old: shutil.copyfile(at, f'{b}/{r}.ayah-times.json')
+os.makedirs(to, exist_ok=True)
+for n in rep['surahs']:
+    if int(n) in weak: continue
+    w, a = load(f'{src}/word-timings/{n}.json'), load(f'{src}/timings/{n}.json')['ayahs']
+    w['durationMs'] = 0  # as for the ayah times: the times are those of the file itself
+    json.dump(w, open(f'{to}/{n}.json', 'w'), separators=(',', ':'))
+    old[n] = [x['startMs'] for x in a] + [a[-1]['endMs']]  # ayahs start exactly where their first word does
+    if n not in ('1', '9') and len(w['words']) > 4 and w['words'][4]['startMs'] > 0: old[n][0] = w['words'][4]['startMs']
+json.dump(old, open(at, 'w'), separators=(',', ':'))
 P = load(f'{data}/prepared.json')
-if r not in P['reciters'] and not rep['missing'] and not weak: # shown on the site as a reciter with word sync
+if r not in P['reciters'] and not rep['missing'] and not weak:
     P['reciters'].append(r); json.dump(P, open(f'{data}/prepared.json', 'w'), separators=(',', ':'))
 os.makedirs(f'{here}/collected', exist_ok=True); shutil.copyfile(f'{src}/report.json', f'{here}/collected/{r}.json')
 print('copied to apps/edge/data; next: build, test, publish')

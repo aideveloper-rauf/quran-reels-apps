@@ -1,0 +1,19 @@
+[Unit]
+Description=Copy the recitations to this server
+After=network-online.target
+[Service]
+User=recitations
+ExecStart=/usr/bin/python3 /opt/recitations/mirror.py
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=200%
+MemoryMax=600M
+ProtectSystem=strict
+ReadWritePaths=/srv/recitations
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=300
+[Install]
+WantedBy=multi-user.target
