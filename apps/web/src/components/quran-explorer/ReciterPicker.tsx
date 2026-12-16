@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronDown, Library, Search, UserRound, X } from 'lucide-react';
+import { Check, ChevronDown, Library, Search, X } from 'lucide-react';
+import { initials } from '../listen/ListenChrome.tsx';
 import type { DiscoverReciter } from '@quran-reels/shared-types';
 import { LIBRARY_AVAILABLE } from '../listen/listenData.ts';
 
@@ -9,7 +10,7 @@ function Avatar({ reciter, size = 'h-10 w-10' }: { reciter: DiscoverReciter | nu
   }
   return (
     <span className={`${size} flex shrink-0 items-center justify-center rounded-full border-2 border-[#D4AF6A]/40 bg-[#0B1726]`}>
-      {reciter ? <UserRound className="h-1/2 w-1/2 text-[#D4AF6A]" /> : <Library className="h-1/2 w-1/2 text-[#D4AF6A]" />}
+      {reciter ? <span className="text-sm font-bold text-[#D4AF6A]" data-no-translate>{initials(reciter.englishName)}</span> : <Library className="h-1/2 w-1/2 text-[#D4AF6A]" />}
     </span>
   );
 }
@@ -186,7 +187,8 @@ export function ReciterPickerModal({ reciters, selectedId, onSelect, onClose }: 
           Recitations via{' '}
           <a href="https://www.mp3quran.net" target="_blank" rel="noreferrer" className="underline hover:text-[#D4AF6A]">
             MP3Quran.net
-          </a>
+          </a>{' '}
+          · Reciter photos: QuranHub by Qurani.ai
         </p>
       </div>
     </div>

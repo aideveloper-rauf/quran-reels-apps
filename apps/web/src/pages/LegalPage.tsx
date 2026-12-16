@@ -87,7 +87,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
       {
         heading: 'Recitations and highlighting',
         body: [
-          'Recitation audio comes from established published sources, currently MP3Quran.net, which makes its recordings available to every visitor and developer. Each reciter is named as the source publishes them.',
+          'Recitation audio comes from established published sources, currently MP3Quran.net, which makes its recordings available to every visitor and developer. Each reciter is named as the source publishes them. Reciter photos: QuranHub by Qurani.ai.',
           'Words or ayahs are highlighted only when verified timing exists for that recording. When it does not, the audio still plays and the page says that synchronization is unavailable — we never guess timings.',
         ],
       },

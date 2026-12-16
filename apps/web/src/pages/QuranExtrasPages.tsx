@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AudioLines, BookOpen, Loader2, Pause, Play, CheckCircle2, Circle, GraduationCap, Headphones, Layers, RotateCcw, Shield, Sparkles, Star, Trophy, XCircle } from 'lucide-react';
 import type { QuranAyah, QuranSurah } from '@quran-reels/shared-types';
-import { api } from '../services/api.ts';
+import { api, pickRecording } from '../services/api.ts';
 import { listenStorage } from '../components/listen/listenData.ts';
 import { usePassage } from '../components/listen/ReaderPanel.tsx';
 import { CONTAINER, Failed, GoldFrame, ListButton, Loading, PageHero, PageShell, Panel, SourceNote, TileRow, todayKey, useContent, useLocalState, type Tile } from '../components/site/PageKit.tsx';
@@ -152,7 +152,7 @@ export function QiraatPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const navigate = useNavigate();
   useEffect(() => setPageSeo({ title: "Qira'at — The Authentic Readings of the Quran | Quran Studio", description: "Listen to the Quran in different authentic narrations: Hafs, Warsh, Qalun, ad-Duri and more.", path: '/qiraat' }), []);
   useEffect(() => {
-    fetch('/api/v1/discover/reciters?v=5')
+    fetch('/api/v1/discover/reciters?v=6')
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: { reciters: Reciter[] }) => setReciters(d.reciters))
       .catch(() => setError('The reciter list is not available right now.'));
@@ -189,11 +189,16 @@ export function QiraatPage({ isAuthenticated }: { isAuthenticated: boolean }) {
     setSurah(s);
     setState('loading');
     try {
-      const res = await fetch(`/api/v1/discover/audio?reciter=${encodeURIComponent(r.identifier)}&surah=${s}&v=2`);
-      const m = (await res.json()) as { surahAudioUrl?: string };
+      const res = await fetch(`/api/v1/discover/audio?reciter=${encodeURIComponent(r.identifier)}&surah=${s}&v=3`);
+      const m = (await res.json()) as { surahAudioUrl?: string; ownAudioUrl?: string | null };
       if (!res.ok || !m.surahAudioUrl) throw new Error();
-      a.src = m.surahAudioUrl;
-      await a.play();
+      const { url, fallback } = pickRecording(m);
+      a.src = url!;
+      await a.play().catch((e: DOMException) => {
+        if (!fallback || e?.name === 'AbortError' || e?.name === 'NotAllowedError') throw e;
+        a.src = fallback;
+        return a.play();
+      });
     } catch {
       setState('error');
     }

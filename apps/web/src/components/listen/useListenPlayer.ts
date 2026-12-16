@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { DiscoverAyahTimings, DiscoverWordTimings } from '@quran-reels/shared-types';
-import { api, ApiError } from '../../services/api.ts';
+import { api, ApiError, pickRecording } from '../../services/api.ts';
 import type { ListenPrefs } from './listenData.ts';
 
 /** '' = our own verified library recording. */
@@ -98,6 +98,7 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
   const [sleepEndsAt, setSleepEndsAt] = useState<number | 'surah' | null>(null);
 
   const loadToken = useRef(0);
+  const fallbackUrl = useRef<string | null>(null);
   const retriedSrc = useRef<string | null>(null);
   const isPlayingRef = useRef(false);
   isPlayingRef.current = isPlaying;
@@ -195,12 +196,13 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
       clock.set({ time: 0, duration: 0 });
 
       let url: string | null = null;
+      let fallback: string | null = null;
       try {
         if (nextReciter === LIBRARY_RECITER) {
           url = `/api/v1/quran/surahs/${nextSurah}/audio`;
         } else {
           const manifest = await api.discover.audio(nextReciter, nextSurah);
-          url = manifest.surahAudioUrl ?? null;
+          ({ url, fallback } = pickRecording(manifest));
         }
       } catch (err) {
         if (stale()) return;
@@ -213,6 +215,7 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
         setError((e) => e ?? 'This reciter has no recording of this surah. Please choose another reciter.');
         return;
       }
+      fallbackUrl.current = fallback;
       audio.src = url;
       setAudioUrl(url);
       audio.playbackRate = latest.current.prefs.speed;
@@ -247,6 +250,14 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
             .then((w) => {
               if (stale()) return;
               setWordTimings(w);
+              // The ayah changes exactly where its first word begins. (Our text opens ayah 1 with the 4 words of the Bismillah.)
+              const lead = nextSurah === 1 || nextSurah === 9 ? 0 : 4;
+              const first = new Map<number, number>();
+              for (const x of w.words.slice(lead)) if (!first.has(x.ayah)) first.set(x.ayah, x.startMs);
+              const ayahs = t.ayahs.map((a) => ({ ...a, startMs: first.get(a.ayah) ?? a.startMs, endMs: first.get(a.ayah + 1) ?? a.endMs }));
+              const exact = { ...t, ayahs, ...(t.bismillah ? { bismillah: { ...t.bismillah, endMs: ayahs[0].startMs } } : {}) };
+              setAyahTimings(exact);
+              latest.current.ayahTimings = exact;
               setWordSync('ready');
             })
             .catch(() => !stale() && setWordSync('failed'));
@@ -277,11 +288,18 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
         retriedSrc.current = audio.currentSrc;
         const at = audio.currentTime;
         const resume = !audio.paused || isPlayingRef.current;
+        // Our own copy failed: go on at once with the source's file, at the same moment.
+        const other = fallbackUrl.current;
+        fallbackUrl.current = null;
         window.setTimeout(() => {
-          audio.load();
+          if (other) {
+            audio.src = other;
+            audio.playbackRate = latest.current.prefs.speed;
+            setAudioUrl(other);
+          } else audio.load();
           if (at > 0) audio.addEventListener('loadedmetadata', () => (audio.currentTime = at), { once: true });
           if (resume) void audio.play().catch(() => undefined);
-        }, 800);
+        }, other ? 0 : 800);
         return;
       }
       setIsPlaying(false);

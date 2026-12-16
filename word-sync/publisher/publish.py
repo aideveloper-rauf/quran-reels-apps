@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Runs on the VPS once an hour: fetches reciters the word-sync server has finished, checks every surah and publishes
+the good ones. Also lists the recitations whose copy on this server is complete. The site reads both from ready.json.
+
+A surah is held back (it keeps ayah highlighting) when a check fails: words must equal the Quran text one for one, times must
+go forwards and stay inside the recording, two independent models must confirm 85% of the words, and the ayah starts
+must agree with MP3Quran's own ayah timings. A reciter with fewer than 100 good surahs waits for a person.
+
+Without the file /etc/recitation-publish/auto, a checked reciter only waits in DATA/waiting/ for approval.
+The word-sync server is never woken: it is contacted only while it is running, and not once everything is collected.
+"""
+import io, json, os, re, statistics, subprocess, sys, tarfile, time, urllib.request
+HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.environ.get('DATA', '/srv/recitation-data'); AUDIO = os.environ.get('AUDIO', '/srv/recitations')
+CRED = os.environ.get('CREDENTIALS_DIRECTORY', ''); AUTO = os.path.exists('/etc/recitation-publish/auto')
+load = lambda p: json.load(open(p, encoding='utf-8'))
+log = lambda *a: print(*a, flush=True)
+TEXT = load(f'{HERE}/text.json'); CAT = {r['id']: r for r in load(f'{HERE}/catalog.json')}
+
+def save(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + '.tmp', 'w') as f: json.dump(obj, f, separators=(',', ':'))
+    os.chmod(path + '.tmp', 0o644); os.replace(path + '.tmp', path)
+
+def check(n, w, q, ref):
+    """(site file, None) or (None, reason)."""
+    T, lead = TEXT[n], 0 if n in ('1', '9') else 4; W, dur = w['words'], w['durationMs']
+    if [(x['wordId'], x['ayah']) for x in W] != [(t[0], t[1]) for t in T]: return None, 'words differ from the text'
+    S = [x['startMs'] for x in W[lead:]]
+    if not all(type(x[k]) is int and 0 <= x[k] <= dur for x in W for k in ('startMs', 'endMs')): return None, 'time outside the recording'
+    if any(b < a for a, b in zip(S, S[1:])) or any(x['endMs'] < x['startMs'] for x in W): return None, 'times go backwards'
+    if q['percent'] < 85: return None, f"{q['percent']}% confirmed"
+    if ref:
+        s = {}
+        for x in W[lead:]: s.setdefault(x['ayah'], x['startMs'])
+        d = [abs(s[a] - ref[a - 1]) for a in s]; far = sum(x > 3000 for x in d)
+        if statistics.median(d) > 1500 or far > max(1, .05 * len(d)): return None, f'{far} of {len(d)} ayahs away from the ayah timings'
+    pos, out = {}, []
+    for x in W: pos[x['ayah']] = pos.get(x['ayah'], 0) + 1; out.append({'wordId': x['wordId'], 'ayah': x['ayah'], 'position': pos[x['ayah']], 'startMs': x['startMs'], 'endMs': x['endMs']})
+    return {'surahNumber': int(n), 'durationMs': 0, 'ayahMethod': 'aligned', 'method': 'aligned', 'words': out}, None
+
+def take(r, files):
+    rep = files['report.json']; ref = load(f'{HERE}/ayah-times/{r}.json') if os.path.exists(f'{HERE}/ayah-times/{r}.json') else {}
+    good, held = {}, {}
+    for n in map(str, range(1, 115)):
+        if n not in rep['surahs'] or f'word-timings/{n}.json' not in files: held[n] = 'not measured'; continue
+        try: f, why = check(n, files[f'word-timings/{n}.json'], rep['surahs'][n], ref.get(n))
+        except (KeyError, TypeError, IndexError, ValueError) as e: f, why = None, f'unreadable: {e!r}'
+        if f: good[n] = {'reciter': r, **f}
+        else: held[n] = why
+    to = 'word-times' if AUTO and len(good) >= 100 else 'waiting'
+    for n, f in good.items(): save(f'{DATA}/{to}/{r}/{n}.json', f)
+    save(f'{DATA}/reports/{r}.json', {'finished': rep['finished'], 'percent': rep['percent'], 'published': to == 'word-times', 'surahs': len(good), 'held': held, 'collected': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())})
+    log('RECITER', r, 'PUBLISHED' if to == 'word-times' else 'WAITING FOR APPROVAL', f"{len(good)} surahs, {rep['percent']}% of words confirmed; held back:", held or 'none')
+
+def box(cmd):
+    user = open(f'{CRED}/ssh-user').read().strip()
+    return subprocess.run(['ssh', '-F', '/dev/null', '-T', '-p', '2222', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=30', '-o', 'StrictHostKeyChecking=yes', '-o', f'UserKnownHostsFile={HERE}/known_hosts', f'{user}@ssh.instabox.sh', cmd], capture_output=True, check=True, timeout=600).stdout
+
+def collect():
+    if os.path.exists(f'{DATA}/all-collected'): return
+    q = urllib.request.Request('https://api.instabox.sh/v1/machines', headers={'X-API-Key': open(f'{CRED}/key').read().strip(), 'User-Agent': 'curl/8.5.0'})
+    if json.load(urllib.request.urlopen(q, timeout=60))['machines'][0]['state'] != 'running': return
+    o = box('cd ~/wordsync/results && for f in */report.json; do [ -f "$f" ] && echo "$f"; done; echo "== $(cat ../status.json)"').decode(); names, state = o.split('== ')
+    for r in [x.split('/')[0] for x in names.split()]:
+        if r not in CAT or os.path.exists(f'{DATA}/reports/{r}.json'): continue
+        files = {}
+        with tarfile.open(fileobj=io.BytesIO(box(f'cd ~/wordsync/results/{r} && tar cf - report.json word-timings'))) as t:
+            for m in t: # read in memory, by exact name only
+                if m.isfile() and m.size < 5e6 and re.fullmatch(r'report\.json|word-timings/\d{1,3}\.json', m.name): files[m.name] = json.load(t.extractfile(m))
+        take(r, files)
+    if json.loads(state).get('state') == 'all done': save(f'{DATA}/all-collected', True); log('every reciter is collected')
+
+def listing():
+    ls = lambda p: sorted(os.listdir(p)) if os.path.isdir(p) else []
+    new = {'words': [r for r in ls(f'{DATA}/word-times') if r in CAT], 'audio': [r for r in ls(AUDIO) if r in CAT and os.path.exists(f'{AUDIO}/{r}/complete')]}
+    p = f'{DATA}/ready.json'
+    if not os.path.exists(p) or load(p) != new: save(p, new); log('site list:', len(new['words']), 'reciters with words,', len(new['audio']), 'copied recitations')
+
+if __name__ == '__main__':
+    if sys.argv[1:2] == ['approve']: # publish a waiting reciter
+        r = sys.argv[2]; os.makedirs(f'{DATA}/word-times', exist_ok=True); os.rename(f'{DATA}/waiting/{r}', f'{DATA}/word-times/{r}')
+    else:
+        try: collect()
+        except Exception as e: log('not collected, trying again in an hour:', type(e).__name__, str(e)[:200] if not isinstance(e, subprocess.SubprocessError) else '')
+    listing()

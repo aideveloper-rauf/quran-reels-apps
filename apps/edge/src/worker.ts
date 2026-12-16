@@ -96,15 +96,6 @@ function passThrough(res: Response, cache: string): Response {
   });
 }
 
-let preparedPromise: Promise<Set<string>> | null = null;
-function preparedReciters(env: Env, origin: string): Promise<Set<string>> {
-  preparedPromise ??= dataJson<{ reciters: string[] }>(env, origin, 'prepared.json').then(
-    (p) => new Set(p?.reciters ?? []),
-    () => new Set<string>(),
-  );
-  return preparedPromise;
-}
-
 /** Our own catalogue of complete recordings (recitations/): who recites, and the folder with 001.mp3 to 114.mp3. */
 interface Recitation {
   id: string;
@@ -115,6 +106,7 @@ interface Recitation {
   nationality: DiscoverReciter['nationality'];
   url: string;
   ayahSync: boolean;
+  photo: string | null;
 }
 interface Recitations {
   source: { name: string; url: string };
@@ -135,6 +127,26 @@ async function recitation(env: Env, origin: string, id: string): Promise<Recitat
   if (!r) throw new HttpError(404, 'RECITER_NOT_FOUND', 'This reciter is not available. Please choose another reciter.');
   return r;
 }
+
+/** What the VPS has ready (word-sync/publisher): reciters with word timings, and recitations copied in full. */
+interface Ready {
+  words: string[];
+  audio: string[];
+}
+let readyState: { at: number; value: Ready } | null = null;
+async function readyOnServer(env: Env): Promise<Ready> {
+  if (readyState && Date.now() - readyState.at < 300_000) return readyState.value;
+  let value: Ready = readyState?.value ?? { words: [], audio: [] };
+  try {
+    const res = await fetch(`${env.API_ORIGIN}/sync/ready.json`, { signal: AbortSignal.timeout(4000), cf: { cacheTtl: 300 } } as RequestInit);
+    if (res.ok) value = (await res.json()) as Ready;
+  } catch {
+    // The VPS is not reachable: the site goes on with the source's recordings and ayah highlighting.
+  }
+  readyState = { at: Date.now(), value };
+  return value;
+}
+const ownRecordingUrl = (id: string, surah: number) => `https://audio.quranstudio.org/${id}/${String(surah).padStart(3, '0')}.opus`;
 const recordingUrl = (r: Recitation, surah: number) => `${r.url}${String(surah).padStart(3, '0')}.mp3`;
 const recitationSource = (c: Recitations): DiscoverSource => ({
   provider: 'mp3quran.net',
@@ -359,7 +371,8 @@ async function route(url: URL, env: Env): Promise<Response | null> {
   if (p === '/discover/languages') return json(await listLanguages(), 200, CACHE.long);
   if (p === '/discover/reciters') {
     // Reciters with word timings first (syncReady), then everyone else by name.
-    const [catalog, ready] = await Promise.all([recitations(env, origin), preparedReciters(env, origin)]);
+    const [catalog, server] = await Promise.all([recitations(env, origin), readyOnServer(env)]);
+    const ready = new Set(server.words);
     const order = [...new Set([...ready, ...WELL_KNOWN])];
     const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
     const reciters: DiscoverReciter[] = catalog.reciters
@@ -367,7 +380,7 @@ async function route(url: URL, env: Env): Promise<Response | null> {
         identifier: r.id,
         name: r.name,
         englishName: r.englishName,
-        imageUrl: null,
+        imageUrl: r.photo ? `/reciters/${r.photo}.webp` : null,
         description: null,
         nationality: r.nationality,
         narratorIdentifier: `quran-${r.narrator}`,
@@ -427,8 +440,11 @@ async function route(url: URL, env: Env): Promise<Response | null> {
       if (surah !== 1 && surah !== 9 && starts[0] > 2500) timings.bismillah = { startMs: 0, endMs: starts[0] };
       return json(timings, 200, CACHE.long);
     }
-    const res = await dataFile(env, origin, `word-times/${reciter}/${surah}.json`);
-    if (!res) throw new HttpError(404, 'TIMINGS_NOT_READY', 'Highlighting is not available for this reciter yet.');
+    const ready = (await readyOnServer(env)).words.includes(reciter);
+    const res = ready
+      ? await fetch(`${env.API_ORIGIN}/sync/word-times/${reciter}/${surah}.json`, { signal: AbortSignal.timeout(10_000), cf: { cacheTtlByStatus: { '200-299': 86400, '400-599': 0 } } } as RequestInit).catch(() => null)
+      : null;
+    if (!res?.ok) throw new HttpError(404, 'TIMINGS_NOT_READY', 'Highlighting is not available for this reciter yet.');
     return passThrough(res, CACHE.long);
   }
   if (p === '/discover/audio-download') return downloadAudio(url, env, origin);
@@ -438,13 +454,14 @@ async function route(url: URL, env: Env): Promise<Response | null> {
     const last = SURAHS_114[surah - 1].ayahs;
     const from = q.get('from') ? int(q.get('from'), 'from', 1, last) : 1;
     const to = q.get('to') ? int(q.get('to'), 'to', 1, last) : last;
-    const [catalog, r] = await Promise.all([recitations(env, origin), recitation(env, origin, reciter)]);
+    const [catalog, r, server] = await Promise.all([recitations(env, origin), recitation(env, origin, reciter), readyOnServer(env)]);
     const manifest: DiscoverAudioManifest = {
       reciter,
       surahNumber: surah,
       fromAyah: from,
       toAyah: to,
       surahAudioUrl: recordingUrl(r, surah),
+      ownAudioUrl: server.audio.includes(r.id) ? ownRecordingUrl(r.id, surah) : null,
       tracks: [],
       narration: `quran-${r.narrator}`,
       numberingNotice: null,

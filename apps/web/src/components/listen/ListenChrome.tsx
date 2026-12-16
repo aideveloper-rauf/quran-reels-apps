@@ -37,11 +37,17 @@ import { useClockValue, type ListenPlayer } from './useListenPlayer.ts';
 
 export const card = 'rounded-2xl border border-[#D4AF6A]/25 bg-[#0A1624]/90 shadow-[0_0_30px_rgba(0,0,0,0.25)]';
 
+/** "Idrees Abkr" -> "IA", for reciters without a photo. */
+export function initials(name: string) {
+  const w = name.replace(/\(.*?\)/g, '').split(/[\s-]+/).filter((x) => !/^(al|el|as|ash|at|bin|ibn|abu)$/i.test(x));
+  return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();
+}
+
 export function ReciterAvatar({ reciter, className }: { reciter: DiscoverReciter | null; className: string }) {
   if (reciter?.imageUrl) return <img src={reciter.imageUrl} alt="" loading="lazy" className={`${className} object-cover`} />;
   return (
     <span className={`${className} flex items-center justify-center bg-[#102035] text-[#D4AF6A]`} aria-hidden="true">
-      <UserRound className="h-1/2 w-1/2" />
+      {reciter ? <span className="text-sm font-bold" data-no-translate>{initials(reciter.englishName)}</span> : <UserRound className="h-1/2 w-1/2" />}
     </span>
   );
 }

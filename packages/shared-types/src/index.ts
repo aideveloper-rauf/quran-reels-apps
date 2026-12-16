@@ -916,6 +916,8 @@ export interface DiscoverAudioManifest {
   toAyah: number;
   /** Whole-surah file when available (useful for continuous listening). */
   surahAudioUrl: string | null;
+  /** Our own copy of the same recording (Ogg Opus, same time line). Browsers without Opus use surahAudioUrl. */
+  ownAudioUrl?: string | null;
   tracks: DiscoverAudioTrack[];
   /** Riwayah of the recording, e.g. "quran-hafs". */
   narration: string | null;

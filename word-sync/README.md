@@ -7,8 +7,13 @@ receives finished, checked files.
 2. The `wordsync` service on the server handles each surah: downloads the recording listed in `recitations/catalog.json`,
    measures it with two independent speech models and keeps the words on which both agree. It stops if the source is down.
 3. `./sync.sh status` shows progress and reciters that are READY TO COLLECT.
-4. `./sync.sh collect RECITER` checks every file against the Quran text and puts them in `apps/edge/data` (old files go to `backup/`).
-5. Raise `v=` of the word-timings address in `apps/web/src/services/api.ts`, build, test, ask the owner, publish.
+4. Every hour `publisher/publish.py` runs on the VPS (`recitation-publish.timer`): it fetches finished reciters, checks each surah
+   and puts the good ones in `/srv/recitation-data/word-times`. The site reads them through `api.quranstudio.org/sync/`; no build needed.
+   A surah that fails a check keeps ayah highlighting. Results: `/srv/recitation-data/reports/RECITER.json`, `journalctl -u recitation-publish`.
+5. Without the file `/etc/recitation-publish/auto` a checked reciter waits in `/srv/recitation-data/waiting`. Publish one by hand:
+   `sudo -u recitations python3 /opt/recitations/publish.py approve RECITER`.
+
+`./sync.sh collect` is the older way, into `apps/edge/data`; the site no longer reads that.
 
 Limits
 - InstaBox pauses a free machine after at most 8 hours of work, then it must rest (minutes, up to about 2 h 15 for runs in a row).
@@ -16,6 +21,4 @@ Limits
   only when the pause came from the runtime limit. No pings to keep it awake. Its key is in `/etc/wordsync-waker/key` (root only).
   Log: `journalctl -u wordsync-waker`. Stop it: `systemctl disable --now wordsync-waker.timer`.
 - Only Hafs reciters are queued. Warsh, Qaloon and others need their own Quran text first.
-- Cloudflare's free plan allows 20,000 files per site; a reciter adds 114. Combine the files per reciter before about 150 reciters.
-
 `adhkar/` holds the tools used for the Daily Adhkar. `box.sh` runs other heavy jobs on the same server.

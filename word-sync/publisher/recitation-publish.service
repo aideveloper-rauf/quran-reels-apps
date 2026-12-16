@@ -1,0 +1,16 @@
+[Unit]
+Description=Check and publish finished word timings and copied recitations
+After=network-online.target
+[Service]
+Type=oneshot
+User=recitations
+LoadCredential=key:/etc/wordsync-waker/key
+LoadCredential=ssh-user:/etc/recitation-publish/ssh-user
+ExecStart=/usr/bin/python3 /opt/recitations/publish.py
+ProtectSystem=strict
+ReadWritePaths=/srv/recitation-data
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+MemoryMax=500M
+TimeoutStartSec=1800

@@ -231,7 +231,17 @@ function cachedStatic<T>(key: string, load: () => Promise<T>): Promise<T> {
   staticCache.set(key, { at: Date.now(), value });
   return value;
 }
-const RECITERS_SCHEMA = 5;
+/**
+ * The recording to play: our own copy where the browser can play it, with the source's file as the fallback.
+ * Both have the same time line, so a switch in the middle of a surah goes on at the same word.
+ */
+export function pickRecording(m: { surahAudioUrl?: string | null; ownAudioUrl?: string | null }): { url: string | null; fallback: string | null } {
+  const source = m.surahAudioUrl ?? null;
+  const plays = Boolean(m.ownAudioUrl) && document.createElement('audio').canPlayType('audio/ogg; codecs="opus"') !== '';
+  return plays ? { url: m.ownAudioUrl!, fallback: source } : { url: source, fallback: null };
+}
+
+const RECITERS_SCHEMA = 6;
 
 /** Fills coverage fields missing from an older/cached /discover/reciters response. */
 export function normalizeReciter(r: DiscoverReciter): DiscoverReciter {
@@ -368,7 +378,7 @@ export const api = {
       return cachedStatic(path, () => request<DiscoverTajweedResult>(path));
     },
     audio: (reciter: string, surah: number, from?: number, to?: number) => {
-      const qs = new URLSearchParams({ reciter, surah: String(surah), v: '2' });
+      const qs = new URLSearchParams({ reciter, surah: String(surah), v: '3' });
       if (from) qs.set('from', String(from));
       if (to) qs.set('to', String(to));
       const path = `/discover/audio?${qs.toString()}`;
@@ -381,7 +391,7 @@ export const api = {
     },
     /** Each verified word's time in a whole-surah recording (word-by-word highlighting). */
     wordTimings: (reciter: string, surah: number) => {
-      const path = `/discover/word-timings?reciter=${encodeURIComponent(reciter)}&surah=${surah}&v=10`;
+      const path = `/discover/word-timings?reciter=${encodeURIComponent(reciter)}&surah=${surah}&v=11`;
       return cachedStatic(path, () => request<DiscoverWordTimings>(path));
     },
     /** Builds a project recitation from a Qurani.ai Hafs reciter (exact ayah bounds for Auto Sync). */

@@ -5,6 +5,7 @@ copy its material (https://www.mp3quran.net/eng/privacy). Credit is shown wherev
 
 - `catalog.json`: the reciters, their ids on our site and the folder with 001.mp3 to 114.mp3.
 - `make_data.py mp3quran-timings` writes `apps/edge/data/recitations.json` and `apps/edge/data/ayah-times/`.
-- Word timings will go to `apps/edge/data/word-times/ID/`, measured on these recordings by `word-sync/`.
+- Word timings are measured on these recordings by `word-sync/`.
+- `photos.py` fetched the reciter photos from the Qurani.ai (QuranHub) catalogue by reciter id; `photos.json` says who has which.
 - `mirror.py` makes our own copy on the VPS (`recitation-mirror` service, files in `/srv/recitations`): Opus, 30 kbit/s mono.
-  Not served to visitors yet. Progress: `journalctl -u recitation-mirror`.
+  Served by `audio-site.conf` at https://audio.quranstudio.org, only once a recitation is complete; the source's file is the fallback. Progress: `journalctl -u recitation-mirror`.

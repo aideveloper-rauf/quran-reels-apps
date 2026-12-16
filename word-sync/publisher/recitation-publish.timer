@@ -1,0 +1,7 @@
+[Unit]
+Description=Look for finished recitations every hour
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=60min
+[Install]
+WantedBy=timers.target
