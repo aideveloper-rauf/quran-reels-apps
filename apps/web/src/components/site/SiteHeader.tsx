@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Check, ChevronDown, Clapperboard, Globe, House, Menu, UserRound, X } from 'lucide-react';
+import { Check, ChevronDown, Clapperboard, Globe, House, Menu, Search, UserRound, X } from 'lucide-react';
 import { BrandLogo } from '../BrandLogo.tsx';
 import { FEATURES, LEARN_MENU, PRIMARY_NAV, isLive, type FeatureKey } from '../../features.ts';
 import { LANGUAGES, setLang, useLang, type Lang } from '../../site/lang.ts';
@@ -192,6 +192,15 @@ export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
         </nav>
 
         <div className="ms-auto flex shrink-0 items-center gap-2 xl:ms-0">
+          <NavLink
+            to="/search"
+            data-no-translate
+            aria-label={t('search')}
+            title={t('search')}
+            className={({ isActive }) => `flex h-10 w-10 items-center justify-center rounded-full border transition ${isActive ? 'border-[#34D399]/80 bg-[#10B981]/30 text-white' : 'border-white/15 bg-white/5 text-[#E3E8EE] hover:border-[#D4AF6A]/60'}`}
+          >
+            <Search className="h-5 w-5" aria-hidden="true" />
+          </NavLink>
           <Link
             to="/app/studio"
             className="hidden items-center gap-2 whitespace-nowrap rounded-xl border border-[#E9C46A] bg-gradient-to-b from-[#E9C46A]/20 to-[#B8893E]/10 px-4 py-2.5 text-sm font-bold text-[#F5D27A] shadow-[0_0_18px_rgba(233,196,106,0.25)] transition hover:from-[#E9C46A]/30 sm:inline-flex"

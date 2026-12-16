@@ -76,12 +76,14 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
   useEffect(() => {
     const mode = search.get('mode');
     const learn = search.get('learn') === '1';
+    const who = search.get('reciter');
+    if (who && /^[\w.-]{3,96}$/.test(who)) setPrefs({ reciter: who });
     const m = mode === 'word' || mode === 'ayah' || mode === 'audio' ? mode : null;
     if (learn) setPrefs({ memorize: true, mode: m && m !== 'audio' ? m : 'word' });
     else if (m) setPrefs({ mode: m });
-    if (search.has('panel') || mode || search.has('learn')) {
+    if (search.has('panel') || mode || search.has('learn') || who) {
       const next = new URLSearchParams(search);
-      ['panel', 'mode', 'learn'].forEach((k) => next.delete(k));
+      ['panel', 'mode', 'learn', 'reciter'].forEach((k) => next.delete(k));
       setSearch(next, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

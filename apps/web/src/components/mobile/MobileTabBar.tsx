@@ -85,9 +85,13 @@ export function MobileMoreSheet({ onClose, onInstall, canInstall }: { onClose: (
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   const links: Array<{ label: string; to: string }> = [
+    { label: 'Search', to: '/search' },
     { label: 'Daily Adhkar', to: '/daily-adhkar' },
     { label: 'Duas', to: '/duas' },
     { label: 'Hadith', to: '/hadith' },
+    { label: 'Islamic Talks & Bayans', to: '/talks' },
+    { label: 'Qasidah & Nasheeds', to: '/nasheeds' },
+    { label: 'Islamic News', to: '/news' },
     { label: 'Ummah', to: '/ummah' },
     { label: 'Manzil', to: '/manzil' },
     { label: "Qira'at", to: '/qiraat' },

@@ -14,7 +14,7 @@ export function SectionBanner({ crumb, en, ar, subtitle, art, badge }: { /** Sta
     <section className="relative overflow-hidden border-b border-[#D4AF6A]/30 bg-[#04101A]">
       <img src={(art ?? [banner, bannerRtl])[rtl ? 1 : 0]} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-[78%_50%] xl:object-left rtl:object-[22%_50%] rtl:xl:object-right" />
       <div className="absolute inset-0 bg-gradient-to-r from-[#04101A] via-[#04101A]/70 to-transparent rtl:bg-gradient-to-l xl:hidden" />
-      <div className="relative flex min-h-[142px] items-center px-4 py-3 sm:px-8 xl:min-h-[max(142px,9.3vw)] xl:ps-[21.5%] rtl:xl:ps-[max(21.5%,290px)]">
+      <div className="relative flex min-h-[142px] items-center px-4 py-3 sm:px-8 xl:min-h-[max(142px,9.3vw)] xl:ps-[21.5%] rtl:xl:ps-[max(21.5%,345px)]">
         <div>
           <nav aria-label="Breadcrumb" className="mb-1 flex items-center gap-1.5 text-sm text-white">
             <Link to="/" className="inline-flex items-center gap-1.5 hover:text-[#F5D27A]">

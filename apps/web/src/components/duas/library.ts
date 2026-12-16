@@ -126,16 +126,23 @@ function build(quranic: QuranicDua[], hisn: Awaited<ReturnType<typeof loadHisn>>
 let loading: Promise<LibraryDua[]> | null = null;
 const loadQuranic = () => import('../../data/quranic-duas.json').then((m) => m.default as unknown as QuranicDua[]);
 
+/** All duas, without React: also used by the site's search. */
+export function loadDuaLibrary(): Promise<LibraryDua[]> {
+  loading ??= Promise.all([loadQuranic(), loadHisn()])
+    .then(([q, h]) => build(q, h))
+    .catch((e) => {
+      loading = null;
+      throw e;
+    });
+  return loading;
+}
+
 export function useDuaLibrary() {
   const [duas, setDuas] = useState<LibraryDua[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true;
-    loading ??= Promise.all([loadQuranic(), loadHisn()]).then(([q, h]) => build(q, h));
-    loading.then((d) => alive && setDuas(d)).catch(() => {
-      loading = null;
-      if (alive) setFailed(true);
-    });
+    loadDuaLibrary().then((d) => alive && setDuas(d)).catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };

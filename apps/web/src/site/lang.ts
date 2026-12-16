@@ -21,7 +21,7 @@ type Dict = Record<string, string>;
 
 const EN: Dict = {
   home: 'Home', quran: 'Quran', listen: 'Listen', adhkar: 'Daily Adhkar', duas: 'Duas', manzil: 'Manzil', qiraat: "Qira'at",
-  hadith: 'Hadith', learn: 'Learn', ummah: 'Ummah', news: 'News', talks: 'Talks', kids: 'Kids', quiz: 'Quiz', nasheeds: 'Nasheeds',
+  hadith: 'Hadith', learn: 'Learn', ummah: 'Ummah', news: 'News', talks: 'Talks', kids: 'Kids', quiz: 'Quiz', nasheeds: 'Nasheeds', search: 'Search',
   studio: 'Creator Studio', tagline: 'Quran • Learn • Listen • Live', soon: 'Soon', language: 'Language',
   heroA: 'A Companion for', heroB: 'Your Daily Deen',
   heroSub: 'Read the Quran, listen and learn, build daily habits, and stay connected with the Ummah.',
@@ -36,7 +36,7 @@ const T: Record<Lang, Dict> = {
   en: EN,
   ar: {
     home: 'الرئيسية', quran: 'القرآن', listen: 'استماع', adhkar: 'الأذكار', duas: 'الأدعية', manzil: 'المنزل', qiraat: 'القراءات',
-    hadith: 'الحديث', learn: 'تعلّم', ummah: 'الأمة', news: 'الأخبار', talks: 'المحاضرات', kids: 'الأطفال', quiz: 'المسابقات', nasheeds: 'الأناشيد',
+    hadith: 'الحديث', learn: 'تعلّم', ummah: 'الأمة', news: 'الأخبار', talks: 'المحاضرات', kids: 'الأطفال', quiz: 'المسابقات', nasheeds: 'الأناشيد', search: 'بحث',
     studio: 'استوديو المبدعين', tagline: 'قرآن • تعلّم • استماع • حياة', soon: 'قريبًا', language: 'اللغة',
     heroA: 'رفيقك في', heroB: 'دينك اليومي',
     heroSub: 'اقرأ القرآن، واستمع وتعلّم، وابنِ عادات يومية، وابقَ على صلة بالأمة.',
@@ -48,7 +48,7 @@ const T: Record<Lang, Dict> = {
   },
   ur: {
     home: 'ہوم', quran: 'قرآن', listen: 'سنیں', adhkar: 'روزانہ اذکار', duas: 'دعائیں', manzil: 'منزل', qiraat: 'قراءات',
-    hadith: 'حدیث', learn: 'سیکھیں', ummah: 'امت', news: 'خبریں', talks: 'بیانات', kids: 'بچے', quiz: 'کوئز', nasheeds: 'نعتیں',
+    hadith: 'حدیث', learn: 'سیکھیں', ummah: 'امت', news: 'خبریں', talks: 'بیانات', kids: 'بچے', quiz: 'کوئز', nasheeds: 'نعتیں', search: 'تلاش',
     studio: 'کری ایٹر اسٹوڈیو', tagline: 'قرآن • سیکھیں • سنیں • جئیں', soon: 'جلد', language: 'زبان',
     heroA: 'آپ کے روزمرہ', heroB: 'دین کا ساتھی',
     heroSub: 'قرآن پڑھیں، سنیں اور سیکھیں، روزانہ کی عادتیں بنائیں اور امت سے جڑے رہیں۔',
@@ -60,7 +60,7 @@ const T: Record<Lang, Dict> = {
   },
   id: {
     home: 'Beranda', quran: 'Al-Quran', listen: 'Dengar', adhkar: 'Dzikir Harian', duas: 'Doa', manzil: 'Manzil', qiraat: "Qira'at",
-    hadith: 'Hadis', learn: 'Belajar', ummah: 'Umat', news: 'Berita', talks: 'Kajian', kids: 'Anak', quiz: 'Kuis', nasheeds: 'Nasyid',
+    hadith: 'Hadis', learn: 'Belajar', ummah: 'Umat', news: 'Berita', talks: 'Kajian', kids: 'Anak', quiz: 'Kuis', nasheeds: 'Nasyid', search: 'Cari',
     studio: 'Creator Studio', tagline: 'Quran • Belajar • Dengar • Hidup', soon: 'Segera', language: 'Bahasa',
     heroA: 'Teman untuk', heroB: 'Agama Harianmu',
     heroSub: 'Baca Al-Quran, dengarkan dan pelajari, bangun kebiasaan harian, dan tetap terhubung dengan umat.',
@@ -72,7 +72,7 @@ const T: Record<Lang, Dict> = {
   },
   tr: {
     home: 'Ana Sayfa', quran: "Kur'an", listen: 'Dinle', adhkar: 'Günlük Zikir', duas: 'Dualar', manzil: 'Menzil', qiraat: 'Kıraat',
-    hadith: 'Hadis', learn: 'Öğren', ummah: 'Ümmet', news: 'Haberler', talks: 'Sohbetler', kids: 'Çocuklar', quiz: 'Bilgi Yarışması', nasheeds: 'İlahiler',
+    hadith: 'Hadis', learn: 'Öğren', ummah: 'Ümmet', news: 'Haberler', talks: 'Sohbetler', kids: 'Çocuklar', quiz: 'Bilgi Yarışması', nasheeds: 'İlahiler', search: 'Ara',
     studio: 'Creator Studio', tagline: "Kur'an • Öğren • Dinle • Yaşa", soon: 'Yakında', language: 'Dil',
     heroA: 'Günlük Dininiz', heroB: 'İçin Bir Yol Arkadaşı',
     heroSub: "Kur'an okuyun, dinleyin ve öğrenin, günlük alışkanlıklar edinin ve ümmetle bağınızı koruyun.",
@@ -84,7 +84,7 @@ const T: Record<Lang, Dict> = {
   },
   fr: {
     home: 'Accueil', quran: 'Coran', listen: 'Écouter', adhkar: 'Adhkar du jour', duas: 'Douas', manzil: 'Manzil', qiraat: 'Lectures',
-    hadith: 'Hadith', learn: 'Apprendre', ummah: 'Oumma', news: 'Actualités', talks: 'Conférences', kids: 'Enfants', quiz: 'Quiz', nasheeds: 'Nachids',
+    hadith: 'Hadith', learn: 'Apprendre', ummah: 'Oumma', news: 'Actualités', talks: 'Conférences', kids: 'Enfants', quiz: 'Quiz', nasheeds: 'Nachids', search: 'Rechercher',
     studio: 'Creator Studio', tagline: 'Coran • Apprendre • Écouter • Vivre', soon: 'Bientôt', language: 'Langue',
     heroA: 'Un compagnon pour', heroB: 'votre Dîn au quotidien',
     heroSub: "Lisez le Coran, écoutez et apprenez, prenez de bonnes habitudes et restez lié à l'Oumma.",

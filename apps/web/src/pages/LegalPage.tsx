@@ -16,6 +16,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
           'Account data: your email address, display name and a salted Argon2id hash of your password. We never store your password in plain text.',
           'Content you create: projects, selected verses, design settings, uploaded audio, images and video, and rendered exports.',
           'Talks and nasheeds play in YouTube’s own player (privacy-enhanced mode). Nothing is loaded from YouTube until you press play; from then on Google’s privacy policy applies to the player.',
+          'What you search for is sent to our server; words searched in the Quran and the hadith go on to QuranHub and Kalimat without your name. Voice search uses the speech service of your browser (for example Google or Apple).',
           'Technical data: IP address and timestamps for security, abuse prevention and audit logs.',
         ],
       },

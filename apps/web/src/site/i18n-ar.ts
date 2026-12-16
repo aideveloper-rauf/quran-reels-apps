@@ -4,6 +4,7 @@
  * Quranic text is never here: the Quran is always shown from our verified Arabic text.
  */
 export const PHRASES: Record<string, string> = {
+ "What you search for is sent to our server; words searched in the Quran and the hadith go on to QuranHub and Kalimat without your name. Voice search uses the speech service of your browser (for example Google or Apple).": "يُرسل ما تبحث عنه إلى خادمنا، وتُمرَّر كلمات البحث في القرآن والحديث إلى QuranHub وKalimat دون اسمك. ويستخدم البحث الصوتي خدمة التعرّف على الكلام في متصفحك (مثل Google أو Apple).",
  "News headlines and short excerpts come from the publishers’ public feeds and link to the full story on their sites. They are selected automatically by words about Islam and Muslims. We do not write, rewrite or check them, and the pictures are illustrations.": "تأتي عناوين الأخبار ومقتطفاتها القصيرة من الخلاصات العامة للناشرين وتؤدي إلى الخبر كاملًا في مواقعهم. تُختار آليًا حسب كلمات عن الإسلام والمسلمين. لا نكتبها ولا نعيد صياغتها ولا نراجعها، والصور توضيحية.",
  "News": "الأخبار",
  "Talks and nasheeds play in YouTube’s own player (privacy-enhanced mode). Nothing is loaded from YouTube until you press play; from then on Google’s privacy policy applies to the player.": "تُشغَّل المحاضرات والأناشيد في مشغّل يوتيوب نفسه (وضع الخصوصية المعزّز). لا يُحمَّل شيء من يوتيوب قبل أن تضغط على التشغيل، وبعدها تسري سياسة خصوصية Google على المشغّل.",

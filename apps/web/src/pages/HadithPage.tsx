@@ -207,6 +207,15 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
     }
   };
 
+  // A search brought along in the address (from the site's search).
+  const brought = params.get('q') ?? '';
+  useEffect(() => {
+    if (!brought) return;
+    setQuery(brought);
+    void run(brought);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brought]);
+
   const copy = (what: string, text: string) =>
     void navigator.clipboard
       ?.writeText(text)
