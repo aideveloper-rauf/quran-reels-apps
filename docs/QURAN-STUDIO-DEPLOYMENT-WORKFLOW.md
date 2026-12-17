@@ -444,6 +444,13 @@ curl -s https://api.quranstudio.org/api/v1/health          # API + MySQL + R2
 - **Native iOS/Android (later):** reuse the same `/api/v1` on quranstudio.org. Apple Developer
   $99/year, Google Play $25 once.
 
+**Worship and daily-life phone screens (live 17 Dec 2026, commit 849c225, designs app_15 to 25):**
+`/ummah?t=prayer|qibla|calendar|events|names`, `/my/worship` (salah and ibadah tracker), `/my/activity`,
+`/my/languages`, `/learn/reading`, `/daily-adhkar?tab=tasbih`, and phone versions of `/news`, `/talks`,
+`/nasheeds`, `/competitions`, `/ummah`, `/search`, `/my/downloads`. Code: `components/app/` (`prayer.ts`,
+`Worship`, `Tracker`, `Tasbih`, `Feeds`, `Media`, `BellHost`). Prayer bells ring only while the app is open;
+closed-app notifications need the server part (push), not started.
+
 ---
 
 ## 10. Rules that must never change
