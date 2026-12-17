@@ -7,6 +7,7 @@ import { StudioComingSoonPage } from './pages/StudioComingSoonPage.tsx';
 import { FeatureSoonPage } from './pages/FeatureSoonPage.tsx';
 import { SiteHeader } from './components/site/SiteHeader.tsx';
 import { FinalCtaAndFooter } from './components/home/FinalCtaAndFooter.tsx';
+import { BellHost } from './components/app/BellHost.tsx';
 import { SiteTabBar } from './components/mobile/MobileTabBar.tsx';
 
 /** The same site header (and, for content pages, footer) on every public page. */
@@ -400,6 +401,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </RoutedErrorBoundary>
+      <BellHost />
     </BrowserRouter>
   );
 }

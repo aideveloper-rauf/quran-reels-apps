@@ -1,7 +1,7 @@
 /** Daily Adhkar, Dua Library, one dua and the Manzil on the phone (app design 11). Same content, player and progress as the computer pages. */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { BookOpen, BookOpenText, Check, CircleCheck, Clock, Download, Headphones, Heart, History, List, ListOrdered, Moon, MoreHorizontal, Pause, Play, Repeat, Search, Share2, SkipBack, SkipForward, Star, Sun, Target, type LucideIcon } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { BookOpen, BookOpenText, CircleDot, HandHeart, HeartPulse, LayoutGrid, ShieldCheck, Sparkles, SunMoon, Check, CircleCheck, Clock, Download, Headphones, Heart, History, List, ListOrdered, Moon, MoreHorizontal, Pause, Play, Repeat, Search, Share2, SkipBack, SkipForward, Star, Sun, Target, type LucideIcon } from 'lucide-react';
 import { ADHKAR_TILES, DAILY_SETS, shareDua, TasbeehCounter, useDoneLog, useFavourites } from '../../pages/DuasPages.tsx';
 import { CATEGORIES, matches } from '../../pages/DuaLibraryPage.tsx';
 import { ChapterPicker, HISN_CREDIT, HISN_SETS, HISN_URL, previewArabic, useHisn } from '../adhkar/hisn.tsx';
@@ -11,11 +11,18 @@ import { REPEATS, useDuaPlayer } from '../duas/useDuaPlayer.ts';
 import { Failed, Loading, useLocalState } from '../site/PageKit.tsx';
 import { setPageSeo } from '../../seo.ts';
 import { useLang } from '../../site/lang.ts';
+import duaHands from '../../assets/app/duahands.webp';
+import eveningArt from '../../assets/app/evening.webp';
+import lanternsArt from '../../assets/app/lanterns.webp';
+import manzilBook from '../../assets/app/manzil.webp';
+import morningArt from '../../assets/app/morning.webp';
+import salahArt from '../../assets/app/salah.webp';
+import sleepArt from '../../assets/app/sleep.webp';
 import sunrise from '../../assets/app/sunrise.webp';
 import moonlit from '../../assets/app/moonlit.webp';
-import manzilArt from '../../assets/app/manzil.webp';
 import { Snippet } from './Mine.tsx';
-import { Bar, BottomBar, CARD, Empty, FIELD, GOLD, GOLD_CARD, Header, Heading, Hero, ON, Pills, ROUND, Row, Screen, Sheet, Star as StarNo, useSay, type Two } from './ui.tsx';
+import { Tasbih } from './Tasbih.tsx';
+import { Bar, BottomBar, CARD, Empty, FIELD, GOLD, GOLD_CARD, Header, Heading, Hero, ON, PicRow, Pills, PlayDot, ROUND, Row, Screen, SearchLink, Sheet, Star as StarNo, Tiles, useSay, type Two } from './ui.tsx';
 
 /** The tiles carry an English label and an Arabic one. */
 /** A dhikr that is a passage of the Quran is shown by the beginning of its first ayah, from our own text. */
@@ -252,6 +259,17 @@ export function DuasPhone() {
       <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={say(['Search the duas', 'ابحث في الأدعية'])} aria-label={say(['Search the duas', 'ابحث في الأدعية'])} className={`${FIELD} ps-11`} />
     </label>
   );
+  const categories = (
+    <nav aria-label={say(['Categories', 'الأقسام'])} id="dua-cats" className="grid scroll-mt-4 grid-cols-3 gap-2.5">
+      {CATEGORIES.map((c, i) => (
+        <button key={c.key} type="button" onClick={() => setParams({ c: c.key })} className={`flex min-h-[104px] flex-col items-center justify-center gap-1 rounded-2xl border px-1.5 py-2 text-center text-white active:scale-[0.97] ${i === 0 ? ON : 'border-[color:var(--ap-line)] bg-gradient-to-b from-[var(--ap-c1)] to-[var(--ap-c2)]'}`}>
+          <c.icon className="h-8 w-8 text-[#FACC15]" strokeWidth={1.5} aria-hidden="true" />
+          <span className="text-[14px] font-semibold leading-tight">{label(c.key)}</span>
+          <span className="text-[13px] tabular-nums text-[#D5E2DE]">{inCat(c.key).length}</span>
+        </button>
+      ))}
+    </nav>
+  );
   const rows = (l: LibraryDua[]) => l.map((d) => <DuaRow key={d.id} dua={d} player={player} onOpen={() => open(d)} />);
   return (
     <Screen
@@ -273,7 +291,7 @@ export function DuasPhone() {
         />
       }
     >
-      {!cat && <Hero src={moonlit} className="h-[128px]" />}
+      {!cat && <Hero src={duaHands} className="h-[140px]" />}
       {failed && <Failed message={say(['The duas could not be loaded.', 'تعذّر تحميل الأدعية.'])} retry={() => location.reload()} />}
       {!library && !failed && <Loading />}
       {library && (
@@ -285,15 +303,19 @@ export function DuasPhone() {
             list.length ? rows(list) : <Empty icon={Heart}>{say(['Tap the heart on a dua to keep it here.', 'اضغط القلب على دعاء ليبقى هنا.'])}</Empty>
           ) : (
             <>
-              <nav aria-label={say(['Categories', 'الأقسام'])} className="grid grid-cols-3 gap-2.5">
-                {CATEGORIES.map((c, i) => (
-                  <button key={c.key} type="button" onClick={() => setParams({ c: c.key })} className={`flex min-h-[104px] flex-col items-center justify-center gap-1 rounded-2xl border px-1.5 py-2 text-center text-white active:scale-[0.97] ${i === 0 ? ON : 'border-[color:var(--ap-line)] bg-gradient-to-b from-[var(--ap-c1)] to-[var(--ap-c2)]'}`}>
-                    <c.icon className="h-8 w-8 text-[#FACC15]" strokeWidth={1.5} aria-hidden="true" />
-                    <span className="text-[14px] font-semibold leading-tight">{label(c.key)}</span>
-                    <span className="text-[13px] tabular-nums text-[#D5E2DE]">{inCat(c.key).length}</span>
-                  </button>
-                ))}
-              </nav>
+              <Tiles
+                cols={5}
+                label={say(['Duas', 'الأدعية'])}
+                value={null}
+                onChange={(k) => (k === 'more' ? document.getElementById('dua-cats')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : setParams({ c: k }))}
+                items={[
+                  ['all', say(['All Duas', 'الكل']), LayoutGrid],
+                  ['quranic', say(['Quranic', 'قرآنية']), BookOpen],
+                  ['daily', say(['Daily', 'يومية']), SunMoon],
+                  ['protection', say(['Protect', 'التحصين']), ShieldCheck],
+                  ['more', say(['More', 'المزيد']), MoreHorizontal],
+                ]}
+              />
               {today && (
                 <>
                   <Heading>{say(['Featured Dua', 'دعاء اليوم'])}</Heading>
@@ -309,10 +331,22 @@ export function DuasPhone() {
                 </>
               )}
               {history.length > 0 && (
-                <div className="mt-2.5">
-                  <Row icon={History} title={label('history')} sub={titleOf(history[0], ar)} onClick={() => setParams({ c: 'history' })} />
-                </div>
+                <>
+                  <Heading
+                    right={
+                      <button type="button" onClick={() => setParams({ c: 'history' })} className="min-h-9 text-[14.5px] text-[#FDE68A]">
+                        {say(['View all', 'عرض الكل'])}
+                      </button>
+                    }
+                  >
+                    <History className="me-2 inline h-5 w-5 text-[#FACC15]" aria-hidden="true" />
+                    {label('history')}
+                  </Heading>
+                  {rows(history.slice(0, 4))}
+                </>
               )}
+              <Heading>{say(['Dua Categories', 'أقسام الأدعية'])}</Heading>
+              {categories}
             </>
           )}
         </>
@@ -323,7 +357,60 @@ export function DuasPhone() {
 
 /* ------------------------------------------------ daily adhkar ---- */
 
+/** The first screen of the adhkar: the sets with today's progress, and the tasbih. */
+function AdhkarHome() {
+  const { say } = useSay();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const tasbih = params.get('tab') === 'tasbih';
+  const hisn = useHisn();
+  const { doneToday } = useDoneLog();
+  useEffect(() => setPageSeo({ title: 'Daily Adhkar — Morning, Evening and After Salah | Quran Studio', description: 'Authentic remembrances of Allah for every moment of the day, with Arabic, transliteration, meaning and source.', path: '/daily-adhkar' }), []);
+  useEffect(() => void window.scrollTo(0, 0), [tasbih]);
+  const size = (key: string) => HISN_SETS[key]?.reduce((n, c) => n + (hisn.data?.chapters.find((x) => x.id === c)?.items.length ?? 0), 0) ?? 0;
+  const set = (key: string, src: string, Icon: LucideIcon) => {
+    const of = size(key);
+    const n = Math.min(of, doneToday[key]?.length ?? 0);
+    return <PicRow key={key} src={src} icon={Icon} title={say(two(ADHKAR_TILES.find((t) => t.key === key)!))} sub={of ? (n === of ? say(['Done today, may Allah accept it', 'تمّت اليوم، تقبّل الله']) : say([`${n} of ${of} today`, `${n} من ${of} اليوم`])) : '…'} right={<span className="me-3">{of > 0 && n === of ? <CircleCheck className="h-9 w-9 text-[#FACC15]" aria-hidden="true" /> : <PlayDot />}</span>} to={`/daily-adhkar?c=${key}`} />;
+  };
+  return (
+    <Screen tab="library" header={<Header logo back="/" title={say(['Daily Adhkar & Tasbih', 'الأذكار والتسبيح'])} sub={say(['Remember Allah, find peace', 'اذكر الله في يومك وليلتك'])} right={<SearchLink to="/duas" />} />}>
+      <Hero src={lanternsArt} className="h-[132px]" />
+      <Tiles
+        label={say(['Adhkar', 'الأذكار'])}
+        value={tasbih ? 'tasbih' : 'adhkar'}
+        onChange={(k) => (k === 'adhkar' || k === 'tasbih' ? setParams(k === 'tasbih' ? { tab: k } : {}, { replace: true }) : navigate(k))}
+        items={[
+          ['adhkar', say(['Adhkar', 'الأذكار']), BookOpen],
+          ['tasbih', say(['Tasbih', 'التسبيح']), CircleDot],
+          ['/duas', say(['Supplications', 'الأدعية']), HandHeart],
+          ['/daily-adhkar?c=favorites', say(['My Dhikr', 'أذكاري']), Heart],
+        ]}
+      />
+      {!tasbih && (
+        <>
+          <Heading>{say(['Today’s Adhkar', 'أذكار اليوم'])}</Heading>
+          {hisn.error && <Failed message={say(['The adhkar could not be loaded. Please try again.', 'تعذّر تحميل الأذكار. حاول مجددًا.'])} retry={() => location.reload()} />}
+          {set('morning', morningArt, Sun)}
+          {set('evening', eveningArt, Moon)}
+          {set('after_prayer', salahArt, Sparkles)}
+          {set('sleep', sleepArt, Moon)}
+          <Row icon={BookOpenText} title={say(['All of Hisn al-Muslim', 'حصن المسلم كاملًا'])} sub={say(['For every moment of the day', 'لكل أوقات اليوم'])} to="/daily-adhkar?c=hisn" />
+        </>
+      )}
+      <div className="mt-3">
+        <Tasbih choose={tasbih} />
+      </div>
+      <Row icon={Target} title={say(['Salah & Ibadah Tracker', 'متابعة الصلاة والعبادة'])} to="/my/worship" />
+    </Screen>
+  );
+}
+
 export function AdhkarPhone() {
+  const [params] = useSearchParams();
+  return params.get('c') || params.get('n') ? <AdhkarSets /> : <AdhkarHome />;
+}
+function AdhkarSets() {
   const { say, ar } = useSay();
   const { lang } = useLang();
   const [params, setParams] = useSearchParams();
@@ -412,7 +499,7 @@ export function AdhkarPhone() {
       header={
         <Header
           logo
-          back="/"
+          back="/daily-adhkar"
           title={say(['Daily Adhkar', 'أذكار اليوم'])}
           sub={say(['Morning & Evening Remembrances', 'أذكار الصباح والمساء'])}
           right={
@@ -542,6 +629,7 @@ const VIRTUES_AR: Record<string, string> = {
 export function ManzilPhone(p: ManzilPhoneProps) {
   const { say, ar } = useSay();
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const [sheet, setSheet] = useState(false);
   const reading = params.get('read') === '1';
   const go = (read: boolean, replace = false) =>
@@ -617,8 +705,8 @@ export function ManzilPhone(p: ManzilPhoneProps) {
         <Header
           logo
           back="/"
-          title={say(['Manzil', 'المنزل'])}
-          sub={say(['Protection & Healing Recitation', 'آيات الحفظ والشفاء'])}
+          title={say(['Manzil & Ruqyah', 'المنزل والرقية'])}
+          sub={say(['Protection & Healing from the Quran & Sunnah', 'الحفظ والشفاء من القرآن والسنة'])}
           right={
             <a href={p.pdf} download aria-label={say(['Download (PDF)', 'تحميل (PDF)'])} className={ROUND}>
               <Download className="h-5 w-5 text-[#FACC15]" aria-hidden="true" />
@@ -627,7 +715,18 @@ export function ManzilPhone(p: ManzilPhoneProps) {
         />
       }
     >
-      <Hero src={manzilArt} className="h-[150px]" />
+      <Hero src={manzilBook} className="h-[146px]" />
+      <Tiles
+        label={say(['Manzil & Ruqyah', 'المنزل والرقية'])}
+        value={'manzil'}
+        onChange={(k) => (k === 'verses' ? go(true) : k !== 'manzil' && navigate(k))}
+        items={[
+          ['manzil', say(['Manzil', 'المنزل']), BookOpenText],
+          ['/duas?c=protection', say(['Ruqyah & Protection', 'الرقية والتحصين']), ShieldCheck],
+          ['/duas?c=health', say(['Healing Duas', 'أدعية الشفاء']), HeartPulse],
+          ['verses', say(['Quran Verses', 'الآيات']), BookOpen],
+        ]}
+      />
       <section className={`${GOLD_CARD} mb-3 px-4 py-3.5`}>
         <h2 className="text-[18px] font-bold text-white">{say(['About Manzil', 'عن المنزل'])}</h2>
         <p className="mt-1 text-[15px] leading-relaxed text-[#D5E2DE]">{say([`${p.totalAyahs} ayahs from ${p.sections.length} surahs, often recited for protection and healing. About ${p.minutes} minutes.`, `${p.totalAyahs} آية من ${p.sections.length} سورة، تُقرأ كثيرًا للحفظ والرقية. نحو ${p.minutes} دقيقة.`])}</p>

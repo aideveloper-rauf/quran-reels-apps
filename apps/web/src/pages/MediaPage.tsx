@@ -3,7 +3,7 @@
  * channel and plays in YouTube's player, with their title, date and view count. Pictures come through our own address, so a
  * visitor's browser meets YouTube only after pressing play.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Bookmark, CalendarDays, ChevronRight, ExternalLink, Eye, Filter, Heart, LayoutGrid, ListVideo, Play, Share2, Shuffle, SkipBack, SkipForward, Star, TrendingUp, TvMinimalPlay, UserRound, Users, X } from 'lucide-react';
 import { Board, GREEN, SearchBox } from '../components/site/Board.tsx';
@@ -11,6 +11,7 @@ import { IconBtn } from '../components/site/IconBtn.tsx';
 import { Failed, ListButton, Loading, PageShell, Panel, TileRow, useContent, useLocalState } from '../components/site/PageKit.tsx';
 import { SectionBanner } from '../components/site/SectionBanner.tsx';
 import { CATS, day, embed, face, hero, inCat, short, thumb, type MediaData, type MediaItem, type MediaKind, type Playlist, type Two } from '../components/media/media.ts';
+import { useIsMobile } from '../components/mobile/MobileTabBar.tsx';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
 import talksArt from '../assets/talks-banner.webp';
@@ -74,7 +75,10 @@ const TEXT: Record<MediaKind, Words> = {
 export const TalksPage = (p: { isAuthenticated: boolean }) => <MediaPage key="talks" kind="talks" {...p} />;
 export const NasheedsPage = (p: { isAuthenticated: boolean }) => <MediaPage key="nasheeds" kind="nasheeds" {...p} />;
 
+const MediaPhone = lazy(() => import('../components/app/Media.tsx').then((m) => ({ default: m.MediaPhone })));
+
 function MediaPage({ kind, isAuthenticated }: { kind: MediaKind; isAuthenticated: boolean }) {
+  const mobile = useIsMobile();
   const T = TEXT[kind];
   const songs = kind === 'nasheeds';
   const { lang } = useLang();
@@ -196,6 +200,12 @@ function MediaPage({ kind, isAuthenticated }: { kind: MediaKind; isAuthenticated
       /* closed by the visitor */
     }
   };
+  if (mobile)
+    return (
+      <Suspense fallback={<Loading />}>
+        <MediaPhone {...{ kind, data, loading, error, retry, saved, toggle, share, note }} />
+      </Suspense>
+    );
   const pick = (c: string) => put({ c: c === 'all' ? '' : c, list: '' });
   const after = (id: string) => (row.includes(id) ? row.slice(row.indexOf(id) + 1) : []);
   const SaveIcon = songs ? Heart : Bookmark;

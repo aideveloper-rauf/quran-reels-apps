@@ -82,6 +82,8 @@ function ChildCard({ child, right }: { child: Child; right?: ReactNode }) {
   );
 }
 
+/** One colour for each programme; white text on all of them reads well. */
+const COLORS = ['#15803D', '#1D4ED8', '#B45309', '#7E22CE', '#BE185D', '#0E7490'].map((c) => `linear-gradient(160deg, ${c}, color-mix(in srgb, ${c} 55%, #02120E))`);
 function Home({ kit, child, sum, go }: Props) {
   const { say } = useSay();
   const navigate = useNavigate();
@@ -94,6 +96,7 @@ function Home({ kit, child, sum, go }: Props) {
     ['stories', say(['Islamic Stories', 'قصص القرآن']), BookHeart],
     ['duas', say(['Daily Duas', 'أدعية يومية']), HeartHandshake],
   ];
+  const open = (k: string) => (k === 'stories' ? navigate('/learn/stories') : k === 'duas' ? navigate('/duas?c=daily') : go(k === 'letters' ? { view: 'letters' } : { module: k }));
   return (
     <Screen
       tab="library"
@@ -111,8 +114,29 @@ function Home({ kit, child, sum, go }: Props) {
         />
       }
     >
-      <Hero src={hero} className="h-[176px]" />
-      <Tiles cols={3} label={say(['What to learn', 'ماذا تتعلّم'])} value={null} items={tiles} onChange={(k) => (k === 'stories' ? navigate('/learn/stories') : k === 'duas' ? navigate('/duas?c=daily') : go(k === 'letters' ? { view: 'letters' } : { module: k }))} />
+      <Hero src={hero} className="h-[170px]" />
+      <Tiles
+        cols={5}
+        label={say(['Sections', 'الأقسام'])}
+        value={null}
+        onChange={(k) => (k === 'quran' ? go({ module: 'reading' }) : go({ view: k }))}
+        items={[
+          ['practice', say(['Lessons', 'دروس']), Headphones],
+          ['quran', say(['Quran', 'القرآن']), BookOpenText],
+          ['games', say(['Games', 'ألعاب']), Gamepad2],
+          ['challenges', say(['Quiz', 'تحديات']), Target],
+          ['rewards', say(['Rewards', 'الجوائز']), Trophy],
+        ]}
+      />
+      <Heading>{say(['Learning Programs', 'برامج التعلّم'])}</Heading>
+      <div role="group" aria-label={say(['What to learn', 'ماذا تتعلّم'])} className="mb-3 grid grid-cols-3 gap-2.5">
+        {tiles.map(([k, text, Icon], i) => (
+          <button key={k} type="button" onClick={() => open(k)} className="flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/25 px-1.5 py-2 text-center text-[14.5px] font-bold leading-tight text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.25)] active:scale-[0.97]" style={{ background: COLORS[i] }}>
+            <Icon className="h-9 w-9 text-white" strokeWidth={1.8} aria-hidden="true" />
+            {text}
+          </button>
+        ))}
+      </div>
       <Heading>{say(['Today’s Lesson', 'درس اليوم'])}</Heading>
       <button type="button" onClick={() => go(next ? { module: next.module, lesson: String(next.lesson) } : { view: 'memorize' })} className={`${GOLD_CARD} relative flex w-full items-center gap-3 overflow-hidden text-start active:brightness-125`}>
         <img src={readerArt} alt="" className="h-[112px] w-[42%] shrink-0 object-cover" />

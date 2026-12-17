@@ -1,7 +1,7 @@
 /** App settings, Quran settings and appearance (app designs, pages 3 and 8). */
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AudioLines, Bell, BookOpen, Check, ChevronRight, CloudDownload, Download, FileDown, FileUp, Globe, Headphones, Highlighter, Info, Languages, MonitorSmartphone, Palette, ShieldCheck } from 'lucide-react';
+import { AudioLines, Bell, BookOpen, Check, ChevronRight, CloudDownload, Download, FileDown, FileUp, Globe, GraduationCap, Headphones, Highlighter, Info, Languages, MonitorSmartphone, Palette, ShieldCheck } from 'lucide-react';
 import { LANGUAGES, setLang, useLang, type Lang } from '../../site/lang.ts';
 import { QURAN_FONT } from '../listen/ReaderPanel.tsx';
 import type { ListenPrefs } from '../listen/listenData.ts';
@@ -10,7 +10,7 @@ import { ReciterSelect } from './Mine.tsx';
 import { TranslationOptions } from './readerParts.tsx';
 import { editionName, exportBackup, importBackup, saveFile, useEditions, useNames, usePrefs, useReciters } from './store.ts';
 import { applyTone, currentTone, TONE_KEY, TONES, type Tone } from './tone.ts';
-import { CARD, FIELD, GOLD, GOLD_CARD, Group, Header, Hero, Line, Row, Screen, Sheet, Toggle, useSay, type Two } from './ui.tsx';
+import { CARD, FIELD, Free, GOLD, GOLD_CARD, Group, Header, Hero, Line, Row, Screen, Sheet, Toggle, useSay, type Two } from './ui.tsx';
 
 type Set = (p: Partial<ListenPrefs>) => void;
 const PAGES: [ListenPrefs['pageStyle'], Two, string, string][] = [
@@ -205,24 +205,13 @@ export function AppSettings() {
   const file = useRef<HTMLInputElement>(null);
   return (
     <Screen tab="profile" header={<Header back="/profile" title={say(['App Settings', 'إعدادات التطبيق'])} sub={say(['Set the app as you like it', 'اضبط التطبيق كما تحب'])} />}>
+      <div className="h-2" />
+      <Free>{say(['100% Free for Everyone', 'مجاني 100% للجميع'])}</Free>
       <Row icon={Bell} title={say(['Notifications', 'التذكيرات'])} sub={say(['Daily reminders and prayer times', 'تذكيرات يومية ومواقيت الصلاة'])} to="/my/notifications" />
+      <Row icon={GraduationCap} title={say(['Learning & Goals', 'التعلّم والأهداف'])} sub={say(['Daily goals for reading and listening', 'أهداف يومية للقراءة والاستماع'])} to="/my/goals" />
       <Row icon={Download} title={say(['Downloads & Offline', 'التحميلات دون اتصال'])} sub={say(['Recitations on this device', 'التلاوات المحفوظة على الجهاز'])} to="/my/downloads" />
       <Row icon={AudioLines} title={say(['Audio & Playback', 'الصوت والتشغيل'])} sub={names.reciter(prefs.reciter)} to="/my/audio" />
-      <label className={`${CARD} relative mb-2 flex min-h-[62px] w-full items-center gap-3.5 px-3.5 py-2.5`}>
-        <Globe className="h-7 w-7 shrink-0 text-[#FACC15]" strokeWidth={1.7} aria-hidden="true" />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[16.5px] font-semibold text-white">{say(['Language', 'اللغة'])}</span>
-          <span className="block text-[14px] text-[#C3D4CE]">{LANGUAGES.find((l) => l.code === lang)?.name}</span>
-        </span>
-        <ChevronRight className="h-5 w-5 text-[#E3ECE9]" aria-hidden="true" />
-        <select value={lang} onChange={(e) => setLang(e.target.value as Lang)} aria-label={say(['Language', 'اللغة'])} className="absolute inset-0 h-full w-full opacity-0">
-          {LANGUAGES.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Row icon={Globe} title={say(['Language', 'اللغة'])} sub={LANGUAGES.find((l) => l.code === lang)?.name} to="/my/languages" />
       <Row icon={Languages} title={say(['Translation', 'الترجمة'])} sub={editionName(tr, ar)} to="/my/quran" />
       <Row icon={BookOpen} title={say(['Tafsir (Explanation)', 'التفسير'])} sub={editionName(tf, ar)} to="/my/quran" />
       <Row icon={Palette} title={say(['Appearance & Theme', 'المظهر والألوان'])} sub={say(['Colours, page style, font size', 'الألوان ونمط الصفحة وحجم الخط'])} to="/my/appearance" />

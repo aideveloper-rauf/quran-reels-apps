@@ -84,8 +84,8 @@ export function spent(seconds: number, ar: boolean) {
 /* ---------- a copy in a file ---------- */
 
 /** Only what the listener made or chose; never the session or any key. */
-const KEPT = ['qlr.prefs.v1', 'qlr.bookmarks.v1', 'qlr.playlists.v1', 'qlr.progress.v1', 'qs.activity.v1', 'qs.notes.v1', 'qs.reciters.fav', 'qs.photo.v1', 'qs.goal.v1', 'qs.hifz.v1', 'qs.goals.v1', 'qs.reminders.v1', 'qs.courses.v1', 'qs.practice.v1', 'qs.quiz.log', 'qs.qiraat.progress', 'qs.kids.child', 'qs.kids.others', 'qs.duas.favourites', 'qs.adhkar.done', TONE_KEY];
-const LISTS = ['qlr.bookmarks.v1', 'qlr.playlists.v1', 'qs.notes.v1', 'qs.reciters.fav', 'qs.quiz.log', 'qs.kids.others', 'qs.duas.favourites'];
+const KEPT = ['qlr.prefs.v1', 'qlr.bookmarks.v1', 'qlr.playlists.v1', 'qlr.progress.v1', 'qs.activity.v1', 'qs.notes.v1', 'qs.reciters.fav', 'qs.photo.v1', 'qs.goal.v1', 'qs.hifz.v1', 'qs.goals.v1', 'qs.reminders.v1', 'qs.courses.v1', 'qs.practice.v1', 'qs.quiz.log', 'qs.qiraat.progress', 'qs.kids.child', 'qs.kids.others', 'qs.duas.favourites', 'qs.adhkar.done', 'qs.worship.v1', 'qs.events.mine', TONE_KEY];
+const LISTS = ['qlr.bookmarks.v1', 'qlr.playlists.v1', 'qs.notes.v1', 'qs.reciters.fav', 'qs.quiz.log', 'qs.kids.others', 'qs.duas.favourites', 'qs.events.mine'];
 export function exportBackup(): string {
   const data: Record<string, unknown> = {};
   for (const k of KEPT) {

@@ -7,6 +7,7 @@ import { HifzPage, ProgressPage } from '../components/app/Progress.tsx';
 import { ReciterLibrary, ReciterProfile } from '../components/app/Reciters.tsx';
 import { Appearance, AppSettings, QuranSettings } from '../components/app/Settings.tsx';
 import { AudioSettings, GoalsPage, Reminders, TodayPage } from '../components/app/MyMore.tsx';
+import { ActivityPage, LanguagePage, WorshipPage } from '../components/app/Tracker.tsx';
 import { LearnPages } from '../components/learn/Learn.tsx';
 import { setPageSeo } from '../seo.ts';
 
@@ -27,6 +28,9 @@ const SCREENS: Record<string, () => React.ReactElement> = {
   notifications: Reminders,
   goals: GoalsPage,
   today: TodayPage,
+  worship: WorshipPage,
+  activity: ActivityPage,
+  languages: LanguagePage,
 };
 
 export function AppPages() {

@@ -1,19 +1,20 @@
 /** Learning screens (app design 12): the hub with its quizzes, and the places of the letters with the rules of tajweed. */
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { Award, Baby, BookHeart, BookOpen, BookOpenText, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, Layers, ListChecks, Mic, Pause, Play, Star as StarIcon, Target, TrendingUp, Trophy, Volume2, type LucideIcon } from 'lucide-react';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Award, Baby, BookHeart, BookOpen, BookOpenText, HandHeart, HeartHandshake, Landmark, Languages, MoonStar, ScrollText, Sparkles, Wind, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, Layers, ListChecks, Mic, Pause, Play, Star as StarIcon, Target, TrendingUp, Trophy, Volume2, type LucideIcon } from 'lucide-react';
 import { examplesOf, LETTERS, useSound } from '../kids/kids.ts';
 import { Player, type Play as QuizPlay } from '../quiz/Player.tsx';
 import { points, QUIZZES, stamp, type Done } from '../quiz/quiz.ts';
 import { LESSONS as QIRAAT } from '../qiraat/qiraat.ts';
 import { useLocalState } from '../site/PageKit.tsx';
 import { setPageSeo } from '../../seo.ts';
-import laptop from '../../assets/app/laptop.webp';
-import hall from '../../assets/app/hall.webp';
+import academy from '../../assets/app/academy.webp';
+import tajweedArt from '../../assets/app/tajweed.webp';
 import mouth from '../../assets/app/mouth.webp';
-import { CARD, GOLD_CARD, Header, Heading, Hero, More, ON, PlayDot, Row, Screen, Tiles, useSay, type Two } from '../app/ui.tsx';
+import { Bar, CARD, Free, GOLD_CARD, Header, Heading, Hero, More, ON, PlayDot, Row, Screen, Tiles, useSay, type Two } from '../app/ui.tsx';
 import { Courses } from './Courses.tsx';
-import { PLACES, RULES, useCourses, usePractice, type Rule } from './learn.ts';
+import { courseName, COURSES, PLACES, RULES, useCourses, usePractice, type Rule } from './learn.ts';
+import { ReadingPath } from './ReadingPath.tsx';
 import { NoSound } from './NoSound.tsx';
 import { PracticeScreen } from './Practice.tsx';
 import { Stories } from './Stories.tsx';
@@ -27,7 +28,8 @@ const QUIZ: [string, LucideIcon, Two, number][] = [
 type Tab = 'learn' | 'practice' | 'assessment' | 'progress';
 
 function Hub() {
-  const { say } = useSay();
+  const { say, lang } = useSay();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const asked = params.get('t') ?? '';
   const tab = (['practice', 'assessment', 'progress'].includes(asked) ? asked : 'learn') as Tab;
@@ -64,9 +66,10 @@ function Hub() {
     />
   );
   const courses = Object.values(done);
+  const going = COURSES.filter((c) => done[c.id] && done[c.id].done.length > 0 && done[c.id].done.length < (done[c.id].of || c.count));
   return (
     <Screen tab="library" header={<Header logo back="/" title={say(['Learning & Assessment', 'التعلّم والاختبار'])} sub={say(['Learn • Practice • Test • Improve', 'تعلّم • تدرّب • اختبر • تقدّم'])} />}>
-      <Hero src={laptop} className="h-[140px]" />
+      <Hero src={academy} className="h-[144px]" />
       <Tiles<Tab>
         label={say(['Sections', 'الأقسام'])}
         value={tab}
@@ -80,8 +83,41 @@ function Hub() {
       />
       {tab === 'learn' && (
         <>
-          <Heading>{say(['Learning Paths', 'مسارات التعلّم'])}</Heading>
-          <Row icon={BookOpenText} title={say(['Quran Basics', 'أساسيات القراءة'])} sub={say(['Letters and Noorani Qaida', 'الحروف والقاعدة النورانية'])} to="/kids/quran?view=letters" />
+          <div className="h-1" />
+          <Free />
+          <Tiles
+            cols={3}
+            label={say(['Subjects', 'المواد'])}
+            value={null}
+            onChange={navigate}
+            items={[
+              ['/learn/reading', say(['Quran Reading', 'قراءة القرآن']), BookOpenText],
+              ['/learn/courses?f=hadith', say(['Hadith', 'الحديث']), ScrollText],
+              ['/learn/courses?f=seerah', say(['Seerah', 'السيرة']), Sparkles],
+              ['/learn/courses?f=aqeedah', say(['Aqeedah', 'العقيدة']), MoonStar],
+              ['/learn/courses?f=fiqh', say(['Fiqh', 'الفقه']), Landmark],
+              ['/learn/courses?f=manners', say(['Character', 'الأخلاق']), HandHeart],
+            ]}
+          />
+          {going.length > 0 && (
+            <>
+              <Heading right={<More to="/learn/courses?f=going">{say(['View all', 'عرض الكل'])}</More>}>{say(['Continue Learning', 'تابع التعلّم'])}</Heading>
+              {going.slice(0, 2).map((c) => {
+                const p = done[c.id].done.length / Math.max(1, done[c.id].of || c.count);
+                return (
+                  <Link key={c.id} to={`/learn/courses?c=${c.id}`} className={`${GOLD_CARD} mb-2 block px-4 py-3.5`}>
+                    <span className="mb-2 flex justify-between gap-3 text-[16px] font-semibold text-white">
+                      {courseName(c, lang)} <span className="text-[#FDE68A]">{Math.floor(p * 100)}%</span>
+                    </span>
+                    <Bar share={p} label={courseName(c, lang)} />
+                  </Link>
+                );
+              })}
+            </>
+          )}
+          <Heading>{say(['Popular Learning Paths', 'مسارات التعلّم'])}</Heading>
+          <Row icon={Languages} title={say(['Arabic & Quran Reading', 'العربية وقراءة القرآن'])} sub={say(['From the first letter to the ayah', 'من الحرف الأول إلى الآية'])} to="/learn/reading" />
+          <Row icon={HeartHandshake} title={say(['Family & Society', 'الأسرة والمجتمع'])} sub={say(['Courses for the home', 'دورات للبيت المسلم'])} to="/learn/courses?f=family" />
           <Row icon={Layers} title={say(['Tajweed & Pronunciation', 'التجويد والنطق'])} sub={say(['Step by step', 'خطوة بخطوة'])} to="/learn/tajweed" />
           <Row icon={Headphones} title={say(['Qira’at Learning', 'تعلّم القراءات'])} sub={say(['Understand the 10 Qira’at', 'تعرّف إلى القراءات العشر'])} to="/qiraat" />
           <Row icon={GraduationCap} title={say(['Islamic Courses', 'الدورات الإسلامية'])} sub={say(['Lessons from explained hadiths', 'دروس من أحاديث مشروحة'])} to="/learn/courses" />
@@ -94,7 +130,7 @@ function Hub() {
       {tab === 'practice' && (
         <>
           <Row icon={Mic} title={say(['Pronunciation Practice', 'التدرّب على النطق'])} sub={say(['Record yourself and compare', 'سجّل تلاوتك وقارنها'])} to="/learn/practice" />
-          <Row icon={Volume2} title={say(['Letters and Their Places', 'الحروف ومخارجها'])} to="/learn/tajweed" />
+          <Row icon={Volume2} title={say(['Letters and Their Places', 'الحروف ومخارجها'])} to="/learn/tajweed?tab=makharij" />
           <Row icon={ListChecks} title={say(['Tajweed Rules with Examples', 'أحكام التجويد مع الأمثلة'])} to="/learn/tajweed?tab=rules" />
           <Row icon={BookOpen} title={say(['Memorization Test', 'اختبار الحفظ'])} to="/my/hifz?t=test" />
         </>
@@ -142,16 +178,61 @@ function Hub() {
 
 /* ------------------------------------------------ makharij and tajweed ---- */
 
+function TajweedHome() {
+  const { say } = useSay();
+  const navigate = useNavigate();
+  const of = (k: string) => RULES.find((g) => g.key === k);
+  const group = (k: string, Icon: LucideIcon) => {
+    const g = of(k);
+    return g && <Row key={k} icon={Icon} title={say(g.name)} sub={g.rules.map((r) => say(r.name)).join(' • ')} to={`/learn/tajweed?tab=rules#${k}`} />;
+  };
+  return (
+    <Screen tab="library" header={<Header logo back="/learn" title={say(['Tajweed Learning', 'تعلّم التجويد'])} sub={say(['Perfect your recitation step by step', 'أتقن تلاوتك خطوة بخطوة'])} />}>
+      <Hero src={tajweedArt} className="h-[146px]" />
+      <Free />
+      <Tiles
+        cols={5}
+        label={say(['Tajweed', 'التجويد'])}
+        value={null}
+        onChange={navigate}
+        items={[
+          ['/kids/quran?module=tajweed', say(['Lessons', 'دروس']), BookOpen],
+          ['/learn/tajweed?tab=rules', say(['Rules', 'الأحكام']), ListChecks],
+          ['/learn/practice', say(['Practice', 'تدرّب']), Mic],
+          ['/learn?t=assessment', say(['Tests', 'اختبارات']), ClipboardList],
+          ['/learn/tajweed?tab=makharij', say(['Letters', 'المخارج']), Volume2],
+        ]}
+      />
+      <Heading>{say(['Tajweed Lessons', 'دروس التجويد'])}</Heading>
+      <Row icon={Volume2} title={say(['Makharij (Articulation Points)', 'مخارج الحروف'])} sub={say(['Where each letter comes from', 'من أين يخرج كل حرف'])} to="/learn/tajweed?tab=makharij" />
+      {group('noon', BookOpenText)}
+      {group('meem', BookOpenText)}
+      {group('ghunnah', Wind)}
+      {group('qalqalah', Target)}
+      {group('madd', TrendingUp)}
+      {group('weight', Layers)}
+      {group('lam', BookOpen)}
+      <Heading>{say(['Practice Recitation', 'تدرّب على التلاوة'])}</Heading>
+      <Row icon={Mic} title={say(['Record and compare', 'سجّل تلاوتك وقارنها'])} sub={say(['The recording stays on your device', 'يبقى التسجيل على جهازك'])} to="/learn/practice" right={<PlayDot />} />
+    </Screen>
+  );
+}
+
 function Tajweed() {
   const { say } = useSay();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'rules' ? 'rules' : 'makharij';
+  const tab = ['rules', 'makharij'].includes(params.get('tab') ?? '') ? params.get('tab')! : 'home';
   const key = params.get('rule');
   const rule = RULES.flatMap((g) => g.rules).find((r) => r.key === key);
   const sound = useSound();
   const order = useMemo(() => PLACES.flatMap((p) => p.letters.map((ch) => ({ ch, p }))), []);
   const [at, setAt] = useState(order.findIndex((x) => x.ch === 'ق'));
-  useEffect(() => void window.scrollTo(0, 0), [tab, key]);
+  const { hash } = useLocation();
+  useEffect(() => {
+    const to = !key && hash ? document.getElementById(hash.slice(1)) : null;
+    if (to) to.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [tab, key, hash]);
   if (rule)
     return (
       <RuleScreen
@@ -163,6 +244,7 @@ function Tajweed() {
         }}
       />
     );
+  if (tab === 'home') return <TajweedHome />;
   const { ch, p } = order[at];
   const index = LETTERS.findIndex((l) => l.ch === ch);
   const letter = LETTERS[index];
@@ -173,8 +255,8 @@ function Tajweed() {
   };
   const near = [-2, -1, 0, 1, 2].map((d) => (at + d + order.length) % order.length);
   return (
-    <Screen tab="library" header={<Header logo back="/learn" title={say(['Makharij & Tajweed', 'المخارج والتجويد'])} sub={say(['Master the Correct Pronunciation', 'أتقن النطق الصحيح'])} />}>
-      <Hero src={hall} className="h-[120px]" />
+    <Screen tab="library" header={<Header logo back="/learn/tajweed" title={say(['Makharij & Tajweed', 'المخارج والتجويد'])} sub={say(['Master the Correct Pronunciation', 'أتقن النطق الصحيح'])} />}>
+      <Hero src={tajweedArt} className="h-[120px]" />
       <div role="tablist" className="mb-3 grid grid-cols-2 gap-2.5">
         {(
           [
@@ -182,7 +264,7 @@ function Tajweed() {
             ['rules', ['Tajweed Rules', 'أحكام التجويد']],
           ] as [string, Two][]
         ).map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setParams(k === 'rules' ? { tab: k } : {}, { replace: true })} className={`h-12 rounded-full border px-1 text-[14.5px] font-semibold text-white ${tab === k ? ON : 'border-[color:var(--ap-line)] bg-[var(--ap-c2)]'}`}>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setParams({ tab: k }, { replace: true })} className={`h-12 rounded-full border px-1 text-[14.5px] font-semibold text-white ${tab === k ? ON : 'border-[color:var(--ap-line)] bg-[var(--ap-c2)]'}`}>
             {say(label)}
           </button>
         ))}
@@ -256,7 +338,7 @@ function Tajweed() {
       ) : (
         <>
           {RULES.map((g) => (
-            <section key={g.key}>
+            <section key={g.key} id={g.key} className="scroll-mt-2">
               <Heading>{say(g.name)}</Heading>
               {g.rules.map((r) => (
                 <Row
@@ -323,6 +405,7 @@ const TITLES: Record<string, [string, string]> = {
   tajweed: ['Makharij & Tajweed Rules with Audio Examples', 'Where every Arabic letter comes from, and the rules of tajweed with words of the Quran you can hear.'],
   practice: ['Quran Pronunciation Practice', 'Listen to an ayah, record yourself and compare. The recording stays on your device.'],
   courses: ['Islamic Courses from Explained Hadith', 'Free courses on belief, worship, seerah, manners and family, made of explained hadiths in many languages.'],
+  reading: ['Learn Arabic Letters and Quran Reading Step by Step', 'A free path from the Arabic alphabet and the Noorani Qaida to reading the ayahs of the Quran with tajweed, with real recitation.'],
   stories: ['Stories of the Prophets in the Quran', 'The 25 prophets and other stories, told by the ayahs of the Quran with translation and recitation.'],
 };
 export function LearnPages() {
@@ -334,6 +417,7 @@ export function LearnPages() {
   }, [screen]);
   if (!screen) return <Hub />;
   if (screen === 'tajweed') return <Tajweed />;
+  if (screen === 'reading') return <ReadingPath />;
   if (screen === 'courses') return <Courses />;
   if (screen === 'stories') return <Stories />;
   if (screen === 'practice') {

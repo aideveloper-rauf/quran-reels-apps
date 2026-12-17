@@ -1,18 +1,18 @@
 /** What the listener keeps (app designs, pages 6 and 7): library, bookmarks, playlists, history, notes, downloads. */
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BarChart3, Bookmark as BookmarkIcon, BookOpen, CloudDownload, Download, Headphones, Heart, History, Languages, Layers, ListMusic, Loader2, MoreVertical, NotebookPen, Pencil, Plus, Search, Share2, Tag, Trash2, UserRoundCheck, type LucideIcon } from 'lucide-react';
+import { BarChart3, Bookmark as BookmarkIcon, BookOpen, Check, CloudDownload, Download, Headphones, Heart, History, Languages, Layers, ListMusic, Loader2, MoreVertical, NotebookPen, Pencil, Plus, Search, Share2, Tag, Trash2, UserRoundCheck, type LucideIcon } from 'lucide-react';
 import { api } from '../../services/api.ts';
 import { juzOf, type Bookmark, type Playlist } from '../listen/listenData.ts';
 import { coverFor } from '../listen/ListenStage.tsx';
 import bookmarksArt from '../../assets/app/bookmarks.webp';
-import cloud from '../../assets/app/cloud.webp';
+import lanternBook from '../../assets/app/lantern-book.webp';
 import night from '../../assets/app/night.webp';
 import { useActivity, useFavouriteReciters, useNotes, type Session } from './activity.ts';
 import { useSurahs } from './Explorer.tsx';
 import { megabytes, removeSaved, saveSurah, useSaved } from './offline.ts';
 import { editionName, many, shareLink, useBookmarks, useEditions, useNames, usePlaylists, usePrefs, useReciters } from './store.ts';
-import { Bar, CARD, Empty, FIELD, GOLD, GOLD_CARD, Header, Heading, Hero, Pills, PlayDot, ROUND, Row, Screen, Sheet, Tiles, useSay } from './ui.tsx';
+import { Bar, CARD, Empty, FIELD, GOLD, GOLD_CARD, Header, Heading, Hero, Pills, PlayDot, ROUND, Row, Screen, Sheet, Tiles, useSay, type Two } from './ui.tsx';
 
 export function Library() {
   const { say, ar } = useSay();
@@ -586,6 +586,86 @@ function SavedList({ by = 'surah' }: { by?: 'surah' | 'reciter' }) {
   );
 }
 
+/** Groups of surahs, saved one after the other by the chosen reciter. */
+const PACKS: [string, Two, number[]][] = [
+  ['short', ['The last ten surahs', 'السور العشر الأخيرة'], range(105, 114)],
+  ['amma', ['Juz ‘Amma (78–114)', 'جزء عمّ'], range(78, 114)],
+  ['daily', ['Al-Kahf, As-Sajdah, Ya-Sin, Ar-Rahman, Al-Waqi‘ah, Al-Mulk', 'الكهف والسجدة ويس والرحمن والواقعة والملك'], [18, 32, 36, 55, 56, 67]],
+  ['baqarah', ['Al-Fatihah and Al-Baqarah', 'الفاتحة والبقرة'], [1, 2]],
+  ['all', ['The whole Quran', 'القرآن كاملًا'], range(1, 114)],
+];
+function range(a: number, b: number) {
+  return Array.from({ length: b - a + 1 }, (_, i) => a + i);
+}
+function Packs({ who, saved }: { who: string; saved: ReturnType<typeof useSaved> }) {
+  const { say } = useSay();
+  const [on, setOn] = useState<string[]>([]);
+  const [at, setAt] = useState<{ done: number; of: number; part: number } | null>(null);
+  const [bad, setBad] = useState(0);
+  const stop = useRef(false);
+  useEffect(() => () => void (stop.current = true), []);
+  const has = new Set(saved.filter((s) => s.reciter === who).map((s) => s.surah));
+  const list = [...new Set(PACKS.filter((p) => on.includes(p[0])).flatMap((p) => p[2]))].filter((s) => !has.has(s));
+  const start = async () => {
+    stop.current = false;
+    setBad(0);
+    let failed = 0;
+    for (const [i, s] of list.entries()) {
+      if (stop.current) break;
+      setAt({ done: i, of: list.length, part: 0 });
+      try {
+        await saveSurah(who, s, (part) => setAt({ done: i, of: list.length, part }));
+      } catch {
+        failed += 1;
+        // Two failures one after the other: no connection or no room left.
+        if (failed > 1) break;
+      }
+    }
+    setBad(failed);
+    setAt(null);
+  };
+  return (
+    <section className={`${GOLD_CARD} mb-4 px-4 py-3.5`}>
+      <h2 className="text-[17px] font-bold text-white">{say(['Offline Content', 'محتوى دون اتصال'])}</h2>
+      <p className="mb-1 text-[14px] text-[#C3D4CE]">{say(['Recitation with its text, by the reciter chosen above', 'التلاوة مع نصها بصوت القارئ المختار أعلاه'])}</p>
+      {PACKS.map(([k, label, surahs]) => {
+        const n = surahs.filter((s) => has.has(s)).length;
+        const whole = n === surahs.length;
+        const ticked = whole || on.includes(k);
+        return (
+          <button key={k} type="button" role="checkbox" aria-checked={ticked} disabled={whole || at !== null} onClick={() => setOn((o) => (o.includes(k) ? o.filter((x) => x !== k) : [...o, k]))} className="flex min-h-[56px] w-full items-center gap-3.5 border-b border-white/8 py-2 text-start last:border-0">
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 ${ticked ? 'border-[#4ADE80] bg-[#15803D] text-white' : 'border-[#EAB93C]'}`}>{ticked && <Check className="h-5 w-5" strokeWidth={3} aria-hidden="true" />}</span>
+            <span className="min-w-0 flex-1 text-[16px] font-medium leading-snug text-white">{say(label)}</span>
+            <bdi dir="ltr" className="text-[14px] text-[#D5E2DE]">
+              {n} / {surahs.length}
+            </bdi>
+          </button>
+        );
+      })}
+      {at ? (
+        <div className="mt-3" aria-live="polite">
+          <p className="mb-1.5 flex justify-between text-[15px] text-white">
+            {say(['Saving surah', 'جارٍ حفظ السورة'])}
+            <bdi dir="ltr">
+              {at.done + 1} / {at.of}
+            </bdi>
+          </p>
+          <Bar share={(at.done + at.part) / at.of} label={say(['Downloaded', 'تم تحميل'])} />
+          <button type="button" onClick={() => (stop.current = true)} className="mt-3 h-12 w-full rounded-full border border-white/30 text-[16px] font-semibold text-white">
+            {say(['Stop after this surah', 'توقّف بعد هذه السورة'])}
+          </button>
+        </div>
+      ) : (
+        <button type="button" disabled={!list.length} onClick={() => void start()} className={`${GOLD} mt-3`}>
+          <Download className="h-5 w-5" aria-hidden="true" /> {list.length ? say([`Download Selected (${list.length})`, `حمّل المحدّد (${list.length})`]) : say(['Download Selected', 'حمّل المحدّد'])}
+        </button>
+      )}
+      {bad > 0 && <p role="alert" className="mt-3 text-[15px] text-rose-200">{say(['Not everything could be saved. Check the connection and the free space, then press again: what is saved is kept.', 'لم يُحفظ كل شيء. تحقق من الاتصال والمساحة ثم اضغط ثانية، وما حُفظ يبقى.'])}</p>}
+      {on.includes('all') && !at && <p className="mt-2 text-[13.5px] text-[#9FB5AE]">{say(['The whole Quran can take more than 1 GB. Use Wi-Fi and keep this screen open.', 'قد يزيد القرآن كاملًا على 1 غيغابايت. استخدم الواي فاي وأبقِ هذه الشاشة مفتوحة.'])}</p>}
+    </section>
+  );
+}
+
 export function Downloads() {
   const { say } = useSay();
   const [prefs] = usePrefs();
@@ -617,7 +697,7 @@ export function Downloads() {
   }, []);
   return (
     <Screen tab="library" header={<Header back="/my/library" title={say(['Downloads & Offline', 'التحميلات دون اتصال'])} sub={saved.length ? <>{say([many(saved.length, 'surah'), `${saved.length} سورة`])} • <bdi dir="ltr">{megabytes(total)}</bdi></> : say(['Listen without a connection', 'استمع دون اتصال'])} />}>
-      <Hero src={cloud} className="h-[120px]" />
+      <Hero src={lanternBook} className="h-[128px]" />
       <Tiles
         label={say(['My library', 'مكتبتي'])}
         value={null}
@@ -653,6 +733,7 @@ export function Downloads() {
         )}
         {failed && <p role="alert" className="mt-3 text-[15px] text-rose-200">{say(['The download did not work. Check the connection and the free space, then try again.', 'لم ينجح التحميل. تحقق من الاتصال والمساحة ثم أعد المحاولة.'])}</p>}
       </section>
+      <Packs who={who} saved={saved} />
       <Heading>{say(['On this device', 'على هذا الجهاز'])}</Heading>
       {saved.length > 0 && <Pills label={say(['Show', 'اعرض'])} value={by} onChange={setBy} items={[['surah', say(['Surahs', 'السور'])], ['reciter', say(['Reciters', 'القرّاء'])]]} />}
       <SavedList by={by} />

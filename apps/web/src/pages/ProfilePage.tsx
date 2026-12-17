@@ -1,13 +1,16 @@
 /** User profile (app design, page 8): photo, account, what was achieved, the goal, settings and every section of the site. */
 import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, Bookmark, BookOpen, Camera, ChartNoAxesColumn, ChevronRight, Clapperboard, Download, FileText, Flame, GraduationCap, Headphones, ListMusic, LogOut, MessageCircle, Search, Settings, ShieldCheck, Star, Target, Trash2, Trophy, UserRound, type LucideIcon } from 'lucide-react';
+import { Award, Bell, CalendarCheck, Bookmark, BookOpen, Camera, ChartNoAxesColumn, ChevronRight, Clapperboard, Download, FileText, Flame, GraduationCap, Headphones, ListMusic, LogOut, MessageCircle, Search, Settings, ShieldCheck, Star, Target, Trash2, Trophy, UserRound, type LucideIcon } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo.tsx';
 import { AuthPanel } from '../components/AuthPanel.tsx';
 import { size, useGoal, useHifz, usePhoto, useStats } from '../components/app/activity.ts';
 import { QUARTERS, useSurahs } from '../components/app/Explorer.tsx';
 import { useBookmarks, usePlaylists } from '../components/app/store.ts';
 import { Bar, CARD, GOLD_CARD, Header, Hero, Radio, ROUND, Row, Screen, Sheet, useSay, type Two } from '../components/app/ui.tsx';
+import { COURSES, useCourses } from '../components/learn/learn.ts';
+import { useLocalState } from '../components/site/PageKit.tsx';
+import { DAILY_SETS, useDoneLog } from './DuasPages.tsx';
 import { useUnread } from '../components/community/store.ts';
 import { IosInstallSheet, useInstallApp } from '../components/InstallApp.tsx';
 import night from '../assets/app/night.webp';
@@ -62,6 +65,12 @@ export function ProfilePage(_: { isAuthenticated: boolean }) {
     [GraduationCap, ['First surah by heart', 'أول سورة حفظًا'], counts.some((n, i) => size(hifz.known[i + 1]) >= n), '#047857'],
     [Award, ['The whole Quran', 'القرآن كاملًا'], stats.ayahs >= 6236, '#A16207'],
   ];
+  const [courses] = useCourses();
+  const lessons = Object.values(courses).reduce((n, c) => n + c.done.length, 0);
+  const finished = Object.values(courses).filter((c) => c.of > 0 && c.done.length >= c.of).length;
+  const { doneToday } = useDoneLog();
+  const [totals] = useLocalState<Record<string, number>>('qs.adhkar.totals', {});
+  const adhkarOf = DAILY_SETS.reduce((n, c) => n + (totals[c] ?? 0), 0);
   const earned = badges.filter((b) => b[2]).length;
   const head = 'mb-2 mt-5 text-[18px] font-bold text-white';
   const num = (n: number): ReactNode => (
@@ -111,6 +120,23 @@ export function ProfilePage(_: { isAuthenticated: boolean }) {
           </Link>
         </div>
       )}
+      <div className={`${GOLD_CARD} mb-2 grid grid-cols-4 divide-x divide-white/10 py-3 text-center rtl:divide-x-reverse`}>
+        {(
+          [
+            [lessons, ['Lessons', 'دروس']],
+            [finished, ['Courses', 'دورات']],
+            [earned, ['Badges', 'أوسمة']],
+            [`${stats.percent < 10 ? stats.percent.toFixed(1) : Math.round(stats.percent)}%`, ['Quran', 'القرآن']],
+          ] as [number | string, Two][]
+        ).map(([n, l]) => (
+          <div key={l[0]}>
+            <p className="text-[21px] font-bold text-[#FACC15]">{n}</p>
+            <p className="text-[13.5px] text-[#D5E2DE]">{say(l)}</p>
+          </div>
+        ))}
+      </div>
+      <Row icon={Bell} title={say(['Activity Center', 'مركز النشاط'])} sub={say(['Updates, reminders and activity', 'التحديثات والتذكيرات والنشاط'])} right={unread > 0 ? <span className="rounded-full bg-[#EF4444] px-2 text-[14px] font-bold text-white">{unread}</span> : undefined} to="/my/activity" />
+      <Row icon={CalendarCheck} title={say(['Salah & Ibadah Tracker', 'متابعة الصلاة والعبادة'])} to="/my/worship" />
       {user && <Row icon={UserRound} title={say(['My Account', 'حسابي'])} sub={<bdi>{user.email}</bdi>} onClick={() => setSheet('account')} />}
       <Row icon={ChartNoAxesColumn} title={say(['My Progress & Statistics', 'تقدمي وإحصاءاتي'])} sub={say([`${stats.ayahs} ayahs • ${stats.streak} days in a row`, `${stats.ayahs} آية • ${stats.streak} أيام متتالية`])} to="/my/stats" />
 
@@ -133,6 +159,27 @@ export function ProfilePage(_: { isAuthenticated: boolean }) {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className={`${GOLD_CARD} mb-2 space-y-3 px-4 pb-4 pt-3`}>
+        <h2 className="flex items-center gap-3.5 text-[16.5px] font-semibold text-white">
+          <ChartNoAxesColumn className="h-7 w-7 text-[#FACC15]" strokeWidth={1.7} aria-hidden="true" /> {say(['My Learning Progress', 'تقدّمي في التعلّم'])}
+        </h2>
+        {(
+          [
+            [['Quran Reading', 'قراءة القرآن'], stats.percent / 100],
+            [['Quran by heart', 'حفظ القرآن'], Object.values(hifz.known).reduce((n, l) => n + size(l), 0) / 6236],
+            [['Hadith & course lessons', 'دروس الحديث والدورات'], lessons / COURSES.reduce((n, c) => n + (courses[c.id]?.of || c.count), 0)],
+            [['Today’s adhkar', 'أذكار اليوم'], adhkarOf ? Math.min(1, DAILY_SETS.reduce((n, c) => n + (doneToday[c]?.length ?? 0), 0) / adhkarOf) : 0],
+          ] as [Two, number][]
+        ).map(([l, share]) => (
+          <div key={l[0]}>
+            <p className="mb-1 flex justify-between text-[15px] text-[#E3ECE9]">
+              {say(l)} <span>{share > 0 && share < 0.1 ? (share * 100).toFixed(1) : Math.round(share * 100)}%</span>
+            </p>
+            <Bar share={share} label={say(l)} />
+          </div>
+        ))}
       </section>
 
       <button type="button" onClick={() => setSheet('goal')} className={`${GOLD_CARD} mb-2 w-full px-4 py-3 text-start`}>

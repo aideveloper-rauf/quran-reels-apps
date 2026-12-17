@@ -99,13 +99,13 @@ export function adhkarSetsDoneToday(): { done: number; total: number } {
   }
 }
 
+export const PHRASES = [
+  { t: 'Subḥānallāh', a: 'سُبْحَانَ اللّٰه' },
+  { t: 'Alḥamdulillāh', a: 'الْحَمْدُ لِلّٰه' },
+  { t: 'Allāhu Akbar', a: 'اللّٰهُ أَكْبَر' },
+  { t: 'Lā ilāha illā Allāh', a: 'لَا إِلٰهَ إِلَّا اللّٰه' },
+];
 export function TasbeehCounter() {
-  const PHRASES = [
-    { t: 'Subḥānallāh', a: 'سُبْحَانَ اللّٰه' },
-    { t: 'Alḥamdulillāh', a: 'الْحَمْدُ لِلّٰه' },
-    { t: 'Allāhu Akbar', a: 'اللّٰهُ أَكْبَر' },
-    { t: 'Lā ilāha illā Allāh', a: 'لَا إِلٰهَ إِلَّا اللّٰه' },
-  ];
   const [state, setState] = useLocalState('qs.tasbeeh', { phrase: 0, count: 0, target: 33 });
   const pct = Math.min(1, state.count / state.target);
   const r = 46;

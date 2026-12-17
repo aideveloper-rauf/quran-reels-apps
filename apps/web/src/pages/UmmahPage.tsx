@@ -4,7 +4,7 @@
  * out on the device. The visitor's location is used only after they ask for it (or pick a city) and is kept on this device.
  * Members' questions and discussions: components/community.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Bookmark, Building2, CalendarDays, Clock, Compass, HandHeart, LocateFixed, MapPin, MessagesSquare, Newspaper, Search, Sparkles, Users, type LucideIcon } from 'lucide-react';
 import { Discussions, LatestPosts } from '../components/community/Discussions.tsx';
@@ -12,6 +12,7 @@ import { Board } from '../components/site/Board.tsx';
 import { SectionBanner } from '../components/site/SectionBanner.tsx';
 import { OrgsList, ReliefList, ReliefPanel, UmmahFeed, UmmahNumbers, WorldPanel, useUmmahData } from '../components/ummah/UmmahHome.tsx';
 import { Failed, Loading, PageShell, Panel, SourceNote, TileRow, useContent, useLocalState, type Tile } from '../components/site/PageKit.tsx';
+import { useIsMobile } from '../components/mobile/MobileTabBar.tsx';
 import { setPageSeo } from '../seo.ts';
 import { MONTHS, comingDays, hijri as hijriOf, localDay } from '../site/hijri.ts';
 import { useLang } from '../site/lang.ts';
@@ -150,9 +151,27 @@ function PlacePicker({ ctl }: { ctl: ReturnType<typeof usePlace> }) {
   );
 }
 
-export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
+const phone = <K extends 'PrayerPhone' | 'QiblaPhone' | 'CalendarPhone' | 'EventsPhone' | 'NamesPhone'>(k: K) => lazy(() => import('../components/app/Worship.tsx').then((m) => ({ default: m[k] })));
+const PHONES: Record<string, ReturnType<typeof phone>> = { prayer: phone('PrayerPhone'), qibla: phone('QiblaPhone'), calendar: phone('CalendarPhone'), events: phone('EventsPhone'), names: phone('NamesPhone') };
+const UmmahPhone = lazy(() => import('../components/app/Feeds.tsx').then((m) => ({ default: m.UmmahPhone })));
+
+export function UmmahPage(p: { isAuthenticated: boolean }) {
+  const [params] = useSearchParams();
+  const mobile = useIsMobile();
+  useEffect(() => setPageSeo({ title: 'Islamic Ummah — News, Relief, Prayer Times, Qibla and Hijri Calendar | Quran Studio', description: 'Prayer times for your city, Qibla direction, the Hijri calendar with upcoming Islamic events, and the 99 Names of Allah.', path: '/ummah' }), []);
+  if (!mobile) return <UmmahDesk {...p} />;
+  const View = PHONES[params.get('t') ?? ''] ?? UmmahPhone;
+  return (
+    <Suspense fallback={<Loading />}>
+      <View />
+    </Suspense>
+  );
+}
+function UmmahDesk({ isAuthenticated }: { isAuthenticated: boolean }) {
   const [params, setParams] = useSearchParams();
-  const tab = TILES.some((t) => t.key === params.get('t')) ? params.get('t')! : 'community';
+  // "events" is a screen of its own on the phone only.
+  const asked = params.get('t') === 'events' ? 'calendar' : params.get('t');
+  const tab = TILES.some((t) => t.key === asked) ? asked! : 'community';
   const ctl = usePlace();
   const prayer = useContent<PrayerData>(ctl.place ? `/prayer-times?lat=${ctl.place.lat}&lng=${ctl.place.lng}` : null);
   const cal = useContent<CalendarData>('/calendar');
@@ -163,7 +182,6 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
     const id = setInterval(() => tick((n) => n + 1), 30_000);
     return () => clearInterval(id);
   }, []);
-  useEffect(() => setPageSeo({ title: 'Islamic Ummah — News, Relief, Prayer Times, Qibla and Hijri Calendar | Quran Studio', description: 'Prayer times for your city, Qibla direction, the Hijri calendar with upcoming Islamic events, and the 99 Names of Allah.', path: '/ummah' }), []);
 
   const next = nextPrayer(prayer.data?.prayer);
   const filtered = useMemo(() => {

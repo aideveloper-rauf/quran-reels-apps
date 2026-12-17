@@ -3,12 +3,13 @@
  * The list saved with the site shows at once; what each feed published since is added when it arrives. Pictures are our own
  * illustrations, not press photos. Subjects and regions are found by words, and the page says so.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Bookmark, Building2, CalendarDays, ChevronLeft, ChevronRight, ExternalLink, Filter, Flame, FlaskConical, Globe, HandHeart, Landmark, Languages, Newspaper, PenLine, ScrollText, ShieldCheck, Tag, TrendingUp, Users, X, type LucideIcon } from 'lucide-react';
 import { Board, GREEN, SearchBox } from '../components/site/Board.tsx';
 import { Failed, Loading, PageShell, Panel, TileRow, fetchContent, useContent, useLocalState } from '../components/site/PageKit.tsx';
 import { SectionBanner } from '../components/site/SectionBanner.tsx';
+import { useIsMobile } from '../components/mobile/MobileTabBar.tsx';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
 import art from '../assets/news-banner.webp';
@@ -112,10 +113,13 @@ function illustrate(list: Item[]): string[] {
   return out;
 }
 
+const NewsPhone = lazy(() => import('../components/app/Feeds.tsx').then((m) => ({ default: m.NewsPhone })));
+
 export function NewsPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const { lang } = useLang();
   const ar = lang === 'ar';
   const say = (t: Two) => t[ar ? 1 : 0];
+  const mobile = useIsMobile();
   const [params, setParams] = useSearchParams();
   const { data, error, loading, retry } = useContent<{ sources: Source[]; items: Item[] }>('/news');
   const [fresh, setFresh] = useState<Item[]>([]);
@@ -336,6 +340,12 @@ export function NewsPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   );
 
   const pics = illustrate(found.slice(0, shown));
+  if (mobile)
+    return (
+      <Suspense fallback={<Loading />}>
+        <NewsPhone {...{ found, pics, shown, loading, error, retry, saved, keep, day, source, get, put, q, setQ }} more={() => setShown((n) => n + 12)} cats={CATS} regions={REGIONS} dates={DATES} />
+      </Suspense>
+    );
   const card = (i: Item, n: number) => {
     const has = saved.some((x) => x.url === i.url);
     const c = catOf(i.cat);

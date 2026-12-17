@@ -221,6 +221,7 @@ export function HifzPage() {
     .filter((s) => size(h.known[s]) > 0)
     .sort((a, b) => (h.revised[a] ?? 0) - (h.revised[b] ?? 0));
   const today = h.today.day === dayKey() ? h.today.count : 0;
+  const going = (h.known[h.surah] && !whole ? 1 : 0) + Object.keys(h.known).filter((s) => Number(s) !== h.surah && size(h.known[s]) > 0 && size(h.known[s]) < (surahs[Number(s) - 1]?.ayahCount ?? 0)).length;
   const years = (TOTAL_AYAHS - known) / Math.max(1, h.perDay) / 354;
   const plan = (n: number) => setH({ ...h, years: n, perDay: Math.max(1, Math.ceil((TOTAL_AYAHS - known) / (n * 354))) });
   const learned = () => {
@@ -272,10 +273,31 @@ export function HifzPage() {
       {tab === 'plan' && (
         <>
           <section className={`${CARD} mb-2.5 px-4 pb-4 pt-3`}>
-            <p className="mb-2 flex justify-between text-[17px] font-bold text-white">
-              {say(['My Hifz Progress', 'تقدمي في الحفظ'])} <span>{pct((known / TOTAL_AYAHS) * 100)}%</span>
-            </p>
-            <Bar share={known / TOTAL_AYAHS} label={say(['Memorized', 'المحفوظ'])} />
+            <h2 className="text-[17px] font-bold text-white">{say(['My Hifz Progress', 'تقدمي في الحفظ'])}</h2>
+            <div className="flex items-center gap-1">
+              <div className="-m-6 shrink-0 scale-[0.68]">
+                <Ring percent={(known / TOTAL_AYAHS) * 100}>
+                  <strong className="text-[42px] leading-none text-white">{pct((known / TOTAL_AYAHS) * 100)}%</strong>
+                  <span className="mt-1 text-[19px] text-[#D5E2DE]">{say(['Memorized', 'المحفوظ'])}</span>
+                </Ring>
+              </div>
+              <ul className="min-w-0 flex-1 space-y-2 text-[15px] text-white">
+                {(
+                  [
+                    ['#4ADE80', say(['Memorized', 'محفوظ']), say([`${known} ayahs`, `${known} آية`])],
+                    ['#FACC15', say(['In progress', 'قيد الحفظ']), say([`${going} ${going === 1 ? 'surah' : 'surahs'}`, `${going} سورة`])],
+                    ['#94A3B8', say(['Remaining', 'المتبقي']), String(TOTAL_AYAHS - known)],
+                    ['#38BDF8', say(['Target', 'الهدف']), say([`${h.perDay} a day`, `${h.perDay} يوميًا`])],
+                  ] as const
+                ).map(([c, l, v]) => (
+                  <li key={c} className="flex items-center gap-2">
+                    <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ background: c }} />
+                    <span className="flex-1">{l}</span>
+                    <span className="whitespace-nowrap text-[#D5E2DE]">{v}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </section>
           <Row
             icon={BookOpenText}
@@ -312,6 +334,14 @@ export function HifzPage() {
               <Check className="h-5 w-5" aria-hidden="true" /> {say([`I know ${range.toLowerCase()} by heart`, `حفظت ${range}`])}
             </button>
           )}
+        </>
+      )}
+      {tab === 'revise' && revise.length > 0 && (
+        <>
+          <button type="button" onClick={() => open(revise[0], 1)} className={GOLD}>
+            <RefreshCw className="h-5 w-5" aria-hidden="true" /> {say(['Start Revision Now', 'ابدأ المراجعة الآن'])}
+          </button>
+          <Heading>{say(['Revision Schedule', 'جدول المراجعة'])}</Heading>
         </>
       )}
       {tab === 'revise' &&

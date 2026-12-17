@@ -3,16 +3,17 @@
  * the challenges are the same questions for everybody (by day, week and month) and the results are the visitor's own, kept on
  * this device. A challenge counts once: the first try.
  */
-import { useEffect, useMemo } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, Award, BookOpen, CalendarCheck, CalendarDays, CheckCircle2, CircleCheck, CircleHelp, Crown, House, Layers, List, Medal, Play as PlayIcon, Rocket, ScrollText, Shuffle, Star, Target, Trees, Trophy, type LucideIcon } from 'lucide-react';
 import { Board, GREEN } from '../components/site/Board.tsx';
-import { PageShell, Panel, TileRow, useLocalState } from '../components/site/PageKit.tsx';
+import { Loading, PageShell, Panel, TileRow, useLocalState } from '../components/site/PageKit.tsx';
 import { SectionBanner } from '../components/site/SectionBanner.tsx';
 import type { Two } from '../components/media/media.ts';
 import { FACTS } from '../components/quiz/facts.ts';
 import { Player, type Play } from '../components/quiz/Player.tsx';
 import { CATS, LEVELS, LEVEL_STEP, QUIZZES, challenges, points, stamp, streak, type Cat, type Challenge, type Done, type Quiz } from '../components/quiz/quiz.ts';
+import { useIsMobile } from '../components/mobile/MobileTabBar.tsx';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
 import art from '../assets/quiz-banner.webp';
@@ -44,10 +45,13 @@ const FEATURED = ['which-surah', 'hadith', 'seerah', 'missing-word'];
 const COUNT = 10;
 const GOLD = 'text-[#FACC15]';
 
+const QuizPhone = lazy(() => import('../components/app/Feeds.tsx').then((m) => ({ default: m.QuizPhone })));
+
 export function QuizPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const { lang } = useLang();
   const ar = lang === 'ar';
   const say = (t: Two) => t[ar ? 1 : 0];
+  const mobile = useIsMobile();
   const [params, setParams] = useSearchParams();
   const [log, setLog] = useLocalState<Done[]>('qs.quiz.log', []);
   const [best, setBest] = useLocalState<Record<string, number>>('qs.quiz.best', {});
@@ -71,7 +75,7 @@ export function QuizPage({ isAuthenticated }: { isAuthenticated: boolean }) {
     () => (challenge ? { quiz: challenge.quiz, title: challenge.label, count: challenge.count, seed: challenge.id } : quiz ? { quiz: quiz.key, title: quiz.label, count: COUNT } : null),
     [challenge, quiz],
   );
-  const tab = TABS.some((t) => t.key === params.get('t')) || CATS.some((c) => c.key === params.get('t')) ? params.get('t')! : 'overview';
+  const tab = TABS.some((t) => t.key === params.get('t')) || CATS.some((c) => c.key === params.get('t')) || (mobile && params.get('t') === 'badges') ? params.get('t')! : 'overview';
   const go = (t: string) => setParams(t === 'overview' ? {} : { t });
   const start = (key: string) => setParams({ ...(tab === 'overview' ? {} : { t: tab }), play: key });
   const stop = () => setParams(tab === 'overview' ? {} : { t: tab });
@@ -106,6 +110,12 @@ export function QuizPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const span = (c: Challenge) => (+c.from === +c.to ? date(c.from, true) : `${date(c.from)} – ${date(c.to, true)}`);
   const [, weekly, monthly] = now;
 
+  if (mobile)
+    return (
+      <Suspense fallback={<Loading />}>
+        <QuizPhone {...{ quizzes, now, play, start, stop, done, tab, go, log, best, tried, awards, xp, days, span }} pics={PICS} count={COUNT} />
+      </Suspense>
+    );
   const stat = (Icon: LucideIcon, value: string | number, label: Two) => (
     <div className="flex items-center gap-2.5 rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-2.5">
       <Icon className={`h-7 w-7 shrink-0 ${GOLD}`} aria-hidden="true" />

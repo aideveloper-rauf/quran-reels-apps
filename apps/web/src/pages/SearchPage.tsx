@@ -10,12 +10,13 @@ import { CONTAINER, Failed, Loading, PageShell, Panel, TileRow, useLocalState } 
 import { SectionBanner } from '../components/site/SectionBanner.tsx';
 import type { Two } from '../components/media/media.ts';
 import { useIsMobile } from '../components/mobile/MobileTabBar.tsx';
-import { CARD, GOLD_CARD, Header, Pills, ROUND, Screen, Sheet } from '../components/app/ui.tsx';
+import { CARD, GOLD_CARD, Header, Hero, Pills, ROUND, Screen, Sheet, Tiles } from '../components/app/ui.tsx';
 import { searchAll, type Found, type Kind, type Result } from '../components/search/search.ts';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
 import art from '../assets/search-banner.webp';
 import artRtl from '../assets/search-banner-rtl.webp';
+import haramArt from '../assets/app/haram.webp';
 import books from '../assets/topics/books.webp';
 import dua from '../assets/topics/dua.webp';
 import mosque from '../assets/topics/mosque.webp';
@@ -418,6 +419,7 @@ export function SearchPage({ isAuthenticated }: { isAuthenticated: boolean }) {
         tab="quran"
         header={
           <Header
+            logo
             title={say(['Global Search', 'البحث الشامل'])}
             sub={say(['Search Quran, Hadith, Dua, Talks …', 'القرآن والحديث والأدعية والمحاضرات …'])}
             right={
@@ -430,12 +432,13 @@ export function SearchPage({ isAuthenticated }: { isAuthenticated: boolean }) {
           />
         }
       >
+        {!asked && <Hero src={haramArt} className="h-[136px]" />}
         <form
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
             box.current?.blur();
-            go(text);
+            go(text, kind === 'all' ? {} : { t: kind });
           }}
           className="mb-3 flex h-[52px] items-center gap-2.5 rounded-full border-2 border-[#D4AF6A]/70 bg-black/25 ps-4 focus-within:border-[color:var(--ap-on)]"
         >
@@ -458,11 +461,28 @@ export function SearchPage({ isAuthenticated }: { isAuthenticated: boolean }) {
         {deaf && <p className="mb-2 text-[15px] text-rose-200">{say(['The microphone could not be used. Please allow it, or type your search.', 'تعذّر استخدام الميكروفون. اسمح به أو اكتب بحثك.'])}</p>}
         {asked && found && !busy && <Pills label={say(['Kinds of results', 'أنواع النتائج'])} value={kind as Kind | 'all'} onChange={pick} items={[['all', say(['All', 'الكل'])], ...KINDS.filter((k) => count(k.key)).map((k): [Kind, string] => [k.key, `${say(k.label)} (${count(k.key)}${plus(k.key)})`])]} />}
         {!asked && (
+          <>
+            <Tiles
+              cols={5}
+              label={say(['Where to search', 'أين تبحث'])}
+              value={['all', 'quran', 'hadith', 'duas', 'news'].includes(kind) ? kind : null}
+              onChange={pick}
+              items={[
+                ['all', say(['All', 'الكل']), Search],
+                ['quran', say(['Quran', 'القرآن']), BookOpen],
+                ['hadith', say(['Hadith', 'الحديث']), ScrollText],
+                ['duas', say(['Dua', 'الأدعية']), HandHeart],
+                ['news', say(['News', 'الأخبار']), Newspaper],
+              ]}
+            />
+          </>
+        )}
+        {!asked && (
           <section className={`${GOLD_CARD} px-4 py-4`}>
             <h2 className="text-[18px] font-bold text-white">{recent.length ? say(['Recent searches', 'عمليات البحث الأخيرة']) : say(['What are you looking for?', 'عمَّ تبحث؟'])}</h2>
             <div className="mt-3 flex flex-wrap gap-2.5">
               {[...recent, ...TOPICS.map(say).filter((x) => !recent.includes(x))].slice(0, 12).map((r) => (
-                <button key={r} type="button" dir="auto" onClick={() => go(r)} className="min-h-10 rounded-full border border-[color:var(--ap-line)] bg-black/20 px-4 text-[15px] text-[#E3ECE9]">
+                <button key={r} type="button" dir="auto" onClick={() => go(r, kind === 'all' ? {} : { t: kind })} className="min-h-10 rounded-full border border-[color:var(--ap-line)] bg-black/20 px-4 text-[15px] text-[#E3ECE9]">
                   {r}
                 </button>
               ))}
@@ -473,6 +493,12 @@ export function SearchPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               </button>
             )}
           </section>
+        )}
+        {!asked && (
+          <>
+            <h2 className="mb-2 mt-5 text-[18px] font-bold text-white">{say(['Search by Category', 'ابحث حسب القسم'])}</h2>
+            <Tiles cols={3} label={say(['Search by Category', 'ابحث حسب القسم'])} value={kind === 'all' ? null : kind} onChange={(k) => (pick(k), box.current?.focus())} items={KINDS.filter((k) => k.key !== 'quran' && k.key !== 'hadith').map((k): [string, string, LucideIcon] => [k.key, say(k.label), k.icon])} />
+          </>
         )}
         {!asked && saved.length > 0 && (
           <>

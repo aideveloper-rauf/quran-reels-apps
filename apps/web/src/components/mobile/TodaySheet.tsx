@@ -1,7 +1,7 @@
 /** Behind the bell on the phone's home screen: new answers to one's own posts, the next prayer and the coming Islamic days. */
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, CalendarDays, ChevronRight, Clock, MessageCircle, X } from 'lucide-react';
+import { Bell, CalendarCheck, Sparkles, CalendarDays, ChevronRight, Clock, MessageCircle, X } from 'lucide-react';
 import { nextPrayer, usePlace, type PrayerData } from '../../pages/UmmahPage.tsx';
 import { comingDays, MONTHS } from '../../site/hijri.ts';
 import { useLang } from '../../site/lang.ts';
@@ -57,6 +57,14 @@ export function TodaySheet({ onClose }: { onClose: () => void }) {
           <span className="flex-1 font-semibold">{say(['Today’s learning: ayah, dua, lesson', 'تعلّم اليوم: آية ودعاء ودرس'])}</span>
           <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
         </Link>
+        <div className="grid grid-cols-2 gap-2">
+          <Link to="/my/activity" className={row}>
+            <Bell className="h-5 w-5 shrink-0 text-[#4ADE80]" aria-hidden="true" /> {say(['Activity', 'النشاط'])}
+          </Link>
+          <Link to="/my/worship" className={row}>
+            <CalendarCheck className="h-5 w-5 shrink-0 text-[#4ADE80]" aria-hidden="true" /> {say(['My Salah', 'صلاتي'])}
+          </Link>
+        </div>
         <h3 className="pt-1 text-sm font-semibold text-[#FACC15]">{say(['Answers to your posts', 'الردود على مشاركاتك'])}</h3>
         {!user ? (
           <Link to="/login" state={{ from: '/ummah' }} className={row}>

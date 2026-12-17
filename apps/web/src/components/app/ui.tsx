@@ -1,7 +1,7 @@
 /** Shared parts of the phone app screens: header, picture, pills, cards, rows, sheet, gold button. */
 import { useEffect, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Check, ChevronRight, Play, X, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Play, Search, X, type LucideIcon } from 'lucide-react';
 import { BrandLogo } from '../BrandLogo.tsx';
 import { SiteHeader } from '../site/SiteHeader.tsx';
 import { MobileTabBar, useIsMobile, type MobileTab } from '../mobile/MobileTabBar.tsx';
@@ -37,7 +37,7 @@ export function Header({ title, sub, right, onBack, back, logo }: { /** Our logo
             <BrandLogo variant="mark" className="h-[26px] w-[26px]" /> Quran <span className="-ms-0.5 text-[#E9C46A]">Studio</span>
           </p>
         )}
-        <h1 className={`truncate font-bold leading-tight text-white ${title.length > 24 ? 'text-[16.5px] tracking-tight' : 'text-[20px]'}`}>{title}</h1>
+        <h1 className={`truncate font-bold leading-tight text-white ${title.length > 22 ? 'text-[16.5px] tracking-tight' : 'text-[20px]'}`}>{title}</h1>
         {sub && <p className="truncate text-[14px] text-[#CFDDD8]">{sub}</p>}
       </div>
       <div className="flex min-w-11 shrink-0 justify-end gap-1.5">{right}</div>
@@ -88,9 +88,9 @@ export function Pills<K extends string>({ items, value, onChange, label }: { ite
 }
 
 /** Tabs as square tiles with a picture sign, as many as `cols` in a line. */
-export function Tiles<K extends string>({ items, value, onChange, label, cols = 4 }: { items: Array<[K, string, LucideIcon, ReactNode?]>; value: K | null; onChange: (k: K) => void; label: string; cols?: 3 | 4 }) {
+export function Tiles<K extends string>({ items, value, onChange, label, cols = 4 }: { items: Array<[K, string, LucideIcon, ReactNode?]>; value: K | null; onChange: (k: K) => void; label: string; cols?: 3 | 4 | 5 }) {
   return (
-    <div role="group" aria-label={label} className={`mb-3 grid gap-2.5 ${cols === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}>
+    <div role="group" aria-label={label} className={`mb-3 grid ${cols === 3 ? 'grid-cols-3 gap-2.5' : cols === 4 ? 'grid-cols-4 gap-2.5' : 'grid-cols-5 gap-1.5'}`}>
       {items.map(([k, text, Icon, extra]) => (
         <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)} className={`flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 py-2 text-center font-medium leading-tight text-white active:scale-[0.97] ${cols === 3 ? 'text-[13.5px]' : 'text-[12.5px] tracking-tight'} ${k === value ? ON : 'border-[color:var(--ap-line)] bg-gradient-to-b from-[var(--ap-c1)] to-[var(--ap-c2)]'}`}>
           <Icon className="h-7 w-7 shrink-0 text-[#FACC15]" strokeWidth={1.7} aria-hidden="true" />
@@ -101,6 +101,62 @@ export function Tiles<K extends string>({ items, value, onChange, label, cols = 
     </div>
   );
 }
+/** The magnifying glass of the header. */
+export const SearchLink = ({ to = '/search' }: { to?: string }) => {
+  const { say } = useSay();
+  return (
+    <Link to={to} aria-label={say(['Search', 'بحث'])} className={ROUND}>
+      <Search className="h-5 w-5" aria-hidden="true" />
+    </Link>
+  );
+};
+
+/** "Free for everyone", as on the app designs. */
+export const Free = ({ children }: { children?: ReactNode }) => {
+  const { say } = useSay();
+  return (
+    <p className="mx-auto -mt-1 mb-3 flex w-fit items-center gap-2 rounded-full border border-[color:var(--ap-on)] bg-[var(--ap-on2)] px-4 py-1.5 text-[14.5px] font-semibold text-white">
+      <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /> {children ?? say(['Free for Everyone', 'مجاني للجميع'])}
+    </p>
+  );
+};
+
+/** A row that begins with a picture. */
+export function PicRow({ src, title, sub, to, href, onClick, right, icon: Icon, children }: { src: string; title: ReactNode; sub?: ReactNode; to?: string; href?: string; onClick?: () => void; right?: ReactNode; icon?: LucideIcon; /** Something beside the row with its own button. */ children?: ReactNode }) {
+  const cls = 'flex min-h-[78px] min-w-0 flex-1 items-center gap-3 text-start active:brightness-125';
+  const body = (
+    <>
+      <span className="relative h-[78px] w-[104px] shrink-0 overflow-hidden">
+        <img src={src} alt="" loading="lazy" className="h-full w-full scale-110 object-cover" />
+      </span>
+      {Icon && <Icon className="h-6 w-6 shrink-0 text-[#FACC15]" strokeWidth={1.7} aria-hidden="true" />}
+      <span className="min-w-0 flex-1 py-2">
+        <span className="line-clamp-2 text-[16px] font-semibold leading-snug text-white">{title}</span>
+        {sub && <span className="mt-0.5 line-clamp-2 text-[13.5px] leading-snug text-[#C3D4CE]">{sub}</span>}
+      </span>
+      {right === undefined ? <ChevronRight className="me-3 h-5 w-5 shrink-0 text-[#E3ECE9]" aria-hidden="true" /> : right}
+    </>
+  );
+  return (
+    <div className={`${CARD} mb-2.5 flex items-center overflow-hidden`}>
+      {to ? (
+        <Link to={to} className={cls}>
+          {body}
+        </Link>
+      ) : href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
+          {body}
+        </a>
+      ) : (
+        <button type="button" onClick={onClick} className={cls}>
+          {body}
+        </button>
+      )}
+      {children}
+    </div>
+  );
+}
+
 /** Buttons that stay at the foot of the screen. */
 export function BottomBar({ items }: { items: [LucideIcon, string, () => void, boolean?][] }) {
   return (
