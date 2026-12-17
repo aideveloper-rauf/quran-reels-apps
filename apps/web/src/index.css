@@ -122,3 +122,30 @@ html {
     padding: 6mm;
   }
 }
+
+/* Phones: the page stays at its size, like an app. iPhones zoom into any field with text under 16px and stay there;
+   a double tap on a button is never a zoom. Pinching with two fingers still works, for readers who need it. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+@media (max-width: 767px) {
+  html,
+  body {
+    overscroll-behavior-x: none;
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+  a,
+  button,
+  label,
+  summary,
+  [role='button'] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

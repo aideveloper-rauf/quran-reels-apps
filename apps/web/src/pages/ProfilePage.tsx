@@ -1,7 +1,8 @@
 /** Profile: account, language, what is kept on this device, every section and the app itself. The phone's last tab. */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, BookOpen, ChevronRight, Clapperboard, Download, FileText, Globe, GraduationCap, ListMusic, LogOut, MessageCircle, Search, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react';
+import { Bookmark, BookOpen, ChevronRight, Clapperboard, Download, FileText, Globe, GraduationCap, ListMusic, LogOut, MessageCircle, Search, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { BrandLogo } from '../components/BrandLogo.tsx';
 import { AuthPanel } from '../components/AuthPanel.tsx';
 import { useUnread } from '../components/community/store.ts';
 import { IosInstallSheet, useInstallApp } from '../components/InstallApp.tsx';
@@ -45,8 +46,8 @@ export function ProfilePage({ isAuthenticated }: { isAuthenticated: boolean }) {
         <h1 className="mb-4 text-center text-[22px] font-bold text-white">{say(['My Profile', 'ملفي الشخصي'])}</h1>
         <section className={`${card} p-4`}>
           <div className="flex items-center gap-4">
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#D4AF6A]/70 bg-[#0C2F29] text-2xl font-bold text-[#FACC15]" aria-hidden="true">
-              {user ? [...user.displayName.trim()][0]?.toUpperCase() : <UserRound className="h-8 w-8" />}
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#D4AF6A]/70 bg-[#06261F]" aria-hidden="true">
+              <BrandLogo variant="mark" className="h-[54px] w-[54px]" />
             </span>
             <div className="min-w-0 flex-1">
               <p dir="auto" className="truncate text-start text-[19px] font-semibold text-white">

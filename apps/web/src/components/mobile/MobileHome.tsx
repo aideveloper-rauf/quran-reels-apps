@@ -12,7 +12,7 @@ import { MONTHS, hijri, localDay } from '../../site/hijri.ts';
 import { useSession } from '../../site/session.ts';
 import { listenStorage } from '../listen/listenData.ts';
 import { useUnread } from '../community/store.ts';
-import avatar from '../../assets/app/window.webp';
+import { BrandLogo } from '../BrandLogo.tsx';
 import nightArt from '../../assets/app/night.webp';
 import iQuran from '../../assets/app/i-quran.webp';
 import iHadith from '../../assets/app/i-hadith.webp';
@@ -125,7 +125,9 @@ export function MobileHome() {
   return (
     <div data-no-translate className="bg-[radial-gradient(600px_420px_at_50%_0%,rgba(13,90,75,0.45),transparent_70%)] px-4 pb-6 pt-[max(12px,calc(env(safe-area-inset-top)+6px))] text-[#F5F1E8]">
       <header className="flex items-center gap-2.5">
-        <img src={avatar} alt="" className="h-[50px] w-[50px] rounded-full border border-[#D4AF6A]/70 object-cover" />
+        <span className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full border border-[#D4AF6A]/70 bg-[#06261F]">
+          <BrandLogo variant="mark" className="h-[42px] w-[42px]" />
+        </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] text-white">
             {say(['Assalamu Alaikum', 'السلام عليكم'])}
