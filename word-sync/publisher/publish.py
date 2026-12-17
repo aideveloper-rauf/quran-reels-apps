@@ -52,6 +52,23 @@ def take(r, files):
     save(f'{DATA}/reports/{r}.json', {'finished': rep['finished'], 'percent': rep['percent'], 'published': to == 'word-times', 'surahs': len(good), 'held': held, 'collected': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())})
     log('RECITER', r, 'PUBLISHED' if to == 'word-times' else 'WAITING FOR APPROVAL', f"{len(good)} surahs, {rep['percent']}% of words confirmed; held back:", held or 'none')
 
+def parts(source, lines, get):
+    """Reciters still being measured: their good surahs go live at once; the others keep ayah highlighting."""
+    if not AUTO: return
+    p = f'{DATA}/parts.json'; seen = load(p) if os.path.exists(p) else {}
+    for l in lines:
+        r, n = l.split()
+        if r not in CAT or os.path.exists(f'{DATA}/reports/{r}.json') or seen.get(r) == n: continue
+        files = unpack(get(r)); rep = files['partial.json']; ref = load(f'{HERE}/ayah-times/{r}.json') if os.path.exists(f'{HERE}/ayah-times/{r}.json') else {}
+        have = set(os.listdir(f'{DATA}/word-times/{r}')) if os.path.isdir(f'{DATA}/word-times/{r}') else set(); new, held = [], {}
+        for k in rep['surahs']:
+            if f'{k}.json' in have or f'word-timings/{k}.json' not in files: continue
+            try: f, why = check(k, files[f'word-timings/{k}.json'], rep['surahs'][k], ref.get(k))
+            except (KeyError, TypeError, IndexError, ValueError) as e: f, why = None, f'unreadable: {e!r}'
+            if f: save(f'{DATA}/word-times/{r}/{k}.json', {'reciter': r, **f}); new.append(k)
+            else: held[k] = why
+        seen[r] = n; save(p, seen); log('PART', source, r, len(new), 'new surahs live; held back:', held or 'none')
+
 def box(cmd):
     user = open(f'{CRED}/ssh-user').read().strip()
     return subprocess.run(['ssh', '-F', '/dev/null', '-T', '-p', '2222', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=30', '-o', 'StrictHostKeyChecking=yes', '-o', f'UserKnownHostsFile={HERE}/known_hosts', f'{user}@ssh.instabox.sh', cmd], capture_output=True, check=True, timeout=600).stdout
@@ -66,7 +83,7 @@ def unpack(tar):
     files = {}
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:
         for m in t: # read in memory, by exact name only
-            if m.isfile() and m.size < 5e6 and re.fullmatch(r'report\.json|word-timings/\d{1,3}\.json', m.name): files[m.name] = json.load(t.extractfile(m))
+            if m.isfile() and m.size < 5e6 and re.fullmatch(r'(?:report|partial)\.json|word-timings/\d{1,3}\.json', m.name): files[m.name] = json.load(t.extractfile(m))
     return files
 
 SECOND = 'collector@135.126.87.94' # the second VPS (word-sync/vps2); its key there can only run serve.sh
@@ -74,6 +91,7 @@ def collect_second():
     ask = lambda cmd: subprocess.run(['ssh', '-F', '/dev/null', '-T', '-i', f'{CRED}/vps2-key', '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=30', '-o', 'StrictHostKeyChecking=yes', '-o', f'UserKnownHostsFile={HERE}/known_hosts', SECOND, cmd], capture_output=True, check=True, timeout=600).stdout
     for r in ask('list').decode().split():
         if r in CAT and not os.path.exists(f'{DATA}/reports/{r}.json'): take(r, unpack(ask(f'get {r}')))
+    parts('vps2', ask('parts').decode().splitlines(), lambda r: ask(f'part {r}'))
 
 def collect():
     if os.path.exists(f'{DATA}/all-collected'): return
@@ -84,6 +102,8 @@ def collect():
     for r in [x.split('/')[0] for x in names.split()]:
         if r not in CAT or os.path.exists(f'{DATA}/reports/{r}.json'): continue
         take(r, unpack(box(f'cd ~/wordsync/results/{r} && tar cf - report.json word-timings')))
+    under = box('cd ~/wordsync/results && for f in */partial.json; do r="${f%/partial.json}"; [ -f "$f" ] && [ ! -f "$r/report.json" ] && echo "$r $(ls "$r/word-timings" | wc -l)"; done; true').decode().splitlines()
+    parts('instabox', under, lambda r: box(f'cd ~/wordsync/results/{r} && tar cf - partial.json word-timings'))
     if json.loads(state).get('state') == 'all done': save(f'{DATA}/all-collected', True); log('every reciter is collected')
 
 def early():

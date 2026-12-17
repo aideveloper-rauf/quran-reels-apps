@@ -5,7 +5,7 @@ Wants=network-online.target
 [Service]
 User=wordsync
 WorkingDirectory=/opt/wordsync
-Environment=THREADS=6 HF_HUB_OFFLINE=1 HOME=/opt/wordsync
+Environment=THREADS=5 HF_HUB_OFFLINE=1 HOME=/opt/wordsync
 ExecStart=/opt/wordsync/venv/bin/python -W ignore wordsync.py
 StandardOutput=append:/opt/wordsync/log
 StandardError=append:/opt/wordsync/log

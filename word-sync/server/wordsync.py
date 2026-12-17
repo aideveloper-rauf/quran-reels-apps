@@ -1,4 +1,4 @@
-"""Word timings for one reciter after another (queue.txt), without help from any other machine.
+"""Word timings for the reciters in queue.txt, the shortest surahs of all of them first, without help from any other machine.
 
 Per surah: download the recording, run two independent speech models, align each with the verified
 words, keep the starts both agree on, write the site's timing files. Everything finished is kept on
@@ -15,8 +15,8 @@ HOME = os.path.dirname(os.path.abspath(__file__)); os.chdir(HOME)
 HZ = 50; AGREE = 200  # frames a second; ms within which both models must place a word
 TEXT = json.load(open('text.json', encoding='utf-8'))  # surah -> [[wordId, ayah, word], ...]
 CATALOG = json.load(open('catalog.json', encoding='utf-8'))  # recitations/catalog.json
-# the most-read surahs first, so a new reciter can be tested early; then the last juz, the rest of the Manzil, and the others
-ORDER = list(dict.fromkeys([1, 67, 36, 112, 113, 114, 18, 55, 56, 32, 44, 78, *range(79, 112), 59, 37, 72, 17, 23, *range(1, 115)]))
+# the shortest surahs first
+ORDER = sorted(range(1, 115), key=lambda n: len(TEXT[str(n)]))
 now = lambda: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 
 def save(path, obj):
@@ -198,30 +198,40 @@ def finish(reciter, r, write=True):
 
 def status(**k): save('status.json', {'updated': now(), **k})
 
+def write_report(r, surahs, missing, name, **k):
+    report = {n: finish(r, json.load(open(f'work/{r}/{n}.json')), write=name == 'report') for n in surahs}
+    W = sum(x['words'] for x in report.values()); V = sum(x['verified'] for x in report.values())
+    save(f'results/{r}/{name}.json', {'reciter': r, **k, 'percent': round(100 * V / max(W, 1), 1), 'missing': missing,
+         'review': [n for n, x in report.items() if x['percent'] < 85 or x['longestGap'] > 25], 'surahs': report})
+    return 100 * V / max(W, 1)
+
 def main():
+    """The shortest surahs of every reciter first, the long ones last. A finished surah can be published at once (partial.json)."""
     models = None; only = sys.argv[1:]  # optional: RECITER SURAH... (a test)
+    have = lambda r, n, k='json': os.path.exists(f'work/{r}/{n}.{k}')
     while True:
         queue = [only[0]] if only else [l.split('#')[0].strip() for l in open('queue.txt') if l.split('#')[0].strip()]
         todo = [r for r in queue if only or not os.path.exists(f'results/{r}/report.json')]
-        if not todo: status(state='all done', queued=0); print(now(), 'queue finished', flush=True); return
-        r = todo[0]; surahs = [int(x) for x in only[1:]] or ORDER; report, missing = {}, []
-        for n in surahs:
-            f = f'work/{r}/{n}.json'
-            if not os.path.exists(f):
-                status(state='working', reciter=r, surah=n, queued=len(todo) - 1)
-                if models is None: models = Models()
-                t = time.time(); m = measure(models, r, n)
-                if m is None: missing.append(n); print(now(), r, n, 'no recording', flush=True); continue
-                save(f, m)
-            else: m, t = json.load(open(f)), None
-            report[n] = finish(r, m)
-            if t: print(now(), r, n, f"audio {m['audioMs'] / 1000:.0f}s in {time.time() - t:.0f}s", report[n], flush=True)
-        if only: return
-        if not report: raise SourceDown(f'no recording of {r} at all')
-        W = sum(x['words'] for x in report.values()); V = sum(x['verified'] for x in report.values())
-        save(f'results/{r}/report.json', {'reciter': r, 'finished': now(), 'percent': round(100 * V / max(W, 1), 1), 'missing': missing,
-             'review': [n for n, x in report.items() if x['percent'] < 85 or x['longestGap'] > 25], 'surahs': report})
-        print(now(), 'RECITER DONE', r, f'{100 * V / max(W, 1):.1f}% verified', flush=True)
+        for r in todo if not only else []:  # everything measured: the final report
+            if all(have(r, n) or have(r, n, 'missing') for n in ORDER):
+                done = [n for n in ORDER if have(r, n)]
+                if not done: raise SourceDown(f'no recording of {r} at all')
+                v = write_report(r, done, [n for n in ORDER if not have(r, n)], 'report', finished=now())
+                print(now(), 'RECITER DONE', r, f'{v:.1f}% verified', flush=True)
+        todo = [r for r in todo if only or not os.path.exists(f'results/{r}/report.json')]
+        nxt = next(((r, n) for n in ([int(x) for x in only[1:]] or ORDER) for r in todo if not have(r, n) and not have(r, n, 'missing')), None)
+        if not nxt:
+            if not only: status(state='all done', queued=0); print(now(), 'queue finished', flush=True)
+            return
+        r, n = nxt
+        if not only: status(state='working', reciter=r, surah=n, queued=len(todo) - 1, left=sum(not have(q, k) and not have(q, k, 'missing') for q in todo for k in ORDER))
+        if models is None: models = Models()
+        t = time.time(); m = measure(models, r, n)
+        if m is None:
+            os.makedirs(f'work/{r}', exist_ok=True); open(f'work/{r}/{n}.missing', 'w').close(); print(now(), r, n, 'no recording', flush=True); continue
+        save(f'work/{r}/{n}.json', m); q = finish(r, m)
+        print(now(), r, n, f"audio {m['audioMs'] / 1000:.0f}s in {time.time() - t:.0f}s", q, flush=True)
+        if not only: write_report(r, [k for k in ORDER if have(r, k)], [], 'partial')
 
 if __name__ == '__main__':
     try: prepare() if sys.argv[1:] == ['prepare'] else main()
