@@ -1,6 +1,6 @@
 /** The children's page beside its dashboard: lesson lists, challenges, progress, rewards with certificates, and the parents' corner. */
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
+import { Certificate } from '../learn/Certificate.tsx';
 import { Award, Check, Lock, Medal, Play, Printer, ShieldCheck, Trophy } from 'lucide-react';
 import { GREEN } from '../site/Board.tsx';
 import { BIG, Card, SOFT, lessonTitle, type Kit } from './Lessons.tsx';
@@ -90,7 +90,7 @@ export function Challenges({ kit, sum, back, backLabel }: Base & { sum: Summary 
 }
 
 /** The last seven days, a bar for what was done on each. */
-function Week({ kit, child }: { kit: Kit; child: Child }) {
+export function Week({ kit, child }: { kit: Kit; child: Child }) {
   const { say, digits, ar } = kit;
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
@@ -138,16 +138,6 @@ export function Progress({ kit, sum, child, path, back, backLabel }: Base & { su
 export function Rewards({ kit, sum, child, path, back, backLabel }: Base & { sum: Summary; child: Child; path: PathStep[] }) {
   const { say, digits, ar } = kit;
   const [print, setPrint] = useState<PathStep | null>(null);
-  useEffect(() => {
-    if (!print) return;
-    const done = () => setPrint(null);
-    window.addEventListener('afterprint', done);
-    const t = window.setTimeout(() => window.print(), 100);
-    return () => {
-      window.clearTimeout(t);
-      window.removeEventListener('afterprint', done);
-    };
-  }, [print]);
   return (
     <Card title={say(['Rewards', 'مكافآتي'])} sub={`${digits(sum.points)} ${say(POINT)}`} back={back} backLabel={backLabel}>
       <h3 className={HEAD}>{say(['Badges', 'الأوسمة'])}</h3>
@@ -191,28 +181,14 @@ export function Rewards({ kit, sum, child, path, back, backLabel }: Base & { sum
           </li>
         ))}
       </ol>
-      {print &&
-        createPortal(
-          <div className="print-sheet" data-no-translate dir={ar ? 'rtl' : 'ltr'}>
-            <div style={{ border: '6px double #B8860B', borderRadius: 18, padding: '46px 30px', textAlign: 'center' }}>
-              <p style={{ fontSize: 17, color: '#0B6B4F', fontWeight: 700 }}>Quran Studio</p>
-              <h1 style={{ fontSize: 36, fontWeight: 800, margin: '14px 0 22px' }}>{say(['Certificate of Achievement', 'شهادة إنجاز'])}</h1>
-              <p style={{ fontSize: 17 }}>{say(['This certificate is given to', 'تُمنح هذه الشهادة إلى'])}</p>
-              <p style={{ fontSize: 32, fontWeight: 700, margin: '12px 0' }}>{child.name || '………………………'}</p>
-              <p style={{ fontSize: 17 }}>{say(['for completing', 'لإكمال'])}</p>
-              <p style={{ fontSize: 24, fontWeight: 700, margin: '10px 0 28px', color: '#0B6B4F' }}>{say(print.name)}</p>
-              <p style={{ fontSize: 14, color: '#555' }}>{new Date().toLocaleDateString(ar ? 'ar' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} · quranstudio.org/kids</p>
-            </div>
-          </div>,
-          document.body,
-        )}
+      {print && <Certificate ar={ar} name={child.name} what={say(print.name)} url="quranstudio.org/kids" onDone={() => setPrint(null)} />}
     </Card>
   );
 }
 
 const ask = () => [6 + Math.floor(Math.random() * 4), 6 + Math.floor(Math.random() * 4)];
 /** A sum that a small child cannot do yet, before the parents' page. */
-function Gate({ kit, onPass }: { kit: Kit; onPass: () => void }) {
+export function Gate({ kit, onPass }: { kit: Kit; onPass: () => void }) {
   const { say, digits } = kit;
   const [[a, b], setSum] = useState(ask);
   const [value, setValue] = useState('');
@@ -241,9 +217,9 @@ function Gate({ kit, onPass }: { kit: Kit; onPass: () => void }) {
   );
 }
 
-export function Parents({ kit, sum, child, set, back, backLabel }: Base & { sum: Summary; child: Child; set: (f: (c: Child) => Child) => void }) {
+export function Parents({ kit, sum, child, set, back, backLabel, passed = false }: Base & { /** The sum was already answered. */ passed?: boolean; sum: Summary; child: Child; set: (f: (c: Child) => Child) => void }) {
   const { say, digits, ar, nameOf } = kit;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(passed);
   const [reset, setReset] = useState(false);
   const daily: Two = ['New ayahs a day', 'آيات جديدة كل يوم'];
   const picture: Two = ['Picture', 'الصورة'];

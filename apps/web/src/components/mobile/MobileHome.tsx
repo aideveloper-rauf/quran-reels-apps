@@ -31,17 +31,17 @@ type Two = [string, string];
 const quoted = (t: string) => (/["“”]/.test(t) ? t : `“${t}”`);
 
 /** Short whole ayahs; four of them each day. */
-const REFS: [number, number][] = [
+export const REFS: [number, number][] = [
   [94, 6], [13, 28], [2, 152], [40, 60], [94, 5], [93, 5], [65, 3], [20, 114], [3, 139], [16, 128], [2, 153], [39, 53],
   [50, 16], [14, 7], [29, 69], [16, 127], [55, 60], [49, 10], [64, 11], [33, 41], [87, 14], [93, 11], [103, 3], [112, 1],
 ];
-interface Ayah {
+export interface Ayah {
   surah: number;
   ayah: number;
   arabic: string;
   translation: string | null;
 }
-async function loadAyah(surah: number, ayah: number, edition: string): Promise<Ayah | null> {
+export async function loadAyah(surah: number, ayah: number, edition: string): Promise<Ayah | null> {
   const [a, t] = await Promise.all([api.getSurahAyahs(surah).catch(() => null), edition ? api.discover.ayah(`${surah}:${ayah}`, [edition]).catch(() => null) : null]);
   const arabic = a?.ayahs.find((x) => x.ayahNumber === ayah)?.textCanonical;
   return arabic ? { surah, ayah, arabic, translation: t?.ayahs[0]?.text ?? null } : null;
@@ -58,7 +58,7 @@ const TILES: { label: Two; icon: string; to: string; ring: string }[] = [
   { label: ['Duas', 'الأدعية'], icon: iDua, to: '/duas', ring: GOLD_RING },
   { label: ['Adhkar', 'الأذكار'], icon: iAdhkar, to: '/daily-adhkar', ring: GREEN_RING },
   { label: ['Create Studio', 'الاستوديو'], icon: iStudio, to: '/app/studio', ring: 'border-[#D946EF]/80 !from-[#3B0F63] !to-[#1B0733] shadow-[inset_0_0_26px_rgba(217,70,239,0.25)]' },
-  { label: ['Learn', 'تعلّم'], icon: iLearn, to: '/my/hifz', ring: GREEN_RING },
+  { label: ['Learn', 'تعلّم'], icon: iLearn, to: '/learn', ring: GREEN_RING },
 ];
 const MORE: { label: Two; icon: LucideIcon; to: string }[] = [
   { label: ['Listen', 'استماع'], icon: Headphones, to: '/listen' },

@@ -2,12 +2,15 @@
  * The quizzes: what there is, and how the questions are made. Quran questions are cut from the verified text, only from ayahs
  * whose words stand nowhere else (ayahs.json). With a seed the same questions come for everybody: that is how the challenges work.
  */
-import { BookOpen, Hash, Layers, MapPin, Moon, ScrollText, Shuffle, Sparkles, SquareDashed, Star, Trees, Waypoints, type LucideIcon } from 'lucide-react';
+import { AudioLines, BookOpen, GraduationCap, Hash, Headphones, Layers, MapPin, Moon, ScrollText, Shuffle, Sparkles, SquareDashed, Star, Trees, Waypoints, type LucideIcon } from 'lucide-react';
 import type { QuranSurah } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
 import { fetchContent } from '../site/PageKit.tsx';
 import type { Two } from '../media/media.ts';
 import { FACTS, type Fact, type FactCat } from './facts.ts';
+import { HEAVY, PLACES, QALQALAH, RULES } from '../learn/learn.ts';
+import { LETTERS } from '../kids/kids.ts';
+import { READINGS } from '../qiraat/qiraat.ts';
 import AYAHS from './ayahs.json';
 
 export type Cat = 'quran' | 'hadith' | 'prophets' | 'seerah' | 'worship' | 'stories' | 'names' | 'mix';
@@ -36,6 +39,9 @@ export const QUIZZES: Quiz[] = [
   { key: 'worship', cat: 'worship', label: ['Worship', 'العبادات'], text: ['Prayer, fasting, zakat and Hajj.', 'الصلاة والصيام والزكاة والحج.'], icon: Moon, level: 'easy' },
   { key: 'stories', cat: 'stories', label: ['Stories & Facts of the Quran', 'قصص ومعلومات قرآنية'], text: ['People, angels, numbers and signs.', 'أشخاص وملائكة وأعداد وآيات.'], icon: BookOpen, level: 'medium' },
   { key: 'names', cat: 'names', label: ['99 Names of Allah', 'أسماء الله الحسنى'], text: ['What does the Name mean?', 'ما معنى الاسم؟'], icon: Sparkles, level: 'easy', en: true },
+  { key: 'tajweed', cat: 'quran', label: ['Tajweed Quiz', 'اختبار التجويد'], text: ['Which rule is it? Where does the letter come from?', 'ما الحكم؟ ومن أين يخرج الحرف؟'], icon: AudioLines, level: 'medium' },
+  { key: 'qiraat', cat: 'quran', label: ['Qira’at Quiz', 'اختبار القراءات'], text: ['The ten readers, their cities and narrators.', 'القرّاء العشرة وبلدانهم ورواتهم.'], icon: Headphones, level: 'hard' },
+  { key: 'recitation', cat: 'quran', label: ['Final Assessment', 'الاختبار النهائي'], text: ['Tajweed, the readings and the ayahs together.', 'التجويد والقراءات والآيات معًا.'], icon: GraduationCap, level: 'hard' },
   { key: 'mix', cat: 'mix', label: ['General Islamic Quiz', 'اختبار إسلامي عام'], text: ['A little of everything.', 'من كل بستان زهرة.'], icon: Shuffle, level: 'medium' },
 ];
 export const CATS: { key: Cat; label: Two; icon: LucideIcon }[] = [
@@ -156,6 +162,57 @@ async function ayahQuestions(kind: 'which-surah' | 'missing-word' | 'next-ayah',
   });
 }
 
+const NOON: [RegExp, Two][] = [
+  [/^izhar$/, ['Izhar: said clearly', 'إظهار']],
+  [/^idgham_/, ['Idgham: merged into the next letter', 'إدغام']],
+  [/^iqlab/, ['Iqlab: turned into a meem', 'إقلاب']],
+  [/^ikhafa/, ['Ikhfa: hidden, with a hum', 'إخفاء']],
+];
+const MEEM: [RegExp, Two][] = [
+  [/^izhar/, ['Izhar shafawi: said clearly', 'إظهار شفوي']],
+  [/^idgham/, ['Idgham shafawi: merged into the next meem', 'إدغام شفوي']],
+  [/^ikhafa/, ['Ikhfa shafawi: hidden, with a hum', 'إخفاء شفوي']],
+];
+function tajweedQuestions(n: number, rnd: () => number): Question[] {
+  const meet = (group: string, names: [RegExp, Two][], q: Two) =>
+    mix(
+      RULES.find((g) => g.key === group)!.rules.flatMap((r) =>
+        r.ex
+          .filter((e) => e[3])
+          .map((e): Question => {
+            const options = names.map((x) => x[1]);
+            return { q, arabic: e[4], options, right: names.findIndex(([re]) => re.test(r.key)), why: r.text, ref: `${e[0]}:${e[1]}` };
+          }),
+      ),
+      rnd,
+    );
+  const noon = meet('noon', NOON, ['Where the two words meet: what happens to the noon or tanween?', 'عند التقاء الكلمتين: ما حكم النون الساكنة أو التنوين؟']);
+  const meem = meet('meem', MEEM, ['Where the two words meet: what happens to the meem?', 'عند التقاء الكلمتين: ما حكم الميم الساكنة؟']);
+  const spoken = PLACES.filter((p) => p.letters.length > 0 && p.key !== 'jawf');
+  const places = mix(spoken.flatMap((p) => p.letters.map((l) => ({ p, l }))), rnd).map(({ p, l }): Question => ({ q: ['Where does this letter come from?', 'ما مخرج هذا الحرف؟'], arabic: l, ...put(p.text, mix(spoken.filter((x) => x !== p), rnd).slice(0, 3).map((x) => x.text), rnd) }));
+  const letters = LETTERS.map((l) => l.ch).filter((c) => !'اروليى'.includes(c));
+  const one = (set: string[], q: Two) => mix(set, rnd).map((l): Question => ({ q, quran: true, ...put([l, l], mix(letters.filter((x) => !set.includes(x)), rnd).slice(0, 3).map((x): Two => [x, x]), rnd), why: [set.join(' '), set.join(' ')] }));
+  const heavy = one(HEAVY, ['Which of these letters is always heavy?', 'أي هذه الحروف مفخّم دائمًا؟']);
+  const bounce = one(QALQALAH, ['Which of these is a letter of qalqalah?', 'أي هذه الحروف من حروف القلقلة؟']);
+  // Each kind in turn, the noon twice: it has the most rules.
+  const kinds = [noon.filter((_, i) => i % 2 === 0), places, meem, noon.filter((_, i) => i % 2 === 1), heavy, bounce];
+  const out: Question[] = [];
+  for (let i = 0; out.length < n && i < 40; i++) for (const k of kinds) if (k[i] && out.length < n) out.push(k[i]);
+  return mix(out, rnd);
+}
+function qiraatQuestions(n: number, rnd: () => number): Question[] {
+  const city = READINGS.map((r): Question => {
+    const others = READINGS.filter((x) => x.city[0] !== r.city[0]).map((x) => x.city).filter((c, i, l) => l.findIndex((y) => y[0] === c[0]) === i);
+    return { q: [`In which city did ${r.name[0]} teach the Quran?`, `في أي مدينة أقرأ ${r.name[1]}؟`], ...put(r.city, mix(others, rnd).slice(0, 3), rnd), why: r.full };
+  });
+  // A narrator of two readers would have two right answers.
+  const all = READINGS.flatMap((r) => r.narrators.map((x) => ({ r, x })));
+  const who = all
+    .filter(({ x }) => all.filter((y) => y.x.name[0] === x.name[0]).length === 1)
+    .map(({ r, x }): Question => ({ q: [`Whose reading does ${x.name[0]} narrate?`, `عمّن يروي ${x.name[1]}؟`], ...put(r.name, mix(READINGS.filter((y) => y !== r), rnd).slice(0, 3).map((y) => y.name), rnd), why: r.full }));
+  return mix([...mix(city, rnd).slice(0, Math.ceil(n / 2)), ...mix(who, rnd).slice(0, n)].slice(0, n), rnd);
+}
+
 interface Name {
   arabic: string;
   transliteration: string;
@@ -177,7 +234,14 @@ export async function build(key: string, count: number, rnd: () => number, ar: b
     });
   }
   if (['hadith', 'seerah', 'prophets', 'worship', 'stories'].includes(key)) return facts(key as FactCat, count, rnd);
+  if (key === 'tajweed') return tajweedQuestions(count, rnd);
+  if (key === 'qiraat') return qiraatQuestions(count, rnd);
   const { surahs } = await api.getSurahs();
+  if (key === 'recitation') {
+    const some = Math.round(count / 4);
+    const ayahs = [...(await ayahQuestions('which-surah', some, rnd, surahs)), ...(await ayahQuestions('missing-word', some, rnd, surahs))];
+    return mix([...ayahs, ...qiraatQuestions(some, rnd), ...tajweedQuestions(count - some * 3, rnd)], rnd);
+  }
   if (key === 'which-surah' || key === 'missing-word' || key === 'next-ayah') return ayahQuestions(key, count, rnd, surahs);
   if (key === 'place')
     return mix(surahs, rnd).slice(0, count).map((s) => {

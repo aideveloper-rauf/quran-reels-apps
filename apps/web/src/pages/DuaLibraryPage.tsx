@@ -3,7 +3,7 @@
  * gold frame (components/duas/DuaReader.tsx), favourites, history and the dua of the day.
  * Content: components/duas/library.ts. Favourites, history and text size stay in this browser only.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   ArrowRight, BookOpen, BookOpenText, Bookmark, CalendarDays, Clock, Coins, Compass, Feather, Headphones, HeartPulse, LayoutGrid, ListOrdered, Plane, ShieldCheck, Star, Tags, Target, Users, createLucideIcon, type LucideIcon,
@@ -16,6 +16,7 @@ import { duaOfTheDay, useDuaLibrary, useMeanings, type LibraryDua } from '../com
 import { useDuaPlayer } from '../components/duas/useDuaPlayer.ts';
 import { DuaHands, DuaReader, PlayButton, SourceLine, titleOf, useMeaningLanguage } from '../components/duas/DuaReader.tsx';
 import { SectionBanner } from '../components/site/SectionBanner.tsx';
+import { useIsMobile } from '../components/mobile/MobileTabBar.tsx';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
 
@@ -37,7 +38,7 @@ const TILES: Tile[] = [
   { key: 'forgiveness', label: 'Forgiveness', arabic: 'الاستغفار والتوبة', icon: Feather },
   { key: 'others', label: 'Others', arabic: 'أدعية متنوعة', icon: LayoutGrid },
 ];
-const CATEGORIES: { key: string; label: string; icon: LucideIcon }[] = [
+export const CATEGORIES: { key: string; label: string; icon: LucideIcon }[] = [
   { key: 'all', label: 'All Duas', icon: DuaHands },
   { key: 'quranic', label: 'Quranic Duas', icon: BookOpenText },
   { key: 'daily', label: 'Daily Life', icon: CalendarDays },
@@ -56,12 +57,22 @@ const VIEWS = [...CATEGORIES.map((c) => c.key), 'sunnah', 'favorites', 'history'
 const LABEL: Record<string, string> = { ...Object.fromEntries(CATEGORIES.map((c) => [c.key, c.label])), sunnah: 'From the Sunnah', favorites: 'My Favorites', history: 'Recently Viewed' };
 
 const plain = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯؐ-ؚـً-ٰٟۖ-ۭ'’]/g, '').replace(/[ٱأإآ]/g, 'ا');
-const matches = (d: LibraryDua, q: string) => {
+export const matches = (d: LibraryDua, q: string) => {
   const text = plain(`${d.title} ${d.titleAr} ${d.translation} ${d.transliteration} ${d.arabic}`);
   return plain(q).split(/\s+/).every((w) => text.includes(w));
 };
 
-export function DuasPage({ isAuthenticated }: { isAuthenticated: boolean }) {
+const DuasPhone = lazy(() => import('../components/app/Remember.tsx').then((m) => ({ default: m.DuasPhone })));
+export function DuasPage(p: { isAuthenticated: boolean }) {
+  return useIsMobile() ? (
+    <Suspense fallback={<Loading />}>
+      <DuasPhone />
+    </Suspense>
+  ) : (
+    <DuasDesk {...p} />
+  );
+}
+function DuasDesk({ isAuthenticated }: { isAuthenticated: boolean }) {
   const ar = useLang().lang === 'ar';
   const meaningOf = useMeanings(useMeaningLanguage()[0]);
   const [params, setParams] = useSearchParams();

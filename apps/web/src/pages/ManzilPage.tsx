@@ -3,7 +3,7 @@
  * translation and tafsir, today's progress and the options. Passages and playback: components/manzil/manzil.ts.
  * Progress and choices stay in this browser only.
  */
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AArrowUp, BookOpen, BookOpenText, Bookmark, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, Download, Headphones, Languages, Layers, List, ListVideo, Loader2,
@@ -20,10 +20,13 @@ import { CTL, SectionBanner, THUMB, track } from '../components/site/SectionBann
 import { ManzilMeaning, ManzilText } from '../components/manzil/ManzilReader.tsx';
 import { MANZIL, TOTAL_AYAHS, VIRTUES, ayahCount, rangesText, useManzilPlayer } from '../components/manzil/manzil.ts';
 import { IconBtn } from '../components/site/IconBtn.tsx';
+import { useIsMobile } from '../components/mobile/MobileTabBar.tsx';
 import { setPageSeo } from '../seo.ts';
 import { LANGUAGES, useLang } from '../site/lang.ts';
 import arch from '../assets/dua-arch.webp';
 import corner from '../assets/dua-corner.webp';
+
+const ManzilPhone = lazy(() => import('../components/app/Remember.tsx').then((m) => ({ default: m.ManzilPhone })));
 
 const TILES: Tile[] = [
   { key: 'read', label: 'Read Manzil', arabic: 'قراءة المنزل', icon: BookOpen },
@@ -63,6 +66,7 @@ export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const { lang } = useLang();
   const ar = lang === 'ar';
   const digits = ar ? arabicNumber : String;
+  const mobile = useIsMobile();
   const [params, setParams] = useSearchParams();
   const index = Math.max(0, MANZIL.findIndex((m) => m.surah === Number(params.get('surah'))));
   const m = MANZIL[index];
@@ -248,6 +252,40 @@ export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const fullLabel = full ? 'Exit full screen' : 'Full screen';
   const FullIcon = full ? Minimize : Maximize;
 
+  if (mobile)
+    return (
+      <Suspense fallback={<Loading />}>
+        <ManzilPhone
+          sections={MANZIL.map((x, i) => ({ name: surahName(x.surah), ayahs: ayahs(i), count: ayahCount(x), done: isDone(i) }))}
+          index={index} totalAyahs={TOTAL_AYAHS} minutes={MINUTES} percent={percent} playing={on} busy={busy} error={play.loaded && Boolean(player.error)}
+          elapsed={play.elapsed} total={play.total} artist={artist} pdf={pdf} virtues={VIRTUES} marked={marked} onBookmark={bookmark}
+          onToggle={() => play.toggle()} onPlay={(i) => play.start(i)} onOpen={(i) => i !== index && open(i)} onStep={step} onReciter={() => setPicking(true)} onSeek={play.seek}
+          onDone={() => {
+            mark(index);
+            if (index + 1 < MANZIL.length) select(index + 1);
+            window.scrollTo(0, 0);
+          }}
+          text={
+            <>
+              {failed && <Failed message={ar ? 'تعذّر تحميل الآيات.' : 'Could not load these ayahs.'} retry={() => location.reload()} />}
+              {!current && !failed && <Loading />}
+              {current && <ManzilText player={shown} m={m} verses={current} bismillah={bismillah} size={options.size} inline={ar ? null : translation} full={false} onAyah={onAyah} />}
+            </>
+          }
+          picker={
+            picking && (
+              <ReciterPickerModal
+                reciters={reciters} selectedId={reciterId} onClose={() => setPicking(false)}
+                onSelect={(id) => {
+                  player.pause();
+                  set({ reciter: id });
+                }}
+              />
+            )
+          }
+        />
+      </Suspense>
+    );
   return (
     <PageShell isAuthenticated={isAuthenticated}>
       <SectionBanner crumb="Manzil" en={['Manzil', '(منزل)']} ar={['آيات', 'المنزل']} subtitle="A collection of selected Quranic verses for protection, healing and peace." />

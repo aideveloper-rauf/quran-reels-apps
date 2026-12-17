@@ -157,7 +157,8 @@ export function ProfilePage(_: { isAuthenticated: boolean }) {
       <h2 className={head}>{say(['My things', 'ما يخصني'])}</h2>
       <Row icon={Bookmark} title={say(['Bookmarks', 'الإشارات المرجعية'])} right={num(marks.length)} to="/my/bookmarks" />
       <Row icon={ListMusic} title={say(['Playlists', 'قوائم التشغيل'])} right={num(lists.length)} to="/my/playlists" />
-      <Row icon={GraduationCap} title={say(['Learn & memorise', 'التعلّم والحفظ'])} to="/my/hifz" />
+      <Row icon={GraduationCap} title={say(['Learning & courses', 'التعلّم والدورات'])} to="/learn" />
+      <Row icon={Target} title={say(['My Quran goals', 'أهدافي مع القرآن'])} to="/my/goals" />
       <Row icon={MessageCircle} title={say(['My questions & posts', 'أسئلتي ومشاركاتي'])} right={unread > 0 ? <span className="rounded-full bg-[#EF4444] px-2 text-[14px] font-bold text-white">{unread}</span> : undefined} to="/ummah?t=discussions&mine=1" />
       <Row icon={Clapperboard} title={say(['Creator Studio', 'استوديو المبدعين'])} to="/app/studio" />
       <Row icon={Settings} title={say(['App Settings', 'إعدادات التطبيق'])} sub={say(['Language, audio, colours, backup', 'اللغة والصوت والألوان والنسخ الاحتياطي'])} to="/my/settings" />

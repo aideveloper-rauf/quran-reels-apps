@@ -123,13 +123,11 @@ function PlayerBar({ dua, player, full, onFull }: { dua: LibraryDua; player: Pla
 }
 
 
-/** The dua's Arabic with the recited word in gold; its own component so only this re-renders for each word. */
-function DuaArabic({ dua, el, size }: { dua: LibraryDua; el: HTMLAudioElement | null; size: number }) {
+/** The word being recited; null while `el` is null. */
+export function useRecited(dua: LibraryDua, el: HTMLAudioElement | null) {
   const hisn = useHisnTimings();
   const t = dua.hisn ? hisn?.[dua.id - HISN_ID_BASE] : dua.t;
   const [word, setWord] = useState<string | null>(null);
-  const pane = useRef<HTMLDivElement>(null);
-  const touchedAt = useRef(0);
   useEffect(() => {
     if (!el || !t?.length) return setWord(null);
     let raf = 0;
@@ -140,6 +138,28 @@ function DuaArabic({ dua, el, size }: { dua: LibraryDua; el: HTMLAudioElement | 
     follow();
     return () => cancelAnimationFrame(raf);
   }, [el, t]);
+  return word;
+}
+export function DuaWords({ dua, word }: { dua: LibraryDua; word: string | null }) {
+  let from = 0;
+  if (!dua.ayahs) return dua.hisn ? <HisnArabic ar={dua.arabic} q={dua.quran} active={word} gold /> : dua.arabic;
+  return dua.ayahs.map((words, i) => {
+    const at = from;
+    from += words.length;
+    return (
+      <Fragment key={i}>
+        {i > 0 && <span className="mx-2 inline-block h-[0.28em] w-[0.28em] rotate-45 bg-[#D4AF6A] align-middle" aria-hidden="true" />}
+        <Words text={words.join(' ')} part={0} from={at} active={word} gold />{' '}
+      </Fragment>
+    );
+  });
+}
+
+/** The dua's Arabic with the recited word in gold; its own component so only this re-renders for each word. */
+function DuaArabic({ dua, el, size }: { dua: LibraryDua; el: HTMLAudioElement | null; size: number }) {
+  const word = useRecited(dua, el);
+  const pane = useRef<HTMLDivElement>(null);
+  const touchedAt = useRef(0);
   // The recited word stays in sight, unless the visitor has just scrolled.
   useEffect(() => {
     const lit = word && Date.now() - touchedAt.current > 4000 && pane.current?.querySelector('[data-reciting]');
@@ -151,27 +171,13 @@ function DuaArabic({ dua, el, size }: { dua: LibraryDua; el: HTMLAudioElement | 
   const touched = () => {
     touchedAt.current = Date.now();
   };
-  let from = 0;
   return (
     <div
       ref={pane} onWheel={touched} onTouchMove={touched} tabIndex={0} role="region" aria-label="Arabic text"
       className={`relative flex max-h-[52vh] min-h-[220px] flex-1 flex-col overflow-y-auto px-4 py-4 outline-none md:mt-3 focus-visible:ring-1 focus-visible:ring-[#E9C46A]/60 sm:px-6 md:ms-[28%] md:h-[320px] md:max-h-none md:flex-auto md:pe-12 ${SCROLL}`}
     >
       <p lang="ar" dir="rtl" className="my-auto text-center font-quran leading-[2.1] text-[#F5F1E8]" style={{ fontSize: size }}>
-        {dua.ayahs
-          ? dua.ayahs.map((words, i) => {
-              const at = from;
-              from += words.length;
-              return (
-                <Fragment key={i}>
-                  {i > 0 && <span className="mx-2 inline-block h-[0.28em] w-[0.28em] rotate-45 bg-[#D4AF6A] align-middle" aria-hidden="true" />}
-                  <Words text={words.join(' ')} part={0} from={at} active={word} gold />{' '}
-                </Fragment>
-              );
-            })
-          : dua.hisn
-            ? <HisnArabic ar={dua.arabic} q={dua.quran} active={word} gold />
-            : dua.arabic}
+        <DuaWords dua={dua} word={word} />
       </p>
     </div>
   );

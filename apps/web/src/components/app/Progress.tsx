@@ -7,7 +7,7 @@ import { api } from '../../services/api.ts';
 import { splitBasmala } from '../home/MushafView.tsx';
 import { listenStorage } from '../listen/listenData.ts';
 import night from '../../assets/app/night.webp';
-import { addRange, dayKey, size, TOTAL_AYAHS, useActivity, useHifz, useStats, type Activity } from './activity.ts';
+import { addRange, dayKey, size, TOTAL_AYAHS, useActivity, useHifz, useStats, type Activity, type Hifz } from './activity.ts';
 import { QUARTERS, useSurahs } from './Explorer.tsx';
 import { PlacePicker } from './Mine.tsx';
 import { spent, useNames } from './store.ts';
@@ -179,14 +179,35 @@ export function ProgressPage({ full = false }: { full?: boolean }) {
 
 /* ------------------------------------------------ memorization ---- */
 
+/** The juz of which something is known by heart: number, ayahs known, ayahs in it. */
+function juzKnown(known: Hifz['known'], counts: number[]): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  for (let j = 0; j < 30; j += 1) {
+    const [s1, a1] = QUARTERS[j * 8];
+    const [s2, a2] = j < 29 ? QUARTERS[(j + 1) * 8] : [115, 1];
+    let have = 0;
+    let of = 0;
+    for (let s = s1; s <= Math.min(114, s2); s += 1) {
+      const from = s === s1 ? a1 : 1;
+      const to = s === s2 ? a2 - 1 : counts[s - 1];
+      if (to < from) continue;
+      of += to - from + 1;
+      for (const [x, y] of known[s] ?? []) have += Math.max(0, Math.min(y, to) - Math.max(x, from) + 1);
+    }
+    if (have) out.push([j + 1, have, of]);
+  }
+  return out;
+}
+
 export function HifzPage() {
   const { say } = useSay();
   const navigate = useNavigate();
   const surahs = useSurahs();
   const names = useNames(surahs);
   const [h, setH] = useHifz();
-  const [tab, setTab] = useState<'plan' | 'revise' | 'test' | 'target'>('plan');
+  const [tab, setTab] = useState<'plan' | 'revise' | 'test' | 'target'>(() => (new URLSearchParams(window.location.search).get('t') === 'test' ? 'test' : 'plan'));
   const [sheet, setSheet] = useState<'surah' | 'plan' | 'known' | null>(null);
+  const counts = surahs.map((s) => s.ayahCount);
   const known = Object.values(h.known).reduce((n, l) => n + size(l), 0);
   const count = surahs[h.surah - 1]?.ayahCount ?? 0;
   const here = h.known[h.surah] ?? [];
@@ -267,6 +288,22 @@ export function HifzPage() {
           <Row icon={BookOpen} title={say(['Choose the surah', 'اختر السورة'])} sub={names.surah(h.surah)} onClick={() => setSheet('surah')} />
           <Row icon={CalendarDays} title={say(['Hifz Plan', 'خطة الحفظ'])} sub={say([`Full Quran – ${h.years} Year${h.years > 1 ? 's' : ''} Plan`, `القرآن كاملًا – خطة ${h.years} سنوات`])} onClick={() => setSheet('plan')} />
           <Row icon={Target} title={say(['Daily Target', 'الهدف اليومي'])} sub={say([`${h.perDay} Ayahs per day • today ${today}`, `${h.perDay} آية يوميًا • اليوم ${today}`])} onClick={() => setTab('target')} />
+          {known > 0 && counts.length === 114 && (
+            <>
+              <Heading>{say(['Progress by Juz', 'التقدم حسب الأجزاء'])}</Heading>
+              {juzKnown(h.known, counts).map(([juz, have, of]) => (
+                <div key={juz} className={`${CARD} mb-2 px-4 py-3`}>
+                  <p className="mb-1.5 flex justify-between text-[15.5px] text-white">
+                    {say(['Juz', 'الجزء'])} {juz}
+                    <bdi dir="ltr">
+                      {have} / {of}
+                    </bdi>
+                  </p>
+                  <Bar share={have / of} label={`${say(['Juz', 'الجزء'])} ${juz}`} />
+                </div>
+              ))}
+            </>
+          )}
           <button type="button" onClick={() => open(h.surah, whole ? 1 : from)} className={`${GOLD} mt-4`}>
             <Play className="h-5 w-5 fill-current rtl:-scale-x-100" aria-hidden="true" /> {say(['Start Memorization', 'ابدأ الحفظ'])}
           </button>

@@ -428,6 +428,12 @@ curl -s https://api.quranstudio.org/api/v1/health          # API + MySQL + R2
   the listening screens (ListenScreens.tsx); `/reciters`, `/reciters/alafasy`, `/juz`, and `/my/library|bookmarks|playlists|history|
   notes|downloads|progress|stats|hifz|settings|appearance|quran` (pages/AppPages.tsx). Older links (`?panel=`, `?mode=`, `?learn=1`,
   `?tab=tafsir`) still lead to the right screen. `?play=1` starts the recitation.
+- **Learning and personal screens (17 Dec 2026, designs app_8 to 14):** `/learn`, `/learn/tajweed|practice|courses|stories`
+  (`components/learn/`; data built by `learn/make_data.py`, which checks every story reference and tajweed example against our text),
+  `/my/notifications|audio|goals|today` (`components/app/MyMore.tsx`). On a phone `/daily-adhkar`, `/duas`, `/manzil`
+  (`components/app/Remember.tsx`), `/qiraat` (`learn/QiraatPhone.tsx`) and `/kids/quran` (`kids/KidsPhone.tsx`) have their own screens;
+  the computer pages are unchanged. Reminders are an .ics calendar file: no push server yet.
+- In React effects write `() => void window.scrollTo(...)`: new Chrome versions return a promise from it, which crashes the page on clean-up.
 - What a listener does is kept in their browser only (`activity.ts`, keys `qs.*` and `qlr.*`); App Settings → Backup saves it to a file.
   Colours of the app screens are the CSS variables `--ap-*` (index.css), chosen with `data-tone`.
 - Word meanings: `python apps/edge/scripts/word-meanings.py <quran-wordbyword.json>` writes `apps/edge/data/quran/meanings/` (not in git);

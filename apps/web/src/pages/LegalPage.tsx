@@ -18,6 +18,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
           'Community posts: the questions, discussions and answers you write in the Ummah section are public and shown with your display name, never with your email address. Your likes and reports are kept with your account; who reported something is not shown to the writer.',
           'Talks and nasheeds play in YouTube’s own player (privacy-enhanced mode). Nothing is loaded from YouTube until you press play; from then on Google’s privacy policy applies to the player.',
           'What you read and hear, your bookmarks, playlists, notes, memorization, goals and profile photo are kept on your own device only. We do not receive them; clearing the site’s data removes them, and you can save them to a file in the app settings.',
+          'When you record your own recitation for practice, the recording stays in your browser, is never sent to us and is gone when you leave the screen. Reminders are a calendar file made on your device. The progress of children is kept on the device only.',
           'What you search for is sent to our server; words searched in the Quran and the hadith go on to QuranHub and Kalimat without your name. Voice search uses the speech service of your browser (for example Google or Apple).',
           'Technical data: IP address and timestamps for security, abuse prevention and audit logs.',
         ],
@@ -106,7 +107,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
       {
         heading: 'Translations and tafsir',
         body: [
-          'English word meanings come from GlobalQuran. Roots, grammar and the recordings of single words come from Qurani.ai (QuranHub). An analysis is shown only when its word has the same letters as ours. The division into juz, hizb and quarters comes from the Tanzil Project (CC BY 3.0).',
+          'English word meanings come from GlobalQuran. Roots, grammar and the recordings of single words come from Qurani.ai (QuranHub). An analysis is shown only when its word has the same letters as ours. The explanations of the tajweed rules come from QuranHub; the example words are ours. The stories of the prophets are passages of the Quran, not retold. The division into juz, hizb and quarters comes from the Tanzil Project (CC BY 3.0).',
           'Every translation and tafsir is shown with the name of its translator or author. Translations convey meaning; they are not the Quran itself.',
         ],
       },
@@ -116,7 +117,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
           'Each hadith, dua and dhikr shows its reference: book, number and, for hadith, the grading given by the source. We show the text exactly as the source publishes it and name the source next to it.',
           'Hadith collections with Arabic, English and Urdu come from HadithAPI. The Dua Library uses Hisn al-Muslim (text, translation and audio from HisnMuslim.com) and duas from the Quran with the Saheeh International meaning, recited by Mishary Rashid Alafasy (MP3Quran.net). Hadith of the day, some adhkar, the 99 Names, prayer times and the Islamic calendar come from UmmahAPI. Hadith search by meaning is provided by Kalimat.',
           'Hadith translations in Tamil, Urdu, Bengali, Indonesian, Turkish, French and Russian come from the public-domain hadith-api collection by Fawaz Ahmed, as do Muwatta Malik, the 40 Hadith of an-Nawawi and the 40 Hadith Qudsi. Because collections are numbered differently by different publishers, a translation is shown only when its Arabic matches the hadith on screen.',
-          'Hadith explanations (with translations and lessons in more than 70 languages) are republished unchanged from HadeethEnc.com, the Encyclopedia of Translated Prophetic Hadiths, with credit, as its terms require.',
+          'Hadith explanations (with translations and lessons in more than 70 languages) are republished unchanged from HadeethEnc.com, the Encyclopedia of Translated Prophetic Hadiths, with credit, as its terms require. The courses under Learn are its topics; each lesson is one of its explained hadiths.',
         ],
       },
       {

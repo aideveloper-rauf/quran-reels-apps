@@ -3,7 +3,7 @@
  * goals, rewards and a parents' corner. No account, no chat, no leaderboard: what a child does stays on this device.
  * Lessons, points and sound: components/kids/kids.ts. The views beside the dashboard: components/kids/Views.tsx.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   ArrowRight, Award, BookOpen, ChartNoAxesColumn, Check, Circle, CircleCheck, Flame, Gamepad2, Gift, GraduationCap, Headphones, Lock, Medal, Pencil, Play, Star, Target, Trophy, UsersRound, type LucideIcon,
@@ -18,6 +18,7 @@ import { BIG, Card, Lesson, SoundNote, SurahCards, SurahGrid, type Kit } from '.
 import { Games } from '../components/kids/Games.tsx';
 import { Challenges, LessonList, Parents, Progress, Rewards, type PathStep } from '../components/kids/Views.tsx';
 import { AYAHS, LESSONS, LEVELS, MODULES, SURAHS, moduleOf, nextLesson, useChild, useSound, useSummary, type Two } from '../components/kids/kids.ts';
+import { useIsMobile } from '../components/mobile/MobileTabBar.tsx';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
 import banner from '../assets/kids-banner.webp';
@@ -34,6 +35,8 @@ import tajweed from '../assets/kids/tajweed.webp';
 import practice from '../assets/kids/practice.webp';
 import games from '../assets/kids/games.webp';
 import challenges from '../assets/kids/challenges.webp';
+
+const KidsPhone = lazy(() => import('../components/kids/KidsPhone.tsx').then((m) => ({ default: m.KidsPhone })));
 
 const TILES: Tile[] = [
   { key: 'learn', label: 'Learn', arabic: 'تعلّم', icon: GraduationCap },
@@ -74,6 +77,7 @@ export function KidsPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const sum = useSummary(child);
   const [surahs, setSurahs] = useState<QuranSurah[]>([]);
   const [naming, setNaming] = useState(false);
+  const mobile = useIsMobile();
 
   useEffect(() => setPageSeo({ title: "Children's Quran — Learn short surahs | Quran Studio", description: 'Arabic letters, Noorani Qaida, short surahs to read and memorise, tajweed basics and learning games for children. Free, with no account.', path: '/kids/quran' }), []);
   useEffect(() => {
@@ -327,6 +331,12 @@ export function KidsPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   else if (view === 'rewards') middle = <Rewards kit={kit} sum={sum} child={child} path={path} back={back} backLabel={backLabel} />;
   else if (view === 'parents') middle = <Parents kit={kit} sum={sum} child={child} set={set} back={back} backLabel={backLabel} />;
 
+  if (mobile)
+    return (
+      <Suspense fallback={null}>
+        <KidsPhone kit={kit} child={child} set={set} sum={sum} path={path} view={view} module={mod && !locked(mod.key) ? mod.key : null} lesson={lesson} surah={surah} middle={middle} go={go} played={played} />
+      </Suspense>
+    );
   return (
     <PageShell isAuthenticated={isAuthenticated}>
       <SectionBanner

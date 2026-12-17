@@ -272,6 +272,11 @@ export interface Sound {
   word1: (surah: number, wordId: number) => void;
   ayah1: (surah: number, ayah: number, times?: number) => void;
   surah1: (surah: number) => void;
+  /** Ayahs of a surah, one after the other: key "r<surah>:<from>". */
+  range: (surah: number, from: number, to: number) => void;
+  /** Two words that meet: key "w<first word id>". */
+  words: (surah: number, first: number, last: number) => void;
+  setRate: (rate: number) => void;
   stop: () => void;
 }
 
@@ -378,6 +383,19 @@ export function useSound(): Sound {
       const X = W.slice(lead(s)).filter((x) => x.ayah === a);
       return X.length ? [X[0].startMs, X[X.length - 1].endMs] : null;
     }, times),
+    range: (s, a, b) => void start(`r${s}:${a}`, s, (W) => {
+      const X = W.slice(lead(s)).filter((x) => x.ayah >= a && x.ayah <= b);
+      return X.length ? [X[0].startMs, X[X.length - 1].endMs] : null;
+    }),
+    words: (s, first, last) => void start(`w${first}`, s, (W) => {
+      const a = W.find((x) => x.wordId === first);
+      const b = W.find((x) => x.wordId === last) ?? a;
+      return a && b ? [a.startMs, b.endMs] : null;
+    }),
+    setRate: (r) => {
+      el.defaultPlaybackRate = r;
+      el.playbackRate = r;
+    },
     surah1: (s) => void start(`s${s}`, s, (W) => (W.length ? [W[0].startMs, W[W.length - 1].endMs] : null)),
   };
 }

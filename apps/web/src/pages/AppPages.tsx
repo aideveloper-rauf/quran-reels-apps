@@ -6,6 +6,8 @@ import { Bookmarks, Downloads, HistoryPage, Library, Notes, Playlists } from '..
 import { HifzPage, ProgressPage } from '../components/app/Progress.tsx';
 import { ReciterLibrary, ReciterProfile } from '../components/app/Reciters.tsx';
 import { Appearance, AppSettings, QuranSettings } from '../components/app/Settings.tsx';
+import { AudioSettings, GoalsPage, Reminders, TodayPage } from '../components/app/MyMore.tsx';
+import { LearnPages } from '../components/learn/Learn.tsx';
 import { setPageSeo } from '../seo.ts';
 
 const SCREENS: Record<string, () => React.ReactElement> = {
@@ -21,6 +23,10 @@ const SCREENS: Record<string, () => React.ReactElement> = {
   settings: AppSettings,
   appearance: Appearance,
   quran: QuranSettings,
+  audio: AudioSettings,
+  notifications: Reminders,
+  goals: GoalsPage,
+  today: TodayPage,
 };
 
 export function AppPages() {
@@ -30,6 +36,7 @@ export function AppPages() {
     window.scrollTo(0, 0);
     if (first === 'my') setPageSeo({ title: `My ${second ?? 'library'} | Quran Studio`, description: 'What you keep on this device: bookmarks, playlists, progress and settings.', path: pathname });
   }, [pathname, first, second]);
+  if (first === 'learn') return <LearnPages />;
   if (first === 'juz') return <JuzExplorer />;
   if (first === 'reciters') return second ? <ReciterProfile /> : <ReciterLibrary />;
   const Screen = SCREENS[second ?? ''];

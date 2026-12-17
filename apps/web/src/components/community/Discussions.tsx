@@ -262,7 +262,7 @@ function Thread({ id, back }: { id: string; back: () => void }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [fault, setFault] = useState<string | null>(null);
-  useEffect(() => window.scrollTo({ top: 0 }), [id]);
+  useEffect(() => void window.scrollTo({ top: 0 }), [id]);
   const send = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);

@@ -2,6 +2,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronRight, Play, X, type LucideIcon } from 'lucide-react';
+import { BrandLogo } from '../BrandLogo.tsx';
 import { SiteHeader } from '../site/SiteHeader.tsx';
 import { MobileTabBar, useIsMobile, type MobileTab } from '../mobile/MobileTabBar.tsx';
 import { useSession } from '../../site/session.ts';
@@ -21,7 +22,7 @@ export const ROUND = 'flex h-11 w-11 shrink-0 items-center justify-center rounde
 export const GOLD = 'flex h-[54px] w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-b from-[#FFE27A] to-[#E5A11A] text-[17px] font-bold text-[#1A1405] shadow-[0_0_24px_rgba(250,204,21,0.3)] active:scale-[0.98] disabled:opacity-50';
 export const FIELD = 'h-12 w-full rounded-xl border border-white/15 bg-black/25 px-3 text-[16px] text-white outline-none focus:border-[color:var(--ap-on)] [&>option]:bg-[#06201B]';
 
-export function Header({ title, sub, right, onBack, back }: { title: string; sub?: ReactNode; right?: ReactNode; onBack?: () => void; /** Where the arrow goes when this screen was opened by its address. */ back?: string }) {
+export function Header({ title, sub, right, onBack, back, logo }: { /** Our logo above the title. */ logo?: boolean; title: string; sub?: ReactNode; right?: ReactNode; onBack?: () => void; /** Where the arrow goes when this screen was opened by its address. */ back?: string }) {
   const { say } = useSay();
   const navigate = useNavigate();
   const go = () => (onBack ? onBack() : (window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate(back ?? '/'));
@@ -31,6 +32,11 @@ export function Header({ title, sub, right, onBack, back }: { title: string; sub
         <ArrowLeft className="h-6 w-6" aria-hidden="true" />
       </button>
       <div className="min-w-0 flex-1 text-center">
+        {logo && (
+          <p dir="ltr" className="mb-0.5 flex items-center justify-center gap-1.5 text-[15px] font-bold leading-none text-white">
+            <BrandLogo variant="mark" className="h-[26px] w-[26px]" /> Quran <span className="-ms-0.5 text-[#E9C46A]">Studio</span>
+          </p>
+        )}
         <h1 className={`truncate font-bold leading-tight text-white ${title.length > 24 ? 'text-[16.5px] tracking-tight' : 'text-[20px]'}`}>{title}</h1>
         {sub && <p className="truncate text-[14px] text-[#CFDDD8]">{sub}</p>}
       </div>
@@ -81,6 +87,41 @@ export function Pills<K extends string>({ items, value, onChange, label }: { ite
   );
 }
 
+/** Tabs as square tiles with a picture sign, as many as `cols` in a line. */
+export function Tiles<K extends string>({ items, value, onChange, label, cols = 4 }: { items: Array<[K, string, LucideIcon, ReactNode?]>; value: K | null; onChange: (k: K) => void; label: string; cols?: 3 | 4 }) {
+  return (
+    <div role="group" aria-label={label} className={`mb-3 grid gap-2.5 ${cols === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}>
+      {items.map(([k, text, Icon, extra]) => (
+        <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)} className={`flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 py-2 text-center font-medium leading-tight text-white active:scale-[0.97] ${cols === 3 ? 'text-[13.5px]' : 'text-[12.5px] tracking-tight'} ${k === value ? ON : 'border-[color:var(--ap-line)] bg-gradient-to-b from-[var(--ap-c1)] to-[var(--ap-c2)]'}`}>
+          <Icon className="h-7 w-7 shrink-0 text-[#FACC15]" strokeWidth={1.7} aria-hidden="true" />
+          <span>{text}</span>
+          {extra !== undefined && <span className="text-[13px] tabular-nums text-[#D5E2DE]">{extra}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+/** Buttons that stay at the foot of the screen. */
+export function BottomBar({ items }: { items: [LucideIcon, string, () => void, boolean?][] }) {
+  return (
+    <div className="sticky bottom-[calc(84px+env(safe-area-inset-bottom))] z-20 mt-3 grid grid-flow-col gap-2 rounded-2xl border border-[#B8923F]/70 bg-[var(--ap-sheet)] p-2 shadow-[0_-8px_24px_rgba(0,0,0,0.45)] md:bottom-4">
+      {items.map(([Icon, label, act, on]) => (
+        <button key={label} type="button" aria-pressed={on} onClick={act} className={`flex h-[58px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[13px] text-white active:scale-95 ${on ? ON : 'border-transparent'}`}>
+          <Icon className="h-6 w-6 text-[#FACC15]" strokeWidth={1.8} aria-hidden="true" />
+          <span className="max-w-full truncate">{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** "View all" beside a heading. */
+export const More = ({ to, children }: { to: string; children: ReactNode }) => (
+  <Link to={to} className="flex min-h-9 items-center gap-0.5 text-[14.5px] text-[#FDE68A]">
+    {children} <ChevronRight className="h-4 w-4" aria-hidden="true" />
+  </Link>
+);
+
 export function Heading({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <div className="mb-2 mt-4 flex items-center justify-between gap-3">
@@ -120,13 +161,13 @@ interface RowProps {
   onClick?: () => void;
   className?: string;
 }
-export function Row({ icon: Icon, lead, title, sub, right, to, onClick, className = '' }: RowProps) {
+export function Row({ icon: Icon, lead, title, sub, right, to, onClick, className = '', wrap = false }: RowProps & { /** The title may take two lines. */ wrap?: boolean }) {
   const cls = `${CARD} mb-2 flex min-h-[62px] w-full items-center gap-3.5 px-3.5 py-2.5 text-start ${to || onClick ? 'active:brightness-125' : ''} ${className}`;
   const body = (
     <>
       {lead ?? (Icon && <Icon className="h-7 w-7 shrink-0 text-[#FACC15]" strokeWidth={1.7} aria-hidden="true" />)}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16.5px] font-semibold text-white">{title}</span>
+        <span className={`block text-[16.5px] font-semibold text-white ${wrap ? 'leading-snug' : 'truncate'}`}>{title}</span>
         {sub && <span className="block truncate text-[14px] text-[#C3D4CE]">{sub}</span>}
       </span>
       {right === undefined ? <ChevronRight className="h-5 w-5 shrink-0 text-[#E3ECE9]" aria-hidden="true" /> : right}

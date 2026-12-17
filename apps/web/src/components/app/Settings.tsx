@@ -1,7 +1,7 @@
 /** App settings, Quran settings and appearance (app designs, pages 3 and 8). */
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AudioLines, BookOpen, Check, ChevronRight, CloudDownload, Download, FileDown, FileUp, Globe, Headphones, Highlighter, Info, Languages, MonitorSmartphone, Palette, ShieldCheck } from 'lucide-react';
+import { AudioLines, Bell, BookOpen, Check, ChevronRight, CloudDownload, Download, FileDown, FileUp, Globe, Headphones, Highlighter, Info, Languages, MonitorSmartphone, Palette, ShieldCheck } from 'lucide-react';
 import { LANGUAGES, setLang, useLang, type Lang } from '../../site/lang.ts';
 import { QURAN_FONT } from '../listen/ReaderPanel.tsx';
 import type { ListenPrefs } from '../listen/listenData.ts';
@@ -205,8 +205,9 @@ export function AppSettings() {
   const file = useRef<HTMLInputElement>(null);
   return (
     <Screen tab="profile" header={<Header back="/profile" title={say(['App Settings', 'إعدادات التطبيق'])} sub={say(['Set the app as you like it', 'اضبط التطبيق كما تحب'])} />}>
+      <Row icon={Bell} title={say(['Notifications', 'التذكيرات'])} sub={say(['Daily reminders and prayer times', 'تذكيرات يومية ومواقيت الصلاة'])} to="/my/notifications" />
       <Row icon={Download} title={say(['Downloads & Offline', 'التحميلات دون اتصال'])} sub={say(['Recitations on this device', 'التلاوات المحفوظة على الجهاز'])} to="/my/downloads" />
-      <Row icon={AudioLines} title={say(['Audio & Playback', 'الصوت والتشغيل'])} sub={names.reciter(prefs.reciter)} to="/my/quran" />
+      <Row icon={AudioLines} title={say(['Audio & Playback', 'الصوت والتشغيل'])} sub={names.reciter(prefs.reciter)} to="/my/audio" />
       <label className={`${CARD} relative mb-2 flex min-h-[62px] w-full items-center gap-3.5 px-3.5 py-2.5`}>
         <Globe className="h-7 w-7 shrink-0 text-[#FACC15]" strokeWidth={1.7} aria-hidden="true" />
         <span className="min-w-0 flex-1">

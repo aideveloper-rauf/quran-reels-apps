@@ -66,7 +66,7 @@ const DuasPage = lazy(() => import('./pages/DuaLibraryPage.tsx').then((m) => ({ 
 const HadithPage = lazy(() => import('./pages/HadithPage.tsx').then((m) => ({ default: m.HadithPage })));
 const NewsPage = lazy(() => import('./pages/NewsPage.tsx').then((m) => ({ default: m.NewsPage })));
 const AppPages = lazy(() => import('./pages/AppPages.tsx').then((m) => ({ default: m.AppPages })));
-const APP_PATHS = ['/juz', '/reciters', '/reciters/:id', '/my', '/my/:screen'];
+const APP_PATHS = ['/juz', '/reciters', '/reciters/:id', '/my', '/my/:screen', '/learn', '/learn/:screen'];
 const ProfilePage = lazy(() => import('./pages/ProfilePage.tsx').then((m) => ({ default: m.ProfilePage })));
 const SearchPage = lazy(() => import('./pages/SearchPage.tsx').then((m) => ({ default: m.SearchPage })));
 const TalksPage = lazy(() => import('./pages/MediaPage.tsx').then((m) => ({ default: m.TalksPage })));

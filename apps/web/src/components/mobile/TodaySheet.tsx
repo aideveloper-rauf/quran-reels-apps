@@ -1,7 +1,7 @@
 /** Behind the bell on the phone's home screen: new answers to one's own posts, the next prayer and the coming Islamic days. */
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, ChevronRight, Clock, MessageCircle, X } from 'lucide-react';
+import { Sparkles, CalendarDays, ChevronRight, Clock, MessageCircle, X } from 'lucide-react';
 import { nextPrayer, usePlace, type PrayerData } from '../../pages/UmmahPage.tsx';
 import { comingDays, MONTHS } from '../../site/hijri.ts';
 import { useLang } from '../../site/lang.ts';
@@ -52,6 +52,11 @@ export function TodaySheet({ onClose }: { onClose: () => void }) {
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
+        <Link to="/my/today" className={`${row} !border-[#FACC15]/60`}>
+          <Sparkles className="h-5 w-5 shrink-0 text-[#FACC15]" aria-hidden="true" />
+          <span className="flex-1 font-semibold">{say(['Today’s learning: ayah, dua, lesson', 'تعلّم اليوم: آية ودعاء ودرس'])}</span>
+          <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </Link>
         <h3 className="pt-1 text-sm font-semibold text-[#FACC15]">{say(['Answers to your posts', 'الردود على مشاركاتك'])}</h3>
         {!user ? (
           <Link to="/login" state={{ from: '/ummah' }} className={row}>

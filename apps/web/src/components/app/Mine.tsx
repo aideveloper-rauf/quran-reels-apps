@@ -1,15 +1,18 @@
 /** What the listener keeps (app designs, pages 6 and 7): library, bookmarks, playlists, history, notes, downloads. */
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BarChart3, Bookmark as BookmarkIcon, BookOpen, CloudDownload, Download, Headphones, Heart, History, Languages, Layers, ListMusic, Loader2, MoreVertical, NotebookPen, Pencil, Plus, Search, Share2, Tag, Trash2, UserRoundCheck, type LucideIcon } from 'lucide-react';
+import { api } from '../../services/api.ts';
 import { juzOf, type Bookmark, type Playlist } from '../listen/listenData.ts';
 import { coverFor } from '../listen/ListenStage.tsx';
+import bookmarksArt from '../../assets/app/bookmarks.webp';
+import cloud from '../../assets/app/cloud.webp';
 import night from '../../assets/app/night.webp';
 import { useActivity, useFavouriteReciters, useNotes, type Session } from './activity.ts';
 import { useSurahs } from './Explorer.tsx';
 import { megabytes, removeSaved, saveSurah, useSaved } from './offline.ts';
 import { editionName, many, shareLink, useBookmarks, useEditions, useNames, usePlaylists, usePrefs, useReciters } from './store.ts';
-import { Bar, CARD, Empty, FIELD, GOLD, GOLD_CARD, Header, Heading, Hero, Pills, PlayDot, ROUND, Row, Screen, Sheet, useSay } from './ui.tsx';
+import { Bar, CARD, Empty, FIELD, GOLD, GOLD_CARD, Header, Heading, Hero, Pills, PlayDot, ROUND, Row, Screen, Sheet, Tiles, useSay } from './ui.tsx';
 
 export function Library() {
   const { say, ar } = useSay();
@@ -113,6 +116,36 @@ export function PlacePicker({ surah, ayah, onSurah, onAyah }: { surah: number; a
 }
 
 type Tagged = Bookmark & { tag?: string };
+const TAG_LOOK = ['border-emerald-400/70 bg-emerald-500/20 text-emerald-100', 'border-sky-400/70 bg-sky-500/20 text-sky-100', 'border-amber-400/70 bg-amber-500/20 text-amber-100', 'border-fuchsia-400/70 bg-fuchsia-500/20 text-fuchsia-100', 'border-rose-400/70 bg-rose-500/20 text-rose-100'];
+/** The surahs of the bookmarks, each asked for once. */
+const texts = new Map<number, Promise<string[]>>();
+const textOf = (surah: number) => {
+  if (!texts.has(surah)) {
+    const p = api.getSurahAyahs(surah).then((r) => r.ayahs.map((a) => (a.ayahNumber === 1 && surah !== 1 && surah !== 9 ? a.textCanonical.split(' ').slice(4).join(' ') : a.textCanonical)));
+    p.catch(() => texts.delete(surah));
+    texts.set(surah, p);
+  }
+  return texts.get(surah)!;
+};
+/** The beginning of an ayah. */
+export function Snippet({ surah, ayah }: { surah: number; ayah: number }) {
+  const [text, setText] = useState('');
+  useEffect(() => {
+    let alive = true;
+    textOf(surah).then(
+      (l) => alive && setText(l[ayah - 1] ?? ''),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [surah, ayah]);
+  return (
+    <span lang="ar" dir="rtl" className="font-quran block h-[38px] truncate text-[19px] leading-[38px] text-white">
+      {text}
+    </span>
+  );
+}
 
 export function Bookmarks() {
   const { say, ar } = useSay();
@@ -142,8 +175,8 @@ export function Bookmarks() {
   const same = (a: Tagged, b: { surah: number; ayah: number }) => a.surah === b.surah && a.ayah === b.ayah;
   return (
     <Screen tab="library" header={<Header back="/my/library" title={say(['My Bookmarks', 'إشاراتي المرجعية'])} sub={say(['Your Quran Bookmarks', 'مواضعك المحفوظة في القرآن'])} right={<HeadLink to="/search?t=quran" icon={Search} label={say(['Search the Quran', 'ابحث في القرآن'])} />} />}>
-      <Hero src={night} className="h-[130px]" />
-      <Pills label={say(['Show', 'اعرض'])} value={tab} onChange={setTab} items={[['all', say(['All', 'الكل'])], ['ayah', say(['Ayah', 'الآية'])], ['surah', say(['Surah', 'السورة'])], ['juz', say(['Juz', 'الجزء'])], ['tag', say(['Tag', 'الوسم'])]]} />
+      <Hero src={bookmarksArt} className="h-[130px]" />
+      <Pills label={say(['Show', 'اعرض'])} value={tab} onChange={setTab} items={[['all', `${say(['All', 'الكل'])} (${marks.length})`], ['ayah', say(['Ayah', 'الآية'])], ['surah', say(['Surah', 'السورة'])], ['juz', say(['Juz', 'الجزء'])], ['tag', say(['Tag', 'الوسم'])]]} />
       {marks.length === 0 && <Empty icon={BookmarkIcon}>{say(['Nothing saved yet. Tap an ayah while reading and choose “Bookmark”, or add one here.', 'لا محفوظات بعد. اضغط على آية أثناء القراءة واختر «إشارة مرجعية»، أو أضف من هنا.'])}</Empty>}
       {groups.map((g) => (
         <section key={g.title}>
@@ -153,15 +186,12 @@ export function Bookmarks() {
               <button type="button" onClick={() => navigate(`/quran/${b.surah}?ayah=${b.ayah}`)} className="flex min-h-[70px] min-w-0 flex-1 items-center gap-3.5 ps-3.5 text-start">
                 <BookOpen className="h-8 w-8 shrink-0 text-[#FACC15]" strokeWidth={1.6} aria-hidden="true" />
                 <span className="min-w-0 flex-1">
-                  <span lang="ar" className="font-quran block truncate text-[19px] leading-[1.9] text-white">
-                    سُورَةُ {surahs[b.surah - 1]?.nameArabic}
-                  </span>
+                  <Snippet surah={b.surah} ayah={b.ayah} />
                   <span className="block truncate text-[14px] text-[#C3D4CE]">
-                    {!ar && `${names.surah(b.surah)} • `}
-                    {say(['Ayah', 'الآية'])} {b.ayah}
-                    {b.tag && ` • ${b.tag}`}
+                    {names.surah(b.surah)} • {say(['Ayah', 'الآية'])} {b.ayah}
                   </span>
                 </span>
+                {b.tag && <bdi className={`max-w-[92px] shrink-0 truncate rounded-full border px-2.5 py-0.5 text-[13px] ${TAG_LOOK[[...b.tag].reduce((n, c) => n + c.charCodeAt(0), 0) % TAG_LOOK.length]}`}>{b.tag}</bdi>}
                 <BookmarkIcon className="h-6 w-6 shrink-0 fill-[#FACC15] text-[#FACC15]" aria-hidden="true" />
               </button>
               <button
@@ -521,7 +551,7 @@ export function ReciterSelect({ value, onChange }: { value: string; onChange: (i
 
 /* ------------------------------------------------ downloads ---- */
 
-function SavedList() {
+function SavedList({ by = 'surah' }: { by?: 'surah' | 'reciter' }) {
   const { say } = useSay();
   const saved = useSaved();
   const navigate = useNavigate();
@@ -530,9 +560,14 @@ function SavedList() {
   if (!saved.length) return <Empty icon={Download}>{say(['No recitation is kept on this device yet.', 'لا توجد تلاوات محفوظة على هذا الجهاز بعد.'])}</Empty>;
   return (
     <>
-      {saved.map((s) => (
-        <div key={`${s.reciter}${s.surah}`} className={`${CARD} mb-2 flex items-center gap-1 pe-1`}>
+      {(by === 'surah' ? [...saved].sort((a, b) => a.surah - b.surah) : saved).map((s, i, l) => (
+        <Fragment key={`${s.reciter}${s.surah}`}>
+        {by === 'reciter' && l[i - 1]?.reciter !== s.reciter && <Heading>{names.reciter(s.reciter)}</Heading>}
+        <div className={`${CARD} mb-2 flex items-center gap-1 pe-1`}>
           <button type="button" onClick={() => navigate(`/listen/${s.surah}?reciter=${s.reciter}&play=1`)} className="flex min-h-[62px] min-w-0 flex-1 items-center gap-3 ps-3 text-start">
+            <span className="relative h-[52px] w-[64px] shrink-0 overflow-hidden rounded-xl">
+              <img src={coverFor(s.surah)} alt="" loading="lazy" className="h-full w-full object-cover" />
+            </span>
             <PlayDot />
             <span className="min-w-0">
               <span className="block truncate text-[16px] font-semibold text-white">{names.surah(s.surah)}</span>
@@ -545,6 +580,7 @@ function SavedList() {
             <Trash2 className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
+        </Fragment>
       ))}
     </>
   );
@@ -567,9 +603,43 @@ export function Downloads() {
       .finally(() => setShare(null));
   };
   const total = saved.reduce((n, s) => n + s.bytes, 0);
+  const navigate = useNavigate();
+  const [marks] = useBookmarks();
+  const [fav] = useFavouriteReciters();
+  const [lists] = usePlaylists();
+  const [by, setBy] = useState<'surah' | 'reciter'>('surah');
+  const [room, setRoom] = useState(0);
+  useEffect(() => {
+    void navigator.storage
+      ?.estimate?.()
+      .then((e) => setRoom(e.quota ?? 0))
+      .catch(() => undefined);
+  }, []);
   return (
     <Screen tab="library" header={<Header back="/my/library" title={say(['Downloads & Offline', 'التحميلات دون اتصال'])} sub={saved.length ? <>{say([many(saved.length, 'surah'), `${saved.length} سورة`])} • <bdi dir="ltr">{megabytes(total)}</bdi></> : say(['Listen without a connection', 'استمع دون اتصال'])} />}>
+      <Hero src={cloud} className="h-[120px]" />
+      <Tiles
+        label={say(['My library', 'مكتبتي'])}
+        value={null}
+        onChange={(k) => navigate(k === 'saved' ? '/my/bookmarks' : k === 'fav' ? '/reciters?fav=1' : k === 'lists' ? '/my/playlists' : '/my/library')}
+        items={[
+          ['down', say(['Downloaded', 'محمّلة']), Download, saved.length],
+          ['saved', say(['Saved', 'محفوظة']), BookmarkIcon, marks.length],
+          ['fav', say(['Favorites', 'المفضلة']), Heart, fav.length],
+          ['lists', say(['Playlists', 'القوائم']), ListMusic, lists.length],
+        ]}
+      />
+      <section className={`${GOLD_CARD} mb-3 px-4 py-3.5`}>
+        <p className="mb-1.5 flex items-baseline justify-between gap-2 text-[16.5px] font-bold text-white">
+          {say(['Device Storage', 'مساحة الجهاز'])}
+          <bdi dir="ltr" className="text-[14px] font-normal text-[#D5E2DE]">
+            {megabytes(total)}{room > 0 && ` / ${megabytes(room)}`}
+          </bdi>
+        </p>
+        <Bar share={room ? total / room : 0} label={say(['Space used', 'المساحة المستخدمة'])} />
+      </section>
       <section className={`${GOLD_CARD} mb-4 px-4 py-4`}>
+        <h2 className="mb-2 text-[17px] font-bold text-white">{say(['Download More', 'تحميل المزيد'])}</h2>
         <PlacePicker surah={surah} onSurah={setSurah} />
         <ReciterSelect value={who} onChange={setWho} />
         <button type="button" disabled={share !== null || has} onClick={start} className={`${GOLD} mt-4`}>
@@ -584,7 +654,8 @@ export function Downloads() {
         {failed && <p role="alert" className="mt-3 text-[15px] text-rose-200">{say(['The download did not work. Check the connection and the free space, then try again.', 'لم ينجح التحميل. تحقق من الاتصال والمساحة ثم أعد المحاولة.'])}</p>}
       </section>
       <Heading>{say(['On this device', 'على هذا الجهاز'])}</Heading>
-      <SavedList />
+      {saved.length > 0 && <Pills label={say(['Show', 'اعرض'])} value={by} onChange={setBy} items={[['surah', say(['Surahs', 'السور'])], ['reciter', say(['Reciters', 'القرّاء'])]]} />}
+      <SavedList by={by} />
     </Screen>
   );
 }

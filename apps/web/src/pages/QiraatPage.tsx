@@ -3,7 +3,7 @@
  * the chosen narration with its recitation, what is read differently, 18 short lessons, comparison and practice.
  * Content and data files: components/qiraat/qiraat.ts. Progress and notes stay in this browser only.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftRight, ArrowRight, AudioLines, BookOpen, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CirclePlay, Download, ExternalLink, FileText, GraduationCap, Headphones, Info, Layers, Loader2,
@@ -22,6 +22,7 @@ import {
   type Differences, type Narrator, type NarrationText, type QiraatIndex, type Two,
 } from '../components/qiraat/qiraat.ts';
 import { useNarrationPlayer, type PlayMode } from '../components/qiraat/useNarrationPlayer.ts';
+import { useIsMobile } from '../components/mobile/MobileTabBar.tsx';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
 import corner from '../assets/dua-corner.webp';
@@ -105,7 +106,20 @@ function Practice({ say, onStart }: { say: (t: Two) => string; onStart: () => vo
   );
 }
 
-export function QiraatPage({ isAuthenticated }: { isAuthenticated: boolean }) {
+const QiraatPhone = lazy(() => import('../components/learn/QiraatPhone.tsx').then((m) => ({ default: m.QiraatPhone })));
+/** On a phone the address without a lesson is the overview; a lesson or a narration opens the page itself. */
+export function QiraatPage(p: { isAuthenticated: boolean }) {
+  const [params] = useSearchParams();
+  const mobile = useIsMobile();
+  if (mobile && !['view', 'r', 'n', 'surah'].some((k) => params.has(k)))
+    return (
+      <Suspense fallback={<Loading />}>
+        <QiraatPhone />
+      </Suspense>
+    );
+  return <QiraatDesk {...p} />;
+}
+function QiraatDesk({ isAuthenticated }: { isAuthenticated: boolean }) {
   const { lang } = useLang();
   const ar = lang === 'ar';
   const say = useCallback((t: Two) => t[ar ? 1 : 0], [ar]);

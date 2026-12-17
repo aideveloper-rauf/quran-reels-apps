@@ -3,7 +3,7 @@
  * (components/duas/DuaReader.tsx), its repeat count, today's progress and a tasbeeh counter.
  * Favourites, progress and the tasbeeh counter stay in this browser only.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Bed, Check, Circle, CircleCheck, Clock, Feather, Hand, Home, LayoutGrid, Library, Minus, Moon, Plane, Plus, Repeat, RotateCcw, Shield, Star, Sunrise, Target } from 'lucide-react';
 import { Failed, Loading, PageShell, Panel, TileRow, todayKey, useLocalState, type Tile } from '../components/site/PageKit.tsx';
@@ -12,6 +12,7 @@ import { SectionBanner } from '../components/site/SectionBanner.tsx';
 import { DuaReader, PlayButton, titleOf } from '../components/duas/DuaReader.tsx';
 import { HISN_ID_BASE, useDuaLibrary, type LibraryDua } from '../components/duas/library.ts';
 import { useDuaPlayer } from '../components/duas/useDuaPlayer.ts';
+import { useIsMobile } from '../components/mobile/MobileTabBar.tsx';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
 import { ChapterPicker, HISN_CREDIT, HISN_SETS, HISN_URL, previewArabic, useHisn, type QuranRef } from '../components/adhkar/hisn.tsx';
@@ -50,7 +51,7 @@ export async function shareDua(d: Dua) {
   }
 }
 
-const ADHKAR_TILES: Tile[] = [
+export const ADHKAR_TILES: Tile[] = [
   { key: 'morning', label: 'Morning Adhkar', arabic: 'أذكار الصباح', icon: Sunrise },
   { key: 'evening', label: 'Evening Adhkar', arabic: 'أذكار المساء', icon: Moon },
   { key: 'after_prayer', label: 'After Salah', arabic: 'أذكار بعد الصلاة', icon: Hand },
@@ -62,13 +63,13 @@ const ADHKAR_TILES: Tile[] = [
   { key: 'hisn', label: 'Hisn al-Muslim', arabic: 'حصن المسلم', icon: Library },
   { key: 'favorites', label: 'Favorites', arabic: 'المفضلة', icon: Star },
 ];
-const DAILY_SETS = ['morning', 'evening', 'after_prayer', 'sleep'];
+export const DAILY_SETS = ['morning', 'evening', 'after_prayer', 'sleep'];
 
 const IDS = ADHKAR_TILES.map((t) => t.key);
 
 type DoneLog = Record<string, Record<string, number[]>>; // date -> category -> dua ids done
 
-function useDoneLog() {
+export function useDoneLog() {
   const [log, setLog] = useLocalState<DoneLog>('qs.adhkar.done', {});
   const today = todayKey();
   const doneToday = log[today] ?? {};
@@ -98,7 +99,7 @@ export function adhkarSetsDoneToday(): { done: number; total: number } {
   }
 }
 
-function TasbeehCounter() {
+export function TasbeehCounter() {
   const PHRASES = [
     { t: 'Subḥānallāh', a: 'سُبْحَانَ اللّٰه' },
     { t: 'Alḥamdulillāh', a: 'الْحَمْدُ لِلّٰه' },
@@ -190,7 +191,17 @@ function Week({ log, totals }: { log: DoneLog; totals: Record<string, number> })
   );
 }
 
-export function AdhkarPage({ isAuthenticated }: { isAuthenticated: boolean }) {
+const AdhkarPhone = lazy(() => import('../components/app/Remember.tsx').then((m) => ({ default: m.AdhkarPhone })));
+export function AdhkarPage(p: { isAuthenticated: boolean }) {
+  return useIsMobile() ? (
+    <Suspense fallback={<Loading />}>
+      <AdhkarPhone />
+    </Suspense>
+  ) : (
+    <AdhkarDesk {...p} />
+  );
+}
+function AdhkarDesk({ isAuthenticated }: { isAuthenticated: boolean }) {
   const { lang } = useLang();
   const ar = lang === 'ar';
   const [params, setParams] = useSearchParams();
