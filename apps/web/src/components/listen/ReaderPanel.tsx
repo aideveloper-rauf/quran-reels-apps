@@ -135,8 +135,6 @@ interface ReaderProps {
   reciterLabel: string;
   translationEditions: DiscoverEdition[];
   tafsirEditions: DiscoverEdition[];
-  /** Phone layout: the surah title lives in the page header, panels are tighter. */
-  compact?: boolean;
   onFocusAyah: (ayah: number) => void;
   onToggleReveal: (ayah: number) => void;
   onPrevSurah: () => void;
@@ -189,25 +187,19 @@ export function ReaderPanel(props: ReaderProps) {
     [player.seekToAyah, props.onFocusAyah],
   );
 
-  const compact = Boolean(props.compact);
-  const fontPx = Math.round((compact ? 28 : 30) * prefs.fontScale);
+  const fontPx = Math.round(30 * prefs.fontScale);
   // Our verified text opens Ayah 1 (surahs 2–114, not 9) with the Bismillah; it is shown as the
   // heading line, word for word from that ayah (same ids, so it highlights with the recitation).
   const basmalaWords = useBasmalaWords(verses, props.bismillahText, surahNumber);
   const basmalaActive = inBismillah || basmalaWords.some((w) => w.id === currentWord);
 
   return (
-    <section className={compact ? 'relative flex min-h-0 flex-1 flex-col overflow-hidden' : `${card} relative flex min-h-0 flex-col overflow-hidden`}>
+    <section className={`${card} relative flex min-h-0 flex-col overflow-hidden`}>
       {/* Ornamental corners */}
-      {!compact && (
-      <>
       <span className="pointer-events-none absolute left-0 top-0 h-16 w-16 rounded-tl-2xl border-s-2 border-t-2 border-[#D4AF6A]/50" />
       <span className="pointer-events-none absolute right-0 top-0 h-16 w-16 rounded-tr-2xl border-e-2 border-t-2 border-[#D4AF6A]/50" />
-
-      </>
-      )}
       {/* Title cartouche */}
-      <div className={`relative items-center justify-between gap-2 px-3 pt-3 sm:px-6 ${compact ? 'hidden' : 'flex'}`}>
+      <div className="relative items-center justify-between gap-2 px-3 pt-3 sm:px-6 flex">
         <button type="button" aria-label="Previous surah" onClick={props.onPrevSurah} disabled={surahNumber <= 1} className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-600 text-[#CBD5E1] hover:border-[#D4AF6A] hover:text-white disabled:opacity-30">
           <ArrowLeft className="h-4 w-4" />
         </button>
@@ -230,7 +222,7 @@ export function ReaderPanel(props: ReaderProps) {
       </div>
 
       {/* Sync status */}
-      <div className={`flex flex-wrap items-center justify-center gap-2 px-4 text-[11px] ${compact ? 'pt-0' : 'pt-2'}`}>
+      <div className="flex flex-wrap items-center justify-center gap-2 px-4 pt-2 text-[11px]">
         <SyncBadge player={player} mode={prefs.mode} />
         {prefs.memorize && (
           <span className="inline-flex items-center gap-1 rounded-full bg-[#D4AF6A]/15 px-2 py-0.5 text-[#F5E6BE]">
@@ -245,7 +237,7 @@ export function ReaderPanel(props: ReaderProps) {
         ref={scrollRef}
         onWheel={() => (userScrolledAt.current = Date.now())}
         onTouchMove={() => (userScrolledAt.current = Date.now())}
-        className={`relative flex-1 overflow-y-auto pb-4 pt-2 ${compact ? 'min-h-[160px] px-2' : 'min-h-[260px] px-4 sm:px-8'}`}
+        className="relative flex-1 overflow-y-auto min-h-[260px] px-4 pb-4 pt-2 sm:px-8"
       >
         {prefs.mode === 'audio' ? (
           <AudioOnlyCard meta={meta} player={player} reciter={props.reciter} reciterLabel={props.reciterLabel} currentAyah={currentAyah} />
@@ -322,7 +314,6 @@ export function ReaderPanel(props: ReaderProps) {
         translationEditions={props.translationEditions}
         tafsirEditions={props.tafsirEditions}
         onPrefs={props.onPrefs}
-        compact={compact}
       />
     </section>
   );
@@ -446,7 +437,6 @@ function StudyTabs({
   translationEditions,
   tafsirEditions,
   onPrefs,
-  compact = false,
 }: {
   surah: number;
   ayah: number;
@@ -458,7 +448,6 @@ function StudyTabs({
   translationEditions: DiscoverEdition[];
   tafsirEditions: DiscoverEdition[];
   onPrefs: (patch: Partial<ListenPrefs>) => void;
-  compact?: boolean;
 }) {
   // ?tab=tafsir (e.g. from the home page's "Tafsir & Explanation") opens that tab first.
   const [tab, setTab] = useState<StudyTab>(() => {
@@ -472,24 +461,22 @@ function StudyTabs({
       onClick={() => setTab(t)}
       aria-pressed={tab === t}
       className={
-        compact
-          ? `shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${tab === t ? 'bg-gradient-to-b from-[#16A57B] to-[#0B6B52] text-white' : 'bg-[#0F3328] text-[#D5DDD9]'}`
-          : `inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm ${
+        `inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm ${
               tab === t ? 'border-[#10B981]/80 bg-[#0D806A]/35 text-white' : 'border-slate-700/80 text-[#CBD5E1] hover:text-white'
             }`
       }
     >
-      {!compact && <Icon className="h-4 w-4" />} {compact ? label.replace(' (Explanation)', '') : label}
+      <Icon className="h-4 w-4" /> {label}
     </button>
   );
   return (
-    <div className={compact ? 'mx-1 mb-1 rounded-2xl border border-[#1F5C49]/70 bg-[#082520]/95 p-2.5' : 'm-2 rounded-2xl border border-slate-700/60 bg-[#081320]/95 p-2.5 sm:m-3 sm:p-3'}>
-      <div className={`flex items-center gap-2 ${compact ? 'overflow-x-auto [scrollbar-width:none]' : 'flex-wrap'}`}>
+    <div className="m-2 rounded-2xl border border-slate-700/60 bg-[#081320]/95 p-2.5 sm:m-3 sm:p-3">
+      <div className="flex items-center flex-wrap gap-2">
         {tabBtn('translation', 'Translation', Languages)}
         {tabBtn('tafsir', 'Tafsir (Explanation)', Info)}
         {tabBtn('words', 'Word by Word', BookOpenText)}
         {tabBtn('tajweed', 'Tajweed', Sparkles)}
-        <div className={`ms-auto items-center gap-1.5 text-sm text-[#CBD5E1] ${compact ? 'hidden' : 'flex'}`}>
+        <div className="ms-auto flex items-center gap-1.5 text-sm text-[#CBD5E1]">
           <span className="hidden sm:inline">Font</span>
           <button type="button" aria-label="Smaller text" onClick={() => onPrefs({ fontScale: Math.max(0.7, +(prefs.fontScale - 0.1).toFixed(2)) })} className="h-8 w-8 rounded-lg border border-slate-700 text-sm hover:text-white">
             A
@@ -499,7 +486,7 @@ function StudyTabs({
           </button>
         </div>
       </div>
-      <div className={`mt-2.5 overflow-y-auto ${compact ? 'max-h-[118px]' : 'max-h-[220px]'}`}>
+      <div className="mt-2.5 max-h-[220px] overflow-y-auto">
         {tab === 'translation' && <TranslationTab surah={surah} ayah={ayah} prefs={prefs} editions={translationEditions} onPrefs={onPrefs} revealed={revealed} onToggleReveal={onToggleReveal} />}
         {tab === 'tafsir' && <TafsirTab surah={surah} ayah={ayah} prefs={prefs} editions={tafsirEditions} onPrefs={onPrefs} />}
         {tab === 'words' && <WordsTab surah={surah} ayah={ayah} verse={verse} player={player} />}
@@ -647,7 +634,7 @@ function WordsTab({ surah, ayah, verse, player }: { surah: number; ayah: number;
 const MINI_SELECT =
   'flex w-full min-w-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#07111F] py-1 ps-2 pe-2 text-start text-xs text-[#CBD5E1] transition hover:border-[#D4AF6A]/60 focus:outline-none focus-visible:border-[#D4AF6A]';
 
-function TajweedTab({ surah, ayah }: { surah: number; ayah: number }) {
+export function TajweedTab({ surah, ayah }: { surah: number; ayah: number }) {
   const ref = `${surah}:${ayah}`;
   const [state, setState] = useState<{ ref: string; words: DiscoverTajweedWord[] | null; allowed: boolean | null; error: string | null }>({ ref: '', words: null, allowed: null, error: null });
   useEffect(() => {

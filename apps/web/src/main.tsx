@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { reloadForNewBuild } from './components/app/resilience.tsx';
+import { applyTone } from './components/app/tone.ts';
 import { initInstallCapture } from './components/InstallApp.tsx';
 // Self-hosted fonts: the exact files the render worker uses, so editor text == rendered text.
 import '@quran-reels/scene/fonts.css';
@@ -27,6 +28,8 @@ void startAutoTranslate().finally(() => {
     </StrictMode>,
   );
 });
+
+applyTone();
 
 // Fade out the loading screen (index.html) once the app has painted its first frame.
 requestAnimationFrame(() =>

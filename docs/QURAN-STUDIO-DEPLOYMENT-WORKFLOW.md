@@ -421,9 +421,17 @@ curl -s https://api.quranstudio.org/api/v1/health          # API + MySQL + R2
 ## 9. Later: mobile apps
 
 - **Phone layout (live 10 Dec 2026):** below 768px the home page and reader use the app design
-  (`.doc/UI UX design proposal/Mobile-APP/`): `apps/web/src/components/mobile/` (MobileHome,
-  MobileReader, MobileTabBar). Reader links accept `?panel=surahs|reciters|library|playlists|search|more|settings`,
-  `?mode=word|ayah|audio`, `?learn=1`, `?tab=translation|tafsir`. Images: `apps/web/public/images/m/`.
+  (`.doc/UI UX design proposal/Mobile-APP/`): `apps/web/src/components/mobile/` (MobileHome, MobileListen,
+  MobileTabBar). Images: `apps/web/public/images/m/`.
+- **App screens (17 Dec 2026), `apps/web/src/components/app/`:** `/quran` on a phone is the Quran Explorer;
+  `/quran/N?view=word|ayah|translation|tafsir|meaning` the reader (Reader.tsx); `/listen/N?view=player|audio|ayahs|words|range`
+  the listening screens (ListenScreens.tsx); `/reciters`, `/reciters/alafasy`, `/juz`, and `/my/library|bookmarks|playlists|history|
+  notes|downloads|progress|stats|hifz|settings|appearance|quran` (pages/AppPages.tsx). Older links (`?panel=`, `?mode=`, `?learn=1`,
+  `?tab=tafsir`) still lead to the right screen. `?play=1` starts the recitation.
+- What a listener does is kept in their browser only (`activity.ts`, keys `qs.*` and `qlr.*`); App Settings → Backup saves it to a file.
+  Colours of the app screens are the CSS variables `--ap-*` (index.css), chosen with `data-tone`.
+- Word meanings: `python apps/edge/scripts/word-meanings.py <quran-wordbyword.json>` writes `apps/edge/data/quran/meanings/` (not in git);
+  roots and grammar go through the worker (`apps/edge/src/words.ts`) to Qurani.ai.
 - **PWA (now):** installable from the site (Install button / banner; iPhone shows
   Share → Add to Home Screen steps). Service worker `apps/web/public/sw.js` — bump `VERSION` when
   its caching rules change.

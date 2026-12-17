@@ -1,9 +1,7 @@
 /**
- * Phone layout (below 768px): app-style bottom navigation shared by the home page and the reader.
- * Tabs that open a panel use the callback when the page has one, otherwise they open the reader
- * with ?panel=… so the reader shows that panel straight away.
+ * Phone layout (below 768px): app-style bottom navigation, the same on every page.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BookOpen, Headphones, House, Layers, UserRound } from 'lucide-react';
 import { useLang } from '../../site/lang.ts';
@@ -25,35 +23,26 @@ export function useIsMobile(): boolean {
   return mobile;
 }
 
-interface Props {
-  active?: MobileTab;
-  onQuran?: () => void;
-  onLibrary?: () => void;
-  /** Rendered above the tabs inside the same fixed bar (the reader's audio player). */
-  children?: ReactNode;
-}
-
-export function MobileTabBar({ active, onQuran, onLibrary, children }: Props) {
+export function MobileTabBar({ active }: { active?: MobileTab }) {
   const ar = useLang().lang === 'ar';
-  const items: Array<{ id: MobileTab; label: string; icon: typeof House; to?: string; onClick?: () => void }> = [
+  const items: Array<{ id: MobileTab; label: string; icon: typeof House; to: string }> = [
     { id: 'home', label: ar ? 'الرئيسية' : 'Home', icon: House, to: '/' },
-    { id: 'quran', label: ar ? 'القرآن' : 'Quran', icon: BookOpen, to: onQuran ? undefined : '/quran', onClick: onQuran },
+    { id: 'quran', label: ar ? 'القرآن' : 'Quran', icon: BookOpen, to: '/quran' },
     { id: 'listen', label: ar ? 'استماع' : 'Listen', icon: Headphones, to: '/listen' },
-    { id: 'library', label: ar ? 'مكتبتي' : 'Library', icon: Layers, to: onLibrary ? undefined : '/quran?panel=library', onClick: onLibrary },
+    { id: 'library', label: ar ? 'مكتبتي' : 'Library', icon: Layers, to: '/my/library' },
     { id: 'profile', label: ar ? 'حسابي' : 'Profile', icon: UserRound, to: '/profile' },
   ];
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-[#D4AF6A]/20 bg-[#03140F]/95 shadow-[0_-12px_30px_rgba(0,0,0,0.45)] backdrop-blur-md md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-[#D4AF6A]/20 bg-[var(--ap-bg)] shadow-[0_-12px_30px_rgba(0,0,0,0.45)] md:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
-      {children}
       <nav aria-label="App navigation" data-no-translate className="grid grid-cols-5 gap-1 px-2 pb-1.5 pt-1.5">
         {items.map((it) => {
           const on = it.id === active;
           const cls = `flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[12px] font-medium transition ${
             on
-              ? 'bg-gradient-to-b from-[#1DB954] to-[#0B6B3A] text-white shadow-[0_0_18px_rgba(34,197,94,0.45)] ring-1 ring-[#4ADE80]/50'
+              ? 'bg-gradient-to-b from-[var(--ap-on1)] to-[var(--ap-on2)] text-white shadow-[0_0_18px_var(--ap-glow)] ring-1 ring-[color:var(--ap-on)]/50'
               : 'text-[#B9C6C1] active:bg-white/5'
           }`;
           const body = (
@@ -62,14 +51,10 @@ export function MobileTabBar({ active, onQuran, onLibrary, children }: Props) {
               {it.label}
             </>
           );
-          return it.to ? (
+          return (
             <Link key={it.id} to={it.to} className={cls} aria-current={on ? 'page' : undefined}>
               {body}
             </Link>
-          ) : (
-            <button key={it.id} type="button" onClick={it.onClick} className={cls}>
-              {body}
-            </button>
           );
         })}
       </nav>

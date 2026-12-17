@@ -4,44 +4,22 @@
  */
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, BookOpen, ChevronDown, ChevronRight, Clock, Heart, Languages, List, Loader2, MapPin, Pause, Play, Repeat, Repeat1, Share2, Shuffle, SkipBack, SkipForward, Timer, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronDown, ChevronRight, Clock, Heart, Languages, List, Loader2, MapPin, Maximize2, Pause, Play, Repeat, Repeat1, Share2, Shuffle, SkipBack, SkipForward, Timer } from 'lucide-react';
 import type { DiscoverReciter, QuranAyah, QuranSurah } from '@quran-reels/shared-types';
 import { useLang } from '../../site/lang.ts';
 import { ReciterAvatar } from '../listen/ListenChrome.tsx';
 import { coverFor, RecitedWords } from '../listen/ListenStage.tsx';
 import { usePassage } from '../listen/ReaderPanel.tsx';
+import { TimerSheet } from '../app/readerParts.tsx';
+import { Seek } from '../app/Seek.tsx';
+import { Pills } from '../app/ui.tsx';
+import type { ListenView } from '../app/ListenScreens.tsx';
 import { formatClock, type ListenPrefs } from '../listen/listenData.ts';
 import { useClockValue, useCurrentAyah, type ListenPlayer } from '../listen/useListenPlayer.ts';
 import kaaba from '../../assets/app/kaaba.webp';
 import corner from '../../assets/dua-corner.webp';
 
 type Two = [string, string];
-
-function Seek({ player, label }: { player: ListenPlayer; label: string }) {
-  const time = useClockValue(player, (s) => Math.floor(s.time));
-  const duration = useClockValue(player, (s) => s.duration);
-  const { rtl } = useLang();
-  const pct = duration > 0 ? Math.min(100, (time / duration) * 100) : 0;
-  return (
-    <div className="mt-3">
-      <input
-        type="range"
-        min={0}
-        max={Math.max(1, Math.floor(duration))}
-        value={Math.min(time, duration || 0)}
-        onChange={(e) => player.seek(Number(e.target.value))}
-        aria-label={label}
-        aria-valuetext={formatClock(time)}
-        style={{ background: `linear-gradient(to ${rtl ? 'left' : 'right'}, #22E35B ${pct}%, rgba(255,255,255,0.18) 0)` }}
-        className="h-2 w-full cursor-pointer appearance-none rounded-full outline-none [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-[#22E35B] [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#22E35B] [&::-webkit-slider-thumb]:shadow-[0_0_12px_rgba(34,227,91,0.8)]"
-      />
-      <div className="mt-1.5 flex justify-between text-[14px] tabular-nums text-[#E3ECE9]">
-        <span>{formatClock(time)}</span>
-        <span>{formatClock(Math.floor(duration))}</span>
-      </div>
-    </div>
-  );
-}
 
 export function MobileListen({
   player,
@@ -60,6 +38,7 @@ export function MobileListen({
   onSurahs,
   onShare,
   onRepeatSettings,
+  onView,
 }: {
   player: ListenPlayer;
   meta: QuranSurah | null;
@@ -77,6 +56,7 @@ export function MobileListen({
   onSurahs: () => void;
   onShare: () => void;
   onRepeatSettings: () => void;
+  onView: (v: ListenView) => void;
 }) {
   const { lang } = useLang();
   const ar = lang === 'ar';
@@ -109,6 +89,9 @@ export function MobileListen({
       </header>
 
       <div className="relative mt-3 overflow-hidden rounded-2xl">
+        <button type="button" onClick={() => onView('player')} aria-label={say(['Full screen player', 'المشغّل بملء الشاشة'])} className="absolute start-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white">
+          <Maximize2 className="h-[18px] w-[18px]" aria-hidden="true" />
+        </button>
         <img src={cover} alt="" className="aspect-[21/9] w-full object-cover [mask-image:linear-gradient(black_72%,transparent)]" />
         <button type="button" onClick={onShare} aria-label={say(['Share', 'مشاركة'])} className="absolute end-2 top-2 flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white">
           <Share2 className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -134,7 +117,15 @@ export function MobileListen({
         )}
       </p>
 
-      <button type="button" onClick={onReciters} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-[#1F6B55]/80 bg-gradient-to-r from-[#0B332D] to-[#061D19] px-3 py-2.5 text-start">
+      <div className="mt-3">
+        <Pills
+          label={say(['Ways to listen', 'طرق الاستماع'])}
+          value={'' as ListenView | ''}
+          onChange={(v) => v && onView(v)}
+          items={[['words', say(['Word by Word', 'كلمة بكلمة'])], ['ayahs', say(['Ayah by Ayah', 'آية بآية'])], ['audio', say(['Audio Only', 'صوت فقط'])]]}
+        />
+      </div>
+      <button type="button" onClick={onReciters} className="mt-0 flex w-full items-center gap-3 rounded-2xl border border-[#1F6B55]/80 bg-gradient-to-r from-[#0B332D] to-[#061D19] px-3 py-2.5 text-start">
         <ReciterAvatar reciter={reciter} className="h-12 w-12 shrink-0 rounded-full ring-2 ring-[#D4AF6A]/70" />
         <span className="min-w-0 flex-1">
           <span className="block text-[14px] text-[#D5E2DE]">{say(['Recitation by', 'بتلاوة'])}</span>
@@ -211,45 +202,7 @@ export function MobileListen({
         <List className="h-5 w-5 text-[#FACC15]" aria-hidden="true" /> {say(['All 114 surahs', 'جميع السور'])}
       </button>
 
-      {timer && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/60 backdrop-blur-sm" onClick={() => setTimer(false)} role="presentation">
-          <div role="dialog" aria-modal="true" aria-label={say(['Sleep timer', 'مؤقت النوم'])} onClick={(e) => e.stopPropagation()} className="w-full rounded-t-3xl border-t border-[#D4AF6A]/40 bg-[#051A17] p-4 pb-[max(20px,env(safe-area-inset-bottom))]">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-white">{say(['Sleep timer', 'مؤقت النوم'])}</h2>
-              <button type="button" onClick={() => setTimer(false)} aria-label={say(['Close', 'إغلاق'])} className={round}>
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
-            <div className="grid grid-cols-3 gap-2.5">
-              {([...[5, 15, 30, 45, 60].map((m) => [m, [`${m} min`, `${m} دقيقة`]]), ['surah', ['End of surah', 'نهاية السورة']]] as [number | 'surah', Two][]).map(([v, l]) => (
-                <button
-                  key={String(v)}
-                  type="button"
-                  onClick={() => {
-                    player.setSleep(v);
-                    setTimer(false);
-                  }}
-                  className={`rounded-xl border px-2 py-3.5 text-[15px] text-white ${player.sleepEndsAt === v ? 'border-[#4ADE80] bg-[#12614B]' : 'border-white/15 bg-[#0A211E]'}`}
-                >
-                  {say(l)}
-                </button>
-              ))}
-            </div>
-            {player.sleepEndsAt !== null && (
-              <button
-                type="button"
-                onClick={() => {
-                  player.setSleep(null);
-                  setTimer(false);
-                }}
-                className="mt-3 w-full rounded-xl border border-rose-400/50 py-3 text-rose-200"
-              >
-                {say(['Turn the timer off', 'أوقف المؤقت'])}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+      {timer && <TimerSheet player={player} onClose={() => setTimer(false)} />}
     </div>
   );
 }

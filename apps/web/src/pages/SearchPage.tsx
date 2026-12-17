@@ -9,6 +9,8 @@ import { Board, GREEN } from '../components/site/Board.tsx';
 import { CONTAINER, Failed, Loading, PageShell, Panel, TileRow, useLocalState } from '../components/site/PageKit.tsx';
 import { SectionBanner } from '../components/site/SectionBanner.tsx';
 import type { Two } from '../components/media/media.ts';
+import { useIsMobile } from '../components/mobile/MobileTabBar.tsx';
+import { CARD, GOLD_CARD, Header, Pills, ROUND, Screen, Sheet } from '../components/app/ui.tsx';
 import { searchAll, type Found, type Kind, type Result } from '../components/search/search.ts';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
@@ -89,6 +91,8 @@ export function SearchPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const [deaf, setDeaf] = useState(false);
   const speech = useRef<Speech | null>(null);
   const box = useRef<HTMLInputElement>(null);
+  const mobile = useIsMobile();
+  const [filters, setFilters] = useState(false);
 
   useEffect(() => setPageSeo({ title: 'Search the Quran, Hadith, Duas, Talks and more | Quran Studio', description: 'One search for the whole of Quran Studio: Quran, hadith, duas, reciters, talks, nasheeds, news and quizzes.', path: '/search' }), []);
   useEffect(() => {
@@ -360,6 +364,168 @@ export function SearchPage({ isAuthenticated }: { isAuthenticated: boolean }) {
       </Panel>
     </>
   );
+  if (mobile) {
+    const mIcon = (r: Result) => KINDS.find((k) => k.key === r.kind)!.icon;
+    const card = (r: Result) => {
+      const Icon = mIcon(r);
+      const body = (
+        <>
+          {r.face && r.image ? <img src={r.image} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-[#D4AF6A]/70" /> : <Icon className="mt-0.5 h-8 w-8 shrink-0 text-[#FACC15]" strokeWidth={1.6} aria-hidden="true" />}
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] text-[#C3D4CE]">
+              {say(KINDS.find((k) => k.key === r.kind)!.label)}
+              {kind === 'all' && count(r.kind) > 1 && ` – ${count(r.kind)}${plus(r.kind)} ${say(['results', 'نتيجة'])}`}
+            </span>
+            {r.arabic && r.key[0] !== 's' && (
+              <span lang="ar" dir="rtl" className="mt-0.5 line-clamp-2 font-quran text-[21px] leading-[1.9] text-white">
+                {r.arabic}
+              </span>
+            )}
+            <span dir="auto" className={`text-start leading-snug text-white ${r.text || r.arabic ? 'block w-fit max-w-full truncate rounded-full border border-[#B8923F]/80 px-3 py-0.5 text-[14px] text-[#FDE68A]' : 'line-clamp-2 text-[17px] font-semibold'} ${r.text ? 'mt-1.5' : 'mt-0.5'}`}>
+              {say(r.title)}
+            </span>
+            {r.text && (
+              <span dir="auto" className="mt-1.5 line-clamp-3 text-start text-[15.5px] leading-relaxed text-[#E3ECE9]">
+                {r.text}
+              </span>
+            )}
+            {r.chips.some((c) => say(c)) && <span dir="auto" className="mt-1 block truncate text-start text-[13.5px] text-[#9FB5AE]">{r.chips.map(say).filter(Boolean).join(' • ')}</span>}
+          </span>
+          {r.href ? <ExternalLink className="h-5 w-5 shrink-0 self-center text-[#E9C46A]" aria-label={say(['opens on the publisher’s site', 'يُفتح في موقع الناشر'])} /> : <ChevronRight className="h-5 w-5 shrink-0 self-center" aria-hidden="true" />}
+        </>
+      );
+      const cls = 'flex min-w-0 flex-1 gap-3 px-3.5 py-3 text-start';
+      const has = saved.some((x) => x.key === r.key);
+      return (
+        <li key={r.key} className={`${CARD} relative mb-2.5 flex`}>
+          {r.to ? (
+            <Link to={r.to} className={cls}>
+              {body}
+            </Link>
+          ) : (
+            <a href={r.href} target="_blank" rel="noopener noreferrer" className={cls}>
+              {body}
+            </a>
+          )}
+          <button type="button" aria-pressed={has} aria-label={say(has ? ['Remove from saved', 'إزالة من المحفوظات'] : ['Save', 'حفظ'])} onClick={() => keep(r)} className="absolute end-1 top-1 flex h-10 w-10 items-center justify-center">
+            <Bookmark className={`h-[18px] w-[18px] ${has ? 'fill-current text-[#FACC15]' : 'text-[#C3D4CE]'}`} aria-hidden="true" />
+          </button>
+        </li>
+      );
+    };
+    return (
+      <Screen
+        tab="quran"
+        header={
+          <Header
+            title={say(['Global Search', 'البحث الشامل'])}
+            sub={say(['Search Quran, Hadith, Dua, Talks …', 'القرآن والحديث والأدعية والمحاضرات …'])}
+            right={
+              SpeechApi && (
+                <button type="button" aria-pressed={listening} aria-label={say(['Voice Search', 'بحث صوتي'])} onClick={listen} className={`${ROUND} ${listening ? 'animate-pulse !bg-rose-600' : ''}`}>
+                  <Mic className="h-5 w-5" aria-hidden="true" />
+                </button>
+              )
+            }
+          />
+        }
+      >
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            box.current?.blur();
+            go(text);
+          }}
+          className="mb-3 flex h-[52px] items-center gap-2.5 rounded-full border-2 border-[#D4AF6A]/70 bg-black/25 ps-4 focus-within:border-[color:var(--ap-on)]"
+        >
+          <Search className="h-5 w-5 shrink-0 text-white" aria-hidden="true" />
+          <input ref={box} type="search" enterKeyHint="search" value={text} dir={text ? 'auto' : undefined} onChange={(e) => setText(e.target.value)} aria-label={say(['Search Quran Studio', 'ابحث في الموقع'])} placeholder={say(['Word, surah, 2:255, reciter…', 'كلمة أو سورة أو 2:255 أو قارئ…'])} className="h-full min-w-0 flex-1 bg-transparent text-[17px] text-white outline-none placeholder:text-[#B6C9C3] [&::-webkit-search-cancel-button]:hidden" />
+          {text && (
+            <button
+              type="button"
+              aria-label={say(['Clear', 'مسح'])}
+              onClick={() => {
+                setText('');
+                box.current?.focus();
+              }}
+              className="flex h-11 w-11 items-center justify-center text-white"
+            >
+              <X className="h-5 w-5 rounded-full bg-white/15 p-0.5" aria-hidden="true" />
+            </button>
+          )}
+        </form>
+        {deaf && <p className="mb-2 text-[15px] text-rose-200">{say(['The microphone could not be used. Please allow it, or type your search.', 'تعذّر استخدام الميكروفون. اسمح به أو اكتب بحثك.'])}</p>}
+        {asked && found && !busy && <Pills label={say(['Kinds of results', 'أنواع النتائج'])} value={kind as Kind | 'all'} onChange={pick} items={[['all', say(['All', 'الكل'])], ...KINDS.filter((k) => count(k.key)).map((k): [Kind, string] => [k.key, `${say(k.label)} (${count(k.key)}${plus(k.key)})`])]} />}
+        {!asked && (
+          <section className={`${GOLD_CARD} px-4 py-4`}>
+            <h2 className="text-[18px] font-bold text-white">{recent.length ? say(['Recent searches', 'عمليات البحث الأخيرة']) : say(['What are you looking for?', 'عمَّ تبحث؟'])}</h2>
+            <div className="mt-3 flex flex-wrap gap-2.5">
+              {[...recent, ...TOPICS.map(say).filter((x) => !recent.includes(x))].slice(0, 12).map((r) => (
+                <button key={r} type="button" dir="auto" onClick={() => go(r)} className="min-h-10 rounded-full border border-[color:var(--ap-line)] bg-black/20 px-4 text-[15px] text-[#E3ECE9]">
+                  {r}
+                </button>
+              ))}
+            </div>
+            {recent.length > 0 && (
+              <button type="button" onClick={() => setRecent([])} className="mt-3 min-h-10 text-[14.5px] text-[#9FB5AE]">
+                {say(['Clear recent searches', 'مسح عمليات البحث الأخيرة'])}
+              </button>
+            )}
+          </section>
+        )}
+        {!asked && saved.length > 0 && (
+          <>
+            <h2 className="mb-2 mt-5 text-[18px] font-bold text-white">{say(['Saved Results', 'النتائج المحفوظة'])}</h2>
+            <ul>{saved.slice(0, 20).map(card)}</ul>
+          </>
+        )}
+        <div aria-live="polite" aria-busy={busy}>
+          {busy && <Loading label={say(['Searching…', 'جارٍ البحث…'])} />}
+          {error && !busy && <Failed message={say(['The search did not work. Please try again.', 'لم ينجح البحث. حاول مرة أخرى.'])} retry={() => setTries((n) => n + 1)} />}
+          {asked && found && !busy && (
+            <>
+              <div className="mb-2.5 flex items-center justify-between">
+                <h2 className="text-[18px] font-bold text-white">
+                  {say(['Search Results', 'نتائج البحث'])} ({kind === 'all' ? `${total}${anyMore}` : `${count(kind)}${plus(kind)}`})
+                </h2>
+                <button type="button" aria-label={say(['Refine Results', 'تصفية النتائج'])} onClick={() => setFilters(true)} className={ROUND}>
+                  <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+              {found.failed.length > 0 && (
+                <p className="mb-2.5 rounded-xl border border-[#FBBF24]/50 bg-[#7C4A03]/30 px-4 py-2.5 text-[15px] text-[#FDE68A]">
+                  {say(['Could not be searched just now:', 'تعذّر البحث الآن في:'])} {found.failed.map((f) => say(KINDS.find((k) => k.key === f)!.label)).join(ar ? '، ' : ', ')}{' '}
+                  <button type="button" onClick={() => setTries((n) => n + 1)} className="min-h-8 font-semibold text-white underline">
+                    {say(['Try again', 'إعادة المحاولة'])}
+                  </button>
+                </p>
+              )}
+              {total > 0 && total === count('hadith') && <p className="mb-2.5 text-[14.5px] text-[#D5E2DE]">{say(['No exact matches. These hadith are the closest in meaning, and may not be about your words.', 'لا توجد نتائج مطابقة. هذه أقرب الأحاديث معنًى، وقد لا تتعلق بكلماتك.'])}</p>}
+              {list.length === 0 && <p className="py-12 text-center text-[16px] text-[#C3D4CE]">{say(['Nothing found. Try another word or fewer words.', 'لا نتائج. جرّب كلمة أخرى أو كلمات أقل.'])}</p>}
+              <ul>{list.slice(0, shown).map(card)}</ul>
+              {list.length > shown && (
+                <button type="button" onClick={() => setShown((n) => n + STEP)} className="mx-auto mt-2 block h-12 rounded-full border border-[color:var(--ap-on)]/70 px-8 text-[16px] font-semibold text-white">
+                  {say(['Show more', 'عرض المزيد'])} ({list.length - shown})
+                </button>
+              )}
+              <p className="mt-4 text-[13px] leading-relaxed text-[#9FB5AE]">{say(['Hadith are found by meaning with Kalimat.dev, the Quran with QuranHub (Qurani.ai). “+” means there are more than shown.', 'البحث في الحديث بالمعنى عبر Kalimat.dev وفي القرآن عبر QuranHub (Qurani.ai). وعلامة «+» تعني أن هناك نتائج أخرى.'])}</p>
+            </>
+          )}
+        </div>
+        {filters && (
+          <Sheet title={say(['Refine Results', 'تصفية النتائج'])} onClose={() => setFilters(false)}>
+            {sources.length > 1 && group(['Source', 'المصدر'], [option('by', !by, say(['All sources', 'كل المصادر']), () => setBy('')), ...sources.map(([key, s]) => option('by', by === key, say(s.label), () => setBy(key), String(s.n)))])}
+            {dated && group(['Date', 'التاريخ'], DATES.map(([k, l]) => option('date', date === k, say(l), () => setDate(k))))}
+            {dated && group(['Order', 'الترتيب'], [option('sort', sort === 'best', say(['Relevance', 'الأنسب']), () => setSort('best')), option('sort', sort === 'new', say(['Newest', 'الأحدث']), () => setSort('new'))])}
+            <label className="flex min-h-12 items-center gap-3 px-2 text-[16px] text-white">
+              <input type="checkbox" checked={exact} onChange={(e) => go(asked, { exact: e.target.checked ? '1' : '0' })} className="h-5 w-5 accent-[#22C55E]" /> {say(['Quran: exact words only', 'القرآن: الكلمات كما هي فقط'])}
+            </label>
+          </Sheet>
+        )}
+      </Screen>
+    );
+  }
   const pill = 'inline-flex h-12 items-center justify-center gap-2.5 rounded-full border px-5 text-[15px] transition';
 
   return (

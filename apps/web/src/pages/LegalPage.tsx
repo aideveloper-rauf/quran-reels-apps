@@ -17,6 +17,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
           'Content you create: projects, selected verses, design settings, uploaded audio, images and video, and rendered exports.',
           'Community posts: the questions, discussions and answers you write in the Ummah section are public and shown with your display name, never with your email address. Your likes and reports are kept with your account; who reported something is not shown to the writer.',
           'Talks and nasheeds play in YouTube’s own player (privacy-enhanced mode). Nothing is loaded from YouTube until you press play; from then on Google’s privacy policy applies to the player.',
+          'What you read and hear, your bookmarks, playlists, notes, memorization, goals and profile photo are kept on your own device only. We do not receive them; clearing the site’s data removes them, and you can save them to a file in the app settings.',
           'What you search for is sent to our server; words searched in the Quran and the hadith go on to QuranHub and Kalimat without your name. Voice search uses the speech service of your browser (for example Google or Apple).',
           'Technical data: IP address and timestamps for security, abuse prevention and audit logs.',
         ],
@@ -105,6 +106,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
       {
         heading: 'Translations and tafsir',
         body: [
+          'English word meanings come from GlobalQuran. Roots, grammar and the recordings of single words come from Qurani.ai (QuranHub). An analysis is shown only when its word has the same letters as ours. The division into juz, hizb and quarters comes from the Tanzil Project (CC BY 3.0).',
           'Every translation and tafsir is shown with the name of its translator or author. Translations convey meaning; they are not the Quran itself.',
         ],
       },

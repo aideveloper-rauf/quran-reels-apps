@@ -1,0 +1,37 @@
+/** The app's own screens: reciters, and everything the listener keeps or sets. */
+import { useEffect } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
+import { JuzExplorer } from '../components/app/Explorer.tsx';
+import { Bookmarks, Downloads, HistoryPage, Library, Notes, Playlists } from '../components/app/Mine.tsx';
+import { HifzPage, ProgressPage } from '../components/app/Progress.tsx';
+import { ReciterLibrary, ReciterProfile } from '../components/app/Reciters.tsx';
+import { Appearance, AppSettings, QuranSettings } from '../components/app/Settings.tsx';
+import { setPageSeo } from '../seo.ts';
+
+const SCREENS: Record<string, () => React.ReactElement> = {
+  library: Library,
+  bookmarks: Bookmarks,
+  playlists: Playlists,
+  history: HistoryPage,
+  notes: Notes,
+  downloads: Downloads,
+  progress: () => <ProgressPage />,
+  stats: () => <ProgressPage full />,
+  hifz: HifzPage,
+  settings: AppSettings,
+  appearance: Appearance,
+  quran: QuranSettings,
+};
+
+export function AppPages() {
+  const { pathname } = useLocation();
+  const [, first, second] = pathname.split('/');
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    if (first === 'my') setPageSeo({ title: `My ${second ?? 'library'} | Quran Studio`, description: 'What you keep on this device: bookmarks, playlists, progress and settings.', path: pathname });
+  }, [pathname, first, second]);
+  if (first === 'juz') return <JuzExplorer />;
+  if (first === 'reciters') return second ? <ReciterProfile /> : <ReciterLibrary />;
+  const Screen = SCREENS[second ?? ''];
+  return Screen ? <Screen key={second} /> : <Navigate to="/my/library" replace />;
+}

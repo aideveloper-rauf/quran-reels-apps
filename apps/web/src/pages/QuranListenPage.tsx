@@ -5,7 +5,7 @@
  */
 import { IosInstallSheet, useInstallApp } from '../components/InstallApp.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { GraduationCap, Headphones, List, ListMusic, Search, X } from 'lucide-react';
 import { SiteHeader } from '../components/site/SiteHeader.tsx';
 import { ListenBanner, ListenSidePanel, ListenStage } from '../components/listen/ListenStage.tsx';
@@ -24,7 +24,11 @@ import { DEFAULT_RECITER, LANGUAGE_PRESETS, listenStorage, type Bookmark, type L
 import { Drawer } from '../components/listen/ListenDrawers.tsx';
 import { MobileTabBar, useIsMobile } from '../components/mobile/MobileTabBar.tsx';
 import { MobileListen } from '../components/mobile/MobileListen.tsx';
-import { MobilePlayer, MobileReaderHeader } from '../components/mobile/MobileReader.tsx';
+import { track } from '../components/app/activity.ts';
+import { Explorer } from '../components/app/Explorer.tsx';
+import { LISTEN_VIEWS, ListenScreen, type ListenContext, type ListenView } from '../components/app/ListenScreens.tsx';
+import { Reader } from '../components/app/Reader.tsx';
+import { READ_VIEWS, type ReadView } from '../components/app/readerParts.tsx';
 import { LIBRARY_RECITER, useCurrentAyah, useListenPlayer, type ListenPlayer } from '../components/listen/useListenPlayer.ts';
 
 type Overlay = null | 'search' | 'reciters' | 'playlists' | 'library' | 'more' | 'surahs' | 'settings';
@@ -32,7 +36,24 @@ const PANELS: Overlay[] = ['search', 'reciters', 'playlists', 'library', 'more',
 
 const REPEAT_CYCLE: RepeatMode[] = ['none', 'ayah', 'surah'];
 
+const PANEL_PAGES: Record<string, string> = { library: '/my/library', playlists: '/my/playlists', reciters: '/reciters', search: '/search' };
+
+/** On a phone /quran is the list of surahs; addresses that used to open a panel there go to that panel's own screen. */
 export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean }) {
+  const mobile = useIsMobile();
+  const { pathname } = useLocation();
+  const [q] = useSearchParams();
+  if (mobile && pathname.replace(/\/$/, '') === '/quran') {
+    const page = PANEL_PAGES[q.get('panel') ?? ''] ?? (q.get('learn') === '1' ? '/my/hifz' : q.get('panel') === 'settings' ? '/my/quran' : null);
+    const last = listenStorage.progress().last?.surah ?? 1;
+    if (page) return <Navigate to={page} replace />;
+    if (q.has('mode') || q.has('view')) return <Navigate to={`/quran/${last}?${q}`} replace />;
+    return <Explorer />;
+  }
+  return <ListenPage isAuthenticated={isAuthenticated} />;
+}
+
+function ListenPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const params = useParams();
   const [search, setSearch] = useSearchParams();
   const navigate = useNavigate();
@@ -52,7 +73,10 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
   const listenMode = useLocation().pathname.startsWith('/listen');
   const [focusedAyah, setFocusedAyah] = useState<number | null>(linkAyah);
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
-  const [activePlaylist, setActivePlaylist] = useState<{ id: string; index: number } | null>(null);
+  const [activePlaylist, setActivePlaylist] = useState<{ id: string; index: number } | null>(() => {
+    const id = search.get('playlist');
+    return id ? { id, index: Number(search.get('i')) || 0 } : null;
+  });
   const [toast, setToast] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const installApp = useInstallApp();
@@ -82,9 +106,16 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
     const m = mode === 'word' || mode === 'ayah' || mode === 'audio' ? mode : null;
     if (learn) setPrefs({ memorize: true, mode: m && m !== 'audio' ? m : 'word' });
     else if (m) setPrefs({ mode: m });
-    if (search.has('panel') || mode || search.has('learn') || who) {
+    const tab = search.get('tab');
+    const asked = learn || m === 'word' || tab === 'words' ? 'word' : m === 'ayah' ? 'ayah' : tab === 'tafsir' || tab === 'tajweed' ? 'tafsir' : null;
+    if (isMobile && m === 'audio' && !listenMode) {
+      navigate(`/listen/${surahNumber}?view=audio`, { replace: true });
+      return;
+    }
+    if (['panel', 'mode', 'learn', 'reciter', 'play', 'playlist', 'i'].some((k) => search.has(k)) || (isMobile && tab)) {
       const next = new URLSearchParams(search);
-      ['panel', 'mode', 'learn', 'reciter'].forEach((k) => next.delete(k));
+      ['panel', 'mode', 'learn', 'reciter', 'play', 'playlist', 'i', ...(isMobile ? ['tab'] : [])].forEach((k) => next.delete(k));
+      if (isMobile && asked && !listenMode) next.set('view', asked);
       setSearch(next, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -141,15 +172,24 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
 
   /* ---------------- navigation & playback ---------------- */
 
-  const pendingPlay = useRef<{ surah: number; ayah: number | null; autoplay: boolean } | null>(linkAyah ? { surah: surahNumber, ayah: linkAyah, autoplay: false } : null);
+  const pendingPlay = useRef<{ surah: number; ayah: number | null; autoplay: boolean } | null>(linkAyah || search.get('play') ? { surah: surahNumber, ayah: linkAyah, autoplay: search.get('play') === '1' } : null);
   const playerRef = useRef<ListenPlayer | null>(null);
+
+  // Which of the phone's screens is shown.
+  const view = isMobile ? search.get('view') : null;
+  const viewRef = useRef(view);
+  viewRef.current = view;
 
   const goTo = useCallback(
     (surah: number, ayah?: number | null, opts: { autoplay?: boolean; keepPlaylist?: boolean } = {}) => {
       if (!opts.keepPlaylist) setActivePlaylist(null);
       setFocusedAyah(ayah ?? null);
       pendingPlay.current = { surah, ayah: ayah ?? null, autoplay: Boolean(opts.autoplay) };
-      navigate(`${listenMode ? '/listen' : '/quran'}/${surah}${ayah ? `?ayah=${ayah}` : ''}`, { replace: surah === surahNumber });
+      const to = new URLSearchParams();
+      const shown = viewRef.current;
+      if (shown) to.set('view', shown === 'meaning' ? 'word' : shown);
+      if (ayah) to.set('ayah', String(ayah));
+      navigate(`${listenMode ? '/listen' : '/quran'}/${surah}${to.size ? `?${to}` : ''}`, { replace: surah === surahNumber });
       const pl = playerRef.current;
       if (pl && surah === surahNumber && pl.surah === surah && pl.reciter === prefs.reciter) {
         pendingPlay.current = null;
@@ -202,9 +242,11 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
   const latest = useRef({ prefs, nextSurah, prevSurah });
   latest.current = { prefs, nextSurah, prevSurah };
 
+  const heard = useRef<{ surah: number; ayah: number | null }>({ surah: surahNumber, ayah: null });
   const player = useListenPlayer({
     prefs,
     onSurahEnd: () => {
+      if (heard.current.ayah) track('l', heard.current.surah, heard.current.ayah, heard.current.ayah, 0, { done: true });
       const p = latest.current.prefs;
       if (activePlaylistRef.current || p.autoNext || p.shuffle) latest.current.nextSurah(true);
     },
@@ -228,9 +270,44 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [surahNumber, prefs.reciter]);
 
+  // A finished passage (repeat and range) leaves nothing to repeat.
+  const hadRange = useRef(false);
+  useEffect(() => {
+    if (hadRange.current && !player.range && prefs.repeat === 'range') setPrefs({ repeat: 'none' });
+    hadRange.current = Boolean(player.range);
+  }, [player.range, prefs.repeat, setPrefs]);
+  // Ayah by ayah keeps its own rules (go on by itself, the pause) only on its own screens.
+  useEffect(() => {
+    if (!isMobile) return;
+    const mode = view === 'ayah' || view === 'ayahs' ? 'ayah' : 'word';
+    if (prefs.mode !== mode) setPrefs({ mode });
+  }, [isMobile, view, prefs.mode, setPrefs]);
+
   // The ayah in the link follows the user around (shareable, survives refresh).
   const currentAyah = useCurrentAyah(player);
   const hereAyah = (player.isPlaying && currentAyah) || focusedAyah || currentAyah || 1;
+
+  // Listening time and ayahs heard to the end, for the listener's own progress.
+  useEffect(() => {
+    if (!player.isPlaying) return;
+    let from = Date.now();
+    const add = () => {
+      const secs = (Date.now() - from) / 1000;
+      from = Date.now();
+      const { surah, ayah } = heard.current;
+      if (secs >= 1) track('l', surah, ayah ?? 1, ayah ?? 1, secs, { reciter: prefs.reciter });
+    };
+    const id = window.setInterval(add, 15_000);
+    return () => {
+      window.clearInterval(id);
+      add();
+    };
+  }, [player.isPlaying, surahNumber, prefs.reciter]);
+  useEffect(() => {
+    const was = heard.current;
+    if (player.isPlaying && was.surah === surahNumber && was.ayah && currentAyah === was.ayah + 1) track('l', surahNumber, was.ayah, was.ayah, 0, { done: true });
+    heard.current = { surah: surahNumber, ayah: currentAyah };
+  }, [currentAyah, surahNumber, player.isPlaying]);
 
   useEffect(() => {
     if (!player.isPlaying || !currentAyah) return;
@@ -319,14 +396,15 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
 
   /* ---------------- actions ---------------- */
 
-  const bookmarked = bookmarks.some((b) => b.surah === surahNumber && b.ayah === hereAyah);
-  const toggleBookmark = () => {
+  const isMarked = (ayah: number) => bookmarks.some((b) => b.surah === surahNumber && b.ayah === ayah);
+  const toggleBookmark = (ayah = hereAyah) => {
+    const bookmarked = isMarked(ayah);
     const next = bookmarked
-      ? bookmarks.filter((b) => !(b.surah === surahNumber && b.ayah === hereAyah))
-      : [{ surah: surahNumber, ayah: hereAyah, surahName: meta?.nameTransliteration ?? `Surah ${surahNumber}`, addedAt: new Date().toISOString() }, ...bookmarks];
+      ? bookmarks.filter((b) => !(b.surah === surahNumber && b.ayah === ayah))
+      : [{ surah: surahNumber, ayah, surahName: meta?.nameTransliteration ?? `Surah ${surahNumber}`, addedAt: new Date().toISOString() }, ...bookmarks];
     setBookmarks(next);
     listenStorage.saveBookmarks(next);
-    flash(bookmarked ? 'Bookmark removed' : `Bookmarked ${meta?.nameTransliteration ?? ''} ${surahNumber}:${hereAyah}`);
+    flash(bookmarked ? 'Bookmark removed' : `Bookmarked ${meta?.nameTransliteration ?? ''} ${surahNumber}:${ayah}`);
   };
 
   const cycleRepeat = () => {
@@ -335,6 +413,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
     flash(r === 'none' ? 'Repeat off' : r === 'ayah' ? 'Repeating the current ayah' : 'Repeating the surah');
   };
 
+  const bookmarked = isMarked(hereAyah);
   const [shareOpen, setShareOpen] = useState(false);
   const share = () => setShareOpen(true);
 
@@ -380,32 +459,52 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
           />
   );
 
+  const setView = (v: ReadView | ListenView | null, extra: Record<string, string> = {}) => {
+    const to = new URLSearchParams({ ...(v && v !== 'read' ? { view: v } : {}), ...(hereAyah > 1 ? { ayah: String(hereAyah) } : {}), ...extra });
+    navigate(`${listenMode ? '/listen' : '/quran'}/${surahNumber}${to.size ? `?${to}` : ''}`);
+    window.scrollTo(0, 0);
+  };
+  const onReveal = (a: number) =>
+    setRevealed((prev) => {
+      const next = new Set(prev);
+      if (next.has(a)) next.delete(a);
+      else next.add(a);
+      return next;
+    });
+  const phone: ListenContext | null = isMobile
+    ? {
+        player, meta, surahs, verses: currentVerses, versesError, prefs, setPrefs, here: Math.min(hereAyah, meta?.ayahCount ?? hereAyah), revealed, reciter, reciterLabel, translationEditions, tafsirEditions, isMarked, goTo, setView, onReveal, flash,
+        onFocusAyah: setFocusedAyah,
+        onBookmark: toggleBookmark,
+        onShare: share,
+        onReciters: () => setOverlay('reciters'),
+        onRange: () => navigate(`/listen/${surahNumber}?view=range&ayah=${hereAyah}`),
+        onMore: () => setOverlay('more'),
+        word: Number(search.get('word')) || 1,
+        onPrev: () => prevSurah(player.isPlaying),
+        onNext: () => nextSurah(player.isPlaying),
+        onRepeat: cycleRepeat,
+        onPlaylists: () => navigate('/my/playlists'),
+        openView: setView,
+      }
+    : null;
+
   return (
     <div
-      className={`min-h-screen text-[#F5F1E8] ${isMobile ? `bg-[#03140F] ${listenMode ? 'pb-[calc(96px+env(safe-area-inset-bottom))]' : 'pb-[calc(178px+env(safe-area-inset-bottom))]'}` : listenMode ? 'bg-[#04120E] bg-[radial-gradient(ellipse_at_top,#0A2A20_0%,#04120E_55%)] pb-10' : 'bg-[#050D18] pb-36 sm:pb-24'}`}
+      className={`min-h-screen text-[#F5F1E8] ${isMobile ? 'relative bg-[var(--ap-bg)] pb-[calc(92px+env(safe-area-inset-bottom))]' : listenMode ? 'bg-[#04120E] bg-[radial-gradient(ellipse_at_top,#0A2A20_0%,#04120E_55%)] pb-10' : 'bg-[#050D18] pb-36 sm:pb-24'}`}
       style={{
         backgroundImage: isMobile
-          ? 'radial-gradient(500px 300px at 50% 0%, rgba(16,120,90,0.25), transparent 70%)'
+          ? 'radial-gradient(600px 380px at 50% 0%, var(--ap-glow), transparent 70%)'
           : 'radial-gradient(1200px 500px at 70% -10%, rgba(13,128,106,0.18), transparent), radial-gradient(800px 400px at 0% 100%, rgba(212,175,106,0.06), transparent)',
       }}
     >
       {!isMobile && <SiteHeader isAuthenticated={isAuthenticated} />}
-      {isMobile && listenMode ? null : isMobile ? (
-        <MobileReaderHeader
-          meta={meta}
-          surahNumber={surahNumber}
-          mode={prefs.mode}
-          memorize={prefs.memorize}
-          onMode={(mode) => setPrefs({ mode })}
-          onOpenList={() => setOverlay('surahs')}
-          onShare={share}
-        />
-      ) : listenMode ? (
+      {isMobile ? null : listenMode ? (
         <ListenBanner title="Quran Listening" subtitle="Listen to the Holy Quran with renowned reciters, anytime, anywhere." />
       ) : (
         <>
       <ListenHero
-        onBookmark={toggleBookmark}
+        onBookmark={() => toggleBookmark()}
         bookmarked={bookmarked}
         onShare={share}
         onMore={() => setOverlay('more')}
@@ -429,7 +528,15 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
         </>
       )}
 
-      {listenMode && isMobile ? (
+      {phone && !listenMode ? (
+        <main>
+          <Reader {...phone} view={READ_VIEWS.find((v) => v === view) ?? 'read'} />
+        </main>
+      ) : phone && LISTEN_VIEWS.some((v) => v === view) ? (
+        <main>
+          <ListenScreen {...phone} view={view as ListenView} />
+        </main>
+      ) : listenMode && isMobile ? (
         <main>
           <MobileListen
             player={player}
@@ -440,14 +547,15 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
             prefs={prefs}
             setPrefs={setPrefs}
             bookmarked={bookmarked}
-            onBookmark={toggleBookmark}
+            onBookmark={() => toggleBookmark()}
             onPrev={() => prevSurah(player.isPlaying)}
             onNext={() => nextSurah(player.isPlaying)}
             onRepeat={cycleRepeat}
             onReciters={() => setOverlay('reciters')}
             onSurahs={() => setOverlay('surahs')}
             onShare={share}
-            onRepeatSettings={() => setOverlay('settings')}
+            onRepeatSettings={() => setView('range')}
+            onView={(v) => setView(v)}
           />
         </main>
       ) : listenMode ? (
@@ -465,7 +573,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
             onNext={() => nextSurah(player.isPlaying)}
             onReciters={() => setOverlay('reciters')}
             bookmarked={bookmarked}
-            onBookmark={toggleBookmark}
+            onBookmark={() => toggleBookmark()}
             onShare={share}
             onMore={() => setOverlay('more')}
             translationEditions={translationEditions}
@@ -482,10 +590,10 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
       <main className="mx-auto grid max-w-[1680px] grid-cols-1 gap-3 px-2 sm:px-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:h-[calc(100dvh-235px)] xl:min-h-[640px] xl:grid-cols-[310px_minmax(0,1fr)_330px]">
         <div className="hidden min-h-0 lg:block lg:h-[calc(100dvh-235px)] lg:min-h-[640px] xl:h-auto xl:min-h-0">{sidebar}</div>
         <div className="flex min-h-0 min-w-0 flex-col gap-2">
-          <button type="button" onClick={() => setOverlay('surahs')} className="hidden md:inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-[#0A1624] py-2 text-sm text-[#CBD5E1] lg:hidden">
+          <button type="button" onClick={() => setOverlay('surahs')} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-[#0A1624] py-2 text-sm text-[#CBD5E1] lg:hidden">
             <List className="h-4 w-4" /> Surah {surahNumber} of 114 · Browse surahs &amp; Juz&apos;
           </button>
-          <div className="flex h-[calc(100dvh-290px-env(safe-area-inset-bottom))] min-h-[380px] flex-none flex-col md:h-[78dvh] md:min-h-[480px] lg:h-[calc(100dvh-280px)] lg:min-h-[600px] xl:h-auto xl:min-h-0 xl:flex-1">
+          <div className="flex h-[78dvh] min-h-[480px] flex-none flex-col lg:h-[calc(100dvh-280px)] lg:min-h-[600px] xl:h-auto xl:min-h-0 xl:flex-1">
             <ReaderPanel
               meta={meta}
               verses={currentVerses}
@@ -499,16 +607,8 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
               reciterLabel={reciterLabel}
               translationEditions={translationEditions}
               tafsirEditions={tafsirEditions}
-              compact={isMobile}
               onFocusAyah={setFocusedAyah}
-              onToggleReveal={(a) =>
-                setRevealed((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(a)) next.delete(a);
-                  else next.add(a);
-                  return next;
-                })
-              }
+              onToggleReveal={onReveal}
               onPrevSurah={() => prevSurah(player.isPlaying)}
               onNextSurah={() => nextSurah(player.isPlaying)}
               onOpenList={() => setOverlay('surahs')}
@@ -516,12 +616,12 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
             />
           </div>
         </div>
-        {!isMobile && <div className="min-h-0 min-w-0 lg:col-span-2 xl:col-span-1">{settingsPanel}</div>}
+        <div className="min-h-0 min-w-0 lg:col-span-2 xl:col-span-1">{settingsPanel}</div>
       </main>
       )}
 
       {player.error && (
-        <div role="alert" className={`fixed inset-x-3 ${isMobile ? (listenMode ? 'bottom-[100px]' : 'bottom-[190px]') : 'bottom-24'} z-40 mx-auto flex max-w-xl items-start gap-3 rounded-xl border border-rose-400/40 bg-[#2A0F16]/95 px-4 py-3 text-sm text-rose-100 shadow-2xl`}>
+        <div role="alert" className={`fixed inset-x-3 ${isMobile ? (listenMode ? 'bottom-[100px]' : 'bottom-[150px]') : 'bottom-24'} z-40 mx-auto flex max-w-xl items-start gap-3 rounded-xl border border-rose-400/40 bg-[#2A0F16]/95 px-4 py-3 text-sm text-rose-100 shadow-2xl`}>
           <span className="flex-1">{player.error}</span>
           <button type="button" aria-label="Dismiss" onClick={player.clearError}>
             <X className="h-4 w-4" />
@@ -536,22 +636,13 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
         text={`Surah ${meta?.nameTransliteration ?? surahNumber} ${surahNumber}:${hereAyah} — read & listen`}
       />
       {toast && !player.error && (
-        <div role="status" className={`fixed inset-x-0 ${isMobile ? (listenMode ? 'bottom-[100px]' : 'bottom-[190px]') : 'bottom-24'} z-40 mx-auto w-fit rounded-full border border-[#D4AF6A]/40 bg-[#0B1726] px-4 py-2 text-sm text-[#F5F1E8] shadow-2xl`}>
+        <div role="status" className={`fixed inset-x-0 ${isMobile ? (listenMode ? 'bottom-[100px]' : 'bottom-[150px]') : 'bottom-24'} z-40 mx-auto w-fit rounded-full border border-[#D4AF6A]/40 bg-[#0B1726] px-4 py-2 text-sm text-[#F5F1E8] shadow-2xl`}>
           {toast}
         </div>
       )}
 
       {isMobile ? (
-        <MobileTabBar active={overlay === 'library' ? 'library' : listenMode ? 'listen' : 'quran'} onQuran={listenMode ? undefined : () => setOverlay('surahs')} onLibrary={() => setOverlay('library')}>
-          {!listenMode && <MobilePlayer
-            player={player}
-            repeat={prefs.repeat}
-            onPrev={() => prevSurah(player.isPlaying)}
-            onNext={() => nextSurah(player.isPlaying)}
-            onRepeat={cycleRepeat}
-            onSettings={() => setOverlay('settings')}
-          />}
-        </MobileTabBar>
+        <MobileTabBar active={listenMode ? 'listen' : 'quran'} />
       ) : listenMode ? null : (
       <ListenPlayerBar
         player={player}
@@ -655,8 +746,8 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
             player.setSleep(m);
             flash(m === null ? 'Sleep timer off' : m === 'surah' ? 'Playback stops at the end of this surah' : `Playback stops in ${m} minutes`);
           }}
-          onLibrary={() => setOverlay('library')}
-          onPlaylists={() => setOverlay('playlists')}
+          onLibrary={() => (isMobile ? navigate('/my/library') : setOverlay('library'))}
+          onPlaylists={() => (isMobile ? navigate('/my/playlists') : setOverlay('playlists'))}
           onSearch={() => setOverlay('search')}
           playlists={playlists}
           onAddToPlaylist={(id) => {

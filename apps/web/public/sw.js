@@ -6,11 +6,11 @@
  *   stale-while-revalidate, so surahs read once open offline.
  * Never cached: anything with credentials, audio, uploads, renders and every other API call.
  */
-const VERSION = 'qlr-v6';
+const VERSION = 'qlr-v7';
 const SHELL = `${VERSION}-shell`;
 const STATIC = `${VERSION}-static`;
 const DATA = `${VERSION}-data`;
-const DATA_LIMIT = 400;
+const DATA_LIMIT = 900;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/quran', '/manifest.webmanifest', '/icons/icon-192.png', '/favicon.ico'])).catch(() => undefined));
@@ -28,6 +28,7 @@ self.addEventListener('activate', (event) => {
 
 const PUBLIC_DATA = [
   /^\/api\/v1\/quran\/surahs(\/\d+\/ayahs)?$/,
+  /^\/api\/v1\/quran\/(meanings|word|root)\/[^/]+$/,
   /^\/api\/v1\/discover\/(surah|juz)\/\d+$/,
   /^\/api\/v1\/discover\/(editions|reciters|timings|word-timings)$/,
   /^\/api\/v1\/discover\/(ayah|tajweed)\/[^/]+$/,

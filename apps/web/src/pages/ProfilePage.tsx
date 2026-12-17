@@ -1,143 +1,260 @@
-/** Profile: account, language, what is kept on this device, every section and the app itself. The phone's last tab. */
-import { useEffect, useState, type ReactNode } from 'react';
+/** User profile (app design, page 8): photo, account, what was achieved, the goal, settings and every section of the site. */
+import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, BookOpen, ChevronRight, Clapperboard, Download, FileText, Globe, GraduationCap, ListMusic, LogOut, MessageCircle, Search, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { Award, Bookmark, BookOpen, Camera, ChartNoAxesColumn, ChevronRight, Clapperboard, Download, FileText, Flame, GraduationCap, Headphones, ListMusic, LogOut, MessageCircle, Search, Settings, ShieldCheck, Star, Target, Trash2, Trophy, UserRound, type LucideIcon } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo.tsx';
 import { AuthPanel } from '../components/AuthPanel.tsx';
+import { size, useGoal, useHifz, usePhoto, useStats } from '../components/app/activity.ts';
+import { QUARTERS, useSurahs } from '../components/app/Explorer.tsx';
+import { useBookmarks, usePlaylists } from '../components/app/store.ts';
+import { Bar, CARD, GOLD_CARD, Header, Hero, Radio, ROUND, Row, Screen, Sheet, useSay, type Two } from '../components/app/ui.tsx';
 import { useUnread } from '../components/community/store.ts';
 import { IosInstallSheet, useInstallApp } from '../components/InstallApp.tsx';
-import { listenStorage } from '../components/listen/listenData.ts';
-import { PageShell } from '../components/site/PageKit.tsx';
+import night from '../assets/app/night.webp';
 import { FEATURES, type FeatureKey } from '../features.ts';
 import { setPageSeo } from '../seo.ts';
-import { LANGUAGES, setLang, useLang, type Lang } from '../site/lang.ts';
+import { useLang } from '../site/lang.ts';
 import { useSession } from '../site/session.ts';
 
-type Two = [string, string];
 const SECTIONS: FeatureKey[] = ['quran', 'listen', 'adhkar', 'duas', 'hadith', 'manzil', 'qiraat', 'talks', 'nasheeds', 'news', 'kids', 'quiz', 'ummah'];
 
-export function ProfilePage({ isAuthenticated }: { isAuthenticated: boolean }) {
-  const { lang, t } = useLang();
-  const ar = lang === 'ar';
-  const say = (x: Two) => x[ar ? 1 : 0];
+/** The chosen picture, cut to a small square. It is not sent anywhere. */
+async function smallPicture(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    canvas.getContext('2d')!.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+    return canvas.toDataURL('image/jpeg', 0.85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export function ProfilePage(_: { isAuthenticated: boolean }) {
+  const { say, ar } = useSay();
+  const { t } = useLang();
   const { user, token, ready, logout } = useSession();
   const unread = useUnread();
   const app = useInstallApp();
-  const [account, setAccount] = useState(false);
-  const [kept] = useState(() => ({ marks: listenStorage.bookmarks().length, lists: listenStorage.playlists().length }));
-  useEffect(() => setPageSeo({ title: 'Your profile | Quran Studio', description: 'Your account, language, bookmarks and the Quran Studio app.', path: '/profile' }), []);
+  const surahs = useSurahs();
+  const counts = useMemo(() => surahs.map((s) => s.ayahCount), [surahs]);
+  const stats = useStats(counts, QUARTERS);
+  const [hifz] = useHifz();
+  const [goal, setGoal] = useGoal();
+  const [photo, setPhoto] = usePhoto();
+  const [marks] = useBookmarks();
+  const [lists] = usePlaylists();
+  const [sheet, setSheet] = useState<'photo' | 'account' | 'goal' | null>(null);
+  const [bad, setBad] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => setPageSeo({ title: 'Your profile | Quran Studio', description: 'Your account, progress, bookmarks, settings and the Quran Studio app.', path: '/profile' }), []);
 
-  const card = 'overflow-hidden rounded-2xl border border-[#1F6B55]/70 bg-gradient-to-b from-[#0A2723] to-[#061815]';
-  const line = 'flex min-h-[54px] w-full items-center gap-3.5 border-b border-white/8 px-4 py-2.5 text-start text-[16px] text-white last:border-0 active:bg-white/5 md:hover:bg-white/5';
-  const item = (Icon: LucideIcon, label: string, to: string, right?: ReactNode) => (
-    <Link key={to} to={to} className={line}>
-      <Icon className="h-5 w-5 shrink-0 text-[#FACC15]" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {right}
-      <ChevronRight className="h-4 w-4 shrink-0 text-[#9FB5AE]" aria-hidden="true" />
-    </Link>
+  const badges: [LucideIcon, Two, boolean, string][] = [
+    [BookOpen, ['Reader: 100 ayahs', 'قارئ: 100 آية'], stats.ayahsRead >= 100, '#1D4ED8'],
+    [Headphones, ['Listener: 10 hours', 'مستمع: 10 ساعات'], stats.listenSeconds >= 36_000, '#6D28D9'],
+    [Flame, ['7 days in a row', '7 أيام متتالية'], stats.streak >= 7, '#B91C1C'],
+    [Star, ['First juz', 'أول جزء'], stats.juzDone >= 1, '#B45309'],
+    [GraduationCap, ['First surah by heart', 'أول سورة حفظًا'], counts.some((n, i) => size(hifz.known[i + 1]) >= n), '#047857'],
+    [Award, ['The whole Quran', 'القرآن كاملًا'], stats.ayahs >= 6236, '#A16207'],
+  ];
+  const earned = badges.filter((b) => b[2]).length;
+  const head = 'mb-2 mt-5 text-[18px] font-bold text-white';
+  const num = (n: number): ReactNode => (
+    <span className="flex items-center gap-2 text-[15px] tabular-nums text-[#C3D4CE]">
+      {n || ''} <ChevronRight className="h-5 w-5 text-[#E3ECE9]" aria-hidden="true" />
+    </span>
   );
-  const count = (n: number) => (n > 0 ? <span className="text-sm tabular-nums text-[#B6C9C3]">{n}</span> : null);
-  const head = 'mb-2 mt-6 px-1 text-[15px] font-semibold text-[#FACC15]';
 
   return (
-    <PageShell isAuthenticated={isAuthenticated}>
-      <div data-no-translate className="mx-auto w-full max-w-2xl px-4 pb-10 pt-5">
-        <h1 className="mb-4 text-center text-[22px] font-bold text-white">{say(['My Profile', 'ملفي الشخصي'])}</h1>
-        <section className={`${card} p-4`}>
-          <div className="flex items-center gap-4">
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#D4AF6A]/70 bg-[#06261F]" aria-hidden="true">
-              <BrandLogo variant="mark" className="h-[54px] w-[54px]" />
+    <Screen
+      tab="profile"
+      header={
+        <Header
+          back="/"
+          title={say(['My Profile', 'ملفي الشخصي'])}
+          right={
+            <Link to="/my/settings" aria-label={say(['Settings', 'الإعدادات'])} className={ROUND}>
+              <Settings className="h-5 w-5" aria-hidden="true" />
+            </Link>
+          }
+        />
+      }
+    >
+      <Hero src={night} className="h-[168px]">
+        <div className="absolute inset-0 flex items-center gap-4 bg-gradient-to-r from-black/65 to-black/10 px-4 rtl:bg-gradient-to-l">
+          <button type="button" onClick={() => setSheet('photo')} aria-label={say(['Change the photo', 'غيّر الصورة'])} className="relative h-[116px] w-[116px] shrink-0">
+            <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-[3px] border-[#EAB93C] bg-[#06261F]">{photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : <BrandLogo variant="mark" className="h-[92px] w-[92px]" />}</span>
+            <span className="absolute bottom-0 end-0 flex h-9 w-9 items-center justify-center rounded-full border border-white/50 bg-[#0B1F1A] text-white">
+              <Camera className="h-[18px] w-[18px]" aria-hidden="true" />
             </span>
-            <div className="min-w-0 flex-1">
-              <p dir="auto" className="truncate text-start text-[19px] font-semibold text-white">
-                {user ? user.displayName : ready ? say(['Welcome', 'مرحبًا بك']) : '…'}
-              </p>
-              <p className="truncate text-sm text-[#B6C9C3]">{user ? <bdi>{user.email}</bdi> : say(['Reading and listening need no account.', 'القراءة والاستماع لا يحتاجان إلى حساب.'])}</p>
-            </div>
+          </button>
+          <div className="min-w-0">
+            <p dir="auto" className="line-clamp-2 text-start text-[21px] font-bold leading-tight text-white [text-shadow:0_1px_8px_#000]">
+              {user ? user.displayName : ready ? say(['Welcome', 'مرحبًا بك']) : '…'}
+            </p>
+            <p className="mt-1 text-[15px] text-[#E3ECE9] [text-shadow:0_1px_6px_#000]">{user ? say(['Quran Studio Member', 'عضو في Quran Studio']) : say(['Reading and listening need no account.', 'القراءة والاستماع لا يحتاجان إلى حساب.'])}</p>
           </div>
-          {ready && !user && (
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <Link to="/login" state={{ from: '/profile' }} className="flex h-12 items-center justify-center rounded-xl bg-gradient-to-b from-[#FFE27A] to-[#EFAE1B] font-bold text-[#1A1405]">
-                {say(['Sign In', 'تسجيل الدخول'])}
-              </Link>
-              <Link to="/register" state={{ from: '/profile' }} className="flex h-12 items-center justify-center rounded-xl border border-[#FACC15]/70 font-bold text-[#FFE27A]">
-                {say(['Create account', 'إنشاء حساب'])}
-              </Link>
-            </div>
-          )}
-        </section>
-
-        <h2 className={head}>{say(['My things', 'ما يخصني'])}</h2>
-        <div className={card}>
-          {item(Bookmark, say(['Bookmarks & progress', 'المحفوظات والتقدم']), '/quran?panel=library', count(kept.marks))}
-          {item(ListMusic, say(['Playlists', 'قوائم التشغيل']), '/quran?panel=playlists', count(kept.lists))}
-          {item(GraduationCap, say(['Learn & memorise', 'التعلّم والحفظ']), '/quran?learn=1')}
-          {item(MessageCircle, say(['My questions & posts', 'أسئلتي ومشاركاتي']), '/ummah?t=discussions&mine=1', unread > 0 ? <span className="rounded-full bg-[#EF4444] px-2 text-sm font-bold text-white">{unread}</span> : null)}
-          {item(Clapperboard, say(['Creator Studio', 'استوديو المبدعين']), '/app/studio')}
         </div>
-
-        <h2 className={head}>{say(['Settings', 'الإعدادات'])}</h2>
-        <div className={card}>
-          <label className={line}>
-            <Globe className="h-5 w-5 shrink-0 text-[#FACC15]" aria-hidden="true" />
-            <span className="flex-1">{t('language')}</span>
-            <select value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="rounded-lg border border-white/15 bg-[#06201B] px-3 py-2 text-white">
-              {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {app.available && (
-            <button type="button" onClick={() => void app.install()} className={line}>
-              <Download className="h-5 w-5 shrink-0 text-[#FACC15]" aria-hidden="true" /> {say(['Install the Quran Studio app', 'ثبّت تطبيق Quran Studio'])}
-            </button>
-          )}
-          {user && (
-            <button type="button" aria-expanded={account} onClick={() => setAccount((a) => !a)} className={line}>
-              <ShieldCheck className="h-5 w-5 shrink-0 text-[#FACC15]" aria-hidden="true" />
-              <span className="flex-1">{say(['Password, my data, delete account', 'كلمة المرور وبياناتي وحذف الحساب'])}</span>
-              <ChevronRight className={`h-4 w-4 shrink-0 ${account ? 'rotate-90' : ''}`} aria-hidden="true" />
-            </button>
-          )}
-          {user && (
-            <button type="button" onClick={() => void logout()} className={`${line} !text-rose-200`}>
-              <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" /> {say(['Sign out', 'تسجيل الخروج'])}
-            </button>
-          )}
+      </Hero>
+      {ready && !user && (
+        <div className="mb-3 grid grid-cols-2 gap-3">
+          <Link to="/login" state={{ from: '/profile' }} className="flex h-12 items-center justify-center rounded-full bg-gradient-to-b from-[#FFE27A] to-[#E5A11A] text-[16px] font-bold text-[#1A1405]">
+            {say(['Sign In', 'تسجيل الدخول'])}
+          </Link>
+          <Link to="/register" state={{ from: '/profile' }} className="flex h-12 items-center justify-center rounded-full border border-[#FACC15]/70 text-[16px] font-bold text-[#FFE27A]">
+            {say(['Create account', 'إنشاء حساب'])}
+          </Link>
         </div>
-        {user && account && (
-          <div dir="ltr" className="mt-3">
+      )}
+      {user && <Row icon={UserRound} title={say(['My Account', 'حسابي'])} sub={<bdi>{user.email}</bdi>} onClick={() => setSheet('account')} />}
+      <Row icon={ChartNoAxesColumn} title={say(['My Progress & Statistics', 'تقدمي وإحصاءاتي'])} sub={say([`${stats.ayahs} ayahs • ${stats.streak} days in a row`, `${stats.ayahs} آية • ${stats.streak} أيام متتالية`])} to="/my/stats" />
+
+      <section className={`${GOLD_CARD} mb-2 px-4 pb-4 pt-3`}>
+        <h2 className="mb-3 flex items-center gap-3.5 text-[16.5px] font-semibold text-white">
+          <Trophy className="h-7 w-7 text-[#FACC15]" strokeWidth={1.7} aria-hidden="true" />
+          <span className="flex-1">{say(['My Achievements', 'إنجازاتي'])}</span>
+          <span className="text-[14px] font-normal text-[#C3D4CE]">{say([`${earned} of ${badges.length} earned`, `${earned} من ${badges.length}`])}</span>
+        </h2>
+        <ul className="grid grid-cols-3 gap-x-2 gap-y-4">
+          {badges.map(([Icon, label, on, color]) => (
+            <li key={label[0]} className={`flex flex-col items-center text-center text-[13.5px] leading-tight ${on ? 'text-white' : 'text-[#9FB5AE]'}`}>
+              <span className="mb-1.5 flex h-[62px] w-[56px] items-center justify-center bg-[#D4AF6A] p-[3px] [clip-path:polygon(50%_0,100%_25%,100%_75%,50%_100%,0_75%,0_25%)]" style={on ? undefined : { background: '#41564F' }}>
+                <span className="flex h-full w-full items-center justify-center [clip-path:inherit]" style={{ background: on ? color : '#13241F' }}>
+                  <Icon className={`h-6 w-6 ${on ? 'text-[#FDE68A]' : 'text-[#6F877F]'}`} aria-hidden="true" />
+                </span>
+              </span>
+              {say(label)}
+              <span className="sr-only">{on ? say(['earned', 'تحقق']) : say(['not yet', 'لم يتحقق بعد'])}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <button type="button" onClick={() => setSheet('goal')} className={`${GOLD_CARD} mb-2 w-full px-4 py-3 text-start`}>
+        <span className="flex items-center gap-3.5 text-[16.5px] font-semibold text-white">
+          <Target className="h-7 w-7 text-[#FACC15]" strokeWidth={1.7} aria-hidden="true" />
+          <span className="flex-1">{say(['My Goal', 'هدفي'])}</span>
+          <ChevronRight className="h-5 w-5" aria-hidden="true" />
+        </span>
+        {goal ? (
+          <span className="mt-2 block">
+            <span className="mb-1.5 flex justify-between text-[15px] text-[#E3ECE9]">
+              <span>{say([`Complete the Quran in ${goal.months} month${goal.months > 1 ? 's' : ''}`, `إتمام القرآن في ${goal.months} أشهر`])}</span>
+              <span>{stats.percent < 10 ? stats.percent.toFixed(1) : Math.round(stats.percent)}%</span>
+            </span>
+            <Bar share={stats.percent / 100} label={say(['My goal', 'هدفي'])} />
+          </span>
+        ) : (
+          <span className="mt-1 block text-[14.5px] text-[#C3D4CE]">{say(['Choose in how many months you would like to complete the Quran.', 'اختر المدة التي تود إتمام القرآن فيها.'])}</span>
+        )}
+      </button>
+
+      <h2 className={head}>{say(['My things', 'ما يخصني'])}</h2>
+      <Row icon={Bookmark} title={say(['Bookmarks', 'الإشارات المرجعية'])} right={num(marks.length)} to="/my/bookmarks" />
+      <Row icon={ListMusic} title={say(['Playlists', 'قوائم التشغيل'])} right={num(lists.length)} to="/my/playlists" />
+      <Row icon={GraduationCap} title={say(['Learn & memorise', 'التعلّم والحفظ'])} to="/my/hifz" />
+      <Row icon={MessageCircle} title={say(['My questions & posts', 'أسئلتي ومشاركاتي'])} right={unread > 0 ? <span className="rounded-full bg-[#EF4444] px-2 text-[14px] font-bold text-white">{unread}</span> : undefined} to="/ummah?t=discussions&mine=1" />
+      <Row icon={Clapperboard} title={say(['Creator Studio', 'استوديو المبدعين'])} to="/app/studio" />
+      <Row icon={Settings} title={say(['App Settings', 'إعدادات التطبيق'])} sub={say(['Language, audio, colours, backup', 'اللغة والصوت والألوان والنسخ الاحتياطي'])} to="/my/settings" />
+      {app.available && <Row icon={Download} title={say(['Install the Quran Studio app', 'ثبّت تطبيق Quran Studio'])} right={null} onClick={() => void app.install()} />}
+
+      <h2 className={head}>{say(['All sections', 'كل الأقسام'])}</h2>
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <Link to="/search" className={`${CARD} flex min-h-[52px] items-center gap-3 px-3.5 text-[15px] text-white`}>
+          <Search className="h-5 w-5 shrink-0 text-[#FACC15]" aria-hidden="true" /> {t('search')}
+        </Link>
+        {SECTIONS.map((k) => {
+          const Icon = FEATURES[k].icon;
+          return (
+            <Link key={k} to={FEATURES[k].path} className={`${CARD} flex min-h-[52px] items-center gap-3 px-3.5 text-[15px] text-white`}>
+              <Icon className="h-5 w-5 shrink-0 text-[#FACC15]" aria-hidden="true" /> <span className="truncate">{t(k)}</span>
+            </Link>
+          );
+        })}
+      </div>
+      <h2 className={head}>{say(['About', 'حول'])}</h2>
+      <Row icon={BookOpen} title={say(['Content sources', 'مصادر المحتوى'])} to="/content-sources" />
+      <Row icon={ShieldCheck} title={say(['Privacy policy', 'سياسة الخصوصية'])} to="/privacy" />
+      <Row icon={FileText} title={say(['Terms of use', 'شروط الاستخدام'])} to="/terms" />
+      <Row icon={FileText} title={say(['Content policy', 'سياسة المحتوى'])} to="/content-policy" />
+      {user && <Row icon={LogOut} title={<span className="text-rose-200">{say(['Sign out', 'تسجيل الخروج'])}</span>} right={null} onClick={() => void logout()} />}
+
+      {sheet === 'photo' && (
+        <Sheet title={say(['Profile photo', 'صورة الملف'])} onClose={() => setSheet(null)}>
+          <p className="mb-3 text-[15px] leading-relaxed text-[#D5E2DE]">{say(['The photo stays on this device and is not sent to us. Without one, our logo is shown.', 'تبقى الصورة على هذا الجهاز ولا تُرسل إلينا. ومن دونها يظهر شعارنا.'])}</p>
+          <Row icon={Camera} title={say(['Choose a photo', 'اختر صورة'])} right={null} onClick={() => file.current?.click()} />
+          {photo && (
+            <Row
+              icon={Trash2}
+              title={say(['Remove the photo', 'أزل الصورة'])}
+              right={null}
+              onClick={() => {
+                setPhoto(null);
+                setSheet(null);
+              }}
+            />
+          )}
+          {bad && <p role="alert" className="text-[15px] text-rose-200">{say(['This picture could not be opened.', 'تعذّر فتح هذه الصورة.'])}</p>}
+          <input
+            ref={file}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f)
+                smallPicture(f)
+                  .then((p) => {
+                    setPhoto(p);
+                    setBad(false);
+                    setSheet(null);
+                  })
+                  .catch(() => setBad(true));
+            }}
+          />
+        </Sheet>
+      )}
+      {sheet === 'account' && user && (
+        <Sheet title={say(['My Account', 'حسابي'])} onClose={() => setSheet(null)}>
+          <div dir={ar ? 'ltr' : undefined}>
             <AuthPanel user={user} accessToken={token} onAuthenticated={() => undefined} onLogout={() => void logout()} />
           </div>
-        )}
-
-        <h2 className={head}>{say(['All sections', 'كل الأقسام'])}</h2>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          <Link to="/search" className={`${card} flex items-center gap-3 px-3.5 py-3.5 text-[15px] text-white`}>
-            <Search className="h-5 w-5 shrink-0 text-[#FACC15]" aria-hidden="true" /> {t('search')}
-          </Link>
-          {SECTIONS.map((k) => {
-            const Icon = FEATURES[k].icon;
-            return (
-              <Link key={k} to={FEATURES[k].path} className={`${card} flex items-center gap-3 px-3.5 py-3.5 text-[15px] text-white`}>
-                <Icon className="h-5 w-5 shrink-0 text-[#FACC15]" aria-hidden="true" /> <span className="truncate">{t(k)}</span>
-              </Link>
-            );
-          })}
-        </div>
-
-        <h2 className={head}>{say(['About', 'حول'])}</h2>
-        <div className={card}>
-          {item(BookOpen, say(['Content sources', 'مصادر المحتوى']), '/content-sources')}
-          {item(ShieldCheck, say(['Privacy policy', 'سياسة الخصوصية']), '/privacy')}
-          {item(FileText, say(['Terms of use', 'شروط الاستخدام']), '/terms')}
-          {item(FileText, say(['Content policy', 'سياسة المحتوى']), '/content-policy')}
-        </div>
-      </div>
+        </Sheet>
+      )}
+      {sheet === 'goal' && (
+        <Sheet title={say(['Complete the Quran in', 'إتمام القرآن في'])} onClose={() => setSheet(null)}>
+          <div role="radiogroup" aria-label={say(['My goal', 'هدفي'])}>
+            {[1, 2, 3, 6, 12].map((m) => (
+              <Radio
+                key={m}
+                on={goal?.months === m}
+                onClick={() => {
+                  setGoal({ months: m, from: new Date().toISOString() });
+                  setSheet(null);
+                }}
+              >
+                {say([`${m} month${m > 1 ? 's' : ''} – about ${Math.ceil(6236 / (m * 30))} ayahs a day`, `${m} أشهر – نحو ${Math.ceil(6236 / (m * 30))} آية يوميًا`])}
+              </Radio>
+            ))}
+            <Radio
+              on={!goal}
+              onClick={() => {
+                setGoal(null);
+                setSheet(null);
+              }}
+            >
+              {say(['No goal', 'بلا هدف'])}
+            </Radio>
+          </div>
+        </Sheet>
+      )}
       <IosInstallSheet open={app.iosHelp} onClose={app.closeIosHelp} />
-    </PageShell>
+    </Screen>
   );
 }

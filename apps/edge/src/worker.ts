@@ -28,6 +28,7 @@ import {
 import type { DiscoverAudioManifest, DiscoverAyahTimings, DiscoverPassageKind, DiscoverReciter, DiscoverSource } from '@quran-reels/shared-types';
 import { setEdgeQuranSource } from '../stubs/mysql.ts';
 import { liveNews } from './news.ts';
+import { rootInfo, wordInfo } from './words.ts';
 import { liveMedia, mediaImage, type MediaFile, type MediaKind } from './media.ts';
 
 interface Env {
@@ -360,6 +361,16 @@ async function route(url: URL, env: Env): Promise<Response | null> {
     const res = await dataFile(env, origin, `quran/ayahs/${n}.json`);
     if (!res) throw new HttpError(503, 'DATA_UNAVAILABLE', 'Quran data is not available right now.');
     return passThrough(res, CACHE.long);
+  }
+  if ((m = p.match(/^\/quran\/meanings\/(\d{1,3})$/))) {
+    const res = await dataFile(env, origin, `quran/meanings/${int(m[1], 'surah', 1, 114)}.json`);
+    if (!res) throw new HttpError(503, 'DATA_UNAVAILABLE', 'The word meanings are not available right now.');
+    return passThrough(res, CACHE.long);
+  }
+  if ((m = p.match(/^\/quran\/word\/(\d{1,3}:\d{1,3}:\d{1,3})$/)) || (m = decodeURIComponent(p).match(/^\/quran\/root\/([ء-ي]{2,5})$/))) {
+    const found = await (p.includes('/word/') ? wordInfo(m[1]) : rootInfo(m[1])).catch(() => null);
+    if (!found) throw new HttpError(502, 'PROVIDER_UNAVAILABLE', 'The word analysis is not available right now.');
+    return json(found, 200, CACHE.long);
   }
   if (p === '/quran/search') return quranSearch(env, origin, q.get('q') ?? '');
 

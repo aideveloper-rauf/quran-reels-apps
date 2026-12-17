@@ -4,7 +4,7 @@
  * ornamental frame, source notes, and a small cached fetcher for /api/v1/content.
  */
 import { SiteTabBar } from '../mobile/MobileTabBar.tsx';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, House, Loader2, RefreshCw, type LucideIcon } from 'lucide-react';
 import { SiteHeader } from './SiteHeader.tsx';
@@ -63,18 +63,21 @@ export function useLocalState<T>(key: string, initial: T) {
       return initial;
     }
   });
+  // Written at once, not while React works out the new state: a sheet that closes in the same click would lose it.
+  const now = useRef(value);
+  now.current = value;
   const set = useCallback(
-    (next: T | ((prev: T) => T)) =>
-      setValue((prev) => {
-        const v = typeof next === 'function' ? (next as (p: T) => T)(prev) : next;
-        try {
-          localStorage.setItem(key, JSON.stringify(v));
-        } catch {
-          /* storage full or blocked */
-        }
-        queueMicrotask(() => window.dispatchEvent(new CustomEvent('qs-local', { detail: key })));
-        return v;
-      }),
+    (next: T | ((prev: T) => T)) => {
+      const v = typeof next === 'function' ? (next as (p: T) => T)(now.current) : next;
+      now.current = v;
+      try {
+        localStorage.setItem(key, JSON.stringify(v));
+      } catch {
+        /* storage full or blocked */
+      }
+      setValue(v);
+      queueMicrotask(() => window.dispatchEvent(new CustomEvent('qs-local', { detail: key })));
+    },
     [key],
   );
   useEffect(() => {

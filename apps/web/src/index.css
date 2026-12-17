@@ -149,3 +149,49 @@ html {
     font-size: 16px !important;
   }
 }
+
+/* Phone app colours (Appearance & Theme): emerald unless another was chosen. */
+:root {
+  --ap-bg: #03140f;
+  --ap-glow: rgba(16, 120, 90, 0.28);
+  --ap-c1: #0b2d27;
+  --ap-c2: #061a17;
+  --ap-line: rgba(58, 130, 106, 0.55);
+  --ap-on1: #1db954;
+  --ap-on2: #0b6b3a;
+  --ap-on: #22e35b;
+  --ap-sheet: #051a17;
+}
+:root[data-tone='blue'] {
+  --ap-bg: #030d1c;
+  --ap-glow: rgba(37, 99, 235, 0.3);
+  --ap-c1: #0c2547;
+  --ap-c2: #06142a;
+  --ap-line: rgba(70, 120, 190, 0.55);
+  --ap-on1: #3b82f6;
+  --ap-on2: #1d4ed8;
+  --ap-on: #60a5fa;
+  --ap-sheet: #071630;
+}
+:root[data-tone='purple'] {
+  --ap-bg: #10061d;
+  --ap-glow: rgba(147, 51, 234, 0.3);
+  --ap-c1: #2a1247;
+  --ap-c2: #170a2a;
+  --ap-line: rgba(140, 90, 190, 0.55);
+  --ap-on1: #a855f7;
+  --ap-on2: #7e22ce;
+  --ap-on: #c084fc;
+  --ap-sheet: #190b2f;
+}
+:root[data-tone='amber'] {
+  --ap-bg: #170d03;
+  --ap-glow: rgba(217, 119, 6, 0.28);
+  --ap-c1: #3a230b;
+  --ap-c2: #1e1205;
+  --ap-line: rgba(180, 125, 60, 0.55);
+  --ap-on1: #d97706;
+  --ap-on2: #92400e;
+  --ap-on: #fbbf24;
+  --ap-sheet: #211405;
+}

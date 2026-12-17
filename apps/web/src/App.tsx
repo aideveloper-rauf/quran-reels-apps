@@ -65,6 +65,8 @@ const AdhkarPage = lazy(() => import('./pages/DuasPages.tsx').then((m) => ({ def
 const DuasPage = lazy(() => import('./pages/DuaLibraryPage.tsx').then((m) => ({ default: m.DuasPage })));
 const HadithPage = lazy(() => import('./pages/HadithPage.tsx').then((m) => ({ default: m.HadithPage })));
 const NewsPage = lazy(() => import('./pages/NewsPage.tsx').then((m) => ({ default: m.NewsPage })));
+const AppPages = lazy(() => import('./pages/AppPages.tsx').then((m) => ({ default: m.AppPages })));
+const APP_PATHS = ['/juz', '/reciters', '/reciters/:id', '/my', '/my/:screen'];
 const ProfilePage = lazy(() => import('./pages/ProfilePage.tsx').then((m) => ({ default: m.ProfilePage })));
 const SearchPage = lazy(() => import('./pages/SearchPage.tsx').then((m) => ({ default: m.SearchPage })));
 const TalksPage = lazy(() => import('./pages/MediaPage.tsx').then((m) => ({ default: m.TalksPage })));
@@ -297,6 +299,17 @@ export default function App() {
             element={
               <Suspense fallback={<SiteFallback signedIn={Boolean(user)} />}>
                 <QuranListenPage isAuthenticated={Boolean(user)} />
+              </Suspense>
+            }
+          />
+        ))}
+        {APP_PATHS.map((path) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <Suspense fallback={<FullScreenLoader label="Quran Studio" />}>
+                <AppPages />
               </Suspense>
             }
           />

@@ -2,6 +2,7 @@
  * Quran Listen & Read: reference data and the listener's own data (bookmarks, progress,
  * playlists, preferences), stored in this browser so nobody needs an account.
  */
+import { getLang } from '../../site/lang.ts';
 import { isMachineTafsir } from '../../services/api.ts';
 
 /** First ayah of each Juz' (Hafs), [surah, ayah]. Verified against Qurani.ai juz passages. */
@@ -66,6 +67,13 @@ export interface ListenPrefs {
   memorize: boolean;
   memorizeRepeats: number;
   memorizeHide: boolean;
+  /** Phone reading page: paper, space between lines (0 tight, 1 normal, 2 wide), and the screen kept on. */
+  pageStyle: 'cream' | 'white' | 'dark';
+  lineSpacing: 0 | 1 | 2;
+  keepAwake: boolean;
+  /** Ayah by ayah: go on by itself, after a pause of so many seconds. */
+  ayahAuto: boolean;
+  ayahPause: number;
 }
 
 export const DEFAULT_PREFS: ListenPrefs = {
@@ -87,6 +95,11 @@ export const DEFAULT_PREFS: ListenPrefs = {
   memorize: false,
   memorizeRepeats: 3,
   memorizeHide: false,
+  pageStyle: 'cream',
+  lineSpacing: 1,
+  keepAwake: false,
+  ayahAuto: true,
+  ayahPause: 0,
 };
 
 export interface Bookmark {
@@ -143,6 +156,8 @@ export const listenStorage = {
     // '' was the recitation library, which has no recordings here.
     if (!p.reciter && !LIBRARY_AVAILABLE) p.reciter = DEFAULT_RECITER;
     if (isMachineTafsir(p.tafsir)) p.tafsir = DEFAULT_TAFSIR;
+    // The short tafsir follows the language of the site until the reader chooses another.
+    if (p.tafsir === DEFAULT_TAFSIR) p.tafsir = `${getLang()}.mukhtasar`;
     // Earlier versions allowed several translations; only the first one is shown now.
     return { ...p, translations: (Array.isArray(p.translations) && p.translations.length ? p.translations : DEFAULT_TRANSLATIONS).slice(0, 1) };
   },

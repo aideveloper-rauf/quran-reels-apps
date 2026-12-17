@@ -124,7 +124,7 @@ const PAGES: [Two, string, string, string][] = [
   [['Evening Adhkar', 'أذكار المساء'], '/daily-adhkar?c=evening', 'dhikr remembrance azkar الذكر', 'Remembrance for the evening.'],
   [['Seven Manzils', 'المنازل السبعة'], '/manzil', 'manzil khatm weekly recitation complete quran ختم', 'The Quran in seven parts, one for each day.'],
   [["Qira'at", 'القراءات'], '/qiraat', 'warsh qalun hafs doori shubah recitations riwayah narration ورش قالون حفص الدوري شعبه روايه', 'Compare the readings of the Quran.'],
-  [['Learn & Memorise', 'التعلّم والحفظ'], '/quran?learn=1', 'hifz memorize word by word حفظ كلمه', 'Listen and repeat, word by word.'],
+  [['Learn & Memorise', 'التعلّم والحفظ'], '/my/hifz', 'hifz memorize word by word حفظ كلمه', 'Listen and repeat, word by word.'],
   [['Creator Studio', 'استوديو المبدعين'], '/app/studio', 'video reels create quran video فيديو', 'Make Quran videos.'],
 ];
 

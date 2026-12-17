@@ -13,6 +13,7 @@ import { useSession } from '../../site/session.ts';
 import { listenStorage } from '../listen/listenData.ts';
 import { useUnread } from '../community/store.ts';
 import { BrandLogo } from '../BrandLogo.tsx';
+import { usePhoto } from '../app/activity.ts';
 import nightArt from '../../assets/app/night.webp';
 import iQuran from '../../assets/app/i-quran.webp';
 import iHadith from '../../assets/app/i-hadith.webp';
@@ -57,7 +58,7 @@ const TILES: { label: Two; icon: string; to: string; ring: string }[] = [
   { label: ['Duas', 'الأدعية'], icon: iDua, to: '/duas', ring: GOLD_RING },
   { label: ['Adhkar', 'الأذكار'], icon: iAdhkar, to: '/daily-adhkar', ring: GREEN_RING },
   { label: ['Create Studio', 'الاستوديو'], icon: iStudio, to: '/app/studio', ring: 'border-[#D946EF]/80 !from-[#3B0F63] !to-[#1B0733] shadow-[inset_0_0_26px_rgba(217,70,239,0.25)]' },
-  { label: ['Learn', 'تعلّم'], icon: iLearn, to: '/quran?learn=1', ring: GREEN_RING },
+  { label: ['Learn', 'تعلّم'], icon: iLearn, to: '/my/hifz', ring: GREEN_RING },
 ];
 const MORE: { label: Two; icon: LucideIcon; to: string }[] = [
   { label: ['Listen', 'استماع'], icon: Headphones, to: '/listen' },
@@ -114,6 +115,7 @@ export function MobileHome() {
     const s = surahs[n - 1];
     return s ? (ar ? s.nameArabic : s.nameTransliteration) : `${n}`;
   };
+  const [photo] = usePhoto();
   const now = ayahs[slide % Math.max(1, ayahs.length)];
   const last = progress.last;
   const meta = last ? surahs[last.surah - 1] : null;
@@ -126,7 +128,7 @@ export function MobileHome() {
     <div data-no-translate className="bg-[radial-gradient(600px_420px_at_50%_0%,rgba(13,90,75,0.45),transparent_70%)] px-4 pb-6 pt-[max(12px,calc(env(safe-area-inset-top)+6px))] text-[#F5F1E8]">
       <header className="flex items-center gap-2.5">
         <span className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full border border-[#D4AF6A]/70 bg-[#06261F]">
-          <BrandLogo variant="mark" className="h-[42px] w-[42px]" />
+          {photo ? <img src={photo} alt="" className="h-full w-full rounded-full object-cover" /> : <BrandLogo variant="mark" className="h-[42px] w-[42px]" />}
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] text-white">
@@ -202,7 +204,7 @@ export function MobileHome() {
 
       <div className="mb-2.5 mt-6 flex items-center justify-between">
         <h2 className={heading}>{last ? say(['Continue Reading', 'تابع القراءة']) : say(['Start Reading', 'ابدأ القراءة'])}</h2>
-        <Link to="/quran?panel=library" className="inline-flex items-center gap-1 text-[15px] text-[#E3E8EE]">
+        <Link to="/my/library" className="inline-flex items-center gap-1 text-[15px] text-[#E3E8EE]">
           {say(['View All', 'عرض الكل'])} <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>

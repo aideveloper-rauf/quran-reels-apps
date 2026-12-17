@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { DiscoverAyahTimings, DiscoverWordTimings } from '@quran-reels/shared-types';
 import { api, ApiError, pickRecording } from '../../services/api.ts';
+import { savedUrl } from '../app/offline.ts';
 import type { ListenPrefs } from './listenData.ts';
 
 /** '' = our own verified library recording. */
@@ -40,6 +41,16 @@ export interface MediaMeta {
   artwork?: string | null;
 }
 
+/** A passage to repeat. Without times: again and again. */
+export interface PlayRange {
+  from: number;
+  to: number;
+  times?: number;
+  /** Each ayah so many times, or the whole passage so many times. */
+  each?: boolean;
+  after?: 'next' | 'stop' | 'again';
+}
+
 export interface ListenPlayer {
   surah: number | null;
   reciter: string;
@@ -62,8 +73,8 @@ export interface ListenPlayer {
   seekToAyah(ayah: number, autoplay?: boolean): void;
   seekToWord(wordId: number): void;
   ayahAt(timeSec: number): number | null;
-  setRange(from: number, to: number): void;
-  range: { from: number; to: number } | null;
+  setRange(from: number, to: number, rules?: Omit<PlayRange, 'from' | 'to'>): void;
+  range: PlayRange | null;
   setSleep(minutes: number | 'surah' | null): void;
   setMediaMeta(meta: MediaMeta | null): void;
   clearError(): void;
@@ -94,7 +105,7 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
   const [wordTimings, setWordTimings] = useState<DiscoverWordTimings | null>(null);
   const [ayahSync, setAyahSync] = useState<SyncState>('idle');
   const [wordSync, setWordSync] = useState<SyncState>('idle');
-  const [range, setRangeState] = useState<{ from: number; to: number } | null>(null);
+  const [range, setRangeState] = useState<PlayRange | null>(null);
   const [sleepEndsAt, setSleepEndsAt] = useState<number | 'surah' | null>(null);
 
   const loadToken = useRef(0);
@@ -107,6 +118,11 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
   latest.current = { prefs, onSurahEnd, onNextTrack, onPrevTrack, ayahTimings, range, sleepEndsAt };
   /** Ayah being repeated (repeat-ayah / memorization) and how many times it has played. */
   const repeatState = useRef<{ ayah: number | null; plays: number }>({ ayah: null, plays: 0 });
+  /** Times the passage has been played in full. */
+  const loops = useRef(0);
+  /** Ayah by ayah with a pause: the next ayah starts when this runs out. */
+  const pauseTimer = useRef(0);
+  const blobUrl = useRef<string | null>(null);
 
   /** Timings were measured on the same file; rescale if the browser reports a different length. */
   const scale = useCallback(() => {
@@ -143,13 +159,17 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
   );
 
   const play = useCallback(() => {
+    window.clearTimeout(pauseTimer.current);
     if (!audio.src) return;
     void audio.play().catch((err: DOMException) => {
       if (err?.name === 'AbortError') return;
       if (err?.name === 'NotAllowedError') setError('Press play to start listening.');
     });
   }, [audio]);
-  const pause = useCallback(() => audio.pause(), [audio]);
+  const pause = useCallback(() => {
+    window.clearTimeout(pauseTimer.current);
+    audio.pause();
+  }, [audio]);
   const toggle = useCallback(() => (audio.paused ? play() : pause()), [audio, play, pause]);
 
   const seekToAyah = useCallback(
@@ -181,6 +201,8 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
       const token = ++loadToken.current;
       const stale = () => token !== loadToken.current;
       audio.pause();
+      window.clearTimeout(pauseTimer.current);
+      loops.current = 0;
       setSurah(nextSurah);
       setReciter(nextReciter);
       setError(null);
@@ -197,8 +219,16 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
 
       let url: string | null = null;
       let fallback: string | null = null;
+      const kept = await savedUrl(nextReciter, nextSurah);
+      if (stale()) {
+        if (kept) URL.revokeObjectURL(kept);
+        return;
+      }
+      if (blobUrl.current) URL.revokeObjectURL(blobUrl.current);
+      blobUrl.current = kept;
       try {
-        if (nextReciter === LIBRARY_RECITER) {
+        if (kept) url = kept;
+        else if (nextReciter === LIBRARY_RECITER) {
           url = `/api/v1/quran/surahs/${nextSurah}/audio`;
         } else {
           const manifest = await api.discover.audio(nextReciter, nextSurah);
@@ -272,6 +302,34 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
     [audio, clock, play, seek, scale],
   );
 
+  /** The last ayah of the chosen passage is over: again, stop, or go on. True when it was dealt with. */
+  const rangeEnd = useCallback(() => {
+    const { prefs: p, range: r } = latest.current;
+    const rs = repeatState.current;
+    if (p.repeat !== 'range' || !r || (rs.ayah !== null && rs.ayah !== r.to)) return false;
+    const go = (ayah: number, plays: number) => {
+      repeatState.current = { ayah, plays };
+      const start = ayahStartSec(ayah);
+      if (start === null) return false;
+      seek(start + 0.01);
+      if (audio.paused) play();
+      return true;
+    };
+    const times = r.times ?? Infinity;
+    if (r.each && rs.plays + 1 < times) return go(r.to, rs.plays + 1);
+    if (r.each ? r.after === 'again' : loops.current + 1 < times || r.after === 'again') {
+      loops.current = loops.current + 1 >= times ? 0 : loops.current + 1;
+      return go(r.from, 0);
+    }
+    loops.current = 0;
+    setRangeState(null);
+    if (r.after === 'stop') {
+      audio.pause();
+      return true;
+    }
+    return false;
+  }, [audio, ayahStartSec, seek, play]);
+
   // Element events -> state and clock.
   useEffect(() => {
     const onPlay = () => {
@@ -307,6 +365,7 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
       setError('The recitation could not be played (network or file problem). Please try again or choose another reciter.');
     };
     const onEnded = () => {
+      if (rangeEnd()) return;
       const { prefs: p, sleepEndsAt: sleep } = latest.current;
       if (sleep === 'surah') {
         setSleepEndsAt(null);
@@ -337,7 +396,7 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
       audio.removeEventListener('error', onError);
       audio.removeEventListener('ended', onEnded);
     };
-  }, [audio, clock, play, seek]);
+  }, [audio, clock, play, seek, rangeEnd]);
 
   // Smooth clock + repeat/memorization/sleep checks while playing.
   useEffect(() => {
@@ -359,19 +418,21 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
         // Leaving an ayah: repeat it (repeat-ayah, memorization) or loop the range.
         if (current !== null && rs.ayah !== null && current !== rs.ayah) {
           const finished = rs.ayah;
-          const repeats = p.memorize ? Math.max(1, p.memorizeRepeats) : p.repeat === 'ayah' ? Infinity : 1;
+          const inRange = p.repeat === 'range' && r && finished >= r.from && finished <= r.to;
+          const repeats = p.memorize ? Math.max(1, p.memorizeRepeats) : p.repeat === 'ayah' ? Infinity : inRange && r.each ? (r.times ?? Infinity) : 1;
           if (current === finished + 1 && rs.plays + 1 < repeats) {
             rs.plays += 1;
             const start = ayahStartSec(finished);
             if (start !== null) seek(start + 0.01);
-          } else if (p.repeat === 'range' && r && finished === r.to && current === r.to + 1) {
-            rs.ayah = r.from;
-            rs.plays = 0;
-            const start = ayahStartSec(r.from);
-            if (start !== null) seek(start + 0.01);
+          } else if (inRange && finished === r.to && current === r.to + 1 && rangeEnd()) {
+            // again, or stopped
           } else {
             rs.ayah = current;
             rs.plays = 0;
+            if (p.mode === 'ayah' && current === finished + 1 && (!p.ayahAuto || p.ayahPause > 0)) {
+              audio.pause();
+              if (p.ayahAuto) pauseTimer.current = window.setTimeout(play, p.ayahPause * 1000);
+            }
           }
         }
       }
@@ -379,7 +440,7 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, audio, clock, ayahAt, ayahStartSec, seek]);
+  }, [isPlaying, audio, clock, ayahAt, ayahStartSec, seek, play, rangeEnd]);
 
   useEffect(() => {
     audio.playbackRate = prefs.speed;
@@ -391,6 +452,7 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
   // Stop when the page goes away.
   useEffect(
     () => () => {
+      window.clearTimeout(pauseTimer.current);
       audio.pause();
       audio.removeAttribute('src');
     },
@@ -432,10 +494,11 @@ export function useListenPlayer({ prefs, onSurahEnd, onNextTrack, onPrevTrack }:
       : null;
   }, []);
 
-  const setRange = useCallback((from: number, to: number) => {
+  const setRange = useCallback((from: number, to: number, rules: Omit<PlayRange, 'from' | 'to'> = {}) => {
     const a = Math.max(1, Math.min(from, to));
     const b = Math.max(from, to);
-    setRangeState({ from: a, to: b });
+    loops.current = 0;
+    setRangeState({ from: a, to: b, ...rules });
   }, []);
 
   const setSleep = useCallback((minutes: number | 'surah' | null) => {
