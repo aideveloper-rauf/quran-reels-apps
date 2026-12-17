@@ -2,7 +2,7 @@
 <html lang="en" class="scroll-smooth">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#07111F" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -12,6 +12,17 @@
     <meta name="apple-mobile-web-app-title" content="Quran Studio" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/375x667@2.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/375x812@3.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/390x844@3.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/393x852@3.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/402x874@3.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/414x896@2.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/414x896@3.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/420x912@3.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/428x926@3.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/430x932@3.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/440x956@3.jpg" />
     <script src="/boot.js"></script>
     <!-- Per-page SEO: replaced for every public route at build time (seo/seo-pages.ts). -->
     <!--seo:start-->
@@ -27,7 +38,8 @@
       /* Branded loading screen over the search-engine text until the app starts (main.tsx removes it).
          CSS-only fallback: it hides itself after 10 s even if the app never starts. */
       #boot{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:radial-gradient(900px 500px at 50% 35%,rgba(13,128,106,.22),transparent),#050C16;transition:opacity .35s ease;animation:boot-out 0s 10s forwards}
-      #boot img{width:96px;height:96px;animation:boot-pulse 1.8s ease-in-out infinite}
+      #boot b{font:700 30px/1 system-ui,sans-serif;color:#fff;letter-spacing:-.5px}#boot b span{color:#E9C46A}
+      #boot img{width:132px;height:132px;animation:boot-pulse 1.8s ease-in-out infinite}
       #boot i{width:120px;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,#D4AF6A,transparent);background-size:200% 100%;animation:boot-bar 1.2s linear infinite}
       @keyframes boot-pulse{50%{transform:scale(1.06);filter:drop-shadow(0 0 18px rgba(212,175,106,.45))}}
       @keyframes boot-bar{from{background-position:200% 0}to{background-position:-200% 0}}
@@ -37,7 +49,7 @@
   </head>
   <body class="bg-[#07111F] text-[#F5F1E8] antialiased selection:bg-[#D4AF6A]/30 selection:text-[#F5F1E8]">
     <div id="root"></div>
-    <div id="boot" aria-hidden="true"><img src="/brand/quran-studio-mark.webp" alt="" width="96" height="96" /><i></i></div>
+    <div id="boot" aria-hidden="true"><img src="/brand/quran-studio-mark.webp" alt="" width="132" height="132" /><b>Quran <span>Studio</span></b><i></i></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

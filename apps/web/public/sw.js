@@ -6,7 +6,7 @@
  *   stale-while-revalidate, so surahs read once open offline.
  * Never cached: anything with credentials, audio, uploads, renders and every other API call.
  */
-const VERSION = 'qlr-v5';
+const VERSION = 'qlr-v6';
 const SHELL = `${VERSION}-shell`;
 const STATIC = `${VERSION}-static`;
 const DATA = `${VERSION}-data`;
@@ -81,7 +81,7 @@ self.addEventListener('fetch', (event) => {
 
   // Other pictures, icons and fonts keep their names when replaced: show the saved copy at once,
   // fetch a fresh one in the background, so a changed picture is never stuck.
-  if (/^\/(images|icons|fonts)\//.test(url.pathname) || /\.(woff2?|ttf|svg|png|jpe?g|webp)$/.test(url.pathname)) {
+  if (/^\/(images|icons|fonts|splash)\//.test(url.pathname) || /\.(woff2?|ttf|svg|png|jpe?g|webp)$/.test(url.pathname)) {
     event.respondWith(
       caches.open(STATIC).then(async (cache) => {
         const hit = await cache.match(req);

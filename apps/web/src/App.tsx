@@ -65,6 +65,7 @@ const AdhkarPage = lazy(() => import('./pages/DuasPages.tsx').then((m) => ({ def
 const DuasPage = lazy(() => import('./pages/DuaLibraryPage.tsx').then((m) => ({ default: m.DuasPage })));
 const HadithPage = lazy(() => import('./pages/HadithPage.tsx').then((m) => ({ default: m.HadithPage })));
 const NewsPage = lazy(() => import('./pages/NewsPage.tsx').then((m) => ({ default: m.NewsPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage.tsx').then((m) => ({ default: m.ProfilePage })));
 const SearchPage = lazy(() => import('./pages/SearchPage.tsx').then((m) => ({ default: m.SearchPage })));
 const TalksPage = lazy(() => import('./pages/MediaPage.tsx').then((m) => ({ default: m.TalksPage })));
 const NasheedsPage = lazy(() => import('./pages/MediaPage.tsx').then((m) => ({ default: m.NasheedsPage })));
@@ -79,6 +80,7 @@ import { upcomingFeatures } from './features.ts';
 const STUDIO_ENABLED = import.meta.env.VITE_STUDIO_ENABLED !== 'false';
 import { LegalPage } from './pages/LegalPage.tsx';
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/AccountRecoveryPages.tsx';
+import { setSession } from './site/session.ts';
 import { api, restoreSession, setAuthSessionHandlers } from './services/api.ts';
 import { AppErrorBoundary, lazyPage } from './components/app/resilience.tsx';
 
@@ -184,7 +186,7 @@ function AuthRoutePage({
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
   // Only allow in-app redirects (avoid open-redirects via crafted state).
-  const returnTo = from && from.startsWith('/app/') ? from : '/app/studio';
+  const returnTo = from && /^\/(app\/|ummah|profile|quran|listen)/.test(from) ? from : '/app/studio';
 
   if (!authReady) return <FullScreenLoader />;
   if (user) {
@@ -279,6 +281,7 @@ export default function App() {
     setAccessToken(null);
   }
 
+  useEffect(() => setSession({ user, token: accessToken, ready: authReady, logout: handleLogout }), [user, accessToken, authReady]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => prefetchSitePages(), []);
 
   return (
@@ -306,6 +309,7 @@ export default function App() {
             ['/hadith', HadithPage],
             ['/talks', TalksPage],
             ['/search', SearchPage],
+            ['/profile', ProfilePage],
             ['/news', NewsPage],
             ['/nasheeds', NasheedsPage],
             ['/ummah', UmmahPage],

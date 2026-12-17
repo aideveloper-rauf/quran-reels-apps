@@ -1,14 +1,14 @@
 {
-  "name": "Quran Studio — Listen & Read",
+  "name": "Quran Studio",
   "short_name": "Quran Studio",
-  "description": "Read the Holy Quran and listen to verified recitations with word-by-word synchronization. Free, no account needed.",
+  "description": "Read the Holy Quran and listen to verified recitations word by word, with hadith, duas, adhkar, talks and lessons for children. Free.",
   "id": "/quran",
-  "start_url": "/quran",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "any",
-  "background_color": "#050D18",
-  "theme_color": "#07111F",
+  "orientation": "portrait-primary",
+  "background_color": "#050C16",
+  "theme_color": "#050C16",
   "categories": [
     "books",
     "education",
@@ -36,20 +36,20 @@
   ],
   "shortcuts": [
     {
-      "name": "Al-Fatihah",
-      "url": "/quran/1"
+      "name": "Read the Quran",
+      "url": "/quran"
     },
     {
-      "name": "Al-Kahf",
-      "url": "/quran/18"
+      "name": "Listen",
+      "url": "/listen"
     },
     {
-      "name": "Yasin",
-      "url": "/quran/36"
+      "name": "Daily Adhkar",
+      "url": "/daily-adhkar"
     },
     {
-      "name": "Al-Mulk",
-      "url": "/quran/67"
+      "name": "Prayer Times",
+      "url": "/ummah?t=prayer"
     }
   ]
 }

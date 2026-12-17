@@ -16,3 +16,7 @@
 
 /_data/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# App start pictures.
+/splash/*
+  Cache-Control: public, max-age=604800

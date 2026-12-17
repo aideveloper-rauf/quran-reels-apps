@@ -44,8 +44,10 @@ The owner's PC is needed only to write and publish code.
 | Talks, Nasheeds | Live 16 Dec 2026. The channels' own YouTube videos; nothing is loaded from YouTube before play |
 | News | Live 16 Dec 2026. Publishers' public feeds (`apps/edge/src/news.ts`). Before a build, refresh the kept list: `node --no-warnings scripts/news-feeds.mjs` in `apps/edge` |
 | Ummah, Quiz, Search | Live 16 Dec 2026 (`components/ummah/`, `components/quiz/`, `components/search/`) |
+| Phone app (home, welcome, listening, profile) | Built 17 Dec 2026 from `Mobile-App-1.png`: `components/mobile/`, `pages/ProfilePage.tsx`, iPhone start pictures `public/splash/` |
+| Ummah discussions | Built 17 Dec 2026. API `modules/community/`, tables in migration 014, page `components/community/`. Three reports by different members hide a post; moderators see Reports under Discussions |
 | Next | The design the owner sends next |
-| Later | Mobile app, admin panel, Studio |
+| Later | Remaining app screens, admin panel, Studio |
 
 ### How a page is made
 

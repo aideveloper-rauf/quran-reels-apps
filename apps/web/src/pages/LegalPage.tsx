@@ -15,6 +15,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
         body: [
           'Account data: your email address, display name and a salted Argon2id hash of your password. We never store your password in plain text.',
           'Content you create: projects, selected verses, design settings, uploaded audio, images and video, and rendered exports.',
+          'Community posts: the questions, discussions and answers you write in the Ummah section are public and shown with your display name, never with your email address. Your likes and reports are kept with your account; who reported something is not shown to the writer.',
           'Talks and nasheeds play in YouTube’s own player (privacy-enhanced mode). Nothing is loaded from YouTube until you press play; from then on Google’s privacy policy applies to the player.',
           'What you search for is sent to our server; words searched in the Quran and the hadith go on to QuranHub and Kalimat without your name. Voice search uses the speech service of your browser (for example Google or Apple).',
           'Technical data: IP address and timestamps for security, abuse prevention and audit logs.',
@@ -39,6 +40,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
         heading: 'Your rights',
         body: [
           'You can download a copy of your account data and permanently delete your account at any time from Studio → Account & Settings.',
+          'You can delete each community post and answer yourself. Deleting your account deletes all of them.',
           'For any other privacy request, use the contact details below.',
         ],
       },
@@ -52,6 +54,13 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
         body: [
           'The platform is provided free of charge for creating respectful Quran recitation videos.',
           'You are responsible for the content you upload and must hold the rights to any recitation audio, images or video you use.',
+        ],
+      },
+      {
+        heading: 'Community',
+        body: [
+          'What members write in the Ummah section is their own opinion. It is not a fatwa, and it is not the view of Quran Studio.',
+          'You are responsible for what you write. Moderators may hide or delete posts and stop an account from writing.',
         ],
       },
       {
@@ -151,8 +160,19 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
         ],
       },
       {
+        heading: 'Community rules',
+        body: [
+          'Speak kindly. No insults, no hatred of any people or group, and no declaring others to be outside Islam.',
+          'Give the source when you quote the Quran or a hadith, and say so when you are not sure.',
+          'No advertising, no collecting of money, and no private details of yourself or others.',
+          'For a ruling that concerns your life, ask a scholar you trust.',
+        ],
+      },
+      {
         heading: 'Reporting',
-        body: ['Signed-in users can report integrity or abuse concerns; reports are reviewed by moderators and administrators.'],
+        body: [
+          'Every post and answer has a report button. What three different members report is hidden until a moderator has looked at it.',
+          'Signed-in users can report integrity or abuse concerns; reports are reviewed by moderators and administrators.'],
       },
     ],
   },

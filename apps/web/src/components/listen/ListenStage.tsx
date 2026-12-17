@@ -66,11 +66,11 @@ const FAV_KEY = 'qs.reciters.fav';
 /** A cover per surah: its own picture where we have one, otherwise one of our scenes, with the surah's name on it. */
 const OWN: Record<number, string> = { 1: 'm/surah-fatihah.webp', 18: 'm/surah-kahf.webp', 36: 'm/surah-yasin.webp', 55: 'm/surah-rahman.webp', 56: 'm/surah-waqiah.webp', 67: 'm/surah-mulk.webp' };
 const SCENES = ['home/mosque.webp', 'home/night.webp', 'home/desert.webp', 'home/arches.webp', 'home/sunrise.webp', 'home/waterfall.webp', 'home/colonnade.webp', 'home/blossom.webp', 'home/arches2.webp', 'home/quran.webp', 'hero-mosque.jpg', 'tpl-kaaba.jpg', 'tpl-night-moon.jpg', 'tpl-desert.jpg', 'tpl-waterfall.jpg', 'tpl-blossom.jpg', 'quran-rehal.jpg', 'phone-sunrise.jpg', 'hero-arch-mosque.jpg', 'm/hero-mosque.webp'];
-const coverFor = (n: number) => `/images/${OWN[n] ?? SCENES[(n * 7) % SCENES.length]}`;
+export const coverFor = (n: number) => `/images/${OWN[n] ?? SCENES[(n * 7) % SCENES.length]}`;
 
 /** Page banner: breadcrumb, headphones, title and line, over the mosque-and-mushaf picture. */
 /** The ayah's words with the one being recited lit; its own component so only this re-renders per word. */
-function RecitedWords({ ayah, fallback, player, highlight }: { ayah: QuranAyah; fallback: string; player: ListenPlayer; highlight: boolean }) {
+export function RecitedWords({ ayah, fallback, player, highlight }: { ayah: QuranAyah; fallback: string; player: ListenPlayer; highlight: boolean }) {
   const current = useCurrentWord(player);
   const words = splitBasmala(ayah).rest;
   if (!words.length) return <>{fallback}</>;

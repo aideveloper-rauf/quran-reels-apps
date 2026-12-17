@@ -23,6 +23,7 @@ import { LibraryDrawer, MoreMenu, PlaylistsDrawer, SearchOverlay } from '../comp
 import { DEFAULT_RECITER, LANGUAGE_PRESETS, listenStorage, type Bookmark, type ListenPrefs, type Playlist, type ReadingProgress, type RepeatMode } from '../components/listen/listenData.ts';
 import { Drawer } from '../components/listen/ListenDrawers.tsx';
 import { MobileTabBar, useIsMobile } from '../components/mobile/MobileTabBar.tsx';
+import { MobileListen } from '../components/mobile/MobileListen.tsx';
 import { MobilePlayer, MobileReaderHeader } from '../components/mobile/MobileReader.tsx';
 import { LIBRARY_RECITER, useCurrentAyah, useListenPlayer, type ListenPlayer } from '../components/listen/useListenPlayer.ts';
 
@@ -328,6 +329,12 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
     flash(bookmarked ? 'Bookmark removed' : `Bookmarked ${meta?.nameTransliteration ?? ''} ${surahNumber}:${hereAyah}`);
   };
 
+  const cycleRepeat = () => {
+    const r = REPEAT_CYCLE[(REPEAT_CYCLE.indexOf(prefs.repeat) + 1) % REPEAT_CYCLE.length];
+    setPrefs({ repeat: r });
+    flash(r === 'none' ? 'Repeat off' : r === 'ayah' ? 'Repeating the current ayah' : 'Repeating the surah');
+  };
+
   const [shareOpen, setShareOpen] = useState(false);
   const share = () => setShareOpen(true);
 
@@ -375,15 +382,15 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
 
   return (
     <div
-      className={`min-h-screen text-[#F5F1E8] ${isMobile ? 'bg-[#03140F] pb-[calc(178px+env(safe-area-inset-bottom))]' : listenMode ? 'bg-[#04120E] bg-[radial-gradient(ellipse_at_top,#0A2A20_0%,#04120E_55%)] pb-10' : 'bg-[#050D18] pb-36 sm:pb-24'}`}
+      className={`min-h-screen text-[#F5F1E8] ${isMobile ? `bg-[#03140F] ${listenMode ? 'pb-[calc(96px+env(safe-area-inset-bottom))]' : 'pb-[calc(178px+env(safe-area-inset-bottom))]'}` : listenMode ? 'bg-[#04120E] bg-[radial-gradient(ellipse_at_top,#0A2A20_0%,#04120E_55%)] pb-10' : 'bg-[#050D18] pb-36 sm:pb-24'}`}
       style={{
         backgroundImage: isMobile
           ? 'radial-gradient(500px 300px at 50% 0%, rgba(16,120,90,0.25), transparent 70%)'
           : 'radial-gradient(1200px 500px at 70% -10%, rgba(13,128,106,0.18), transparent), radial-gradient(800px 400px at 0% 100%, rgba(212,175,106,0.06), transparent)',
       }}
     >
-      <SiteHeader isAuthenticated={isAuthenticated} />
-      {isMobile ? (
+      {!isMobile && <SiteHeader isAuthenticated={isAuthenticated} />}
+      {isMobile && listenMode ? null : isMobile ? (
         <MobileReaderHeader
           meta={meta}
           surahNumber={surahNumber}
@@ -422,7 +429,28 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
         </>
       )}
 
-      {listenMode && !isMobile ? (
+      {listenMode && isMobile ? (
+        <main>
+          <MobileListen
+            player={player}
+            meta={meta}
+            reciter={reciter}
+            reciterLabel={reciterLabel}
+            verses={currentVerses}
+            prefs={prefs}
+            setPrefs={setPrefs}
+            bookmarked={bookmarked}
+            onBookmark={toggleBookmark}
+            onPrev={() => prevSurah(player.isPlaying)}
+            onNext={() => nextSurah(player.isPlaying)}
+            onRepeat={cycleRepeat}
+            onReciters={() => setOverlay('reciters')}
+            onSurahs={() => setOverlay('surahs')}
+            onShare={share}
+            onRepeatSettings={() => setOverlay('settings')}
+          />
+        </main>
+      ) : listenMode ? (
         <main className="mx-auto grid max-w-[1680px] grid-cols-1 gap-3 px-2 pb-6 pt-4 sm:px-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[330px_minmax(0,1fr)_340px]">
           <div className="hidden h-[calc(100dvh-180px)] min-h-[640px] lg:block xl:sticky xl:top-[84px]">{sidebar}</div>
           <ListenStage
@@ -493,7 +521,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
       )}
 
       {player.error && (
-        <div role="alert" className={`fixed inset-x-3 ${isMobile ? 'bottom-[190px]' : 'bottom-24'} z-40 mx-auto flex max-w-xl items-start gap-3 rounded-xl border border-rose-400/40 bg-[#2A0F16]/95 px-4 py-3 text-sm text-rose-100 shadow-2xl`}>
+        <div role="alert" className={`fixed inset-x-3 ${isMobile ? (listenMode ? 'bottom-[100px]' : 'bottom-[190px]') : 'bottom-24'} z-40 mx-auto flex max-w-xl items-start gap-3 rounded-xl border border-rose-400/40 bg-[#2A0F16]/95 px-4 py-3 text-sm text-rose-100 shadow-2xl`}>
           <span className="flex-1">{player.error}</span>
           <button type="button" aria-label="Dismiss" onClick={player.clearError}>
             <X className="h-4 w-4" />
@@ -508,26 +536,21 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
         text={`Surah ${meta?.nameTransliteration ?? surahNumber} ${surahNumber}:${hereAyah} — read & listen`}
       />
       {toast && !player.error && (
-        <div role="status" className={`fixed inset-x-0 ${isMobile ? 'bottom-[190px]' : 'bottom-24'} z-40 mx-auto w-fit rounded-full border border-[#D4AF6A]/40 bg-[#0B1726] px-4 py-2 text-sm text-[#F5F1E8] shadow-2xl`}>
+        <div role="status" className={`fixed inset-x-0 ${isMobile ? (listenMode ? 'bottom-[100px]' : 'bottom-[190px]') : 'bottom-24'} z-40 mx-auto w-fit rounded-full border border-[#D4AF6A]/40 bg-[#0B1726] px-4 py-2 text-sm text-[#F5F1E8] shadow-2xl`}>
           {toast}
         </div>
       )}
 
       {isMobile ? (
-        <MobileTabBar active="quran" onQuran={() => setOverlay('surahs')} onReciters={() => setOverlay('reciters')} onLibrary={() => setOverlay('library')} onMore={() => setOverlay('more')}>
-          <MobilePlayer
+        <MobileTabBar active={overlay === 'library' ? 'library' : listenMode ? 'listen' : 'quran'} onQuran={listenMode ? undefined : () => setOverlay('surahs')} onLibrary={() => setOverlay('library')}>
+          {!listenMode && <MobilePlayer
             player={player}
             repeat={prefs.repeat}
             onPrev={() => prevSurah(player.isPlaying)}
             onNext={() => nextSurah(player.isPlaying)}
-            onRepeat={() => {
-              const i = REPEAT_CYCLE.indexOf(prefs.repeat);
-              const r = REPEAT_CYCLE[(i + 1) % REPEAT_CYCLE.length];
-              setPrefs({ repeat: r });
-              flash(r === 'none' ? 'Repeat off' : r === 'ayah' ? 'Repeating the current ayah' : 'Repeating the surah');
-            }}
+            onRepeat={cycleRepeat}
             onSettings={() => setOverlay('settings')}
-          />
+          />}
         </MobileTabBar>
       ) : listenMode ? null : (
       <ListenPlayerBar
@@ -542,12 +565,7 @@ export function QuranListenPage({ isAuthenticated }: { isAuthenticated: boolean 
         onReciter={() => setOverlay('reciters')}
         onPrev={() => prevSurah(player.isPlaying)}
         onNext={() => nextSurah(player.isPlaying)}
-        onRepeat={() => {
-          const i = REPEAT_CYCLE.indexOf(prefs.repeat);
-          const r = REPEAT_CYCLE[(i + 1) % REPEAT_CYCLE.length];
-          setPrefs({ repeat: r });
-          flash(r === 'none' ? 'Repeat off' : r === 'ayah' ? 'Repeating the current ayah' : 'Repeating the surah');
-        }}
+        onRepeat={cycleRepeat}
         onShuffle={() => {
           setPrefs({ shuffle: !prefs.shuffle });
           flash(prefs.shuffle ? 'Shuffle off' : 'Shuffle on: a random surah plays next');

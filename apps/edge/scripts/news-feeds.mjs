@@ -8,7 +8,7 @@ import { FEEDS, liveNews } from '../src/news.ts';
 const dir = new URL('../data/media/', import.meta.url);
 await mkdir(dir, { recursive: true });
 const file = new URL('news.json', dir);
-const old = await readFile(file, 'utf8').then(JSON.parse, () => ({ items: [] }));
+const old = await readFile(file, 'utf8').then((t) => JSON.parse(t).data ?? { items: [] }, () => ({ items: [] }));
 const by = new Map(old.items.map((i) => [i.url, i]));
 for (const f of FEEDS) {
   try {

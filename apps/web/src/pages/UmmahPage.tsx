@@ -2,11 +2,12 @@
  * Islamic Ummah (design 29): the community page (components/ummah/UmmahHome), relief bodies, organisations, and the tools:
  * prayer times, Qibla, the Hijri calendar and the 99 Names of Allah. Data from UmmahAPI through our API; Hijri dates are worked
  * out on the device. The visitor's location is used only after they ask for it (or pick a city) and is kept on this device.
- * Posts written by members need moderators and come later.
+ * Members' questions and discussions: components/community.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Bookmark, Building2, CalendarDays, Clock, Compass, HandHeart, HeartHandshake, LocateFixed, MapPin, Newspaper, Search, Sparkles, Users, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Bookmark, Building2, CalendarDays, Clock, Compass, HandHeart, LocateFixed, MapPin, MessagesSquare, Newspaper, Search, Sparkles, Users, type LucideIcon } from 'lucide-react';
+import { Discussions, LatestPosts } from '../components/community/Discussions.tsx';
 import { Board } from '../components/site/Board.tsx';
 import { SectionBanner } from '../components/site/SectionBanner.tsx';
 import { OrgsList, ReliefList, ReliefPanel, UmmahFeed, UmmahNumbers, WorldPanel, useUmmahData } from '../components/ummah/UmmahHome.tsx';
@@ -108,6 +109,7 @@ interface Name {
 const PRAYER_AR: Record<string, string> = { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
 const TILES: Tile[] = [
   { key: 'community', label: 'Community', arabic: 'المجتمع', icon: Users },
+  { key: 'discussions', label: 'Discussions', arabic: 'النقاشات', icon: MessagesSquare },
   { key: 'calendar', label: 'Islamic Events', arabic: 'المناسبات الإسلامية', icon: CalendarDays },
   { key: 'relief', label: 'Charity & Relief', arabic: 'الإغاثة والخير', icon: HandHeart },
   { key: 'orgs', label: 'Organizations', arabic: 'منظمات', icon: Building2 },
@@ -227,6 +229,7 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
         )}
         <ul className="mt-3 border-t border-white/10 pt-3 text-[15px]">
           {menu(['Community Feed', 'الجديد'], Users, 'community')}
+          {menu(['Questions & Discussions', 'الأسئلة والنقاشات'], MessagesSquare, 'discussions')}
           {menu(['Prayer Times', 'مواقيت الصلاة'], Clock, 'prayer')}
           {menu(['Qibla', 'القبلة'], Compass, 'qibla')}
           {menu(['99 Names of Allah', 'أسماء الله الحسنى'], Sparkles, 'names')}
@@ -240,6 +243,7 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const name = names.data?.names[localDay().getUTCDate() % (names.data.names.length || 1)];
   const right = (
     <>
+      {tab !== 'discussions' && <LatestPosts open={(p) => (setParams({ t: 'discussions', ...p }), window.scrollTo({ top: 0 }))} />}
       <Panel
         title={say(['Upcoming Events', 'المناسبات القادمة'])}
         icon={CalendarDays}
@@ -285,11 +289,6 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
         </Panel>
       )}
       <WorldPanel />
-      <Panel title={say(['Community Posts', 'مشاركات الأعضاء'])} icon={HeartHandshake}>
-        <p data-no-translate className="text-sm leading-relaxed text-[#D5DCE6]">
-          {say(['Posts and discussions by members will open when moderators are ready to read them first.', 'تُفتح مشاركات الأعضاء ونقاشاتهم عندما يكون المشرفون جاهزين لمراجعتها أولًا.'])}
-        </p>
-      </Panel>
     </>
   );
 
@@ -304,6 +303,7 @@ export function UmmahPage({ isAuthenticated }: { isAuthenticated: boolean }) {
       />
       <TileRow tight tiles={TILES} value={tab} onChange={(t) => setParams(t === 'community' ? {} : { t }, { replace: true })} label="Ummah" />
       <Board flow left={left} right={right}>
+        {show('discussions') && <Discussions />}
         {show('community') && <UmmahFeed data={data} goTo={goTo} />}
         {show('relief') && <ReliefList news={data.news.data} />}
         {show('orgs') && <OrgsList />}

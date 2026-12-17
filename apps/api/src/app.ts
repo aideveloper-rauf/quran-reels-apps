@@ -15,6 +15,7 @@ import { quranRouter } from './modules/quran/quran.router.js';
 import { recitersRouter } from './modules/reciters/reciters.router.js';
 import { renderingRouter } from './modules/rendering/rendering.router.js';
 import { discoverRouter } from './modules/discover/discover.router.js';
+import { communityRouter } from './modules/community/community.router.js';
 import { contentRouter } from './modules/content/content.router.js';
 import { designAiRouter } from './modules/design-ai/design-ai.router.js';
 import { templatesRouter } from './modules/templates/templates.router.js';
@@ -102,6 +103,7 @@ export function createApp() {
   app.use('/api/v1/quran', quranRouter);
   app.use('/api/v1/discover', discoverLimiter, discoverRouter);
   app.use('/api/v1/content', discoverLimiter, contentRouter);
+  app.use('/api/v1/community', communityRouter);
   app.use('/api/v1/translations', translationsRouter);
   app.use('/api/v1', recitersRouter);
   app.use('/api/v1', designAiRouter);
@@ -159,6 +161,11 @@ export function createApp() {
         '/api/v1/discover/sajdas': { get: { summary: 'All sajda (prostration) ayahs' } },
         '/api/v1/discover/search': { get: { summary: 'Exact or fuzzy Quran text search (Arabic or translation), paginated' } },
         '/api/v1/discover/audio': { get: { summary: 'Per-ayah and whole-surah audio URLs for a reciter and ayah range' } },
+        '/api/v1/community/posts': {
+          get: { summary: 'Community posts: by topic, kind, words, newest, most liked or unanswered' },
+          post: { summary: 'Write a question or discussion (signed in)' },
+        },
+        '/api/v1/community/posts/{postId}': { get: { summary: 'One community post with its answers' } },
         '/api/v1/translations': { get: { summary: 'List approved attributed translations' } },
         '/api/v1/media': { get: { summary: 'List user temporary media assets' } },
         '/api/v1/exports': { get: { summary: 'List user rendered exports' } },

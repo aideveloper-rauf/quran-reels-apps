@@ -175,7 +175,7 @@ export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
   const { t, lang } = useLang();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#D4AF6A]/15 bg-[#06101C]/92 backdrop-blur-md">
+    <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top)] border-b border-[#D4AF6A]/15 bg-[#06101C]/92 backdrop-blur-md">
       <div className="mx-auto flex h-[72px] max-w-[1680px] items-center gap-3 px-3 sm:px-5">
         <Brand />
 

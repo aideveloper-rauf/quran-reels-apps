@@ -107,7 +107,7 @@ usersRouter.get('/me/export', requireAuth, async (req, res, next) => {
     }
 
     const userId = req.authUser!.userId;
-    const [[userRows], [prefRows], [projectRows]] = await Promise.all([
+    const [[userRows], [prefRows], [projectRows], [postRows], [answerRows]] = await Promise.all([
       pool.query<mysql.RowDataPacket[]>(
         'SELECT id, email, display_name, created_at FROM users WHERE id = ?',
         [userId],
@@ -120,6 +120,8 @@ usersRouter.get('/me/export', requireAuth, async (req, res, next) => {
         'SELECT id, title, edition_id, status, target_duration_sec, created_at FROM projects WHERE user_id = ?',
         [userId],
       ),
+      pool.query<mysql.RowDataPacket[]>('SELECT id, kind, topic, title, body, created_at FROM community_posts WHERE user_id = ?', [userId]),
+      pool.query<mysql.RowDataPacket[]>('SELECT id, post_id, body, created_at FROM community_answers WHERE user_id = ?', [userId]),
     ]);
 
     res.json({
@@ -127,6 +129,7 @@ usersRouter.get('/me/export', requireAuth, async (req, res, next) => {
       user: userRows[0] ?? null,
       preferences: prefRows[0] ?? null,
       projects: projectRows,
+      community: { posts: postRows, answers: answerRows },
     });
   } catch (err) {
     next(err);

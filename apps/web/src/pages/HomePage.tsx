@@ -7,9 +7,10 @@ import { HomeHero } from '../components/home/HomeHero.tsx';
 import { ExploreQuran, LearnAndGrow, TodayAtAGlance } from '../components/home/HomeSections.tsx';
 import { TEMPLATE_CARDS } from '../components/home/homeData.ts';
 import { IntegritySection } from '../components/home/IntegritySection.tsx';
-import { InstallBanner, IosInstallSheet, useInstallApp } from '../components/InstallApp.tsx';
+import { InstallBanner, isStandalone } from '../components/InstallApp.tsx';
 import { MobileHome } from '../components/mobile/MobileHome.tsx';
-import { MobileMoreSheet, MobileTabBar, useIsMobile } from '../components/mobile/MobileTabBar.tsx';
+import { MobileTabBar, useIsMobile } from '../components/mobile/MobileTabBar.tsx';
+import { Welcome, welcomeDue } from '../components/mobile/Welcome.tsx';
 import { PlatformsAndFaqSection } from '../components/home/PlatformsAndFaqSection.tsx';
 import { SiteHeader } from '../components/site/SiteHeader.tsx';
 import { api } from '../services/api.ts';
@@ -30,8 +31,7 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
   const [modalCard, setModalCard] = useState<(typeof TEMPLATE_CARDS)[number] | null>(null);
   const [modalAyah, setModalAyah] = useState<QuranAyah | null>(null);
   const isMobile = useIsMobile();
-  const [moreOpen, setMoreOpen] = useState(false);
-  const installApp = useInstallApp();
+  const [welcome, setWelcome] = useState(welcomeDue);
 
   useEffect(() => {
     setPageSeo({
@@ -99,13 +99,13 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
   return (
     <div className={`min-h-screen bg-[#06101C] text-[#F5F1E8] ${isMobile ? 'pb-[calc(84px+env(safe-area-inset-bottom))]' : ''}`}>
       {/* Phones get the app-style home screen and bottom tabs; larger screens the site header. */}
-      <SiteHeader isAuthenticated={isAuthenticated} />
-      <InstallBanner />
+      {!isMobile && <SiteHeader isAuthenticated={isAuthenticated} />}
+      {!welcome && <InstallBanner />}
 
       <main>
         {/* Hero, then the Play Quran player directly below it (spec §1.3 B–C). */}
         {isMobile ? (
-          <MobileHome afterHero={<div className="mt-4">{player}</div>} />
+          <MobileHome />
         ) : (
           <>
             <HomeHero ayah={heroAyah} />
@@ -114,15 +114,21 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
         )}
 
         <TodayAtAGlance />
-        <ExploreQuran />
-        <LearnAndGrow />
-
-        {/* Creator Studio */}
-        <HeroSection heroAyah={heroAyah} editionLabel={editionLabel} onWatchDemo={handleWatchDemo} />
-
-        <IntegritySection editionId={editionLabel} />
-        <PlatformsAndFaqSection />
-        <FinalCtaAndFooter />
+        {/* Phones: the app's home screen stays short. */}
+        {!isMobile && (
+          <>
+            <ExploreQuran />
+            <LearnAndGrow />
+            <HeroSection heroAyah={heroAyah} editionLabel={editionLabel} onWatchDemo={handleWatchDemo} />
+            <IntegritySection editionId={editionLabel} />
+          </>
+        )}
+        {!(isMobile && isStandalone()) && (
+          <>
+            <PlatformsAndFaqSection />
+            <FinalCtaAndFooter />
+          </>
+        )}
       </main>
 
       <DemoAndPreviewModal
@@ -133,18 +139,8 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
         editionLabel={editionLabel}
         onClose={() => setModalOpen(false)}
       />
-      {isMobile && <MobileTabBar active="home" onMore={() => setMoreOpen(true)} />}
-      {moreOpen && (
-        <MobileMoreSheet
-          canInstall={installApp.available}
-          onInstall={() => {
-            setMoreOpen(false);
-            void installApp.install();
-          }}
-          onClose={() => setMoreOpen(false)}
-        />
-      )}
-      <IosInstallSheet open={installApp.iosHelp} onClose={installApp.closeIosHelp} />
+      {isMobile && <MobileTabBar active="home" />}
+      {isMobile && welcome && <Welcome onDone={() => setWelcome(false)} />}
     </div>
   );
 }
