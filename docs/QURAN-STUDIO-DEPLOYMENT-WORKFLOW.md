@@ -454,7 +454,18 @@ closed-app notifications need the server part (push), not started.
 contact|report|achievements|challenges|give|organizations|guest`; on a phone `/login`, `/register`, `/forgot-password`, `/reset-password`,
 `/verify-email` use `components/app/Account.tsx`. Feedback, contact and reports open the visitor's email app to `info@quranstudio.org`
 (an alias of admin@ in the `mailserver` database, made 18 Dec 2026; address in `site/contact.ts`). Account emails (confirmation,
-password reset) are still not sent: the API's SMTP setting (`system_settings`, key `smtp`) is empty, although port 25 is now open.
+password reset) are sent since 18 Dec 2026 (see below).
+**Account emails (live 18 Dec 2026):** `system_settings` rows `smtp` (host `mail.quranstudio.org`, port 25, no login, from
+`noreply@quranstudio.org`, name Quran Studio) and `general` (appName Quran Studio). The API reaches Postfix by its public name
+(the certificate does not cover 127.0.0.1), so Postfix `mynetworks` includes `82.22.131.39/32` (backup `main.cf.bak-20261218`)
+and Rspamd `local.d/options.inc` lists `local_addrs` with the server's address, else Rspamd greylists the API's mail. Messages
+carry the quranstudio.org DKIM signature. A test account `studio-test@quranstudio.org` (alias to admin@) is used for Studio tests;
+its password is only in `~/.quranstudio/studio-test.txt` on the owner's PC.
+**Studio phone screens (live 18 Dec 2026, commit 5b43791, designs 32 to 38):** on a phone every `/app/studio…` address shows
+`components/studio-phone/` (dashboard, new, quran, audio, sync, design tabs, editor, `/app/studio/export`, exports, projects,
+`/app/studio/assistant`, templates). They save through the same API calls as the computer Studio; `?full=1` opens the full tool.
+**Production gaps found:** the `templates` table is empty (no render is possible until it is filled; the 14 rows are in
+`apps/api/src/database/seed.ts`), and `/translations` is empty, so videos are Arabic only.
 
 ---
 
