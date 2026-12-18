@@ -182,3 +182,67 @@ adminOverviewRouter.get('/audit-logs/details', async (_req, res, next) => {
     next(err);
   }
 });
+
+/** Every template, active or not, with how many projects use it. */
+adminOverviewRouter.get('/templates', async (_req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({ error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' } });
+      return;
+    }
+    const [rows] = await pool.query<Rows>(
+      `SELECT t.id, t.name, t.category, t.aspect_ratio, t.is_active, t.spec_json, t.created_at,
+              (SELECT COUNT(*) FROM projects p WHERE p.template_id = t.id) projects
+       FROM templates t ORDER BY t.name`,
+    );
+    res.json({
+      templates: rows.map((t) => {
+        const spec = (typeof t.spec_json === 'string' ? JSON.parse(t.spec_json) : t.spec_json) as Record<string, unknown> | null;
+        const credit = spec?.credit as { author?: string; license?: string; source?: string } | undefined;
+        return {
+          id: String(t.id),
+          name: String(t.name),
+          category: String(t.category),
+          aspectRatio: String(t.aspect_ratio),
+          isActive: Boolean(t.is_active),
+          preview: (spec?.previewUrl ?? spec?.thumbnailUrl ?? null) as string | null,
+          look: (spec?.look ?? null) as string | null,
+          font: (spec?.arabicFont ?? null) as string | null,
+          credit: credit ?? null,
+          projects: n(t.projects),
+          createdAt: new Date(t.created_at).toISOString(),
+        };
+      }),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Show or hide a template in the Studio (projects that already use it keep working). */
+adminOverviewRouter.patch('/templates/:id', async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) {
+      res.status(503).json({ error: { code: 'DB_UNCONFIGURED', message: 'Database is not configured.' } });
+      return;
+    }
+    if (typeof req.body?.isActive !== 'boolean') {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'isActive must be true or false.' } });
+      return;
+    }
+    const [upd] = await pool.query<mysql.ResultSetHeader>('UPDATE templates SET is_active = ? WHERE id = ?', [req.body.isActive, req.params.id]);
+    if (upd.affectedRows === 0) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Template not found.' } });
+      return;
+    }
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, metadata_json, ip_address) VALUES (?, 'admin.template.update', 'template', ?, ?, ?)`,
+      [req.authUser!.userId, req.params.id, JSON.stringify({ isActive: req.body.isActive }), req.ip ?? null],
+    );
+    res.json({ updated: true, isActive: req.body.isActive });
+  } catch (err) {
+    next(err);
+  }
+});

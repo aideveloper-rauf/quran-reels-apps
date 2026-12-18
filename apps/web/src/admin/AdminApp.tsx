@@ -18,6 +18,7 @@ import { UsersPage } from './UsersPage.tsx';
 import { RolesPage } from './RolesPage.tsx';
 import { LogsPage, SystemPage } from './SystemPages.tsx';
 import { SoonPage } from './SoonPage.tsx';
+import { ContentPage } from './ContentPage.tsx';
 import { SITE } from './data.ts';
 
 const BASE = typeof window !== 'undefined' && window.location.hostname.startsWith('admin.') ? '' : '/admin';
@@ -33,7 +34,16 @@ const NAV: NavItem[] = [
   { icon: ChartNoAxesColumn, label: 'Analytics & Reports', to: '/soon/analytics' },
   { icon: Users, label: 'User Management', children: [{ label: 'All Users', to: '/users' }, { label: 'Suspended', to: '/users?status=suspended' }] },
   { icon: LockKeyhole, label: 'Roles & Permissions', to: '/roles' },
-  { icon: Library, label: 'Content Management', to: '/soon/content' },
+  {
+    icon: Library,
+    label: 'Content Management',
+    children: [
+      { label: 'All Content', to: '/content' },
+      { label: 'Quran Editions', to: '/content?tab=editions' },
+      { label: 'Video Templates', to: '/content?tab=templates' },
+      { label: 'Ummah Moderation', to: '/content?tab=ummah' },
+    ],
+  },
   { icon: FolderOpen, label: 'Media & Files', to: '/soon/media' },
   { icon: BrainCircuit, label: 'AI & Training', to: '/soon/ai' },
   { icon: Bell, label: 'Notifications', to: '/soon/notifications' },
@@ -47,6 +57,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/roles/, 'Roles & Permissions'],
   [/^\/logs/, 'Logs & Monitoring'],
   [/^\/system/, 'System Health'],
+  [/^\/content/, 'Content Management'],
   [/^\/soon\//, 'Admin Panel'],
   [/^\/$/, 'Admin Dashboard'],
 ];
@@ -70,6 +81,7 @@ export function AdminApp({ onAuthenticated }: { onAuthenticated: (auth: AuthResp
           <Route path="/roles" element={<RolesPage />} />
           <Route path="/logs" element={<LogsPage />} />
           <Route path="/system" element={<SystemPage />} />
+          <Route path="/content" element={<ContentPage />} />
           <Route path="/soon/:key" element={<SoonPage />} />
           <Route path="*" element={<SoonPage />} />
         </Routes>
@@ -241,7 +253,7 @@ function Shell({ children }: { children: ReactNode }) {
 
 function NavRow({ item }: { item: NavItem }) {
   const { pathname, search } = useLocation();
-  const here = (to: string) => (to.includes('?') ? `${pathname}${search}` === to : pathname === to && !search.includes('status='));
+  const here = (to: string) => (to.includes('?') ? `${pathname}${search}` === to : pathname === to && (!search || (pathname === '/content' && search === '?tab=quran')));
   const inside = item.children?.some((c) => pathname === c.to.split('?')[0]) ?? false;
   const [open, setOpen] = useState(inside);
   const row = 'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-[15.5px]';

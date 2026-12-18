@@ -124,7 +124,7 @@ export function Dashboard() {
           />
         </Panel>
 
-        <Panel icon={Globe} title="Content Library" more={{ to: '/soon/content', label: 'Manage' }}>
+        <Panel icon={Globe} title="Content Library" more={{ to: '/content', label: 'Manage' }}>
           <ul className="grid grid-cols-2 gap-2.5">
             {(
               [
@@ -216,7 +216,7 @@ export function Dashboard() {
             <ul className="space-y-2">
               {studio.topTemplates.map((t) => (
                 <li key={t.id} className="flex items-center gap-3">
-                  {t.preview ? <img src={`${SITE}${t.preview}`} alt="" loading="lazy" className="h-12 w-9 shrink-0 rounded-md object-cover" /> : <span className="h-12 w-9 rounded-md bg-white/10" />}
+                  {t.preview ? <img src={t.preview} alt="" loading="lazy" className="h-12 w-9 shrink-0 rounded-md object-cover" /> : <span className="h-12 w-9 rounded-md bg-white/10" />}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] text-white">{t.name}</span>
                     <span className="block text-[13px] text-[#9AA8C7]">{CAT[t.category]?.[0] ?? t.category}</span>
@@ -232,7 +232,7 @@ export function Dashboard() {
           )}
         </Panel>
 
-        <Panel icon={MessagesSquare} title="Ummah Community" more={{ to: '/soon/content', label: 'Moderate' }}>
+        <Panel icon={MessagesSquare} title="Ummah Community" more={{ to: '/content?tab=ummah', label: 'Moderate' }}>
           <div className="grid grid-cols-3 gap-2 text-center">
             {(
               [
