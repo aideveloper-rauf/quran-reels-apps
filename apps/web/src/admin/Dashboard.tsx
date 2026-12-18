@@ -145,9 +145,9 @@ export function Dashboard() {
               </li>
             ))}
           </ul>
-          <p className="mt-3 rounded-xl border border-[#38BDF8]/30 bg-[#0C4A6E]/25 px-3 py-2 text-[13px] leading-relaxed text-[#BAE6FD]">
-            Visitor numbers and countries come from Cloudflare. They appear here once a read-only Cloudflare analytics key is added on the server.
-          </p>
+          <Link to="/analytics" className="mt-3 block rounded-xl border border-[#38BDF8]/30 bg-[#0C4A6E]/25 px-3 py-2 text-[13px] leading-relaxed text-[#BAE6FD] hover:border-[#38BDF8]/60">
+            Visitors, countries, devices and top pages are in Analytics &amp; Reports →
+          </Link>
         </Panel>
       </div>
 

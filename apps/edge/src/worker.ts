@@ -335,6 +335,10 @@ async function proxyToStudio(request: Request, url: URL, env: Env): Promise<Resp
     headers.set('X-QS-Client-IP', clientIp);
     headers.set('X-QS-Edge-Secret', env.EDGE_PROXY_SECRET);
   }
+  // Country only (two letters), for the admin's visitor numbers; the API stores no IP address.
+  const country = (request as Request & { cf?: { country?: string } }).cf?.country;
+  if (country) headers.set('X-QS-Country', country);
+  else headers.delete('X-QS-Country');
   headers.set('X-Forwarded-Host', url.host);
   headers.set('X-Forwarded-Proto', 'https');
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';

@@ -18,10 +18,11 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
           'Content you create: projects, selected verses, design settings, uploaded audio, images and video, and rendered exports.',
           'Community posts: the questions, discussions and answers you write in the Ummah section are public and shown with your display name, never with your email address. Your likes and reports are kept with your account; who reported something is not shown to the writer.',
           'Talks and nasheeds play in YouTube’s own player (privacy-enhanced mode). Nothing is loaded from YouTube until you press play; from then on Google’s privacy policy applies to the player.',
-          'What you read and hear, your bookmarks, playlists, notes, memorization, goals, prayer and worship marks and profile photo are kept on your own device only. We do not receive them; clearing the site’s data removes them, and you can save them to a file in the app settings.',
+          'What you read and hear, your bookmarks, playlists, notes, memorization, goals, prayer and worship marks and profile photo are kept on your own device only. We do not receive them (apart from the anonymous visit counts described below); clearing the site’s data removes them, and you can save them to a file in the app settings.',
           'When you record your own recitation for practice, the recording stays in your browser, is never sent to us and is gone when you leave the screen. The Qibla compass and its camera view work on your device too: directions and pictures are not kept or sent. Reminders are a calendar file made on your device. The progress of children is kept on the device only.',
           'What you search for is sent to our server; words searched in the Quran and the hadith go on to QuranHub and Kalimat without your name. Voice search uses the speech service of your browser (for example Google or Apple).',
           'Technical data: IP address and timestamps for security, abuse prevention and audit logs.',
+          'Visit counts: when a page opens we count the page address, the country (from Cloudflare), the kind of device and browser, and the website you came from. No IP address, account, cookie or lasting ID is kept with it: a visitor is recognised for one day only, and a visit only within one browser tab. Nothing is counted when your browser asks not to be tracked. Counts are kept for 400 days and are only used to see which pages help people.',
         ],
       },
       {

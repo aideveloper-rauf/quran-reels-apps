@@ -40,6 +40,34 @@ function ScrollToTop() {
   return null;
 }
 
+/**
+ * Counts one page view on our own server (admin Analytics). No cookie: a random id lives only in this
+ * tab (sessionStorage), and "seen before" is one flag in localStorage. Only on quranstudio.org itself;
+ * browsers that ask not to be tracked are not counted.
+ */
+function PageHit() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (window.location.hostname !== 'quranstudio.org' || navigator.doNotTrack === '1' || (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) return;
+    try {
+      let s = sessionStorage.getItem('qs.s');
+      const first = !s;
+      if (!s) {
+        s = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[b % 62]).join('');
+        sessionStorage.setItem('qs.s', s);
+      }
+      const isNew = first && !localStorage.getItem('qs.v');
+      if (isNew) localStorage.setItem('qs.v', '1');
+      const body = JSON.stringify({ p: pathname, s, f: first, n: isNew, r: first ? document.referrer : '', t: navigator.maxTouchPoints > 1 });
+      if (!navigator.sendBeacon?.('/api/v1/stats/hit', new Blob([body], { type: 'application/json' })))
+        void fetch('/api/v1/stats/hit', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => undefined);
+    } catch {
+      /* counting must never disturb the page */
+    }
+  }, [pathname]);
+  return null;
+}
+
 /** The public section pages load in the background after the first page, so opening one from the menu is instant. */
 let sitePrefetched = false;
 function prefetchSitePages() {
@@ -366,6 +394,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <PageHit />
       <RoutedErrorBoundary>
       <Routes>
         <Route path="/" element={<HomePage isAuthenticated={Boolean(user)} />} />

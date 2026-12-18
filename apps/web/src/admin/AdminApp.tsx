@@ -19,6 +19,7 @@ import { RolesPage } from './RolesPage.tsx';
 import { LogsPage, SystemPage } from './SystemPages.tsx';
 import { SoonPage } from './SoonPage.tsx';
 import { ContentPage } from './ContentPage.tsx';
+import { AnalyticsPage } from './AnalyticsPage.tsx';
 import { SITE } from './data.ts';
 
 const BASE = typeof window !== 'undefined' && window.location.hostname.startsWith('admin.') ? '' : '/admin';
@@ -31,7 +32,7 @@ interface NavItem {
 }
 const NAV: NavItem[] = [
   { icon: LayoutDashboard, label: 'Dashboard', to: '/' },
-  { icon: ChartNoAxesColumn, label: 'Analytics & Reports', to: '/soon/analytics' },
+  { icon: ChartNoAxesColumn, label: 'Analytics & Reports', to: '/analytics' },
   { icon: Users, label: 'User Management', children: [{ label: 'All Users', to: '/users' }, { label: 'Suspended', to: '/users?status=suspended' }] },
   { icon: LockKeyhole, label: 'Roles & Permissions', to: '/roles' },
   {
@@ -58,6 +59,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/logs/, 'Logs & Monitoring'],
   [/^\/system/, 'System Health'],
   [/^\/content/, 'Content Management'],
+  [/^\/analytics/, 'Analytics & Reports'],
   [/^\/soon\//, 'Admin Panel'],
   [/^\/$/, 'Admin Dashboard'],
 ];
@@ -82,6 +84,7 @@ export function AdminApp({ onAuthenticated }: { onAuthenticated: (auth: AuthResp
           <Route path="/logs" element={<LogsPage />} />
           <Route path="/system" element={<SystemPage />} />
           <Route path="/content" element={<ContentPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/soon/:key" element={<SoonPage />} />
           <Route path="*" element={<SoonPage />} />
         </Routes>

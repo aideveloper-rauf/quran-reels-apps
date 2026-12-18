@@ -16,6 +16,7 @@ import { recitersRouter } from './modules/reciters/reciters.router.js';
 import { renderingRouter } from './modules/rendering/rendering.router.js';
 import { discoverRouter } from './modules/discover/discover.router.js';
 import { communityRouter } from './modules/community/community.router.js';
+import { statsRouter } from './modules/stats/stats.router.js';
 import { contentRouter } from './modules/content/content.router.js';
 import { designAiRouter } from './modules/design-ai/design-ai.router.js';
 import { templatesRouter } from './modules/templates/templates.router.js';
@@ -90,6 +91,8 @@ export function createApp() {
     message: { error: { code: 'TOO_MANY_REQUESTS', message: 'Too many Quran lookups. Please wait a minute.' } },
   });
 
+  // Page views have their own limit, so counting never uses up a visitor's normal API allowance.
+  app.use('/api/v1/stats', statsRouter);
   app.use('/api/v1', apiLimiter);
   app.use('/api/v1', healthRouter);
   app.use('/api/v1/auth/login', credentialLimiter);

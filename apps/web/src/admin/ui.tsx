@@ -41,7 +41,7 @@ export const TONES = {
 } as const;
 export type Tone = keyof typeof TONES;
 
-export function Stat({ icon: Icon, label, value, sub, trend, tone }: { icon: LucideIcon; label: string; value: ReactNode; sub?: string; trend?: { text: string; up: boolean } | null; tone: Tone }) {
+export function Stat({ icon: Icon, label, value, sub, trend, tone }: { icon: LucideIcon; label: string; value: ReactNode; sub?: string; trend?: { text: string; up: boolean; good?: boolean } | null; tone: Tone }) {
   return (
     <div className={`${PANEL} flex items-center gap-3.5 !p-3.5`}>
       <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b ${TONES[tone]} shadow-[0_0_18px_rgba(99,102,241,0.25)]`}>
@@ -51,7 +51,7 @@ export function Stat({ icon: Icon, label, value, sub, trend, tone }: { icon: Luc
         <p className="truncate text-[14px] text-[#C9D3EA]">{label}</p>
         <p className="text-[26px] font-bold leading-tight tabular-nums text-white">{value}</p>
         {trend ? (
-          <p className={`flex items-center gap-1 text-[13px] font-semibold ${trend.up ? 'text-[#4ADE80]' : 'text-[#FB7185]'}`}>
+          <p className={`flex items-center gap-1 text-[13px] font-semibold ${(trend.good ?? trend.up) ? 'text-[#4ADE80]' : 'text-[#FB7185]'}`}>
             {trend.up ? <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />} {trend.text}{' '}
             <span className="font-normal text-[#8E9BBB]">vs previous 30 days</span>
           </p>
@@ -68,17 +68,17 @@ export function Banner({ icon: Icon, title, gold, sub, right }: { icon: LucideIc
     <div className="relative overflow-hidden rounded-2xl border border-[#33407A]/55 bg-[#0A1026]">
       <img src={banner} alt="" className="absolute inset-0 h-full w-full object-cover object-right opacity-90" />
       <div className="absolute inset-0 bg-gradient-to-r from-[#0A1026] via-[#0A1026]/85 to-transparent" />
-      <div className="relative flex min-h-[112px] items-center gap-4 px-5 py-4">
+      <div className="relative flex min-h-[112px] flex-wrap items-center gap-4 px-5 py-4">
         <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[#FACC15]/50 bg-gradient-to-b from-[#3B2F0B] to-[#1A1405] text-[#FACC15] shadow-[0_0_22px_rgba(250,204,21,0.25)]">
           <Icon className="h-9 w-9" aria-hidden="true" />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[200px] flex-1 basis-[260px]">
           <h1 className="font-serif text-[26px] font-bold leading-tight text-white sm:text-[34px]">
             {title} {gold && <span className="text-[#F5C842]">{gold}</span>}
           </h1>
           <p className="text-[14px] text-[#E2E8F5] sm:text-[15px]">{sub}</p>
         </div>
-        {right}
+        {right && <div className="w-full lg:w-auto">{right}</div>}
       </div>
     </div>
   );
@@ -173,7 +173,7 @@ export function Lines({ labels, series, height = 210 }: { labels: string[]; seri
       ))}
       {labels.map((l, i) =>
         (i % step === 0 && labels.length - 1 - i >= step / 2) || i === labels.length - 1 ? (
-          <text key={l} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11" fill="#8E9BBB">
+          <text key={l} x={x(i)} y={H - 6} textAnchor={i === labels.length - 1 ? 'end' : i === 0 ? 'start' : 'middle'} fontSize="11" fill="#8E9BBB">
             {l}
           </text>
         ) : null,
