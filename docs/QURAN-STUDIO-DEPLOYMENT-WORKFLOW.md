@@ -450,6 +450,11 @@ curl -s https://api.quranstudio.org/api/v1/health          # API + MySQL + R2
 `/nasheeds`, `/competitions`, `/ummah`, `/search`, `/my/downloads`. Code: `components/app/` (`prayer.ts`,
 `Worship`, `Tracker`, `Tasbih`, `Feeds`, `Media`, `BellHost`). Prayer bells ring only while the app is open;
 closed-app notifications need the server part (push), not started.
+**Support, account and charity phone screens (live 18 Dec 2026, commit 4431c06, designs 26 to 30):** `/my/privacy|help|about|feedback|
+contact|report|achievements|challenges|give|organizations|guest`; on a phone `/login`, `/register`, `/forgot-password`, `/reset-password`,
+`/verify-email` use `components/app/Account.tsx`. Feedback, contact and reports open the visitor's email app to `info@quranstudio.org`
+(an alias of admin@ in the `mailserver` database, made 18 Dec 2026; address in `site/contact.ts`). Account emails (confirmation,
+password reset) are still not sent: the API's SMTP setting (`system_settings`, key `smtp`) is empty, although port 25 is now open.
 
 ---
 
