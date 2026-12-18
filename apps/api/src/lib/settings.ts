@@ -39,7 +39,7 @@ const USERS_ACCESS_DEFAULTS: UsersAccessSettings = {
 };
 
 const GENERAL_DEFAULTS: GeneralSettings = {
-  appName: 'AI Quran Reels Creator',
+  appName: 'Quran Studio',
   maintenanceMode: false,
 };
 

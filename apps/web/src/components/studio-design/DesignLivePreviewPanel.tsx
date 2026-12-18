@@ -38,6 +38,8 @@ interface DesignLivePreviewPanelProps {
   onGestureStart?: () => void;
   /** Show the Isti'adha before Ayah 1 (project setting). */
   istiadhaIntro?: boolean;
+  /** Exact size of the device frame (the phone Studio sets its own). */
+  frameClassName?: string;
 }
 
 const THEME_ACCENTS: Record<ProjectDesignConfig['themeColor'], string> = {
@@ -89,6 +91,7 @@ export function DesignLivePreviewPanel({
   onScene,
   onGestureStart,
   istiadhaIntro = false,
+  frameClassName,
 }: DesignLivePreviewPanelProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -252,7 +255,7 @@ export function DesignLivePreviewPanel({
       : '#07111F';
   const defaultTemplateImage = templateImage(template);
 
-  const frameAspectClass = isFullscreenModal
+  const frameAspectClass = frameClassName ?? (isFullscreenModal
     ? aspectRatio === '9:16'
       ? 'h-[80vh] max-h-[820px] aspect-[9/16]'
       : aspectRatio === '1:1'
@@ -262,7 +265,7 @@ export function DesignLivePreviewPanel({
       ? 'w-full max-w-[268px] sm:max-w-[300px] xl:max-w-[340px] aspect-[9/16]'
       : aspectRatio === '1:1'
         ? 'w-full max-w-[340px] aspect-square'
-        : 'w-full max-w-[440px] aspect-video';
+        : 'w-full max-w-[440px] aspect-video');
 
   // Plays with the recitation when there is one, otherwise on a wall clock (visual preview).
   const clockRef = useRef<number | null>(null);
@@ -304,7 +307,7 @@ export function DesignLivePreviewPanel({
     <section
       aria-label="Live Video Preview"
       className={`flex flex-col items-center justify-center rounded-2xl border border-[#D4AF6A]/30 bg-[#0b1626] p-3 ${
-        isFullscreenModal ? '' : 'h-full min-h-[520px]'
+        isFullscreenModal || frameClassName ? '' : 'h-full min-h-[520px]'
       }`}
     >
       {streamUrl && (

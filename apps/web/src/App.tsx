@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ComponentType, type ReactElement } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import type { AuthResponse, UserProfile } from '@quran-reels/shared-types';
 import { AuthPanel } from './components/AuthPanel.tsx';
 import { HomePage } from './pages/HomePage.tsx';
@@ -77,6 +77,7 @@ const ManzilPage = lazy(() => import('./pages/ManzilPage.tsx').then((m) => ({ de
 const QiraatPage = lazy(() => import('./pages/QiraatPage.tsx').then((m) => ({ default: m.QiraatPage })));
 const QuizPage = lazy(() => import('./pages/QuizPage.tsx').then((m) => ({ default: m.QuizPage })));
 const AccountPhone = lazy(() => import('./components/app/Account.tsx').then((m) => ({ default: m.AccountPhone })));
+const StudioPhone = lazyPage(() => import('./components/studio-phone/StudioPhone.tsx'), 'default');
 const KidsPage = lazy(() => import('./pages/KidsPage.tsx').then((m) => ({ default: m.KidsPage })));
 import { upcomingFeatures } from './features.ts';
 
@@ -252,7 +253,45 @@ const STUDIO_ROUTES: Array<{ path: string; Page: ComponentType<StudioPageProps> 
   { path: '/app/studio/sync', Page: StudioAudioSynchronizationPage },
   { path: '/app/studio/design', Page: StudioDesignPage },
   { path: '/app/studio/editor', Page: StudioEditorPage },
+  // Phone screens of their own; on a computer they lead into the editor and the Studio home.
+  { path: '/app/studio/export', Page: StudioEditorPage },
+  { path: '/app/studio/assistant', Page: StudioHomePage },
 ];
+
+/** Studio sections that have a phone screen; the others open the full Studio on a phone too. */
+const PHONE_SECTIONS = new Set(['home', 'projects', 'exports', 'templates']);
+
+/**
+ * One Studio address. On a phone it shows the app design's screen, which saves to the same
+ * project; `?full=1` opens the full computer tool instead (word editor, timeline…).
+ */
+function StudioRoute({ path, Page, user, accessToken, onLogout }: { path: string; Page: ComponentType<StudioPageProps>; user: UserProfile; accessToken: string; onLogout: () => void }) {
+  const phone = useIsMobile();
+  const [sp] = useSearchParams();
+  const phoneScreen = phone && sp.get('full') !== '1' && (path !== '/app/studio' || PHONE_SECTIONS.has(sp.get('section') ?? 'home'));
+  if (phoneScreen) {
+    return (
+      <div dir="ltr" data-no-translate className="contents">
+        <Suspense fallback={<FullScreenLoader label="Loading studio…" />}>
+          <StudioPhone path={path} accessToken={accessToken} />
+        </Suspense>
+      </div>
+    );
+  }
+  if (path === '/app/studio/export') {
+    const id = sp.get('projectId');
+    return <Navigate to={id ? `/app/studio/editor?projectId=${encodeURIComponent(id)}` : '/app/studio'} replace />;
+  }
+  if (path === '/app/studio/assistant') return <Navigate to="/app/studio" replace />;
+  return (
+    // The Studio is not translated yet: it stays left to right in every language.
+    <div dir="ltr" data-no-translate className="contents">
+      <Suspense fallback={<FullScreenLoader label="Loading studio…" />}>
+        <Page user={user} accessToken={accessToken} onLogout={onLogout} />
+      </Suspense>
+    </div>
+  );
+}
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -401,14 +440,7 @@ export default function App() {
             path={path}
             element={
               <RequireAuth authReady={authReady} user={user} accessToken={accessToken}>
-                {(p) => (
-                  // The Studio is not translated yet: it stays left to right in every language.
-                  <div dir="ltr" data-no-translate className="contents">
-                    <Suspense fallback={<FullScreenLoader label="Loading studio…" />}>
-                      <Page user={p.user} accessToken={p.accessToken} onLogout={() => void handleLogout()} />
-                    </Suspense>
-                  </div>
-                )}
+                {(p) => <StudioRoute path={path} Page={Page} user={p.user} accessToken={p.accessToken} onLogout={() => void handleLogout()} />}
               </RequireAuth>
             }
           />

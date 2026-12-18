@@ -3,10 +3,10 @@
  */
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, Headphones, House, Layers, UserRound } from 'lucide-react';
+import { BookOpen, Clapperboard, Headphones, House, Layers, UserRound } from 'lucide-react';
 import { useLang } from '../../site/lang.ts';
 
-export type MobileTab = 'home' | 'quran' | 'listen' | 'library' | 'profile';
+export type MobileTab = 'home' | 'quran' | 'listen' | 'library' | 'profile' | 'studio';
 
 const MOBILE_QUERY = '(max-width: 767px)';
 
@@ -28,7 +28,10 @@ export function MobileTabBar({ active }: { active?: MobileTab }) {
   const items: Array<{ id: MobileTab; label: string; icon: typeof House; to: string }> = [
     { id: 'home', label: ar ? 'الرئيسية' : 'Home', icon: House, to: '/' },
     { id: 'quran', label: ar ? 'القرآن' : 'Quran', icon: BookOpen, to: '/quran' },
-    { id: 'listen', label: ar ? 'استماع' : 'Listen', icon: Headphones, to: '/listen' },
+    // Inside the Studio its own tab takes the place of Listen, as in the app design.
+    active === 'studio'
+      ? { id: 'studio', label: ar ? 'الاستوديو' : 'Studio', icon: Clapperboard, to: '/app/studio' }
+      : { id: 'listen', label: ar ? 'استماع' : 'Listen', icon: Headphones, to: '/listen' },
     { id: 'library', label: ar ? 'مكتبتي' : 'Library', icon: Layers, to: '/my/library' },
     { id: 'profile', label: ar ? 'حسابي' : 'Profile', icon: UserRound, to: '/profile' },
   ];
