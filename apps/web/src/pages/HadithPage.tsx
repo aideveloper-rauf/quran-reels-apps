@@ -30,7 +30,7 @@ const TILES: Tile[] = [
   ...BOOKS.slice(0, 7).map((b) => ({ key: b.key, label: b.name[0], arabic: b.name[1], icon: BookOpenText })),
   { key: 'others', label: 'Other Collections', arabic: 'مجموعات أخرى', icon: LayoutGrid },
 ];
-const EXAMPLES = ['intention', 'Bukhari 1', 'Muslim 2564', 'patience', 'الصدق', 'charity'];
+const EXAMPLES = ['intention', 'Bukhari 1', 'Nawawi 13', 'patience', 'الصدق', 'charity'];
 const SIZES = [22, 27, 33, 40];
 const SELECT = 'h-10 min-w-0 rounded-xl border border-white/20 bg-[#0B1A26] px-3 text-sm text-white focus:border-[#34D399] focus:outline-none';
 const ON = 'border-[#34D399]/80 bg-gradient-to-b from-[#10B981]/45 to-[#065F46]/40 text-white shadow-[0_0_16px_rgba(16,185,129,0.3)]';
@@ -694,7 +694,7 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                 {!ar && <span className="-ms-1 max-sm:hidden">Hadith</span>}
               </button>
               {total > 1 ? (
-                <label className="flex items-center gap-1.5 text-[15px] tabular-nums text-white">
+                <label className="flex items-center gap-1.5 whitespace-nowrap text-[15px] tabular-nums text-white">
                   <span className="sr-only">{say(['Go to hadith', 'انتقل إلى الحديث'])}</span>
                   {total <= 2000 ? (
                     <select value={place} onChange={(e) => (hit ? setOpenHit(Number(e.target.value)) : go({ at: Number(e.target.value) }))} className={`${SELECT} h-11 w-[96px] text-center`}>

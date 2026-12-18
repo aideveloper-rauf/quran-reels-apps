@@ -418,6 +418,16 @@ curl -s https://api.quranstudio.org/api/v1/health          # API + MySQL + R2
 
 ---
 
+### 8.7 News, Talks and Nasheeds (hourly, since 18 Dec 2026)
+
+`feeds.timer` on the main VPS runs `feeds.service` every hour as the `feeds` user: `/opt/feeds/scripts/news-feeds.mjs` and
+`media-feeds.mjs` write `/opt/feeds/data/media/{news,talks,nasheeds}.json`, served at `https://api.quranstudio.org/feeds/<name>.json`
+(nginx, `quranstudio-api`; backup of the earlier file in `/root/quranstudio-api.nginx.bak-20261218`). The Worker reads them and falls
+back to the copy saved at build time. After changing channels or feeds in `apps/edge/src/media.ts` / `news.ts`, copy both files to
+`/opt/feeds/src/`. The Talks phone screen shows "Today's Talks": every talk of the last day, filled up to five from the library.
+
+Kids letter sounds: `apps/web/public/kids/letters/` (GCompris, recorded by Makni Bassem, GPL; see CREDITS.txt there).
+
 ## 9. Later: mobile apps
 
 - **Phone layout (live 10 Dec 2026):** below 768px the home page and reader use the app design

@@ -65,14 +65,14 @@ function ViewBar({ view, c }: { view: ReadView; c: ReaderContext }) {
   const items: [string, Two, () => void, boolean][] = [
     ['read', ['Mushaf', 'المصحف'], () => c.setView('read'), view === 'read'],
     ['translation', ['Translation', 'الترجمة'], () => c.setView('translation'), view === 'translation'],
-    ['word', ['Word by Word', 'كلمة بكلمة'], () => c.setView('word'), view === 'word'],
+    ['word', ['Words', 'الكلمات'], () => c.setView('word'), view === 'word'],
     ['tafsir', ['Tafsir', 'التفسير'], () => c.setView('tafsir', { ayah: String(c.here) }), view === 'tafsir' && !tajweed],
     ['tajweed', ['Tajweed', 'التجويد'], () => c.setView('tafsir', { ayah: String(c.here), tab: 'tajweed' }), tajweed],
   ];
   return (
     <div role="tablist" aria-label={say(['Reading view', 'طريقة العرض'])} className="order-1 mb-2.5 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none]">
       {items.map(([k, label, onClick, on]) => (
-        <button key={k} type="button" role="tab" aria-selected={on} onClick={onClick} className={`flex h-10 shrink-0 items-center rounded-full border px-3.5 text-[14px] font-semibold ${on ? ON : 'border-[color:var(--ap-line)] bg-[var(--ap-c2)] text-[#E3ECE9]'}`}>
+        <button key={k} type="button" role="tab" aria-selected={on} onClick={onClick} className={`flex h-10 min-w-fit flex-1 items-center justify-center whitespace-nowrap rounded-full border px-2 text-[13.5px] font-semibold ${on ? ON : 'border-[color:var(--ap-line)] bg-[var(--ap-c2)] text-[#E3ECE9]'}`}>
           {say(label)}
         </button>
       ))}
