@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   Crown,
+  Flower2,
   Gem,
   Heart,
   Landmark,
@@ -12,6 +13,7 @@ import {
   LayoutTemplate,
   Leaf,
   Monitor,
+  Sunset,
   Moon,
   Pause,
   Pencil,
@@ -25,7 +27,7 @@ import {
 import type { ProjectDesignConfig, TemplateItem } from '@quran-reels/shared-types';
 import { buildScene } from '@quran-reels/scene';
 import { api, ApiError } from '../../../services/api.ts';
-import { formatTemplateDuration, templateDesign, templateDurationSec, templateImage, templateSetup } from '../../studio-design/templateDefaults.ts';
+import { formatTemplateDuration, templateDesign, templateDurationSec, templateImage, templateSetup, templateThumb } from '../../studio-design/templateDefaults.ts';
 import { SceneCanvas } from '../../scene/SceneCanvas.tsx';
 import { CategoryTiles, Chip, DetailRow, FilterSelect, LibraryHeader, Pager, ViewToggle, useLocalFavorites, type CategoryTile } from './LibraryUi.tsx';
 
@@ -43,6 +45,8 @@ const CATEGORY_META: Record<string, { label: string; icon: typeof Star }> = {
   minimal_arabic: { label: 'Minimal', icon: Monitor },
   mosque_architecture: { label: 'Masjid', icon: Landmark },
   reflection_inspiration: { label: 'Reflection', icon: Sparkles },
+  sea_sky: { label: 'Sea & Sky', icon: Sunset },
+  gardens: { label: 'Gardens', icon: Flower2 },
   classic: { label: 'Classic', icon: Crown },
   modern: { label: 'Modern', icon: Gem },
 };
@@ -244,7 +248,7 @@ export function TemplateLibraryView() {
                     className={`group overflow-hidden rounded-2xl border bg-[#101C2C] text-left transition ${on ? 'border-[#34D399] shadow-[0_0_20px_rgba(52,211,153,0.35)]' : 'border-[#D4AF6A]/20 hover:border-[#D4AF6A]/60'}`}
                   >
                     <div className="relative aspect-[4/5] overflow-hidden">
-                      <img src={templateImage(t)} alt="" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                      <img src={templateThumb(t)} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#07111F]/80 via-transparent to-transparent" />
                       <button
                         type="button"
@@ -284,7 +288,7 @@ export function TemplateLibraryView() {
                   onKeyDown={(e) => e.key === 'Enter' && setSelectedId(t.id)}
                   className={`flex items-center gap-3 border-b border-white/5 px-3 py-2 last:border-0 ${t.id === selectedId ? 'bg-[#0D806A]/15' : 'bg-[#101C2C] hover:bg-[#13233a]'}`}
                 >
-                  <img src={templateImage(t)} alt="" className="h-12 w-9 rounded-md object-cover" />
+                  <img src={templateThumb(t)} alt="" loading="lazy" className="h-12 w-9 rounded-md object-cover" />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#F5F1E8]">{t.name}</span>
                   <Chip>{catLabel(t.category)}</Chip>
                   <Chip>{t.aspectRatio}</Chip>

@@ -27,7 +27,7 @@ import type { MediaAssetItem, ProjectDesignConfig } from '@quran-reels/shared-ty
 import { ANIMATION_PRESETS, ARABIC_FONTS, ELEMENT_LIBRARY, FILTER_PRESETS, HIGHLIGHT_EFFECTS, TEXT_STYLE_PRESETS, TRANSITION_PRESETS, getLibraryElement, type LibraryElement } from '@quran-reels/scene';
 import { api } from '../../services/api.ts';
 import { DesignLivePreviewPanel } from '../studio-design/DesignLivePreviewPanel.tsx';
-import { templateDesign, templateImage } from '../studio-design/templateDefaults.ts';
+import { templateDesign, templateThumb } from '../studio-design/templateDefaults.ts';
 import { CURATED_BACKGROUNDS } from '../studio-design/templateVisuals.ts';
 import { applyAiSuggestion } from '../studio-design/designPresets.ts';
 import { CARD, GOLD, GOLD_CARD, ON, Heading, Line, Pills, Tiles, Toggle } from '../app/ui.tsx';
@@ -105,7 +105,11 @@ function useDesign(accessToken: string, projectId: string | null) {
     const s = project.settings;
     const tpl = project.templateId ? ctx.templates.find((t) => t.id === project.templateId) : null;
     setDesign(s.design ? { ...DEFAULT_DESIGN, ...s.design } : tpl ? { ...DEFAULT_DESIGN, ...templateDesign(tpl) } : DEFAULT_DESIGN);
-    setTemplateId(project.templateId);
+    // No template yet: the first one of the video's shape, so the video can always be made.
+    const ratio = s.aspectRatio ?? '9:16';
+    const first = project.templateId ? null : (ctx.templates.find((t) => t.aspectRatio === ratio) ?? ctx.templates[0] ?? null);
+    setTemplateId(project.templateId ?? first?.id ?? null);
+    if (first) dirty.current = true;
     setBackgroundMediaId(project.backgroundMediaId);
     setShowTranslation(s.showTranslation !== false);
     setReady(true);
@@ -248,7 +252,7 @@ export function PhoneStudioDesign({ accessToken }: Props) {
           {tab === 'elements' && <ElementsTab d={d} />}
           {tab === 'motion' && <MotionTab d={d} />}
           <div className="mt-4">
-            <button type="button" disabled={busy || (tab === 'templates' && d.templates.length > 0 && !d.templateId)} onClick={() => void next()} className={GOLD}>
+            <button type="button" disabled={busy} onClick={() => void next()} className={GOLD}>
               {busy && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />} {tab === 'templates' && d.templates.length > 0 ? 'Use This Template' : 'Apply to Video'} <ArrowRight className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
@@ -312,7 +316,7 @@ function TemplatesTab({ d, accessToken }: { d: D; accessToken: string }) {
               }}
               className={`relative h-[168px] overflow-hidden rounded-2xl border-2 text-start ${on ? 'border-[#86EFAC] shadow-[0_0_16px_var(--ap-glow)]' : 'border-[#B8923F]/60'}`}
             >
-              <img src={templateImage(t)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+              <img src={templateThumb(t)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-2.5 pb-2 pt-8">
                 <span className="block truncate text-[15px] font-semibold text-white">{t.name}</span>
                 <span className="text-[12.5px] tabular-nums text-[#D5E2DE]">{t.aspectRatio}</span>

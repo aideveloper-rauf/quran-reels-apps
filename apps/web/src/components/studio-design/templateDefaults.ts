@@ -5,6 +5,7 @@
  */
 import type { ProjectDesignConfig, ProjectSetupSettings, TemplateItem } from '@quran-reels/shared-types';
 import { getTemplatePreviewImage } from './templateVisuals.ts';
+import { LOOK_PRESETS } from '@quran-reels/scene';
 
 type TemplateLike = Pick<TemplateItem, 'id' | 'category' | 'aspectRatio' | 'spec'>;
 
@@ -16,6 +17,12 @@ export function templateImage(t: TemplateLike | null | undefined): string {
   const own = str(t?.spec?.thumbnailUrl);
   if (own && own.startsWith('/')) return own;
   return getTemplatePreviewImage(t?.id, t?.category);
+}
+
+/** A small picture for lists and cards (spec.previewUrl), else the full picture. */
+export function templateThumb(t: TemplateLike | null | undefined): string {
+  const small = str(t?.spec?.previewUrl);
+  return small && small.startsWith('/') ? small : templateImage(t);
 }
 
 /** Target duration in seconds from spec.durationSec or spec.durationLabel ("0:30"). Default 30. */
@@ -54,14 +61,25 @@ export function templateSetup(t: TemplateLike): Pick<ProjectSetupSettings, 'aspe
 }
 
 /** Design (typography + colours) of the template, in the scene's design units. */
-export function templateDesign(t: TemplateLike): Pick<ProjectDesignConfig, 'typography'> {
+export function templateDesign(
+  t: TemplateLike,
+): Pick<ProjectDesignConfig, 'typography'> & Partial<Pick<ProjectDesignConfig, 'lookPreset' | 'transition' | 'filter' | 'highlightEffect'>> {
   const spec = t.spec ?? {};
+  // spec.look names one of the one-click looks: it brings its text style, colour grade, highlight and transition.
+  const look = LOOK_PRESETS.find((l) => l.id === spec.look);
   // spec sizes are pixels on the 1080 px canvas; 68 px is the reference size shown as 30 units.
   const arabicPx = num(spec.arabicFontSize) ?? 68;
   const translationPx = num(spec.translationFontSize) ?? 32;
   return {
+    ...(look && {
+      lookPreset: look.id,
+      transition: look.transition,
+      filter: look.filter,
+      highlightEffect: look.highlightEffect as ProjectDesignConfig['highlightEffect'],
+    }),
     typography: {
-      arabicFontFamily: str(spec.arabicFont) ?? 'Amiri',
+      ...(look && { translationFontFamily: look.translationFont, arabicStylePreset: look.textStyle }),
+      arabicFontFamily: str(spec.arabicFont) ?? look?.arabicFont ?? 'Amiri',
       arabicFontSize: Math.round((30 * arabicPx) / 68),
       arabicLineHeight: 1.85,
       arabicLetterSpacing: 0,
@@ -70,7 +88,7 @@ export function templateDesign(t: TemplateLike): Pick<ProjectDesignConfig, 'typo
       arabicShadow: true,
       translationFontSize: Math.round((12 * translationPx) / 32),
       translationColor: str(spec.translationColor) ?? '#D5DCE6',
-      highlightColor: str(spec.highlightColor) ?? '#D4AF6A',
+      highlightColor: str(spec.highlightColor) ?? look?.highlightColor ?? '#D4AF6A',
     },
   };
 }

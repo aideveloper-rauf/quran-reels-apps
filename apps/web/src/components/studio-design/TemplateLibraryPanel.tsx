@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import type { MediaAssetItem, TemplateItem } from '@quran-reels/shared-types';
 import { formatTemplateCategory } from './templateVisuals.ts';
-import { templateImage } from './templateDefaults.ts';
+import { templateThumb } from './templateDefaults.ts';
 
 interface TemplateLibraryPanelProps {
   mode: 'templates' | 'background';
@@ -232,7 +232,7 @@ export function TemplateLibraryPanel({
         ) : (
           filteredTemplates.map((tpl) => {
             const active = tpl.id === selectedTemplateId;
-            const previewImg = templateImage(tpl);
+            const previewImg = templateThumb(tpl);
 
             return (
               <button

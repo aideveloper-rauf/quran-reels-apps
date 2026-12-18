@@ -9,6 +9,8 @@ const CATEGORY_IMAGE_MAP: Record<string, string> = {
   minimal_arabic: '/images/tpl-desert.jpg',
   minimal: '/images/tpl-desert.jpg',
   reflection_inspiration: '/images/tpl-blossom.jpg',
+  gardens: '/images/tpl-blossom.jpg',
+  sea_sky: '/images/phone-sunrise.jpg',
 };
 
 const FALLBACK_IMAGES = [

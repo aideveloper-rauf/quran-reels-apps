@@ -32,7 +32,7 @@ import {
 import type { ExportValidationResult, ProjectSummary, RenderHistoryItem, RenderJobStatusResponse, StudioSummaryStats, TemplateItem, VerificationCheckResult } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
 import { friendlyRenderError } from '../../services/renderMessages.ts';
-import { templateImage } from '../studio-design/templateDefaults.ts';
+import { templateThumb } from '../studio-design/templateDefaults.ts';
 import { CARD, GOLD, GOLD_CARD, FIELD, ON, Bar, Empty, Heading, Hero, Line, Pills, Row, Sheet } from '../app/ui.tsx';
 import shieldQuran from '../../assets/app/shield-quran.webp';
 import { catName, ErrorNote, Loading, SelectLine, StudioScreen, bytes, clock, errText, nextStepUrl, useProjectId } from './kit.tsx';
@@ -187,8 +187,9 @@ export function PhoneStudioExport({ accessToken }: Props) {
 
   async function render() {
     if (!projectId) return;
-    if (!d.templateId) {
-      setError(d.templates.length ? 'Please choose a template first (Design, then Templates).' : 'Videos cannot be made yet: no video templates are set up on the server.');
+    const templateId = d.templateId ?? d.templates[0]?.id ?? null;
+    if (!templateId) {
+      setError('Videos cannot be made yet: no video templates are set up on the server.');
       return;
     }
     setBusy(true);
@@ -201,7 +202,7 @@ export function PhoneStudioExport({ accessToken }: Props) {
         setStep('verify');
         return;
       }
-      const res = await api.submitRender(accessToken, projectId, d.templateId);
+      const res = await api.submitRender(accessToken, projectId, templateId);
       const detail = await api.getRenderJob(accessToken, res.jobId);
       setJob(detail.renderJob);
     } catch (err) {
@@ -307,7 +308,7 @@ export function PhoneStudioExport({ accessToken }: Props) {
       ) : (
         <>
           <div className={`${CARD} mb-3 flex items-center gap-3 overflow-hidden`}>
-            <img src={templateImage(d.templates.find((t) => t.id === d.templateId) ?? null)} alt="" className="h-[92px] w-[92px] shrink-0 object-cover" />
+            <img src={templateThumb(d.templates.find((t) => t.id === d.templateId) ?? null)} alt="" className="h-[92px] w-[92px] shrink-0 object-cover" />
             <div className="min-w-0 flex-1 py-2 text-[14px] text-[#D5E2DE]">
               <p className="truncate text-[16px] font-semibold text-white">{title}</p>
               <p className="truncate">{ref}</p>
@@ -579,7 +580,7 @@ export function PhoneStudioProjects({ accessToken }: Props) {
       ) : shown.length === 0 ? (
         <Empty icon={FolderOpen}>{items.length === 0 ? 'No projects yet.' : 'No project matches.'}</Empty>
       ) : (
-        shown.map((p) => <ProjectRow key={p.id} p={p} src={templateImage(templates.find((t) => t.id === p.templateId) ?? null)} menu={() => setMenu(p)} />)
+        shown.map((p) => <ProjectRow key={p.id} p={p} src={templateThumb(templates.find((t) => t.id === p.templateId) ?? null)} menu={() => setMenu(p)} />)
       )}
       <div className="mt-3">
         <Link to="/app/studio/new" className={GOLD}>
@@ -673,7 +674,7 @@ export function PhoneStudioTemplates() {
         <div className="grid grid-cols-2 gap-2.5">
           {shown.map((t) => (
             <Link key={t.id} to={`/app/studio/new?method=template&template=${encodeURIComponent(t.id)}&ratio=${encodeURIComponent(t.aspectRatio)}`} className="relative h-[180px] overflow-hidden rounded-2xl border-2 border-[#B8923F]/60 active:brightness-125">
-              <img src={templateImage(t)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+              <img src={templateThumb(t)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-2.5 pb-2 pt-8">
                 <span className="block truncate text-[15px] font-semibold text-white">{t.name}</span>
                 <span className="text-[12.5px] tabular-nums text-[#D5E2DE]">

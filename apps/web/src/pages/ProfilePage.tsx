@@ -18,6 +18,8 @@ import { FEATURES, type FeatureKey } from '../features.ts';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
 import { useSession } from '../site/session.ts';
+import { useIsMobile } from '../components/mobile/MobileTabBar.tsx';
+import { ProfileDesktop } from '../components/app/ProfileDesktop.tsx';
 
 const SECTIONS: FeatureKey[] = ['quran', 'listen', 'adhkar', 'duas', 'hadith', 'manzil', 'qiraat', 'talks', 'nasheeds', 'news', 'kids', 'quiz', 'ummah'];
 
@@ -42,6 +44,7 @@ export function ProfilePage(_: { isAuthenticated: boolean }) {
   const { say, ar } = useSay();
   const { t } = useLang();
   const { user, token, ready, logout } = useSession();
+  const mobile = useIsMobile();
   const unread = useUnread();
   const app = useInstallApp();
   const surahs = useSurahs();
@@ -78,6 +81,88 @@ export function ProfilePage(_: { isAuthenticated: boolean }) {
       {n || ''} <ChevronRight className="h-5 w-5 text-[#E3ECE9]" aria-hidden="true" />
     </span>
   );
+
+  const sheets = (
+    <>
+      {sheet === 'photo' && (
+        <Sheet title={say(['Profile photo', 'صورة الملف'])} onClose={() => setSheet(null)}>
+          <p className="mb-3 text-[15px] leading-relaxed text-[#D5E2DE]">{say(['The photo stays on this device and is not sent to us. Without one, our logo is shown.', 'تبقى الصورة على هذا الجهاز ولا تُرسل إلينا. ومن دونها يظهر شعارنا.'])}</p>
+          <Row icon={Camera} title={say(['Choose a photo', 'اختر صورة'])} right={null} onClick={() => file.current?.click()} />
+          {photo && (
+            <Row
+              icon={Trash2}
+              title={say(['Remove the photo', 'أزل الصورة'])}
+              right={null}
+              onClick={() => {
+                setPhoto(null);
+                setSheet(null);
+              }}
+            />
+          )}
+          {bad && <p role="alert" className="text-[15px] text-rose-200">{say(['This picture could not be opened.', 'تعذّر فتح هذه الصورة.'])}</p>}
+          <input
+            ref={file}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f)
+                smallPicture(f)
+                  .then((p) => {
+                    setPhoto(p);
+                    setBad(false);
+                    setSheet(null);
+                  })
+                  .catch(() => setBad(true));
+            }}
+          />
+        </Sheet>
+      )}
+      {sheet === 'account' && user && (
+        <Sheet title={say(['My Account', 'حسابي'])} onClose={() => setSheet(null)}>
+          <div dir={ar ? 'ltr' : undefined}>
+            <AuthPanel user={user} accessToken={token} onAuthenticated={() => undefined} onLogout={() => void logout()} />
+          </div>
+        </Sheet>
+      )}
+      {sheet === 'goal' && (
+        <Sheet title={say(['Complete the Quran in', 'إتمام القرآن في'])} onClose={() => setSheet(null)}>
+          <div role="radiogroup" aria-label={say(['My goal', 'هدفي'])}>
+            {[1, 2, 3, 6, 12].map((m) => (
+              <Radio
+                key={m}
+                on={goal?.months === m}
+                onClick={() => {
+                  setGoal({ months: m, from: new Date().toISOString() });
+                  setSheet(null);
+                }}
+              >
+                {say([`${m} month${m > 1 ? 's' : ''} – about ${Math.ceil(6236 / (m * 30))} ayahs a day`, `${m} أشهر – نحو ${Math.ceil(6236 / (m * 30))} آية يوميًا`])}
+              </Radio>
+            ))}
+            <Radio
+              on={!goal}
+              onClick={() => {
+                setGoal(null);
+                setSheet(null);
+              }}
+            >
+              {say(['No goal', 'بلا هدف'])}
+            </Radio>
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+  if (!mobile)
+    return (
+      <>
+        <ProfileDesktop isAuthenticated={Boolean(user)} onPhoto={() => setSheet('photo')} onAccount={() => setSheet('account')} />
+        {sheets}
+      </>
+    );
 
   return (
     <Screen
@@ -236,76 +321,7 @@ export function ProfilePage(_: { isAuthenticated: boolean }) {
       <Row icon={FileText} title={say(['Content policy', 'سياسة المحتوى'])} to="/content-policy" />
       {user && <Row icon={LogOut} title={<span className="text-rose-200">{say(['Sign out', 'تسجيل الخروج'])}</span>} right={null} onClick={() => void logout()} />}
 
-      {sheet === 'photo' && (
-        <Sheet title={say(['Profile photo', 'صورة الملف'])} onClose={() => setSheet(null)}>
-          <p className="mb-3 text-[15px] leading-relaxed text-[#D5E2DE]">{say(['The photo stays on this device and is not sent to us. Without one, our logo is shown.', 'تبقى الصورة على هذا الجهاز ولا تُرسل إلينا. ومن دونها يظهر شعارنا.'])}</p>
-          <Row icon={Camera} title={say(['Choose a photo', 'اختر صورة'])} right={null} onClick={() => file.current?.click()} />
-          {photo && (
-            <Row
-              icon={Trash2}
-              title={say(['Remove the photo', 'أزل الصورة'])}
-              right={null}
-              onClick={() => {
-                setPhoto(null);
-                setSheet(null);
-              }}
-            />
-          )}
-          {bad && <p role="alert" className="text-[15px] text-rose-200">{say(['This picture could not be opened.', 'تعذّر فتح هذه الصورة.'])}</p>}
-          <input
-            ref={file}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (f)
-                smallPicture(f)
-                  .then((p) => {
-                    setPhoto(p);
-                    setBad(false);
-                    setSheet(null);
-                  })
-                  .catch(() => setBad(true));
-            }}
-          />
-        </Sheet>
-      )}
-      {sheet === 'account' && user && (
-        <Sheet title={say(['My Account', 'حسابي'])} onClose={() => setSheet(null)}>
-          <div dir={ar ? 'ltr' : undefined}>
-            <AuthPanel user={user} accessToken={token} onAuthenticated={() => undefined} onLogout={() => void logout()} />
-          </div>
-        </Sheet>
-      )}
-      {sheet === 'goal' && (
-        <Sheet title={say(['Complete the Quran in', 'إتمام القرآن في'])} onClose={() => setSheet(null)}>
-          <div role="radiogroup" aria-label={say(['My goal', 'هدفي'])}>
-            {[1, 2, 3, 6, 12].map((m) => (
-              <Radio
-                key={m}
-                on={goal?.months === m}
-                onClick={() => {
-                  setGoal({ months: m, from: new Date().toISOString() });
-                  setSheet(null);
-                }}
-              >
-                {say([`${m} month${m > 1 ? 's' : ''} – about ${Math.ceil(6236 / (m * 30))} ayahs a day`, `${m} أشهر – نحو ${Math.ceil(6236 / (m * 30))} آية يوميًا`])}
-              </Radio>
-            ))}
-            <Radio
-              on={!goal}
-              onClick={() => {
-                setGoal(null);
-                setSheet(null);
-              }}
-            >
-              {say(['No goal', 'بلا هدف'])}
-            </Radio>
-          </div>
-        </Sheet>
-      )}
+      {sheets}
       <IosInstallSheet open={app.iosHelp} onClose={app.closeIosHelp} />
     </Screen>
   );

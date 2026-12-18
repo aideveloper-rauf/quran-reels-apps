@@ -218,8 +218,9 @@ export function nextStepUrl(p: { id: string; quranReference?: string | null; has
   return `/app/studio/editor?projectId=${id}`;
 }
 
+const CAT_NAMES: Record<string, string> = { sea_sky: 'Sea & Sky', dark_luxury: 'Night & Moon', minimal_arabic: 'Minimal' };
 /** 'cinematic_nature' → 'Cinematic Nature'. */
-export const catName = (c: string) => c.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
+export const catName = (c: string) => CAT_NAMES[c] ?? c.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
 
 export const STATUS_LABEL: Record<string, [string, string]> = {
   draft: ['Draft', 'text-[#FDE68A]'],

@@ -1,0 +1,310 @@
+Quran Studio template backgrounds
+=================================
+All pictures below are photographs released under CC0 1.0 (public domain dedication) and taken from Wikimedia Commons.
+They were cropped to 9:16 and, where bright, slightly darkened so the Quran text stays readable.
+Thanks to every photographer.
+
+tpl-001.webp  Serene Waterfall
+  by WestBoundary Photography chris gill chris7520, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Forked_waterfall_(Unsplash).jpg
+tpl-002.webp  Emerald Waterfall
+  by Alice Donovan Rouse alicekat, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Frothy_waterfall_in_Iceland_(Unsplash).jpg
+tpl-003.webp  Misty Waterfall
+  by Kyle Harrington h41rd0g_xi, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Frozen_Waterfall_(Unsplash).jpg
+tpl-004.webp  Golden Waterfall
+  by Robert Lukeman robertlukeman, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Idyllic_landscape_with_a_waterfall_(Unsplash).jpg
+tpl-005.webp  Quiet Waterfall
+  by Jacek Smoter jack070, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Mossy_rock_mountain_and_waterfall_(Unsplash).jpg
+tpl-006.webp  Wild Waterfall
+  by Jeffrey  Workman jeffreyp, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Peaceful_waterfall_(Unsplash).jpg
+tpl-007.webp  Morning Waterfall
+  by Cindy Tang tangcindy, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Portland_waterfall_(Unsplash).jpg
+tpl-008.webp  Hidden Waterfall
+  by Dylan Gialanella dylangiala, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Rainbow_over_a_waterfall_(Unsplash).jpg
+tpl-009.webp  Crystal Waterfall
+  by Matt Jones mattjonesdp, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Rainy_Day_Waterfall_(Unsplash).jpg
+tpl-010.webp  Verdant Waterfall
+  by Li Hua-hsuan sdf159753, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Shifen_Waterfall_far_view_20150420.jpg
+tpl-011.webp  Gentle Waterfall
+  by Noah Feldman noahfeld, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Small_frothy_waterfall_(Unsplash).jpg
+tpl-012.webp  Ancient Waterfall
+  by Kristy Kravchenko kristyua, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Small_waterfall_in_a_sunny_forest_(Unsplash).jpg
+tpl-013.webp  Evergreen Waterfall
+  by Megan Johnston megancorkery, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Smooth_waterfall_(Unsplash).jpg
+tpl-014.webp  Shining Waterfall
+  by Luis Poletti luispoletti, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Spectacular_waterfall_(Unsplash).jpg
+tpl-015.webp  Mossy Waterfall
+  by Milada Vigerova mili_vigerova, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Swimming_under_a_waterfall_(Unsplash).jpg
+tpl-016.webp  Highland Waterfall
+  by Levi Morsy levim, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Waterfall_among_ivy_(Unsplash).jpg
+tpl-017.webp  Peaceful Waterfall
+  by Steven Diaz stevendiazphoto, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Waterfall_in_Kyoto_(Unsplash).jpg
+tpl-018.webp  Flowing Waterfall
+  by Nathan Anderson nathananderson, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Waterfall_in_a_ravine_(Unsplash).jpg
+tpl-019.webp  Russet Waterfall
+  by Nathan Anderson nathananderson, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Waterfall_in_a_wooded_ravine_(Unsplash).jpg
+tpl-020.webp  Amber Waterfall
+  by Scott Webb scottwebb, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Waterfall_in_autumn_(Unsplash).jpg
+tpl-021.webp  Lush Waterfall
+  by Gxwtier vxwstadoes, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Waterfalls_in_the_woods_(Unsplash).jpg
+tpl-022.webp  Majestic Waterfall
+  by Olivier GRAZIANO oowjee, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Woods_near_Chamarel_Waterfall_(Unsplash).jpg
+tpl-023.webp  Serene River
+  by Dong Zhang perfumekiller, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:A_view_of_Yangtze_River,_China_(Unsplash).jpg
+tpl-024.webp  Emerald River
+  by Amy Skyer amyskyer, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Calm_Tibetan_river_(Unsplash).jpg
+tpl-025.webp  Misty River
+  by Nitish Kadam nitish007, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Countryside_near_the_river_(Unsplash).jpg
+tpl-026.webp  Golden River
+  by Dani Corona dcorona, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Hiking_by_the_river_bend_(Unsplash).jpg
+tpl-027.webp  Quiet River
+  by Willem Shepherd sweetyams, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Mountain_River_(Unsplash).jpg
+tpl-028.webp  Wild River
+  by Ben Bowens rndmben13, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:River_between_mountains_(Unsplash).jpg
+tpl-029.webp  Morning River
+  by Blake Richard Verdoorn blakeverdoorn, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:River_passage_(Unsplash).jpg
+tpl-030.webp  Hidden River
+  by Martin Sattler martinsattler, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Roads_along_an_Alpine_river_(Unsplash).jpg
+tpl-031.webp  Crystal River
+  by Leo Sammarco lsammarco, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Snowdonia_mountain_river_(Unsplash).jpg
+tpl-032.webp  Verdant River
+  by Blake Richard Verdoorn blakeverdoorn, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Sun-kissed_skies,_river_and_snowy_mountains_(Unsplash).jpg
+tpl-033.webp  Gentle River
+  by Jeff Sheldon ugmonk, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Winding_river_under_clouds_(Unsplash).jpg
+tpl-034.webp  Ancient Autumn
+  by Aaron Burden aaronburden, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Autumn_(Unsplash).jpg
+tpl-035.webp  Evergreen Autumn
+  by Sérgio Rola sergio_rola, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Autumn_forest_floor_(Unsplash).jpg
+tpl-036.webp  Shining Autumn
+  by Lukas H lukashaeffele, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Autumn_orchard_path_(Unsplash).jpg
+tpl-037.webp  Mossy Autumn
+  by davide ragusa davideragusa, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Autumn_park_lane_(Unsplash).jpg
+tpl-038.webp  Highland Autumn
+  by Layne Lawson laynelawson, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Beautiful_autumn_forest_(Unsplash).jpg
+tpl-039.webp  Peaceful Autumn
+  by John Price johnprice, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Birch_grove_in_the_autumn_(Unsplash).jpg
+tpl-040.webp  Flowing Autumn
+  by Ju On juon, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Creek_in_the_autumn_(Unsplash).jpg
+tpl-041.webp  Russet Autumn
+  by Sabrina Bachmann sabrinabachmann, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Germany_autumn_(Unsplash).jpg
+tpl-042.webp  Amber Autumn
+  by Grzegorz Mleczek noctous_, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Gloomy_autumn_leaves_(Unsplash).jpg
+tpl-043.webp  Lush Autumn
+  by Will Fuller wfuller, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Hedged_lane_in_autumn_(Unsplash).jpg
+tpl-044.webp  Majestic Autumn
+  by sayid he herq12315, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Mountain_lake_in_the_autumn_(Unsplash).jpg
+tpl-045.webp  Serene Autumn
+  by Paul Gilmore paulgilmore_, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Mountain_valley_in_the_autumn_(Unsplash).jpg
+tpl-046.webp  Emerald Autumn
+  by Felicia Birloi felicia_b, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Red_autumn_leaves_(Unsplash).jpg
+tpl-047.webp  Misty Autumn
+  by Ferdinand Stöhr fellowferdi, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Tranquil_lake_in_autumn_(Unsplash).jpg
+tpl-048.webp  Golden Autumn
+  by Fineas Anton fineas_anton, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Tree_Leaves_Fall_Autumn_(Unsplash).jpg
+tpl-049.webp  Quiet Autumn
+  by Dayne Topkin dtopkin1, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Urbana_autumn_(Unsplash).jpg
+tpl-050.webp  Wild Autumn
+  by Paul-Louis Pröve pietz, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Viaduct_in_the_autumn_(Unsplash).jpg
+tpl-051.webp  Desert Oasis
+  by Anirban Chatterjee acfromthestreet, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Bahariya_Oasis,_Egypt_(Unsplash).jpg
+tpl-052.webp  Pure River
+  by Jason Patrick Schuller jasonpatricksc, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:River_in_an_arid_plain_(Unsplash).jpg
+tpl-053.webp  Ivory Night Sky
+  by Jared Evans chromogenic, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Clear_Desert_Night_Sky_(Unsplash).jpg
+tpl-054.webp  Stone Night Sky
+  by Tyson Dudley ty_dudley, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Desert_Sky_(Unsplash).jpg
+tpl-055.webp  Silent Marble
+  by Simon Maennling simon_m1, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Marble_Canyon,_United_States_(Unsplash).jpg
+tpl-056.webp  Simple Minaret
+  by Ron Hansen ron_hansen, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Hyderabad,_India_(Unsplash_hWW-NwXfT08).jpg
+tpl-057.webp  Open Mosaic
+  by Edouard Dognin edouarddognin, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Edouard_Dognin_(Unsplash).jpg
+tpl-058.webp  Quiet Marble
+  by Daniel von Appen daniel_von_appen, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Curve_in_white_marble_stairs_(Unsplash).jpg
+tpl-059.webp  Desert Marble
+  by Ludde Lorentz luddelorentz, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Infinite_spiral_stairs_(Unsplash).jpg
+tpl-060.webp  Pure Marble
+  by Alex Holyoake stairhopper, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Hallway_of_marble_arches_(Unsplash).jpg
+tpl-061.webp  Silent Oasis
+  by Kayla Gibson kayla_gibson, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Goanikontes_Oasis_Rest_Camp,_Namibia_(Unsplash).jpg
+tpl-062.webp  Silver Moon
+  by paul morris oldskool2016, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Close_of_the_moon_(Unsplash).jpg
+tpl-063.webp  Midnight Moon
+  by Neven Krcmarek nevenkrcmarek, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Colors_of_the_Moon_(Unsplash).jpg
+tpl-064.webp  Tahajjud Moon
+  by Hugo Kemmel hkemmel, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Crescent_moon_(Unsplash).jpg
+tpl-065.webp  Peaceful Moon
+  by Michel Kimkongrath michelkim, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Full_Moon_Volcanic_Crater_(Unsplash).jpg
+tpl-066.webp  Radiant Moon
+  by Tersius van Rhyn tersiusvanrhyn, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Full_moon_sunset_(Unsplash).jpg
+tpl-067.webp  Deep Moon
+  by Jeremy Bishop tidesinourveins, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Half_moon_(Unsplash).jpg
+tpl-068.webp  Calm Moon
+  by Gerrit Vermeulen gerritvermeulen, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Half_moon_over_The_Hague_(Unsplash).jpg
+tpl-069.webp  Sapphire Moon
+  by Matt Benson mattgyver, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Monochrome_moon_on_dark_sky_(Unsplash).jpg
+tpl-070.webp  Glowing Moon
+  by Oscar Ivan Esquivel Arteaga oscaresquivel, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Moon_1_(Unsplash).jpg
+tpl-071.webp  Dawn Moon
+  by Grant McIver grantmciver, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Moon_Stars_Twilight_Uluru_(Unsplash).jpg
+tpl-072.webp  Still Moon
+  by Brandon Morgan littleppl85, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Moon_at_dawn_over_trees_(Unsplash).jpg
+tpl-073.webp  Starlit Moon
+  by NASA nasa, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Moon_close-up_by_NASA_(Unsplash).jpg
+tpl-074.webp  Luminous Moon
+  by Nathan Anderson nathananderson, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Moon_over_Knoxville_(Unsplash).jpg
+tpl-075.webp  Indigo Moon
+  by Andras Toth tothur, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Moon_over_peak_at_Grindelwald_(Unsplash).jpg
+tpl-076.webp  Serene Moon
+  by NASA, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Moon_unsplash_2.jpg
+tpl-077.webp  Velvet Moon
+  by Chris Child chris23, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:New_moon_rising_(Unsplash).jpg
+tpl-078.webp  Night Moon
+  by Tim McCartney timmccartney, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Super_moon_at_Footscray_(Unsplash).jpg
+tpl-079.webp  Silent Night Sky
+  by Guillaume guillaume, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Milky_Way_Night_Sky_(Unsplash).jpg
+tpl-080.webp  Silver Night Sky
+  by Jeff Golenski jeffgolenski, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Moving_stars_above_Fryeburg_(Unsplash).jpg
+tpl-081.webp  Midnight Night Sky
+  by Nathan Anderson nathananderson, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Night_Sky_Stars_Silverthorne_(Unsplash).jpg
+tpl-082.webp  Tahajjud Night Sky
+  by Federico Beccari, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Night_sky_unsplash.jpg
+tpl-083.webp  Peaceful Night Sky
+  by Jeff Golenski jeffgolenski, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Park_City_night_sky_(Unsplash).jpg
+tpl-084.webp  Radiant Night Sky
+  by Filip Wessman filipwessman, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:San_Diego_mountains_at_night_(Unsplash).jpg
+tpl-085.webp  Deep Night Sky
+  by Ryan Hutton, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Sky_unsplash_2.jpg
+tpl-086.webp  Calm Night Sky
+  by Jonatan Pie r3dmax, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Something_green_in_the_sky_(Unsplash).jpg
+tpl-087.webp  Sapphire Night Sky
+  by Mark Basarab ignitedit, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Star_Night_Sky_Ravine_(Unsplash).jpg
+tpl-088.webp  Glowing Night Sky
+  by Korney Violin reka, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Starry_sky_over_rough_mountains_(Unsplash).jpg
+tpl-089.webp  Dawn Night Sky
+  by Vincentiu Solomon vincentiu, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Sublime_purple_night_sky_(Unsplash).jpg
+tpl-090.webp  Still Night Sky
+  by Ryan Hutton huthut10, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Trees_against_purple_night_sky_(Unsplash).jpg
+tpl-091.webp  Calm Autumn
+  by Jake Gard jakke, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Countryside_in_early_autumn_(Unsplash).jpg
+tpl-092.webp  Amber Moon
+  by Colin Maynard invent, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Half_Moon_Bay,_United_States_(Unsplash_e-8w6ZM9ZI).jpg
+tpl-093.webp  Rose Moon
+  by Colin Maynard invent, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Ocean_view_towards_the_pale_yellow_horizon_(Unsplash).jpg
+tpl-094.webp  Rose Ocean Sunset
+  by Quino Al quinoal, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Beach_sunset_(Unsplash).jpg
+tpl-095.webp  Fajr Ocean Sunset
+  by cindy del valle cindydvr, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Dramatic_golden_sunset._(Unsplash).jpg
+tpl-096.webp  Maghrib Ocean Sunset
+  by Dino Reichmuth dinoreichmuth, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Giverola_Resort_sunset._(Unsplash).jpg
+tpl-097.webp  Tranquil Ocean Sunset
+  by William Bossen william_bossen, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Greenland_ocean_sunset_(Unsplash).jpg
+tpl-098.webp  Glowing Ocean Sunset
+  by Aske Hippe Brun askehbrun, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:LA_sunset_with_ocean_and_cliffs._(Unsplash).jpg
+tpl-099.webp  Crimson Ocean Sunset
+  by Joshua Fuller joshuafuller, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Leigh-on-Sea_beach_sunset_(Unsplash).jpg
+tpl-100.webp  Soft Ocean Sunset
+  by Sweet Ice Cream Photography sweeticecreamphotography, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Ocean_cliff_sunset_(Unsplash).jpg
+tpl-101.webp  Endless Ocean Sunset
+  by Cody Weiher kofi, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Ocean_sunset_(Unsplash).jpg
+tpl-102.webp  Warm Ocean Sunset
+  by Gabriel Garcia Marengo gabrielgm, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Ocean_sunset_1_(Unsplash).jpg
+tpl-103.webp  Peaceful Ocean Sunset
+  by Levi Bare levibare1, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Ocean_sunset_in_the_distance_(Unsplash).jpg
+tpl-104.webp  Coral Ocean Sunset
+  by Ethan Robertson ethanrobertson, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Palm_trees_and_the_ocean_(Unsplash).jpg
+tpl-105.webp  Violet Ocean Sunset
+  by Jasper Boer jasperboer, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Sand_beach_at_sunset_1_(Unsplash).jpg
+tpl-106.webp  Distant Ocean Sunset
+  by April Morales aprilemorales, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Sandy_beach_at_sunset_(Unsplash).jpg
+tpl-107.webp  Twilight Ocean Sunset
+  by Robert Lamb chopscreative, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Sunset_casts_rays_over_ocean_(Unsplash).jpg
+tpl-108.webp  Shining Ocean Sunset
+  by Sebastien Gabriel sgabriel, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Sunset_coast_(Unsplash).jpg
+tpl-109.webp  Golden Ocean Sunset
+  by Lance Asper lance_asper, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Sunset_with_sail_boat_on_water_(Unsplash).jpg
+tpl-110.webp  Amber Ocean Sunset
+  by Kired Agbayani k_redred, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:The_setting_sun_over_the_ocean_islands_(Unsplash).jpg
+tpl-111.webp  Calm Ocean Sunset
+  by Austin Dixon austin_dixon, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Venice_beach_at_sunset_(Unsplash).jpg
+tpl-112.webp  Rose Sunset
+  by Ariel Alemandi sinneralemandi, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Buildings_at_sunset._(Unsplash).jpg
+tpl-113.webp  Fajr Sunset
+  by Hugo Kemmel hkemmel, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Draghanstown_sunset._(Unsplash).jpg
+tpl-114.webp  Maghrib Sunset
+  by Ales Krivec aleskrivec, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Golden_sunset_(Unsplash).jpg
+tpl-115.webp  Tranquil Sunset
+  by Sam Ferrara samferrara, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Matterhorn_sunset_2016_(Unsplash).jpg
+tpl-116.webp  Glowing Sunset
+  by Teddy Kelley teddykelley, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Mountain_sunset_(Unsplash).jpg
+tpl-117.webp  Crimson Sunset
+  by Benjamin Szabo szabo_beni123, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:My_Sunset_(Unsplash).jpg
+tpl-118.webp  Soft Sunset
+  by Sugar Bee sugarbee, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Orange_and_blue_sunset_(Unsplash).jpg
+tpl-119.webp  Endless Sunset
+  by Kristofer Selbekk selbekk, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Oslo_sunset_(Unsplash).jpg
+tpl-120.webp  Warm Sunset
+  by Quino Al quinoal, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Red_sky_sunset_(Unsplash).jpg
+tpl-121.webp  Peaceful Sunset
+  by Sanketh 🌐 sanketh07, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Sunset_1_(Unsplash).jpg
+tpl-122.webp  Coral Sunset
+  by Karsten Würth (@inf1783) inf1783, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Sunset_in_Zellertal_Germany_(Unsplash).jpg
+tpl-123.webp  Violet Sunset
+  by Jagyasini Malakar jagyasini_p, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Tree_silhouette_sunset._(Unsplash).jpg
+tpl-124.webp  Distant Sunset
+  by Ales Krivec aleskrivec, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Vivid_sunset_(Unsplash).jpg
+tpl-125.webp  Spring Flowers
+  by Rick Hinchcliff rickcotc, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Black-eyed_Susan_flowers_in_a_meadow_(Unsplash).jpg
+tpl-126.webp  Soft Flowers
+  by Kelly Sikkema kelsikkema, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Budding_fiery_flowers_(Unsplash).jpg
+tpl-127.webp  Blooming Flowers
+  by Rodion Kutsaev frostroomhead, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Colorful_flowers_in_bloom_(Unsplash).jpg
+tpl-128.webp  Gentle Flowers
+  by Marivi Pazos marivi, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Flowers_(Unsplash_4kX1uoAAohY).jpg
+tpl-129.webp  Garden Flowers
+  by Maarten Deckers maartendeckers, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Flowers_-_1_(Unsplash).jpg
+tpl-130.webp  Bright Flowers
+  by Mehmet Kürşat Değer mkd, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Good_morning_Flowers_(Unsplash).jpg
+tpl-131.webp  Fresh Flowers
+  by Kristina Flour tinaflour, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Grandmother%27s_flowers_(Unsplash).jpg
+tpl-132.webp  Delicate Flowers
+  by Emre Gencer reo, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Pink_flowers_on_branches_(Unsplash).jpg
+tpl-133.webp  Morning Flowers
+  by Larm Rmah larm, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Rapeseed_flowers_(Unsplash).jpg
+tpl-134.webp  Pure Flowers
+  by Danielle MacInnes dsmacinnes, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Round_yellow_flowers_(Unsplash).jpg
+tpl-135.webp  Rose Flowers
+  by Alex Blăjan alexb, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Tender_yellow_flowers_(Unsplash).jpg
+tpl-136.webp  Lilac Flowers
+  by Tiago Aguiar tiagoaguiar, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Violet_flowers_on_a_cliff_(Unsplash).jpg
+tpl-137.webp  Sunlit Flowers
+  by Giuseppe Murabito peppemessomalex, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:White_Flowers_(Unsplash).jpg
+tpl-138.webp  Velvet Blossom
+  by Roger Steinbacher armaas, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Blossom-Neuch%C3%A2tel_(Unsplash).jpg
+tpl-139.webp  Meadow Blossom
+  by Chris Lu chris_lu, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Blossom-flower-focus_(Unsplash).jpg
+tpl-140.webp  Dewy Blossom
+  by Melinda Pack melindapack, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Blossom-from-below_(Unsplash).jpg
+tpl-141.webp  Pastel Blossom
+  by Ian Schneider goian, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Branches-close-blossom_(Unsplash).jpg
+tpl-142.webp  Radiant Blossom
+  by Jongjit Pramchom jongjuak, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Cherry-blossom-sky_(Unsplash).jpg
+tpl-143.webp  Spring Blossom
+  by Débora Rousse debora_rousse, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Cherry_BLOSSOM_(Unsplash).jpg
+tpl-144.webp  Soft Blossom
+  by Simon Launay simonlaunay, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Cherry_Blossom_(Unsplash).jpg
+tpl-145.webp  Blooming Blossom
+  by indah nur indaheart, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Cherry_blossom_against_blue_sky_(Unsplash).jpg
+tpl-146.webp  Gentle Blossom
+  by Arno Smit _entreprenerd, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Kungstr%C3%A4dg%C3%A5rden_cherry_blossom_(Unsplash).jpg
+tpl-147.webp  Garden Blossom
+  by dan carlson dan_carl5on, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Leafy-blossom-blue-sky_(Unsplash).jpg
+tpl-148.webp  Bright Blossom
+  by Louis Lo heyhayfoto, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Peach_blossom_in_Lhasa_(Unsplash).jpg
+tpl-149.webp  Fresh Blossom
+  by Paul Van Bloem vbpaul, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Spring_(Unsplash_118HMzX-i_8).jpg
+tpl-150.webp  Delicate Blossom
+  by Katherine McCormack kathymacky, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Springtime_white_blossom_(Unsplash).jpg
+tpl-151.webp  Morning Blossom
+  by Phil Hauser pjhauser, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Walking_through_the_Himeji_Castle_park_(Unsplash).jpg
+tpl-152.webp  Pure Blossom
+  by Caleb Wright cswright, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:White_blossom_on_cherry_trees_(Unsplash).jpg

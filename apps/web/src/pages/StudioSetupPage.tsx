@@ -39,6 +39,7 @@ import {
   templateDesign,
   templateDurationSec,
   templateImage,
+  templateThumb,
   templateSetup,
 } from '../components/studio-design/templateDefaults.ts';
 
@@ -319,7 +320,7 @@ export function StudioSetupPage({ user, accessToken, onLogout }: StudioSetupPage
 
           {activeTemplate && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#D4AF6A]/35 bg-[#D4AF6A]/5 p-2.5 text-xs text-[#CBD5E1]">
-              <img src={templateImage(activeTemplate)} alt="" className="h-12 w-9 shrink-0 rounded-md object-cover" />
+              <img src={templateThumb(activeTemplate)} alt="" className="h-12 w-9 shrink-0 rounded-md object-cover" />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-[#F5F1E8]">Template: {activeTemplate.name}</p>
                 <p className="text-[#8FA0B5]">

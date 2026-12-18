@@ -41,7 +41,7 @@ import {
 } from '../components/studio-design/DesignLayersOptionsPanel.tsx';
 import { DesignLivePreviewPanel } from '../components/studio-design/DesignLivePreviewPanel.tsx';
 import { DesignStudioPanel, type DesignConfigSection } from '../components/studio-design/DesignStudioPanel.tsx';
-import { templateDesign, templateImage } from '../components/studio-design/templateDefaults.ts';
+import { templateDesign, templateImage, templateThumb } from '../components/studio-design/templateDefaults.ts';
 import { TemplateLibraryPanel } from '../components/studio-design/TemplateLibraryPanel.tsx';
 import { StepActionBar } from '../components/studio-setup/StepActionBar.tsx';
 import { LayersPanel } from '../components/scene/LayersPanel.tsx';
@@ -1047,7 +1047,8 @@ export function StudioDesignPage({
                       }`}
                     >
                       <img
-                        src={templateImage(tpl)}
+                        src={templateThumb(tpl)}
+                        loading="lazy"
                         alt={tpl.name}
                         className="h-full w-full object-cover"
                       />

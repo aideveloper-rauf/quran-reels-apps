@@ -30,7 +30,7 @@ import {
 } from 'lucide-react';
 import type { DiscoverReciter, ProjectSummary, QuranSurah, Recitation, StudioSummaryStats, TemplateItem, TranslationItem } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
-import { templateImage } from '../studio-design/templateDefaults.ts';
+import { templateThumb } from '../studio-design/templateDefaults.ts';
 import { readReelPrefill } from '../studio-discover/reelPrefill.ts';
 import { CARD, GOLD, GOLD_CARD, FIELD, ON, Heading, Hero, Line, Pills, Tiles, Empty } from '../app/ui.tsx';
 import studioHero from '../../assets/app/studio-hero.webp';
@@ -77,7 +77,7 @@ export function PhoneStudioHome({ accessToken }: Props) {
     };
   }, [accessToken]);
 
-  const thumb = (p: ProjectSummary) => templateImage(templates.find((t) => t.id === p.templateId) ?? null);
+  const thumb = (p: ProjectSummary) => templateThumb(templates.find((t) => t.id === p.templateId) ?? null);
 
   return (
     <StudioScreen title="Creator Studio" sub="Make Quran videos with real recitations" back="/profile">
