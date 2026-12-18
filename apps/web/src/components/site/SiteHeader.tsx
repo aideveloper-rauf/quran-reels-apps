@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Check, ChevronDown, Clapperboard, Globe, House, Menu, Search, UserRound, X } from 'lucide-react';
+import { Check, ChevronDown, Clapperboard, Globe, GraduationCap, House, Menu, Search, UserRound, X } from 'lucide-react';
 import { BrandLogo } from '../BrandLogo.tsx';
 import { FEATURES, LEARN_MENU, PRIMARY_NAV, isLive, type FeatureKey } from '../../features.ts';
 import { LANGUAGES, setLang, useLang, type Lang } from '../../site/lang.ts';
@@ -58,7 +58,7 @@ function LearnMenu() {
   const [open, setOpen] = useState(false);
   const ref = useClickOutside(open, () => setOpen(false));
   const { pathname } = useLocation();
-  const active = LEARN_MENU.some((k) => pathname.startsWith(FEATURES[k].path));
+  const active = pathname.startsWith('/learn') || LEARN_MENU.some((k) => pathname.startsWith(FEATURES[k].path));
   const { t } = useLang();
   useEffect(() => setOpen(false), [pathname]);
   return (
@@ -74,6 +74,13 @@ function LearnMenu() {
       </button>
       {open && (
         <div role="menu" className="absolute left-1/2 top-full z-50 mt-2 w-72 -translate-x-1/2 rounded-2xl border border-[#D4AF6A]/25 bg-[#0A1626]/98 p-2 shadow-[0_24px_60px_rgba(0,0,0,0.6)] backdrop-blur">
+          <Link role="menuitem" to="/learn" className="flex items-start gap-3 rounded-xl px-3 py-2.5 text-sm text-[#E3E8EE] hover:bg-white/5 focus:bg-white/5 focus:outline-none">
+            <GraduationCap className="mt-0.5 h-5 w-5 shrink-0 text-[#E9C46A]" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block font-semibold">{t('learn')}</span>
+              <span className="mt-0.5 block text-xs leading-snug text-[#9FB0C2]">Courses, tajweed, reading practice and stories.</span>
+            </span>
+          </Link>
           {LEARN_MENU.map((k) => {
             const f = FEATURES[k];
             const Icon = f.icon;
@@ -253,7 +260,18 @@ export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
             </label>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {[...PRIMARY_NAV, ...LEARN_MENU, 'ummah' as FeatureKey].map((k) => {
+            <Link to="/" className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3 text-sm font-medium text-[#E3E8EE] hover:border-[#D4AF6A]/50">
+              <House className="h-5 w-5 shrink-0 text-[#E9C46A]" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{t('home')}</span>
+            </Link>
+            {[...PRIMARY_NAV, 'learn' as const, ...LEARN_MENU, 'ummah' as FeatureKey].map((k) => {
+              if (k === 'learn')
+                return (
+                  <Link key={k} to="/learn" className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3 text-sm font-medium text-[#E3E8EE] hover:border-[#D4AF6A]/50">
+                    <GraduationCap className="h-5 w-5 shrink-0 text-[#E9C46A]" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate">{t('learn')}</span>
+                  </Link>
+                );
               const f = FEATURES[k];
               const Icon = f.icon;
               return (

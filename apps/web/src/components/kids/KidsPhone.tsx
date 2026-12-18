@@ -20,7 +20,7 @@ import { NoSound } from '../learn/NoSound.tsx';
 import { GAMES } from './Games.tsx';
 import { lessonTitle, type Kit } from './Lessons.tsx';
 import { Gate, Parents, Week, type PathStep } from './Views.tsx';
-import { examplesOf, LESSONS, LETTERS, LEVELS, moduleOf, NEW, nextLesson, QAIDA, shuffle, summary, SURAHS, type Child } from './kids.ts';
+import { examplesOf, LESSONS, LETTERS, sayLetter, LEVELS, moduleOf, NEW, nextLesson, QAIDA, shuffle, summary, SURAHS, type Child } from './kids.ts';
 
 type Go = (q: Record<string, string>) => void;
 interface Props {
@@ -232,7 +232,9 @@ function Letters({ kit, child, go }: Props) {
   const pick = (i: number) => {
     sound.stop();
     setForm(0);
-    setAt((i + LETTERS.length) % LETTERS.length);
+    const n = (i + LETTERS.length) % LETTERS.length;
+    setAt(n);
+    sayLetter(LETTERS[n].ch);
   };
   const on = ex && sound.key === `w${ex[2]}`;
   return (
@@ -254,9 +256,12 @@ function Letters({ kit, child, go }: Props) {
             <div className="flex items-center">
               <img src={boyPicture} alt="" width={456} height={520} className="w-[38%] shrink-0 rounded-2xl" />
               <div className="min-w-0 flex-1 text-center">
-                <span lang="ar" className="font-quran block h-[128px] text-[96px] leading-[1.15] text-[#0F7A55]">
-                  {l.ch}
-                </span>
+                <button type="button" aria-label={say([`Hear ${l.name[0]}`, `استمع إلى ${l.name[1]}`])} onClick={() => { sound.stop(); sayLetter(l.ch); }} className="relative mx-auto block">
+                  <span lang="ar" className="font-quran block h-[128px] text-[96px] leading-[1.15] text-[#0F7A55]">
+                    {l.ch}
+                  </span>
+                  <Volume2 className="absolute -end-5 top-3 h-6 w-6 text-[#0F7A55]" aria-hidden="true" />
+                </button>
                 <p className="text-[22px] font-bold">{say(l.name)}</p>
                 <p className="px-1 text-[14.5px] leading-snug text-[#4A3B17]">{say(l.sound)}</p>
               </div>

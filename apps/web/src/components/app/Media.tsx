@@ -297,6 +297,17 @@ export function MediaPhone(p: Props) {
     setParams(next, { replace: again });
     if (!again) window.scrollTo({ top: 0 });
   };
+  /** Every talk of the last day, and at least five: the rest are chosen from the library, a different five each day. */
+  const today = useMemo(() => {
+    const all = data?.items ?? [];
+    const since = new Date(Date.now() - 864e5).toISOString();
+    const fresh = all.filter((i) => i.date >= since);
+    if (fresh.length >= 5 || all.length < 5) return fresh;
+    const older = all.filter((i) => i.date < since);
+    const day = Math.floor(Date.now() / 864e5);
+    const picks = Array.from({ length: 5 - fresh.length }, (_, k) => older[(day * 7 + k * 37) % older.length]);
+    return [...fresh, ...picks.filter((x, k) => picks.indexOf(x) === k)];
+  }, [data]);
   const found = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const base = list ? list.items.map((id) => by.get(id)).filter((i): i is MediaItem => Boolean(i)) : (data?.items ?? []).filter((i) => inCat(i, cat || 'all', saved));
@@ -440,6 +451,8 @@ export function MediaPhone(p: Props) {
         <>
           {home && (
             <>
+              <Heading>{say(["Today's Talks", 'محاضرات اليوم'])}</Heading>
+              {today.map((i) => item(i, today))}
               <Heading>{say(['Featured Talks', 'محاضرات مختارة'])}</Heading>
               {featured.slice(0, 5).map((i) => item(i, featured))}
               <Heading>{say(['Talk Categories', 'أقسام المحاضرات'])}</Heading>

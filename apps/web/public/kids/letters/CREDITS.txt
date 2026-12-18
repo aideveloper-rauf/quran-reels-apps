@@ -1,0 +1,5 @@
+Arabic letter sounds (U06xx.ogg) were recorded by Makni Bassem for GCompris (KDE)
+and released under the GNU GPL. Original files:
+https://invent.kde.org/education/gcompris-data/-/tree/master/voices/ar/alphabet
+The .mp3 files are the same recordings converted to MP3 with the leading silence removed.
+License text: https://www.gnu.org/licenses/gpl-3.0.html

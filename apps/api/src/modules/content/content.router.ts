@@ -261,10 +261,12 @@ contentRouter.get(
     const chapter = req.query.chapter ? intIn(req.query.chapter, 'chapter', 0, 5000) : undefined;
     const page = intIn(req.query.page, 'page', 1, 5000, 1);
     const status = typeof req.query.status === 'string' && /^(Sahih|Hasan|Da`eef)$/.test(req.query.status) ? req.query.status : undefined;
+    // One hadith by its number in the book ("123", "123a").
+    const hadithNumber = typeof req.query.number === 'string' && /^[0-9]{1,5}[a-z]?$/i.test(req.query.number) ? req.query.number : undefined;
     const r = await cached<{ hadiths: { data: unknown[]; current_page: number; last_page: number; total: number; per_page: number } }>(
       'hadithapi',
       '/api/hadiths',
-      { book, chapter, page, paginate: 10, status },
+      hadithNumber ? { book, hadithNumber, paginate: 10 } : { book, chapter, page, paginate: 10, status },
       7 * DAY,
     );
     const h = r.hadiths;

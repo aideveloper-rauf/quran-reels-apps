@@ -147,16 +147,42 @@ export async function loadAt({ book, chapter, grade }: Where, at: number): Promi
   const qs = new URLSearchParams({ page: String(Math.floor(at / PAGE) + 1), ...(chapter ? { chapter } : {}), ...(grade ? { status: grade } : {}) });
   const r = await fetchContent<{ hadiths: ApiHadith[]; total: number }>(`/hadith/${book}?${qs}`);
   const h = r.data.hadiths[Math.min(at % PAGE, r.data.hadiths.length - 1)];
+  return { item: h ? fromApi(book, h) : null, total: r.data.total };
+}
+function fromApi(book: string, h: ApiHadith): Item {
   return {
-    item: h
-      ? {
-          book, number: h.hadithNumber, ar: h.hadithArabic ?? '', narrator: h.englishNarrator, en: h.hadithEnglish, ur: h.hadithUrdu, grade: h.status,
-          heading: h.headingEnglish || h.headingArabic ? [h.headingEnglish || h.headingArabic!, h.headingArabic || h.headingEnglish!] : undefined,
-          chapter: h.chapter && { no: h.chapter.chapterNumber, name: [tidy(h.chapter.chapterEnglish), h.chapter.chapterArabic || h.chapter.chapterEnglish] },
-        }
-      : null,
-    total: r.data.total,
+    book, number: h.hadithNumber, ar: h.hadithArabic ?? '', narrator: h.englishNarrator, en: h.hadithEnglish, ur: h.hadithUrdu, grade: h.status,
+    heading: h.headingEnglish || h.headingArabic ? [h.headingEnglish || h.headingArabic!, h.headingArabic || h.headingEnglish!] : undefined,
+    chapter: h.chapter && { no: h.chapter.chapterNumber, name: [tidy(h.chapter.chapterEnglish), h.chapter.chapterArabic || h.chapter.chapterEnglish] },
   };
+}
+
+/** One hadith by its number in a book ("123"), or null when the book has no such number. */
+export async function loadNumber(book: string, number: string): Promise<Item | null> {
+  const n = number.trim().toLowerCase();
+  if (bookOf(book)?.file) {
+    const x = await file<Small>(book);
+    const h = x.h.find((h) => String(h[0]).toLowerCase() === n);
+    return h ? { book, number: String(h[0]), ar: h[1], en: h[2], grade: h[4], chapter: x.s[h[3]] ? { no: String(h[3]), name: [x.s[h[3]], `الكتاب ${h[3].toLocaleString('ar-EG')}`] } : undefined } : null;
+  }
+  try {
+    const r = await fetchContent<{ hadiths: ApiHadith[]; total: number }>(`/hadith/${book}?number=${encodeURIComponent(n)}`);
+    const h = r.data.hadiths.find((x) => x.hadithNumber.toLowerCase() === n) ?? r.data.hadiths[0];
+    return h ? fromApi(book, h) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** "bukhari 123", "muslim 45", "123": the book (by a word of its name) and the number. */
+export function readNumber(text: string): { book: string | null; number: string } | null {
+  const t = text.trim().toLowerCase().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const m = t.match(/^(.*?)[\s#:.,-]*(?:no\.?|number|رقم)?\s*([0-9]{1,5}[a-z]?)$/i);
+  if (!m) return null;
+  const words = m[1].replace(/sahih|sunan|jami|al-|an-|at-|imam|صحيح|سنن|جامع/g, '').trim();
+  if (!words) return { book: null, number: m[2] };
+  const book = BOOKS.find((b) => [b.key, b.lib, b.search, b.name[0].toLowerCase(), b.name[1]].some((n) => n && (n.includes(words) || words.includes(n.replace(/^(sahih|sunan|jami'?) (al-|an-|at-)?/, '')))));
+  return book ? { book: book.key, number: m[2] } : null;
 }
 
 // ---------- finding the explanation of a hadith ----------

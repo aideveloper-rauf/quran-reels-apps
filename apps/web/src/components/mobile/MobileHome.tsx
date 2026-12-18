@@ -4,7 +4,7 @@
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, BookOpenText, ChevronRight, CirclePlay, Headphones, MoonStar, Music, Play, Search, Trophy, UserRound, Users, Waves, type LucideIcon } from 'lucide-react';
+import { Bell, BookOpenText, ChevronRight, CirclePlay, Headphones, MoonStar, Music, Play, Search, Trophy, Users, Waves, type LucideIcon } from 'lucide-react';
 import type { QuranSurah } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
 import { LANGUAGES, useLang } from '../../site/lang.ts';
@@ -13,6 +13,7 @@ import { useSession } from '../../site/session.ts';
 import { listenStorage } from '../listen/listenData.ts';
 import { useUnread } from '../community/store.ts';
 import { BrandLogo } from '../BrandLogo.tsx';
+import { AppMenu } from './AppMenu.tsx';
 import { usePhoto } from '../app/activity.ts';
 import nightArt from '../../assets/app/night.webp';
 import iQuran from '../../assets/app/i-quran.webp';
@@ -53,20 +54,20 @@ const TILES: { label: Two; icon: string; to: string; ring: string }[] = [
   { label: ['Quran', 'القرآن'], icon: iQuran, to: '/quran', ring: GREEN_RING },
   { label: ['Hadith', 'الحديث'], icon: iHadith, to: '/hadith', ring: GOLD_RING },
   { label: ['Kids', 'الأطفال'], icon: iKids, to: '/kids/quran', ring: 'border-[#38BDF8]/60 shadow-[inset_0_0_22px_rgba(56,189,248,0.14)]' },
-  { label: ['Talks', 'المحاضرات'], icon: iTalks, to: '/talks', ring: GREEN_RING },
   { label: ['News', 'الأخبار'], icon: iNews, to: '/news', ring: 'border-[#818CF8]/60 shadow-[inset_0_0_22px_rgba(129,140,248,0.14)]' },
-  { label: ['Duas', 'الأدعية'], icon: iDua, to: '/duas', ring: GOLD_RING },
+  { label: ['Talks', 'المحاضرات'], icon: iTalks, to: '/talks', ring: GREEN_RING },
   { label: ['Adhkar', 'الأذكار'], icon: iAdhkar, to: '/daily-adhkar', ring: GREEN_RING },
-  { label: ['Create Studio', 'الاستوديو'], icon: iStudio, to: '/app/studio', ring: 'border-[#D946EF]/80 !from-[#3B0F63] !to-[#1B0733] shadow-[inset_0_0_26px_rgba(217,70,239,0.25)]' },
+  { label: ['Duas', 'الأدعية'], icon: iDua, to: '/duas', ring: GOLD_RING },
   { label: ['Learn', 'تعلّم'], icon: iLearn, to: '/learn', ring: GREEN_RING },
+  { label: ['Create Studio', 'الاستوديو'], icon: iStudio, to: '/app/studio', ring: 'border-[#D946EF]/80 !from-[#3B0F63] !to-[#1B0733] shadow-[inset_0_0_26px_rgba(217,70,239,0.25)]' },
 ];
 const MORE: { label: Two; icon: LucideIcon; to: string }[] = [
   { label: ['Listen', 'استماع'], icon: Headphones, to: '/listen' },
+  { label: ["Qira'at", 'القراءات'], icon: Waves, to: '/qiraat' },
+  { label: ['Manzil', 'المنزل'], icon: CirclePlay, to: '/manzil' },
   { label: ['Ummah', 'الأمة'], icon: Users, to: '/ummah' },
   { label: ['Quiz', 'المسابقات'], icon: Trophy, to: '/competitions' },
   { label: ['Nasheeds', 'الأناشيد'], icon: Music, to: '/nasheeds' },
-  { label: ['Manzil', 'المنزل'], icon: CirclePlay, to: '/manzil' },
-  { label: ["Qira'at", 'القراءات'], icon: Waves, to: '/qiraat' },
 ];
 const POPULAR: { surah: number; img: string }[] = [
   { surah: 18, img: '/images/m/surah-kahf.webp' },
@@ -146,9 +147,7 @@ export function MobileHome() {
           <Bell className="h-5 w-5" aria-hidden="true" />
           {unread > 0 && <span className="absolute end-1 top-1 h-3 w-3 rounded-full bg-[#EF4444] ring-2 ring-[#0C2723]" />}
         </button>
-        <Link to="/profile" aria-label={say(['Profile', 'الملف الشخصي'])} className={round}>
-          <UserRound className="h-5 w-5" aria-hidden="true" />
-        </Link>
+        <AppMenu className={round} />
       </header>
 
       <section

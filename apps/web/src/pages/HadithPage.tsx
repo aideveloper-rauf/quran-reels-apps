@@ -15,7 +15,7 @@ import { BAR, Board, FoldList, GREEN, ListPanel, SCROLL } from '../components/si
 import { IconBtn } from '../components/site/IconBtn.tsx';
 import { SectionBanner } from '../components/site/SectionBanner.tsx';
 import { AVAILABLE, HADITH_LANGS, HadithTranslation, detectLang, langInfo, useHadithTranslation } from '../components/hadith/HadithTranslation.tsx';
-import { BOOKS, bookOf, findExplained, keyOf, loadAt, loadChapters, loadExplained, type Chapter, type Explained, type Item, type Two } from '../components/hadith/hadith.ts';
+import { BOOKS, bookOf, findExplained, keyOf, loadAt, loadChapters, loadExplained, loadNumber, readNumber, type Chapter, type Explained, type Item, type Two } from '../components/hadith/hadith.ts';
 import { EXPLAINED, FAVORITES, GRADES, RTL, SEARCH_GRADE, fromHit, gradeIn, gradeLook, useOne, useVoice, type Hit } from '../components/hadith/parts.ts';
 import { setPageSeo } from '../seo.ts';
 import { useLang } from '../site/lang.ts';
@@ -30,7 +30,7 @@ const TILES: Tile[] = [
   ...BOOKS.slice(0, 7).map((b) => ({ key: b.key, label: b.name[0], arabic: b.name[1], icon: BookOpenText })),
   { key: 'others', label: 'Other Collections', arabic: 'مجموعات أخرى', icon: LayoutGrid },
 ];
-const EXAMPLES = ['intention', 'kindness to parents', 'patience', 'الصدق', 'பொறுமை', 'charity'];
+const EXAMPLES = ['intention', 'Bukhari 1', 'Muslim 2564', 'patience', 'الصدق', 'charity'];
 const SIZES = [22, 27, 33, 40];
 const SELECT = 'h-10 min-w-0 rounded-xl border border-white/20 bg-[#0B1A26] px-3 text-sm text-white focus:border-[#34D399] focus:outline-none';
 const ON = 'border-[#34D399]/80 bg-gradient-to-b from-[#10B981]/45 to-[#065F46]/40 text-white shadow-[0_0_16px_rgba(16,185,129,0.3)]';
@@ -193,6 +193,20 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
     if (typed && !start) setLang(typed);
     setBusy(true);
     setSearchError('');
+    // A hadith number ("1", "bukhari 1", "مسلم 45") opens that hadith in the chosen book.
+    const wanted = start ? null : readNumber(q);
+    if (wanted) {
+      const where = wanted.book ?? BOOKS.find((b) => b.search && b.search === scope)?.key ?? (bookOf(book) ? book : 'sahih-bukhari');
+      try {
+        const one = await loadNumber(where, wanted.number);
+        setFound({ asked: q, items: one ? [one] : [], total: one ? 1 : 0 });
+        setOpenHit(one ? 0 : null);
+        if (one) toCard();
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const g = SEARCH_GRADE[searchGrade];
       const qs = new URLSearchParams({ type: 'hadith', q, start: String(start), ...(scope ? { book: scope } : {}), ...(g ? { grade: g } : {}) });
@@ -391,7 +405,7 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
         >
           <div className="flex min-w-0 flex-1 items-center gap-3 rounded-full border-2 border-[#E0B44C]/80 bg-[#071723] ps-4 shadow-[0_0_18px_rgba(233,196,106,0.16)] focus-within:border-[#FACC15]">
             <Search className="h-5 w-5 shrink-0 text-[#E3E8EE]" aria-hidden="true" />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} dir={query ? 'auto' : undefined} aria-label={say(['Search hadith', 'ابحث في الأحاديث'])} placeholder={say(['Search hadith by words or meaning, in any language…', 'ابحث في الأحاديث بالكلمات أو بالمعنى، بأي لغة…'])} className="h-11 min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-[#9FB0C2]" />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} dir={query ? 'auto' : undefined} aria-label={say(['Search hadith', 'ابحث في الأحاديث'])} placeholder={say(['Search by words, meaning or number (e.g. Bukhari 1)…', 'ابحث بالكلمات أو المعنى أو الرقم (مثل: البخاري 1)…'])} className="h-11 min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-[#9FB0C2]" />
             <button type="submit" disabled={busy} className={`-my-px flex h-12 shrink-0 items-center gap-2 rounded-full border px-5 text-base font-semibold disabled:opacity-70 sm:px-9 ${GREEN}`}>
               {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} {say(['Search', 'بحث'])}
             </button>
@@ -541,7 +555,9 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               <p aria-live="polite" className="text-[15px] text-[#E3E8EE]">
                 {found.items.length
                   ? say([`${found.items.length} of ${found.total} results for “${found.asked}”`, `${digits(found.items.length)} من ${digits(found.total)} نتيجة لـ«${found.asked}»`])
-                  : say([`No hadith found for “${found.asked}”.`, `لم يُعثر على أحاديث لـ«${found.asked}».`])}
+                  : readNumber(found.asked)
+                    ? say([`There is no hadith with this number in this book: “${found.asked}”. Choose another book in Advanced Search or write its name, e.g. “Muslim 45”.`, `لا يوجد حديث بهذا الرقم في هذا الكتاب: «${found.asked}». اختر كتابًا آخر من البحث المتقدم أو اكتب اسمه، مثل «مسلم 45».`])
+                    : say([`No hadith found for “${found.asked}”.`, `لم يُعثر على أحاديث لـ«${found.asked}».`])}
               </p>
               <button type="button" onClick={() => setFound(null)} className={`flex h-9 items-center gap-2 rounded-lg border px-3 text-sm ${OFF}`}>
                 <X className="h-4 w-4" aria-hidden="true" /> {say(['Close results', 'إغلاق النتائج'])}
@@ -677,7 +693,29 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
                 <ArrowLeft className="h-5 w-5 rtl:-scale-x-100" aria-hidden="true" /> {say(['Previous', 'السابق'])}
                 {!ar && <span className="-ms-1 max-sm:hidden">Hadith</span>}
               </button>
-              <span className="text-center text-[15px] tabular-nums text-white">{total > 0 && `${digits(place + 1)} / ${digits(total)}`}</span>
+              {total > 1 ? (
+                <label className="flex items-center gap-1.5 text-[15px] tabular-nums text-white">
+                  <span className="sr-only">{say(['Go to hadith', 'انتقل إلى الحديث'])}</span>
+                  {total <= 2000 ? (
+                    <select value={place} onChange={(e) => (hit ? setOpenHit(Number(e.target.value)) : go({ at: Number(e.target.value) }))} className={`${SELECT} h-11 w-[96px] text-center`}>
+                      {Array.from({ length: total }, (_, i) => <option key={i} value={i}>{digits(i + 1)}</option>)}
+                    </select>
+                  ) : (
+                    <input
+                      key={place} type="number" inputMode="numeric" min={1} max={total} defaultValue={place + 1}
+                      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                      onBlur={(e) => {
+                        const n = Math.round(Number(e.target.value));
+                        if (n >= 1 && n <= total && n !== place + 1) go({ at: n - 1 });
+                      }}
+                      className={`${SELECT} h-11 w-[96px] text-center`}
+                    />
+                  )}
+                  <span>/ {digits(total)}</span>
+                </label>
+              ) : (
+                <span className="text-center text-[15px] tabular-nums text-white">{total > 0 && `${digits(place + 1)} / ${digits(total)}`}</span>
+              )}
               <button type="button" disabled={place >= total - 1} onClick={() => step(1)} className={`flex h-12 items-center justify-center gap-2.5 rounded-xl border px-4 text-base font-semibold disabled:opacity-40 sm:min-w-[200px] ${GREEN}`}>
                 {say(['Next', 'التالي'])}
                 {!ar && <span className="-ms-1 max-sm:hidden">Hadith</span>} <ArrowRight className="h-5 w-5 rtl:-scale-x-100" aria-hidden="true" />

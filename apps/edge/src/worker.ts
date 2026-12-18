@@ -139,6 +139,19 @@ interface Ready {
   audio: string[];
 }
 let readyState: { at: number; value: Ready } | null = null;
+/**
+ * News, Talks and Nasheeds as the main server last collected them (feeds.timer, every hour, with or without visitors):
+ * https://api.quranstudio.org/feeds/<name>.json. Null when the server is not reachable: the copy saved at build time is used.
+ */
+async function serverFeed<T>(env: Env, name: 'news' | 'talks' | 'nasheeds'): Promise<T | null> {
+  try {
+    const res = await fetch(`${env.API_ORIGIN}/feeds/${name}.json`, { signal: AbortSignal.timeout(4000), cf: { cacheTtl: 300 } } as RequestInit);
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function readyOnServer(env: Env): Promise<Ready> {
   if (readyState && Date.now() - readyState.at < 300_000) return readyState.value;
   let value: Ready = readyState?.value ?? { words: [], audio: [] };
@@ -377,11 +390,13 @@ async function route(url: URL, env: Env): Promise<Response | null> {
   // --- Talks and Nasheeds: the speakers' and artists' own channels ---
   if ((m = p.match(/^\/content\/(talks|nasheeds)$/))) {
     const kind = m[1] as MediaKind;
-    const data = await liveMedia(kind, await dataJson<MediaFile>(env, origin, `media/${kind}.json`));
+    const data = await liveMedia(kind, (await serverFeed<MediaFile>(env, kind)) ?? (await dataJson<MediaFile>(env, origin, `media/${kind}.json`)));
     return json({ data, sources: [{ name: 'YouTube', url: 'https://www.youtube.com' }] }, 200, CACHE.medium);
   }
   // --- News: the list saved at build time, then each publisher's feed ---
   if (p === '/content/news') {
+    const fresh = await serverFeed<{ data: unknown }>(env, 'news');
+    if (fresh?.data) return json(fresh, 200, 'public, max-age=900, stale-while-revalidate=3600');
     const res = await dataFile(env, origin, 'media/news.json');
     if (!res) throw new HttpError(503, 'DATA_UNAVAILABLE', 'The news is not available right now.');
     return passThrough(res, CACHE.medium);

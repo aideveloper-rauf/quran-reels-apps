@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Loader2, Play, Repeat, Square, Star, Volume2 } from 'lucide-react';
 import { Failed, Loading } from '../site/PageKit.tsx';
 import { GREEN } from '../site/Board.tsx';
-import { AYAHS, LETTERS, PER_LESSON, QAIDA, READING, SURAHS, TAJWEED, examplesOf, useKidSurah, type Child, type Example, type ModuleKey, type Sound, type Two } from './kids.ts';
+import { AYAHS, LETTERS, PER_LESSON, sayLetter, QAIDA, READING, SURAHS, TAJWEED, examplesOf, useKidSurah, type Child, type Example, type ModuleKey, type Sound, type Two } from './kids.ts';
 
 export interface Kit {
   say: (t: Two) => string;
@@ -76,7 +76,7 @@ function Letters({ kit, lesson }: { kit: Kit; lesson: number }) {
     <>
       <div className="grid grid-cols-4 gap-2.5 sm:gap-4" dir="rtl">
         {LETTERS.slice(from, from + PER_LESSON).map((x, i) => (
-          <button key={x.ch} type="button" aria-pressed={i === at} onClick={() => setAt(i)} className={`flex flex-col items-center rounded-2xl border-2 pb-3 pt-1 transition ${i === at ? 'border-[#C4B5FD] bg-gradient-to-b from-[#8B5CF6]/55 to-[#5B21B6]/45' : 'border-white/12 bg-white/5 hover:border-[#C4B5FD]/70'}`}>
+          <button key={x.ch} type="button" aria-pressed={i === at} onClick={() => { setAt(i); sayLetter(x.ch); }} className={`flex flex-col items-center rounded-2xl border-2 pb-3 pt-1 transition ${i === at ? 'border-[#C4B5FD] bg-gradient-to-b from-[#8B5CF6]/55 to-[#5B21B6]/45' : 'border-white/12 bg-white/5 hover:border-[#C4B5FD]/70'}`}>
             <span lang="ar" className="font-quran text-[44px] leading-[1.7] text-white sm:text-[60px]">{x.ch}</span>
             <span className="text-[15px] font-semibold text-[#E9D5FF]">{say(x.name)}</span>
           </button>

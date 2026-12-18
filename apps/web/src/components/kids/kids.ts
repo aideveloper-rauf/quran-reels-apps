@@ -256,6 +256,19 @@ export async function loadSurah(surah: number) {
   };
 }
 
+// ---------- the letters' own sounds ----------
+/** Recorded by Makni Bassem for GCompris (KDE), GPL: public/kids/letters/CREDITS.txt. */
+let letterEl: HTMLAudioElement | null = null;
+/** Says the letter's name. Call it straight from the tap: phones play sound only then. */
+export function sayLetter(ch: string) {
+  const code = (ch === 'ا' ? 0x623 : ch.codePointAt(0)!).toString(16).toUpperCase().padStart(4, '0');
+  letterEl ??= new Audio();
+  letterEl.pause();
+  letterEl.src = `/kids/letters/U${code}.mp3`;
+  letterEl.currentTime = 0;
+  void letterEl.play().catch(() => undefined);
+}
+
 // ---------- sound ----------
 const RECITER = 'ar.alafasy.hafs';
 export interface Sound {
@@ -284,7 +297,7 @@ export interface Sound {
 export function useSound(): Sound {
   const [el] = useState(() => new Audio());
   const [state, setState] = useState({ key: null as string | null, word: null as number | null, ayah: null as number | null, loading: false, failed: false, left: 0 });
-  const now = useRef({ call: 0, from: 0, to: 0, left: 0, words: [] as DiscoverWordTimings['words'], loaded: 0, fallback: null as string | null });
+  const now = useRef({ call: 0, from: 0, to: 0, left: 0, words: [] as DiscoverWordTimings['words'], loaded: 0, fallback: null as string | null, unlocked: false });
 
   const stop = useCallback(() => {
     now.current.call += 1;
@@ -308,13 +321,16 @@ export function useSound(): Sound {
       setState((s) => (s.word === (w?.wordId ?? null) ? s : { ...s, word: w?.wordId ?? null, ayah: w?.ayah ?? s.ayah }));
       raf = requestAnimationFrame(follow);
     };
+    // The short silence that unlocks the player on iPhones is not what is being recited.
+    const unlocking = () => el.src.endsWith('/kids/silence.mp3');
     const playing = () => {
+      if (unlocking()) return;
       setState((s) => ({ ...s, loading: false }));
       cancelAnimationFrame(raf);
       follow();
     };
     const paused = () => cancelAnimationFrame(raf);
-    const ended = () => stop();
+    const ended = () => !unlocking() && stop();
     el.addEventListener('playing', playing);
     el.addEventListener('pause', paused);
     el.addEventListener('ended', ended);
@@ -332,6 +348,13 @@ export function useSound(): Sound {
     const n = now.current;
     const call = ++n.call;
     el.pause();
+    // iPhones let a player sound only if it first played during the tap itself; the recording loads after it.
+    if (!n.unlocked) {
+      n.unlocked = true;
+      n.loaded = 0;
+      el.src = '/kids/silence.mp3';
+      void el.play().catch(() => undefined);
+    }
     setState({ key, word: null, ayah: null, loading: true, failed: false, left: times });
     const ready = (src: string) =>
       new Promise<void>((ok, no) => {

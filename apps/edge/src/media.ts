@@ -52,6 +52,9 @@ export const CHANNELS: Record<MediaKind, Channel[]> = {
     { key: 'qalam', id: 'UCVp5Ze24V2iFiUY1y0WtRaA', name: 'Qalam Institute', ar: 'معهد قلم', role: ['Khutbahs and classes', 'خطب ودروس'], lang: 'en', handle: 'QalamInstitute' },
     { key: 'epic', id: 'UCa9qP2KdOiWsBzWe6YD2ILw', name: 'EPIC Masjid', ar: 'مسجد إيبك', role: ['Khutbahs and tafsir', 'خطب وتفسير'], lang: 'en', handle: 'EpicMasjid' },
     { key: 'webb', id: 'UC4KC9OS3dZZcoNhY__KFSog', name: 'Suhaib Webb', ar: 'صهيب ويب', role: ['Khutbahs and short lessons', 'خطب ودروس قصيرة'], lang: 'en', handle: 'imamsuhaibwebb' },
+    { key: 'onepath', id: 'UCQHRLH8RQIrdGWMhf5heWiA', name: 'OnePath Network', ar: 'شبكة ون باث', role: ['Reminders and documentaries', 'تذكير وأفلام وثائقية'], lang: 'en', handle: 'OnePathNetwork' },
+    { key: 'onemessage', id: 'UCvJyEIx_it2jFYP5M1OzGng', name: 'One Message Foundation', ar: 'مؤسسة الرسالة الواحدة', role: ['Reminders and stories', 'تذكير وقصص'], lang: 'en', handle: 'OneMessageFoundation' },
+    { key: 'fqe', id: 'UCNdUFOtzSx3FS71pHkQLxhQ', name: 'FreeQuranEducation', ar: 'تعليم القرآن المجاني', role: ['Animated lessons', 'دروس مصوّرة'], lang: 'en', handle: 'FreeQuranEducation' },
   ],
   nasheeds: [
     { key: 'maher', id: 'UCMBXjVFU51CJ047U1Wp3JKQ', name: 'Maher Zain', ar: 'ماهر زين', role: ['Nasheed artist', 'منشد'], lang: 'en', handle: 'MaherZain', skip: /shorts|behind the scenes|livestream|teaser/i },

@@ -180,8 +180,11 @@ export function isLive(key: FeatureKey): boolean {
 }
 
 /** Top-bar order (spec §1.2). */
-export const PRIMARY_NAV: FeatureKey[] = ['quran', 'listen', 'adhkar', 'duas', 'manzil', 'qiraat', 'hadith', 'talks', 'kids'];
-export const LEARN_MENU: FeatureKey[] = ['news', 'quiz', 'nasheeds'];
+// Menu order chosen by the owner (18 Dec 2026): Home, Quran, Listen, Hadith, Kids, News, Talks, Qira'at,
+// Daily Adhkar, Duas, Manzil, Learn, Ummah.
+export const PRIMARY_NAV: FeatureKey[] = ['quran', 'listen', 'hadith', 'kids', 'news', 'talks', 'qiraat', 'adhkar', 'duas', 'manzil'];
+/** Under Learn, after the Learning Hub itself. */
+export const LEARN_MENU: FeatureKey[] = ['quiz', 'nasheeds'];
 
 /** Sections that are not built yet: their addresses show the coming-soon page. */
 export function upcomingFeatures(): Feature[] {

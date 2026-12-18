@@ -3,7 +3,7 @@
  * tafsir and word meaning. One surah and one player for all of them; which one is shown stands in the address (?view=).
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, BookOpenText, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Headphones, Heart, Languages, Layers, Loader2, MoreVertical, Pause, Play, Quote, Repeat1, Settings, SlidersHorizontal } from 'lucide-react';
 import type { QuranAyah } from '@quran-reels/shared-types';
 import pagesOf from '../home/mushaf-pages.json';
@@ -49,8 +49,33 @@ export function Reader({ view, ...c }: ReaderContext & { view: ReadView }) {
       </div>
     );
   return (
-    <div data-no-translate className="pb-2">
+    // The switches stand right under each screen's title (its first child): order puts them there.
+    <div data-no-translate className="flex flex-col pb-2 [&>*]:order-2 [&>header]:order-0">
+      <ViewBar view={view} c={c} />
       {view === 'word' ? <WordView {...c} /> : view === 'ayah' ? <AyahView {...c} /> : view === 'tafsir' ? <TafsirView {...c} /> : view === 'meaning' ? <MeaningView {...c} /> : <PageView {...c} translated={view === 'translation'} />}
+    </div>
+  );
+}
+
+/** Always in sight: the Mushaf, translation, word by word, tafsir and tajweed. */
+function ViewBar({ view, c }: { view: ReadView; c: ReaderContext }) {
+  const { say } = useSay();
+  const [params] = useSearchParams();
+  const tajweed = view === 'tafsir' && params.get('tab') === 'tajweed';
+  const items: [string, Two, () => void, boolean][] = [
+    ['read', ['Mushaf', 'المصحف'], () => c.setView('read'), view === 'read'],
+    ['translation', ['Translation', 'الترجمة'], () => c.setView('translation'), view === 'translation'],
+    ['word', ['Word by Word', 'كلمة بكلمة'], () => c.setView('word'), view === 'word'],
+    ['tafsir', ['Tafsir', 'التفسير'], () => c.setView('tafsir', { ayah: String(c.here) }), view === 'tafsir' && !tajweed],
+    ['tajweed', ['Tajweed', 'التجويد'], () => c.setView('tafsir', { ayah: String(c.here), tab: 'tajweed' }), tajweed],
+  ];
+  return (
+    <div role="tablist" aria-label={say(['Reading view', 'طريقة العرض'])} className="order-1 mb-2.5 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none]">
+      {items.map(([k, label, onClick, on]) => (
+        <button key={k} type="button" role="tab" aria-selected={on} onClick={onClick} className={`flex h-10 shrink-0 items-center rounded-full border px-3.5 text-[14px] font-semibold ${on ? ON : 'border-[color:var(--ap-line)] bg-[var(--ap-c2)] text-[#E3ECE9]'}`}>
+          {say(label)}
+        </button>
+      ))}
     </div>
   );
 }
@@ -520,7 +545,9 @@ function TafsirView(c: ReaderContext) {
   const { say, ar, lang } = useSay();
   const { meta, prefs, setPrefs } = c;
   const brief = c.tafsirEditions.find((e) => e.identifier === `${lang}.mukhtasar`)?.identifier ?? 'en.mukhtasar';
-  const [tab, setTab] = useState<'tafsir' | 'brief' | 'tajweed' | 'sources'>('tafsir');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<'tafsir' | 'brief' | 'tajweed' | 'sources'>(params.get('tab') === 'tajweed' ? 'tajweed' : 'tafsir');
+  useEffect(() => setTab(params.get('tab') === 'tajweed' ? 'tajweed' : 'tafsir'), [params]);
   const id = tab === 'brief' ? brief : prefs.tafsir;
   const { map, error } = usePassage(meta!.surahNumber, tab === 'tafsir' || tab === 'brief' ? id : null);
   const edition = c.tafsirEditions.find((e) => e.identifier === id);
