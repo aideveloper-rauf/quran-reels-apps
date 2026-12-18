@@ -218,6 +218,9 @@ export function nextStepUrl(p: { id: string; quranReference?: string | null; has
   return `/app/studio/editor?projectId=${id}`;
 }
 
+/** 'cinematic_nature' → 'Cinematic Nature'. */
+export const catName = (c: string) => c.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
+
 export const STATUS_LABEL: Record<string, [string, string]> = {
   draft: ['Draft', 'text-[#FDE68A]'],
   uploading: ['Uploading', 'text-[#FDE68A]'],

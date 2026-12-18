@@ -35,7 +35,7 @@ import { friendlyRenderError } from '../../services/renderMessages.ts';
 import { templateImage } from '../studio-design/templateDefaults.ts';
 import { CARD, GOLD, GOLD_CARD, FIELD, ON, Bar, Empty, Heading, Hero, Line, Pills, Row, Sheet } from '../app/ui.tsx';
 import shieldQuran from '../../assets/app/shield-quran.webp';
-import { ErrorNote, Loading, SelectLine, StudioScreen, bytes, clock, errText, nextStepUrl, useProjectId } from './kit.tsx';
+import { catName, ErrorNote, Loading, SelectLine, StudioScreen, bytes, clock, errText, nextStepUrl, useProjectId } from './kit.tsx';
 import { Preview, useDesign } from './StudioPhoneDesign.tsx';
 import { ProjectRow } from './StudioPhoneFlow.tsx';
 
@@ -664,7 +664,7 @@ export function PhoneStudioTemplates() {
   const shown = (items ?? []).filter((t) => cat === 'All' || t.category === cat);
   return (
     <StudioScreen title="Quran Video Templates" sub="Pick a look, then choose your ayahs">
-      {(items?.length ?? 0) > 0 && <Pills label="Template kind" value={cat} onChange={setCat} items={cats.map((c) => [c, c] as [string, string])} />}
+      {(items?.length ?? 0) > 0 && <Pills label="Template kind" value={cat} onChange={setCat} items={cats.map((c) => [c, catName(c)] as [string, string])} />}
       {items === null ? (
         <Loading />
       ) : items.length === 0 ? (
@@ -677,7 +677,7 @@ export function PhoneStudioTemplates() {
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-2.5 pb-2 pt-8">
                 <span className="block truncate text-[15px] font-semibold text-white">{t.name}</span>
                 <span className="text-[12.5px] tabular-nums text-[#D5E2DE]">
-                  {t.category} · {t.aspectRatio}
+                  {catName(t.category)} · {t.aspectRatio}
                 </span>
               </span>
             </Link>

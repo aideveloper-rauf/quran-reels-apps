@@ -31,7 +31,7 @@ import { templateDesign, templateImage } from '../studio-design/templateDefaults
 import { CURATED_BACKGROUNDS } from '../studio-design/templateVisuals.ts';
 import { applyAiSuggestion } from '../studio-design/designPresets.ts';
 import { CARD, GOLD, GOLD_CARD, ON, Heading, Line, Pills, Tiles, Toggle } from '../app/ui.tsx';
-import { DEFAULT_DESIGN, ErrorNote, FullTool, Loading, Stepper, StudioScreen, errText, useProjectId, useStudioProject } from './kit.tsx';
+import { DEFAULT_DESIGN, catName, ErrorNote, FullTool, Loading, Stepper, StudioScreen, errText, useProjectId, useStudioProject } from './kit.tsx';
 
 type Props = { accessToken: string };
 type Tab = 'templates' | 'text' | 'background' | 'elements' | 'motion';
@@ -296,7 +296,7 @@ function TemplatesTab({ d, accessToken }: { d: D; accessToken: string }) {
       {d.templates.length === 0 ? (
         <p className={`${CARD} mb-1 px-4 py-3 text-[15px] leading-relaxed text-[#D5E2DE]`}>No video templates are set up yet. You can still design your video with the Text, Background, Elements and Motion tabs.</p>
       ) : (
-        <Pills label="Template kind" value={cat} onChange={setCat} items={cats.map((c) => [c, c] as [string, string])} />
+        <Pills label="Template kind" value={cat} onChange={setCat} items={cats.map((c) => [c, catName(c)] as [string, string])} />
       )}
       <div className="grid grid-cols-2 gap-2.5">
         {shown.map((t) => {

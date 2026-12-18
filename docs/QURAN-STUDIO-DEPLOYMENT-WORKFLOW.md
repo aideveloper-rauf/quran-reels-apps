@@ -464,8 +464,9 @@ its password is only in `~/.quranstudio/studio-test.txt` on the owner's PC.
 **Studio phone screens (live 18 Dec 2026, commit 5b43791, designs 32 to 38):** on a phone every `/app/studio…` address shows
 `components/studio-phone/` (dashboard, new, quran, audio, sync, design tabs, editor, `/app/studio/export`, exports, projects,
 `/app/studio/assistant`, templates). They save through the same API calls as the computer Studio; `?full=1` opens the full tool.
-**Production gaps found:** the `templates` table is empty (no render is possible until it is filled; the 14 rows are in
-`apps/api/src/database/seed.ts`), and `/translations` is empty, so videos are Arabic only.
+**Templates:** the 14 rows of `apps/api/src/database/seed.ts` were added to production on 18 Dec 2026 (only that table; the
+rest of the seed was not run). First live render the same day: Al-Ikhlas 1–4, 1080×1920, 13 s, 74 s to render.
+**Still missing:** `/translations` is empty, so videos are Arabic only.
 
 ---
 
