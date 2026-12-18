@@ -9,6 +9,7 @@ import { encryptJsonSecrets, decryptJsonSecrets } from '../../lib/secrets.js';
 import { invalidateSettingsCache } from '../../lib/settings.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { adminAdvancedRouter } from './admin-advanced.router.js';
+import { adminOverviewRouter } from './admin-overview.router.js';
 
 
 
@@ -258,6 +259,7 @@ const DEFAULT_SYSTEM_SETTINGS: Record<string, Record<string, unknown>> = {
 export const adminRouter = Router();
 
 adminRouter.use(requireAuth, requireRole('admin'));
+adminRouter.use(adminOverviewRouter);
 adminRouter.use(adminAdvancedRouter);
 
 adminRouter.get('/editions', async (_req, res, next) => {
