@@ -208,12 +208,12 @@ export function UmmahPhone() {
           ['/ummah?t=discussions', say(['Discuss', 'نقاشات']), MessagesSquare],
           ['/ummah?t=discussions&sort=open', say(['Q & A', 'أسئلة']), CircleHelp],
           ['/ummah?t=events', say(['Events', 'مناسبات']), CalendarDays],
-          ['/ummah?t=relief', say(['Support', 'الدعم']), HandHeart],
+          ['/my/give', say(['Support', 'الدعم']), HandHeart],
         ]}
       />
       <Heading>{say(['Community Highlights', 'أبرز ما في المجتمع'])}</Heading>
       <PicRow src={aqsa} icon={Globe} title={say(['Ummah Updates', 'أخبار الأمة'])} sub={news ? <bdi>{news.title}</bdi> : say(['News from the Muslim world', 'أخبار العالم الإسلامي'])} to="/news?c=ummah" />
-      <Row icon={HandHeart} title={say(['Support & Charity', 'الدعم والخير'])} sub={say(['Relief organisations and their own sites', 'هيئات الإغاثة ومواقعها الرسمية'])} to="/ummah?t=relief" />
+      <Row icon={HandHeart} title={say(['Support & Charity', 'الدعم والخير'])} sub={say(['Relief organisations and their own sites', 'هيئات الإغاثة ومواقعها الرسمية'])} to="/my/give" />
       <Heading right={<More to="/ummah?t=discussions">{say(['View all', 'عرض الكل'])}</More>}>{say(['Discussions', 'النقاشات'])}</Heading>
       {posts.loading && !posts.data && <Loading label={say(['Loading…', 'جارٍ التحميل…'])} />}
       {posts.data?.posts.slice(0, 4).map((p) => (
@@ -242,7 +242,7 @@ export function UmmahPhone() {
           ['names', say(['99 Names', 'الأسماء الحسنى']), Sparkles],
         ]}
       />
-      <Row icon={Building2} title={say(['Organizations', 'منظمات ومؤسسات'])} sub={say(['Bodies and institutes of the Muslim world', 'هيئات ومعاهد العالم الإسلامي'])} to="/ummah?t=orgs" />
+      <Row icon={Building2} title={say(['Organizations', 'منظمات ومؤسسات'])} sub={say(['Bodies and institutes of the Muslim world', 'هيئات ومعاهد العالم الإسلامي'])} to="/my/organizations" />
       <div className={`${GOLD_CARD} my-3 px-5 py-4 text-center`}>
         <p className="text-[18px] font-bold text-[#FACC15]">{say(['One Ummah', 'أمة واحدة'])}</p>
         <span className="block [&>span]:!h-auto [&>span]:!whitespace-normal [&>span]:!text-[21px] [&>span]:!leading-[2]">

@@ -37,12 +37,12 @@ export function useUmmahData() {
 }
 type Data = ReturnType<typeof useUmmahData>;
 
-interface Org {
+export interface Org {
   name: Two;
   about: Two;
   url: string;
 }
-const RELIEF: Org[] = [
+export const RELIEF: Org[] = [
   { name: ['UNRWA', 'الأونروا'], about: ['The UN agency for Palestine refugees: food, health and schools in Gaza, the West Bank and nearby countries.', 'وكالة الأمم المتحدة للاجئي فلسطين: الغذاء والصحة والتعليم في غزة والضفة والدول المجاورة.'], url: 'https://donate.unrwa.org/' },
   { name: ['UNHCR Refugee Zakat Fund', 'صندوق الزكاة للاجئين – المفوضية'], about: ['Zakat for refugees and displaced families, through the UN Refugee Agency.', 'زكاة للاجئين والأسر النازحة عبر مفوضية الأمم المتحدة لشؤون اللاجئين.'], url: 'https://zakat.unhcr.org/' },
   { name: ['Qatar Charity', 'قطر الخيرية'], about: ['Relief and development projects, orphan care and wells, from Qatar.', 'مشاريع إغاثة وتنمية وكفالة أيتام وحفر آبار، من قطر.'], url: 'https://www.qcharity.org/' },
@@ -52,7 +52,7 @@ const RELIEF: Org[] = [
   { name: ['Human Appeal', 'هيومن أبيل'], about: ['Emergency relief and development, from the United Kingdom.', 'إغاثة طارئة وتنمية، من بريطانيا.'], url: 'https://humanappeal.org.uk/' },
   { name: ['Zakat Foundation of America', 'مؤسسة الزكاة الأمريكية'], about: ['Zakat and charity projects, from the United States.', 'مشاريع الزكاة والصدقة، من الولايات المتحدة.'], url: 'https://www.zakat.org/' },
 ];
-const ORGS: Org[] = [
+export const ORGS: Org[] = [
   { name: ['Organisation of Islamic Cooperation', 'منظمة التعاون الإسلامي'], about: ['The intergovernmental organisation of Muslim countries.', 'المنظمة الحكومية الدولية للدول الإسلامية.'], url: 'https://www.oic-oci.org/' },
   { name: ['International Islamic Fiqh Academy', 'مجمع الفقه الإسلامي الدولي'], about: ['Scholars who study new questions of Islamic law together.', 'علماء يدرسون معًا المسائل الفقهية المستجدة.'], url: 'https://iifa-aifi.org/' },
   { name: ['ICESCO', 'الإيسيسكو'], about: ['Education, science and culture in the Islamic world.', 'التربية والعلوم والثقافة في العالم الإسلامي.'], url: 'https://icesco.org/' },

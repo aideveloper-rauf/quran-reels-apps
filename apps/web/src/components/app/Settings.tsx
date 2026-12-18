@@ -1,7 +1,7 @@
 /** App settings, Quran settings and appearance (app designs, pages 3 and 8). */
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AudioLines, Bell, BookOpen, Check, ChevronRight, CloudDownload, Download, FileDown, FileUp, Globe, GraduationCap, Headphones, Highlighter, Info, Languages, MonitorSmartphone, Palette, ShieldCheck } from 'lucide-react';
+import { AudioLines, Flag, LifeBuoy, MessageSquare, Bell, BookOpen, Check, ChevronRight, CloudDownload, Download, FileDown, FileUp, Globe, GraduationCap, Headphones, Highlighter, Info, Languages, MonitorSmartphone, Palette, ShieldCheck } from 'lucide-react';
 import { LANGUAGES, setLang, useLang, type Lang } from '../../site/lang.ts';
 import { QURAN_FONT } from '../listen/ReaderPanel.tsx';
 import type { ListenPrefs } from '../listen/listenData.ts';
@@ -216,8 +216,11 @@ export function AppSettings() {
       <Row icon={BookOpen} title={say(['Tafsir (Explanation)', 'التفسير'])} sub={editionName(tf, ar)} to="/my/quran" />
       <Row icon={Palette} title={say(['Appearance & Theme', 'المظهر والألوان'])} sub={say(['Colours, page style, font size', 'الألوان ونمط الصفحة وحجم الخط'])} to="/my/appearance" />
       <Row icon={CloudDownload} title={say(['Backup', 'نسخة احتياطية'])} sub={say(['Take your data to another device', 'انقل بياناتك إلى جهاز آخر'])} onClick={() => setSheet(true)} />
-      <Row icon={ShieldCheck} title={say(['Privacy & Security', 'الخصوصية والأمان'])} sub={say(['Account, data and permissions', 'الحساب والبيانات والأذونات'])} to="/privacy" />
-      <Row icon={Info} title={say(['About Quran Studio', 'حول Quran Studio'])} sub={say(['Sources and credits', 'المصادر والشكر'])} to="/content-sources" />
+      <Row icon={ShieldCheck} title={say(['Privacy & Security', 'الخصوصية والأمان'])} sub={say(['Account, data and permissions', 'الحساب والبيانات والأذونات'])} to="/my/privacy" />
+      <Row icon={Info} title={say(['About Quran Studio', 'حول Quran Studio'])} sub={say(['Mission, sources and credits', 'الرسالة والمصادر والشكر'])} to="/my/about" />
+      <Row icon={LifeBuoy} title={say(['Help Centre & Support', 'مركز المساعدة والدعم'])} sub={say(['Answers to common questions', 'إجابات الأسئلة الشائعة'])} to="/my/help" />
+      <Row icon={MessageSquare} title={say(['Feedback & Suggestions', 'الملاحظات والاقتراحات'])} sub={say(['Tell us what to improve', 'أخبرنا بما نحسّنه'])} to="/my/feedback" />
+      <Row icon={Flag} title={say(['Report Content & Safety', 'الإبلاغ والسلامة'])} sub={say(['Wrong text, abuse or a bug', 'نص خاطئ أو إساءة أو خلل'])} to="/my/report" />
       {sheet && (
         <Sheet title={say(['Backup', 'نسخة احتياطية'])} onClose={() => setSheet(false)}>
           <p className="mb-4 text-[15.5px] leading-relaxed text-[#D5E2DE]">{say(['Your bookmarks, playlists, notes, history, memorization and settings are kept on this device only. Save them to a file, then open that file on your other device. Recordings are not part of the file.', 'تُحفظ إشاراتك وقوائمك وملاحظاتك وسجلك وحفظك وإعداداتك على هذا الجهاز فقط. احفظها في ملف ثم افتحه على جهازك الآخر. التلاوات ليست ضمن الملف.'])}</p>

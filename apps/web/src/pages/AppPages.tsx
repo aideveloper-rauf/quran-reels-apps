@@ -8,6 +8,9 @@ import { ReciterLibrary, ReciterProfile } from '../components/app/Reciters.tsx';
 import { Appearance, AppSettings, QuranSettings } from '../components/app/Settings.tsx';
 import { AudioSettings, GoalsPage, Reminders, TodayPage } from '../components/app/MyMore.tsx';
 import { ActivityPage, LanguagePage, WorshipPage } from '../components/app/Tracker.tsx';
+import { AboutPage, ContactPage, FeedbackPage, HelpPage, PrivacyPage, ReportPage } from '../components/app/Help.tsx';
+import { AchievementsPage, ChallengesPage, DirectoryPage, GivePage } from '../components/app/Achieve.tsx';
+import { AccountPhone } from '../components/app/Account.tsx';
 import { LearnPages } from '../components/learn/Learn.tsx';
 import { setPageSeo } from '../seo.ts';
 
@@ -31,6 +34,17 @@ const SCREENS: Record<string, () => React.ReactElement> = {
   worship: WorshipPage,
   activity: ActivityPage,
   languages: LanguagePage,
+  privacy: PrivacyPage,
+  help: HelpPage,
+  about: AboutPage,
+  feedback: FeedbackPage,
+  contact: ContactPage,
+  report: ReportPage,
+  achievements: AchievementsPage,
+  challenges: ChallengesPage,
+  give: GivePage,
+  organizations: DirectoryPage,
+  guest: () => <AccountPhone mode="guest" />,
 };
 
 export function AppPages() {

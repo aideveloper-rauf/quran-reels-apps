@@ -1,7 +1,7 @@
 /** User profile (app design, page 8): photo, account, what was achieved, the goal, settings and every section of the site. */
 import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, Bell, CalendarCheck, Bookmark, BookOpen, Camera, ChartNoAxesColumn, ChevronRight, Clapperboard, Download, FileText, Flame, GraduationCap, Headphones, ListMusic, LogOut, MessageCircle, Search, Settings, ShieldCheck, Star, Target, Trash2, Trophy, UserRound, type LucideIcon } from 'lucide-react';
+import { Award, Bell, Info, LifeBuoy, Mail, CalendarCheck, Bookmark, BookOpen, Camera, ChartNoAxesColumn, ChevronRight, Clapperboard, Download, FileText, Flame, GraduationCap, Headphones, ListMusic, LogOut, MessageCircle, Search, Settings, ShieldCheck, Star, Target, Trash2, Trophy, UserRound, type LucideIcon } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo.tsx';
 import { AuthPanel } from '../components/AuthPanel.tsx';
 import { size, useGoal, useHifz, usePhoto, useStats } from '../components/app/activity.ts';
@@ -143,7 +143,7 @@ export function ProfilePage(_: { isAuthenticated: boolean }) {
       <section className={`${GOLD_CARD} mb-2 px-4 pb-4 pt-3`}>
         <h2 className="mb-3 flex items-center gap-3.5 text-[16.5px] font-semibold text-white">
           <Trophy className="h-7 w-7 text-[#FACC15]" strokeWidth={1.7} aria-hidden="true" />
-          <span className="flex-1">{say(['My Achievements', 'إنجازاتي'])}</span>
+          <Link to="/my/achievements" className="flex-1 underline-offset-4 active:underline">{say(['My Achievements', 'إنجازاتي'])} <ChevronRight className="inline h-4 w-4 rtl:-scale-x-100" aria-hidden="true" /></Link>
           <span className="text-[14px] font-normal text-[#C3D4CE]">{say([`${earned} of ${badges.length} earned`, `${earned} من ${badges.length}`])}</span>
         </h2>
         <ul className="grid grid-cols-3 gap-x-2 gap-y-4">
@@ -206,6 +206,7 @@ export function ProfilePage(_: { isAuthenticated: boolean }) {
       <Row icon={ListMusic} title={say(['Playlists', 'قوائم التشغيل'])} right={num(lists.length)} to="/my/playlists" />
       <Row icon={GraduationCap} title={say(['Learning & courses', 'التعلّم والدورات'])} to="/learn" />
       <Row icon={Target} title={say(['My Quran goals', 'أهدافي مع القرآن'])} to="/my/goals" />
+      <Row icon={Trophy} title={say(['My Challenges', 'تحدياتي'])} to="/my/challenges" />
       <Row icon={MessageCircle} title={say(['My questions & posts', 'أسئلتي ومشاركاتي'])} right={unread > 0 ? <span className="rounded-full bg-[#EF4444] px-2 text-[14px] font-bold text-white">{unread}</span> : undefined} to="/ummah?t=discussions&mine=1" />
       <Row icon={Clapperboard} title={say(['Creator Studio', 'استوديو المبدعين'])} to="/app/studio" />
       <Row icon={Settings} title={say(['App Settings', 'إعدادات التطبيق'])} sub={say(['Language, audio, colours, backup', 'اللغة والصوت والألوان والنسخ الاحتياطي'])} to="/my/settings" />
@@ -226,8 +227,11 @@ export function ProfilePage(_: { isAuthenticated: boolean }) {
         })}
       </div>
       <h2 className={head}>{say(['About', 'حول'])}</h2>
+      <Row icon={Info} title={say(['About Quran Studio', 'حول Quran Studio'])} to="/my/about" />
+      <Row icon={LifeBuoy} title={say(['Help Centre & Support', 'مركز المساعدة والدعم'])} to="/my/help" />
+      <Row icon={Mail} title={say(['Contact Us', 'تواصل معنا'])} to="/my/contact" />
       <Row icon={BookOpen} title={say(['Content sources', 'مصادر المحتوى'])} to="/content-sources" />
-      <Row icon={ShieldCheck} title={say(['Privacy policy', 'سياسة الخصوصية'])} to="/privacy" />
+      <Row icon={ShieldCheck} title={say(['Privacy & Security', 'الخصوصية والأمان'])} to="/my/privacy" />
       <Row icon={FileText} title={say(['Terms of use', 'شروط الاستخدام'])} to="/terms" />
       <Row icon={FileText} title={say(['Content policy', 'سياسة المحتوى'])} to="/content-policy" />
       {user && <Row icon={LogOut} title={<span className="text-rose-200">{say(['Sign out', 'تسجيل الخروج'])}</span>} right={null} onClick={() => void logout()} />}

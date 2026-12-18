@@ -3,8 +3,9 @@ import { ArrowRight, BookOpen, CheckCircle2, ChevronDown, Mail, MessageCircleQue
 import { Link } from 'react-router-dom';
 import { BrandTile, type Brand } from '../brandIcons.tsx';
 import { FAQ_ITEMS, FAQ_TOPICS, type FaqItem, type FaqTopic } from './homeData.ts';
+import { CONTACT_EMAIL } from '../../site/contact.ts';
 
-const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL ?? '';
+
 
 const PLATFORMS: Array<{ name: string; brand: Brand; note: string }> = [
   { name: 'Instagram Reels', brand: 'instagram', note: 'Reels & Stories' },

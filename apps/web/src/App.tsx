@@ -8,7 +8,7 @@ import { FeatureSoonPage } from './pages/FeatureSoonPage.tsx';
 import { SiteHeader } from './components/site/SiteHeader.tsx';
 import { FinalCtaAndFooter } from './components/home/FinalCtaAndFooter.tsx';
 import { BellHost } from './components/app/BellHost.tsx';
-import { SiteTabBar } from './components/mobile/MobileTabBar.tsx';
+import { SiteTabBar, useIsMobile } from './components/mobile/MobileTabBar.tsx';
 
 /** The same site header (and, for content pages, footer) on every public page. */
 function WithSite({ children, signedIn, footer = false }: { children: ReactElement; signedIn: boolean; footer?: boolean }) {
@@ -76,6 +76,7 @@ const UmmahPage = lazy(() => import('./pages/UmmahPage.tsx').then((m) => ({ defa
 const ManzilPage = lazy(() => import('./pages/ManzilPage.tsx').then((m) => ({ default: m.ManzilPage })));
 const QiraatPage = lazy(() => import('./pages/QiraatPage.tsx').then((m) => ({ default: m.QiraatPage })));
 const QuizPage = lazy(() => import('./pages/QuizPage.tsx').then((m) => ({ default: m.QuizPage })));
+const AccountPhone = lazy(() => import('./components/app/Account.tsx').then((m) => ({ default: m.AccountPhone })));
 const KidsPage = lazy(() => import('./pages/KidsPage.tsx').then((m) => ({ default: m.KidsPage })));
 import { upcomingFeatures } from './features.ts';
 
@@ -173,6 +174,23 @@ function RequireAuth({
   return children({ user, accessToken });
 }
 
+/** The account screens of the phone stand alone, without the site's menu. */
+function SiteUnlessPhone({ signedIn, children }: { signedIn: boolean; children: ReactElement }) {
+  const phone = useIsMobile();
+  return phone && !signedIn ? children : <WithSite signedIn={signedIn}>{children}</WithSite>;
+}
+
+/** On a phone the account screens of the app design; on a computer the site's own page. */
+function PhoneOr({ mode, children }: { mode: 'forgot' | 'reset' | 'verify'; children: ReactElement }) {
+  const phone = useIsMobile();
+  if (!phone) return children;
+  return (
+    <Suspense fallback={<FullScreenLoader />}>
+      <AccountPhone mode={mode} />
+    </Suspense>
+  );
+}
+
 function AuthRoutePage({
   mode,
   authReady,
@@ -189,9 +207,16 @@ function AuthRoutePage({
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
   // Only allow in-app redirects (avoid open-redirects via crafted state).
-  const returnTo = from && /^\/(app\/|ummah|profile|quran|listen)/.test(from) ? from : '/app/studio';
+  const phone = useIsMobile();
+  const returnTo = from && /^\/(app\/|ummah|profile|quran|listen|my\/)/.test(from) ? from : phone ? '/profile' : '/app/studio';
 
   if (!authReady) return <FullScreenLoader />;
+  if (phone && !user)
+    return (
+      <Suspense fallback={<FullScreenLoader />}>
+        <AccountPhone mode={mode === 'register' ? 'signup' : 'login'} onAuthenticated={onAuthenticated} returnTo={returnTo} />
+      </Suspense>
+    );
   if (user) {
     return <Navigate to={returnTo} replace />;
   }
@@ -346,9 +371,9 @@ export default function App() {
         {upcomingFeatures().map((f) => (
           <Route key={f.key} path={`${f.path}/*`} element={<FeatureSoonPage feature={f.key} isAuthenticated={Boolean(user)} />} />
         ))}
-        {STUDIO_ENABLED && <Route path="/forgot-password" element={<WithSite signedIn={Boolean(user)}><ForgotPasswordPage /></WithSite>} />}
-        {STUDIO_ENABLED && <Route path="/reset-password" element={<WithSite signedIn={Boolean(user)}><ResetPasswordPage /></WithSite>} />}
-        {STUDIO_ENABLED && <Route path="/verify-email" element={<WithSite signedIn={Boolean(user)}><VerifyEmailPage /></WithSite>} />}
+        {STUDIO_ENABLED && <Route path="/forgot-password" element={<PhoneOr mode="forgot"><WithSite signedIn={Boolean(user)}><ForgotPasswordPage /></WithSite></PhoneOr>} />}
+        {STUDIO_ENABLED && <Route path="/reset-password" element={<PhoneOr mode="reset"><WithSite signedIn={Boolean(user)}><ResetPasswordPage /></WithSite></PhoneOr>} />}
+        {STUDIO_ENABLED && <Route path="/verify-email" element={<PhoneOr mode="verify"><WithSite signedIn={Boolean(user)}><VerifyEmailPage /></WithSite></PhoneOr>} />}
         <Route path="/privacy" element={<WithSite signedIn={Boolean(user)} footer><LegalPage doc="privacy" /></WithSite>} />
         <Route path="/terms" element={<WithSite signedIn={Boolean(user)} footer><LegalPage doc="terms" /></WithSite>} />
         <Route path="/content-policy" element={<WithSite signedIn={Boolean(user)} footer><LegalPage doc="content-policy" /></WithSite>} />
@@ -358,7 +383,7 @@ export default function App() {
             key={mode}
             path={`/${mode}`}
             element={
-              <WithSite signedIn={Boolean(user)}>
+              <SiteUnlessPhone signedIn={Boolean(user)}>
                 <AuthRoutePage
                   mode={mode}
                   authReady={authReady}
@@ -366,7 +391,7 @@ export default function App() {
                   onAuthenticated={handleAuthenticated}
                   onLogout={handleLogout}
                 />
-              </WithSite>
+              </SiteUnlessPhone>
             }
           />
         ))}

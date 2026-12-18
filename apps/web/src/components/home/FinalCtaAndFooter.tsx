@@ -2,6 +2,7 @@ import { ArrowRight, Globe, Play, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BrandLogo } from '../BrandLogo.tsx';
 import { BrandTile, type Brand } from '../brandIcons.tsx';
+import { CONTACT_EMAIL } from '../../site/contact.ts';
 
 const SOCIAL_LINKS = (
   [
@@ -24,7 +25,7 @@ const HAS_SOCIAL_LINKS = Boolean(
     import.meta.env.VITE_SOCIAL_TELEGRAM_URL,
 );
 
-const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL ?? '';
+
 
 type FooterLink = { label: string; to: string; external?: boolean };
 

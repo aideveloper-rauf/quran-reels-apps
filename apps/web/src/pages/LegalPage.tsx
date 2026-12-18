@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { CONTACT_EMAIL } from '../site/contact.ts';
 
 export type LegalDoc = 'privacy' | 'terms' | 'content-policy' | 'sources';
 
 const LAST_UPDATED = '2026-12-16';
-const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL ?? '';
+
 
 const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string; body: string[] }> }> = {
   privacy: {
