@@ -1343,3 +1343,6 @@ export const api = {
       xhr.send(file);
     }),
 };
+
+/** Calls the API with the same token refresh as `api` (for the admin panel). */
+export const apiRequest = <T>(path: string, options?: RequestInit) => request<T>(path, options);

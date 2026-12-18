@@ -45,7 +45,8 @@ requestAnimationFrame(() =>
 // The install prompt can fire before any page mounts: capture it now.
 initInstallCapture();
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// Not on the admin panel: it must always load fresh from the server.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !location.hostname.startsWith('admin.')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   });

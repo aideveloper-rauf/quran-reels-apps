@@ -428,6 +428,19 @@ back to the copy saved at build time. After changing channels or feeds in `apps/
 
 Kids letter sounds: `apps/web/public/kids/letters/` (GCompris, recorded by Makni Bassem, GPL; see CREDITS.txt there).
 
+### 8.8 Admin panel — admin.quranstudio.org (live 18 Dec 2026)
+
+- Same Cloudflare Worker as the site (custom domain in `apps/edge/wrangler.jsonc`). On that host the Worker serves an
+  empty, `noindex` page shell and its own `robots.txt` (Disallow all); `quranstudio.org/admin/...` redirects there.
+  `/`, `/index.html` and `/robots.txt` pass the Worker first so the admin host never gets the public pages.
+- The web app switches to `src/admin/` (lazy-loaded, never downloaded by visitors) when the host starts with `admin.`
+  (or the path starts with `/admin` on a test server). No service worker on the admin host.
+- Sign-in is a normal account with the **admin** role; every `/api/v1/admin/*` route checks the role on the server.
+- Round 1 screens: Dashboard (`GET /admin/overview`: real counts only), Users (`/admin/users/details`, suspend,
+  roles), Roles & Permissions (matrix, create role), Logs (`/admin/audit-logs/details`, render jobs), System Health.
+  Analytics, Content, Media, AI, Notifications, Settings and Backup are marked "next round".
+- Visitor numbers need a read-only Cloudflare analytics token on the server (not set yet).
+
 ## 9. Later: mobile apps
 
 - **Phone layout (live 10 Dec 2026):** below 768px the home page and reader use the app design

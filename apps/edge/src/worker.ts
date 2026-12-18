@@ -576,9 +576,36 @@ async function page(request: Request, url: URL, env: Env): Promise<Response> {
   return env.ASSETS.fetch(new Request(`${url.origin}/`, { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers: request.headers }));
 }
 
+// Cloudflare's streaming HTML editor (a Workers global).
+interface RwEl { setInnerContent(c: string): void; append(c: string, o: { html: boolean }): void }
+interface Rw { on(selector: string, handler: { element(el: RwEl): void }): Rw; transform(res: Response): Response }
+declare const HTMLRewriter: new () => Rw;
+const ADMIN_HOST = 'admin.quranstudio.org';
+const PRIVATE = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' };
+
+/** The admin panel (admin.quranstudio.org): the app's empty shell, never indexed or cached. */
+async function adminPage(request: Request, url: URL, env: Env): Promise<Response> {
+  if (url.pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain', ...PRIVATE } });
+  if (url.pathname.startsWith('/assets/') || /\.[a-z0-9]{2,11}$/i.test(url.pathname)) return page(request, url, env);
+  const shell = await env.ASSETS.fetch(new Request(`${url.origin}/`, { headers: request.headers }));
+  const out = new HTMLRewriter()
+    .on('div#root', { element: (el) => el.setInnerContent('') })
+    .on('title', { element: (el) => el.setInnerContent('Quran Studio Admin') })
+    .on('head', { element: (el) => el.append('<meta name="robots" content="noindex, nofollow">', { html: true }) })
+    .transform(shell);
+  const res = new Response(out.body, out);
+  for (const [k, v] of Object.entries(PRIVATE)) res.headers.set(k, v);
+  return res;
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
     const url = new URL(request.url);
+    const isAdmin = url.hostname === ADMIN_HOST || (url.hostname !== 'quranstudio.org' && /^\/admin(\/|$)/.test(url.pathname));
+    if (url.hostname === 'quranstudio.org' && /^\/admin(\/|$)/.test(url.pathname)) {
+      return Response.redirect(`https://${ADMIN_HOST}${url.pathname.replace(/^\/admin/, '') || '/'}${url.search}`, 301);
+    }
+    if (isAdmin && !url.pathname.startsWith('/api/')) return adminPage(request, url, env);
     if (url.pathname.startsWith('/audio/')) return rangedAudio(request, env);
     if (!url.pathname.startsWith('/api/')) return page(request, url, env);
 

@@ -78,6 +78,9 @@ const QiraatPage = lazy(() => import('./pages/QiraatPage.tsx').then((m) => ({ de
 const QuizPage = lazy(() => import('./pages/QuizPage.tsx').then((m) => ({ default: m.QuizPage })));
 const AccountPhone = lazy(() => import('./components/app/Account.tsx').then((m) => ({ default: m.AccountPhone })));
 const StudioPhone = lazyPage(() => import('./components/studio-phone/StudioPhone.tsx'), 'default');
+const AdminApp = lazy(() => import('./admin/AdminApp.tsx').then((m) => ({ default: m.AdminApp })));
+/** The admin panel: admin.quranstudio.org, or /admin on a test server. */
+const IS_ADMIN = typeof window !== 'undefined' && (window.location.hostname.startsWith('admin.') || (window.location.hostname !== 'quranstudio.org' && /^\/admin(\/|$)/.test(window.location.pathname)));
 const KidsPage = lazy(() => import('./pages/KidsPage.tsx').then((m) => ({ default: m.KidsPage })));
 import { upcomingFeatures } from './features.ts';
 
@@ -349,7 +352,16 @@ export default function App() {
   }
 
   useEffect(() => setSession({ user, token: accessToken, ready: authReady, logout: handleLogout }), [user, accessToken, authReady]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => prefetchSitePages(), []);
+  useEffect(() => {
+    if (!IS_ADMIN) prefetchSitePages();
+  }, []);
+
+  if (IS_ADMIN)
+    return (
+      <Suspense fallback={<FullScreenLoader label="Quran Studio Admin" />}>
+        <AdminApp onAuthenticated={handleAuthenticated} />
+      </Suspense>
+    );
 
   return (
     <BrowserRouter>

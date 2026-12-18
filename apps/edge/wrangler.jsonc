@@ -14,10 +14,15 @@
     // /quran/36 serves /quran/36/index.html; unknown paths go to the Worker (page()).
     "html_handling": "drop-trailing-slash",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*", "/audio/*"]
+    // "/" and "/robots.txt" also pass the Worker so admin.quranstudio.org gets its own (private) page and robots file.
+    "run_worker_first": ["/api/*", "/audio/*", "/", "/index.html", "/robots.txt"]
   },
   // The site's own domain (Cloudflare creates the DNS record and HTTPS certificate).
-  "routes": [{ "pattern": "quranstudio.org", "custom_domain": true }],
+  "routes": [
+    { "pattern": "quranstudio.org", "custom_domain": true },
+    // The admin panel: same Worker, the app switches to the admin screens on this host.
+    { "pattern": "admin.quranstudio.org", "custom_domain": true }
+  ],
   // Phase 2: sign-in, Studio and rendering are forwarded to the Studio server (VPS behind Cloudflare).
   "vars": { "API_ORIGIN": "https://api.quranstudio.org" },
   "observability": { "enabled": true }
