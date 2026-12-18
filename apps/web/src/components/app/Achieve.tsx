@@ -17,7 +17,7 @@ import { useLocalState } from '../site/PageKit.tsx';
 import { useSession } from '../../site/session.ts';
 import { ORGS, RELIEF, type Org } from '../ummah/UmmahHome.tsx';
 import type { Done } from '../quiz/quiz.ts';
-import medal from '../../assets/app/medal.webp';
+import medal from '../../assets/app/medal-star.webp';
 import cup from '../../assets/app/cup.webp';
 import givePlant from '../../assets/app/give-plant.webp';
 import globe from '../../assets/app/globe.webp';
