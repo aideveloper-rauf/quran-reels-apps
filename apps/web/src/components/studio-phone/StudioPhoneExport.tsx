@@ -19,6 +19,7 @@ import {
   Mic,
   Palette,
   Pencil,
+  Play,
   RefreshCw,
   Search,
   Share2,
@@ -37,6 +38,7 @@ import { CARD, GOLD, GOLD_CARD, FIELD, ON, Bar, Empty, Heading, Hero, Line, Pill
 import shieldQuran from '../../assets/app/shield-quran.webp';
 import { catName, ErrorNote, Loading, SelectLine, StudioScreen, bytes, clock, errText, nextStepUrl, useProjectId } from './kit.tsx';
 import { Preview, useDesign } from './StudioPhoneDesign.tsx';
+import { TemplatePlayer } from '../scene/TemplatePlayer.tsx';
 import { ProjectRow } from './StudioPhoneFlow.tsx';
 
 type Props = { accessToken: string };
@@ -653,6 +655,8 @@ export function PhoneStudioHelper({ accessToken }: Props) {
 export function PhoneStudioTemplates() {
   const [items, setItems] = useState<TemplateItem[] | null>(null);
   const [cat, setCat] = useState('All');
+  const [watching, setWatching] = useState<TemplateItem | null>(null);
+  const linkFor = (t: TemplateItem) => `/app/studio/new?method=template&template=${encodeURIComponent(t.id)}&ratio=${encodeURIComponent(t.aspectRatio)}`;
   useEffect(() => {
     api
       .getTemplates()
@@ -671,7 +675,8 @@ export function PhoneStudioTemplates() {
       ) : (
         <div className="grid grid-cols-2 gap-2.5">
           {shown.map((t) => (
-            <Link key={t.id} to={`/app/studio/new?method=template&template=${encodeURIComponent(t.id)}&ratio=${encodeURIComponent(t.aspectRatio)}`} className="relative h-[180px] overflow-hidden rounded-2xl border-2 border-[#B8923F]/60 active:brightness-125">
+            <div key={t.id} className="relative h-[180px] overflow-hidden rounded-2xl border-2 border-[#B8923F]/60">
+            <Link to={linkFor(t)} className="absolute inset-0 active:brightness-125" aria-label={`Use ${t.name}`}>
               <img src={templateThumb(t)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-2.5 pb-2 pt-8">
                 <span className="block truncate text-[15px] font-semibold text-white">{t.name}</span>
@@ -680,8 +685,20 @@ export function PhoneStudioTemplates() {
                 </span>
               </span>
             </Link>
+            <button type="button" onClick={() => setWatching(t)} aria-label={`Play preview of ${t.name}`} className="absolute end-2 top-2 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/40 active:bg-black/80">
+              <Play className="ms-0.5 h-4 w-4 fill-current" aria-hidden="true" />
+            </button>
+            </div>
           ))}
         </div>
+      )}
+      {watching && (
+        <Sheet title={watching.name} onClose={() => setWatching(null)}>
+          <TemplatePlayer template={watching} className="mx-auto max-w-[250px]" />
+          <Link to={linkFor(watching)} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#E4C77F] to-[#B8923F] text-[16px] font-bold text-[#08140F]">
+            <Wand2 className="h-5 w-5" aria-hidden="true" /> Use This Template
+          </Link>
+        </Sheet>
       )}
     </StudioScreen>
   );
