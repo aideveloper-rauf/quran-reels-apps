@@ -374,7 +374,8 @@ async function route(url: URL, env: Env): Promise<Response | null> {
   }
   if ((m = p.match(/^\/quran\/surahs\/(\d{1,3})\/ayahs$/))) {
     const n = int(m[1], 'surah', 1, 114);
-    if (q.get('translationId')) throw new HttpError(404, 'TRANSLATION_UNAVAILABLE', 'Use the Translation panel for translations.');
+    // With a translation (the Studio), the server answers: it joins the imported translations.
+    if (q.get('translationId')) return null;
     const res = await dataFile(env, origin, `quran/ayahs/${n}.json`);
     if (!res) throw new HttpError(503, 'DATA_UNAVAILABLE', 'Quran data is not available right now.');
     return passThrough(res, CACHE.long);
