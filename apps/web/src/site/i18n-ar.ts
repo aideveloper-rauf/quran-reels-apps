@@ -269,6 +269,7 @@ export const PHRASES: Record<string, string> = {
  "Daily Dhikr": "الذكر اليومي",
  "Keep your heart in the remembrance of Allah.": "اجعل قلبك عامرًا بذكر الله.",
  "Dua of the Day": "دعاء اليوم",
+ "Read the full dua": "اقرأ الدعاء كاملًا",
  "A selected dua, with its source, for today’s reflection.": "دعاء مختار مع مصدره، لتتأمله اليوم.",
  "Continue Reading": "متابعة القراءة",
  "Today’s Quran Reading": "وِرد اليوم من القرآن",

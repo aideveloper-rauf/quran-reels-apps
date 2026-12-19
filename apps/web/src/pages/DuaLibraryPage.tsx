@@ -215,12 +215,16 @@ function DuasDesk({ isAuthenticated }: { isAuthenticated: boolean }) {
             {daily && (
               <Panel title="Dua of the Day" icon={CalendarDays} className="!border-[#E0B44C]/60">
                 <div className="rounded-xl bg-gradient-to-b from-[#E9FCEB] to-[#BBF7C9] p-4 text-[#06281F] shadow-[0_0_24px_rgba(110,231,183,0.25)]">
-                  <button type="button" onClick={() => open(daily)} lang="ar" dir="rtl" className="text-center font-quran text-[24px] leading-[1.95]">
+                  {/* Kept short so a long dua or meaning never stretches the page; the full text opens in the reader. */}
+                  <button type="button" onClick={() => open(daily)} lang="ar" dir="rtl" className="line-clamp-3 w-full text-center font-quran text-[24px] leading-[1.95]">
                     {daily.arabic}
                   </button>
                   {dailyMeaning && (
-                    <p lang={dailyMeaning.lang} dir={dailyMeaning.rtl ? 'rtl' : 'ltr'} data-no-translate className="mt-1.5 whitespace-pre-line text-center text-[15px] leading-snug">“{dailyMeaning.text}”</p>
+                    <p lang={dailyMeaning.lang} dir={dailyMeaning.rtl ? 'rtl' : 'ltr'} data-no-translate className="mt-1.5 line-clamp-4 text-center text-[15px] leading-snug">“{dailyMeaning.text}”</p>
                   )}
+                  <button type="button" onClick={() => open(daily)} className="mx-auto mt-2 block text-[14px] font-semibold text-[#065F46] underline underline-offset-2 hover:text-[#064E3B]">
+                    Read the full dua
+                  </button>
                   {daily.audio && <div className="mt-3 flex justify-center"><PlayButton dua={daily} player={player} size="md" /></div>}
                 </div>
                 <p className="mt-3 flex items-center gap-2 text-[15px] text-[#E3E8EE]">
