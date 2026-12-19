@@ -439,7 +439,12 @@ Kids letter sounds: `apps/web/public/kids/letters/` (GCompris, recorded by Makni
 - Round 1 screens: Dashboard (`GET /admin/overview`: real counts only), Users (`/admin/users/details`, suspend,
   roles), Roles & Permissions (matrix, create role), Logs (`/admin/audit-logs/details`, render jobs), System Health.
   Analytics, Content, Media, AI, Notifications, Settings and Backup are marked "next round".
-- Visitor numbers need a read-only Cloudflare analytics token on the server (not set yet).
+- Content Management (live 18 Dec 2026) and Analytics & Reports (live 19 Dec 2026).
+- Visitor numbers are counted by Quran Studio itself (no outside tracker, no cookie): the site sends
+  `POST /api/v1/stats/hit` per page; the Worker adds `X-QS-Country`; table `site_hits` (migration 015) keeps
+  no IP (daily-changing visitor hash, per-tab visit id), skips robots and Do Not Track / GPC, deletes after 400 days.
+- `npm run db:migrate` on the VPS cannot see the service's database settings from a plain shell: apply a new
+  migration with `mysql quran_reels < infrastructure/migrations/NNN.sql` and add its name to `schema_migrations`.
 
 ## 9. Later: mobile apps
 
