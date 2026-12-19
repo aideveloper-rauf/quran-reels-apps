@@ -45,6 +45,7 @@ const NAV: NavItem[] = [
     label: 'Content Management',
     children: [
       { label: 'All Content', to: '/content' },
+      { label: 'Add Content', to: '/content?add=choose' },
       { label: 'Quran Editions', to: '/content?tab=editions' },
       { label: 'Video Templates', to: '/content?tab=templates' },
       { label: 'Ummah Moderation', to: '/content?tab=ummah' },

@@ -81,7 +81,7 @@ function More<T>({ rows, step = 40, render }: { rows: T[]; step?: number; render
 }
 
 /** Add/edit dialog. */
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
@@ -101,6 +101,23 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
     </div>
   );
 }
+
+/** "Add Content" chose this section: open its add form once. */
+function useStartAdding(on: boolean | undefined, open: (v: 'new') => void, done?: () => void) {
+  useEffect(() => {
+    if (!on) return;
+    open('new');
+    done?.();
+  }, [on, open, done]);
+}
+
+/** The four kinds of content an admin can add, for the "Add Content" chooser. */
+export const ADDABLE: { tab: 'duas' | 'talks' | 'nasheeds' | 'news'; label: string; text: string; icon: LucideIcon }[] = [
+  { tab: 'duas', label: 'Dua', text: 'Arabic text, meaning and source; shown in the Dua Library under its category.', icon: HandHeart },
+  { tab: 'talks', label: 'Talk', text: 'A YouTube lecture or reminder; shown first on the Talks page.', icon: Mic },
+  { tab: 'nasheeds', label: 'Nasheed', text: 'A YouTube nasheed; shown first on the Nasheeds page.', icon: Music },
+  { tab: 'news', label: 'News Article', text: 'A link to an article with its headline; shown first on the News page.', icon: Newspaper },
+];
 
 function useSend(done: () => void) {
   const [busy, setBusy] = useState(false);
@@ -195,7 +212,7 @@ function DuaForm({ item, onDone }: { item: Item | null; onDone: () => void }) {
   );
 }
 
-export function DuasSection({ adhkar }: { adhkar?: boolean }) {
+export function DuasSection({ adhkar, startAdding, onAdding }: { adhkar?: boolean; startAdding?: boolean; onAdding?: () => void }) {
   const [lib, setLib] = useState<LibraryDua[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState('');
@@ -205,6 +222,7 @@ export function DuasSection({ adhkar }: { adhkar?: boolean }) {
   useEffect(() => {
     loadDuaLibrary().then(setLib).catch(() => setFailed(true));
   }, []);
+  useStartAdding(startAdding && !adhkar, setEdit, onAdding);
   const builtIn = useMemo(() => (lib ?? []).filter((d) => d.id < CUSTOM_ID_BASE && (adhkar ? d.id >= HISN_ID_BASE && d.id < QURANIC_ID_BASE : true)), [lib, adhkar]);
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -353,7 +371,7 @@ function HiddenList({ items, reload, label }: { items: Item[]; reload: () => voi
   );
 }
 
-export function MediaSection({ kind }: { kind: 'talks' | 'nasheeds' }) {
+export function MediaSection({ kind, startAdding, onAdding }: { kind: 'talks' | 'nasheeds'; startAdding?: boolean; onAdding?: () => void }) {
   const one = kind === 'talks' ? 'talk' : 'nasheed';
   const [tick, setTick] = useState(0);
   const feed = useFeed<MediaData>(kind, tick);
@@ -365,6 +383,7 @@ export function MediaSection({ kind }: { kind: 'talks' | 'nasheeds' }) {
     hides.reload();
     window.setTimeout(() => setTick((t) => t + 1), 1500);
   });
+  useStartAdding(startAdding, setEdit, onAdding);
   const hidden = (hides.data?.items ?? []).filter((h) => h.data.target === kind);
   const addedIds = new Set((added.data?.items ?? []).map((a) => String(a.data.videoId)));
   const chName = useMemo(() => new Map((feed.data?.data.channels ?? []).map((c) => [c.key, c.name])), [feed.data]);
@@ -478,13 +497,14 @@ function NewsForm({ item, onDone }: { item: Item | null; onDone: () => void }) {
   );
 }
 
-export function NewsSection() {
+export function NewsSection({ startAdding, onAdding }: { startAdding?: boolean; onAdding?: () => void }) {
   const [tick, setTick] = useState(0);
   const feed = useFeed<NewsData>('news', tick);
   const added = useItems('news');
   const hides = useItems('hide');
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState<Item | null | 'new'>(null);
+  useStartAdding(startAdding, setEdit, onAdding);
   const later = () => window.setTimeout(() => setTick((t) => t + 1), 1500);
   const { run, error } = useSend(() => {
     hides.reload();

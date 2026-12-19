@@ -1,9 +1,9 @@
 /** Content Management (design "Quran Studio Content Dashboard"): every section, the Quran, editions, templates and Ummah moderation. */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   BookOpen, BookOpenText, Check, ChevronLeft, ChevronRight, Eye, EyeOff, ExternalLink, Flag, FolderOpen, Hand, HandHeart, Headphones, LayoutTemplate, Library, Mic, Music,
-  Newspaper, Search, ShieldCheck, Sparkles, Trash2, Trophy, Users, Waves, X, type LucideIcon,
+  Newspaper, Plus, Search, ShieldCheck, Sparkles, Trash2, Trophy, Users, Waves, X, type LucideIcon,
 } from 'lucide-react';
 import { apiRequest } from '../services/api.ts';
 import { getSession } from '../site/session.ts';
@@ -14,7 +14,7 @@ import { QUIZZES } from '../components/quiz/quiz.ts';
 import { HISN_ID_BASE, QURANIC_ID_BASE, loadDuaLibrary } from '../components/duas/library.ts';
 import { SITE, adminSend, ago, date, num, useAdmin, type Overview } from './data.ts';
 import { BTN_GHOST, Banner, Empty, INPUT, Loading, PANEL, Panel, Pill } from './ui.tsx';
-import { CompetitionsSection, DuasSection, HadithSection, KidsSection, ManzilSection, MediaSection, NewsSection, QiraatSection } from './ContentSections.tsx';
+import { ADDABLE, Dialog, CompetitionsSection, DuasSection, HadithSection, KidsSection, ManzilSection, MediaSection, NewsSection, QiraatSection } from './ContentSections.tsx';
 
 interface Surah { surahNumber: number; nameArabic: string; nameTransliteration: string; nameEnglish: string; revelationPlace: string; ayahCount: number }
 interface Edition { id: string; code: string; name: string; reading: string; script_type: string; source_name: string; license_name: string; version: string; is_approved: number; is_active: number; created_at: string }
@@ -63,6 +63,9 @@ export function ContentPage() {
   const tab = (params.get('tab') as Tab | null) ?? 'quran';
   const overview = useAdmin<Overview>('/overview');
   const c = useCounts();
+  const adding = params.get('add') === '1';
+  const chooser = params.get('add') === 'choose' || (adding && !['duas', 'talks', 'nasheeds', 'news'].includes(tab));
+  const doneAdding = useCallback(() => setParams({ tab }, { replace: true }), [setParams, tab]);
   const show = (v: number | null | undefined, unit: string) => (v == null ? '…' : `${num(v)} ${unit}`);
   const tiles: [LucideIcon, string, string, string, string][] = [
     [BookOpen, 'Quran', '114 Surahs', '?tab=quran', 'from-[#16A34A] to-[#14532D] border-[#4ADE80]/70'],
@@ -81,7 +84,34 @@ export function ContentPage() {
 
   return (
     <>
-      <Banner icon={FolderOpen} title="Content Management" sub="Every section of Quran Studio: what it holds, where it comes from, and what can be changed here." />
+      <Banner
+        icon={FolderOpen}
+        title="Content Management"
+        sub="Every section of Quran Studio: what it holds, where it comes from, and what can be changed here."
+        right={
+          <button type="button" onClick={() => setParams({ tab, add: 'choose' }, { replace: true })} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#FACC15]/60 bg-gradient-to-b from-[#F5C842] to-[#B8860B] px-5 text-[15px] font-bold text-[#1A1405] shadow-[0_0_18px_rgba(250,204,21,0.3)] hover:brightness-110">
+            <Plus className="h-5 w-5" aria-hidden="true" /> Add Content
+          </button>
+        }
+      />
+      {chooser && (
+        <Dialog title="What would you like to add?" onClose={doneAdding}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {ADDABLE.map(({ tab: t, label, text, icon: Icon }) => (
+              <button key={t} type="button" onClick={() => setParams({ tab: t, add: '1' }, { replace: true })} className="flex items-start gap-3 rounded-xl border border-white/12 bg-white/[0.03] p-4 text-left hover:border-[#A78BFA] hover:bg-[#7C3AED]/15">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#7C3AED]/25 text-[#C4B5FD]">
+                  <Icon className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <span>
+                  <span className="block text-[16px] font-semibold text-white">{label}</span>
+                  <span className="block text-[13px] leading-snug text-[#9AA8C7]">{text}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-4 text-[12.5px] text-[#9AA8C7]">The Quran text, hadith and the built-in duas and adhkar come from verified sources and are not added here. Video templates are managed under Video Templates.</p>
+        </Dialog>
+      )}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 min-[1800px]:grid-cols-12">
         {tiles.map(([Icon, name, count, to, look]) => {
           const inside = to.startsWith('?');
@@ -119,13 +149,13 @@ export function ContentPage() {
         ))}
       </div>
       {tab === 'hadith' && <HadithSection />}
-      {tab === 'duas' && <DuasSection />}
+      {tab === 'duas' && <DuasSection startAdding={adding} onAdding={doneAdding} />}
       {tab === 'adhkar' && <DuasSection adhkar />}
       {tab === 'manzil' && <ManzilSection />}
       {tab === 'qiraat' && <QiraatSection />}
-      {tab === 'news' && <NewsSection />}
-      {tab === 'talks' && <MediaSection kind="talks" />}
-      {tab === 'nasheeds' && <MediaSection kind="nasheeds" />}
+      {tab === 'news' && <NewsSection startAdding={adding} onAdding={doneAdding} />}
+      {tab === 'talks' && <MediaSection kind="talks" startAdding={adding} onAdding={doneAdding} />}
+      {tab === 'nasheeds' && <MediaSection kind="nasheeds" startAdding={adding} onAdding={doneAdding} />}
       {tab === 'kids' && <KidsSection />}
       {tab === 'competitions' && <CompetitionsSection />}
       {tab === 'quran' && <QuranTab />}
