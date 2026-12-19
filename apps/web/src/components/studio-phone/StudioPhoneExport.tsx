@@ -43,33 +43,29 @@ type Props = { accessToken: string };
 
 /** Downloads a finished video, or hands it to the phone's share menu (Instagram, WhatsApp…). */
 async function getVideoFile(accessToken: string, exportId: string, title: string): Promise<{ url: string; file: File | null }> {
-  const { downloadUrl } = await api.getExportDownload(accessToken, exportId);
+  const base = title.replace(/[^\w\- ]+/g, '').trim() || 'quran-video';
+  // A link that saves the file; the page fetch (for the share menu) works only where R2 allows it.
+  const { downloadUrl } = await api.getExportDownload(accessToken, exportId, base);
   try {
     const res = await fetch(downloadUrl);
     if (!res.ok) throw new Error(String(res.status));
     const blob = await res.blob();
-    const name = `${title.replace(/[^\w\- ]+/g, '').trim() || 'quran-video'}.mp4`;
-    return { url: downloadUrl, file: new File([blob], name, { type: 'video/mp4' }) };
+    return { url: downloadUrl, file: new File([blob], `${base}.mp4`, { type: 'video/mp4' }) };
   } catch {
     return { url: downloadUrl, file: null };
   }
 }
 
 export async function saveVideo(accessToken: string, exportId: string, title: string) {
-  const { url, file } = await getVideoFile(accessToken, exportId, title);
+  // The link itself makes the browser save the file: no need to load the video into the page.
+  const base = title.replace(/[^\w\- ]+/g, '').trim() || 'quran-video';
+  const { downloadUrl } = await api.getExportDownload(accessToken, exportId, base);
   const a = document.createElement('a');
-  if (file) {
-    a.href = URL.createObjectURL(file);
-    a.download = file.name;
-  } else {
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-  }
+  a.href = downloadUrl;
+  a.rel = 'noopener noreferrer';
   document.body.appendChild(a);
   a.click();
   a.remove();
-  if (file) window.setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
 }
 
 /** Returns a message for the screen, or null when the share menu opened. */

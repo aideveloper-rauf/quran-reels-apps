@@ -189,7 +189,7 @@ export function MyWorkspace({ accessToken }: MyWorkspaceProps) {
                 <button
                   type="button"
                   onClick={() =>
-                    void api.getExportDownload(accessToken, exp.id).then((res) => {
+                    void api.getExportDownload(accessToken, exp.id, 'quran-reel').then((res) => {
                       window.open(res.downloadUrl, '_blank', 'noopener,noreferrer');
                     })
                   }

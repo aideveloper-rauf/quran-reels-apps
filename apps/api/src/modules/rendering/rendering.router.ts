@@ -287,9 +287,14 @@ renderingRouter.get('/exports/:exportId/download', requireAuth, async (req, res,
       return;
     }
 
+    // ?download=1 (optionally &name=...): a link the browser saves as a file, opened directly
+    // (fetching R2 from the page is blocked by the browser's cross-site rules).
+    const asFile = req.query.download === '1';
+    const name = typeof req.query.name === 'string' ? req.query.name.slice(0, 80) : 'quran-video';
     const { url, expiresAt } = await createPresignedDownloadUrl({
       objectKey: String(exp.object_key),
       expiresInSeconds: 300,
+      downloadFileName: asFile ? `${name.replace(/\.mp4$/i, '')}.mp4` : undefined,
     });
 
     res.json({

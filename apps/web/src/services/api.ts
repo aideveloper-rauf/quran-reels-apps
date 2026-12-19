@@ -1232,9 +1232,10 @@ export const api = {
       headers: { Authorization: `Bearer ${accessToken}` },
     }),
 
-  getExportDownload: (accessToken: string, exportId: string) =>
+  /** asFileName: get a link that saves the video as a file under that name (opened directly, not fetched). */
+  getExportDownload: (accessToken: string, exportId: string, asFileName?: string) =>
     request<{ exportId: string; downloadUrl: string; fileExpiresAt: string }>(
-      `/exports/${exportId}/download`,
+      `/exports/${exportId}/download${asFileName ? `?download=1&name=${encodeURIComponent(asFileName)}` : ''}`,
       { headers: { Authorization: `Bearer ${accessToken}` } },
     ),
 

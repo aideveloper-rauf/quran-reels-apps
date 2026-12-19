@@ -253,7 +253,11 @@ export async function renderSceneOverlayWithBrowser(
   // Every distinct frame, in time order (an unchanged frame simply lasts longer).
   const frames: Array<{ file: string; startMs: number; html: string }> = [];
   let prevHtml = '';
-  for (const t of sceneKeyTimes(scene, opts.fps)) {
+  // Animations (verse transitions, element entrances) are drawn at 15 pictures a second; each
+  // picture shows for 2 video frames. Halves the captures, the slowest step on our server.
+  // RENDER_ANIMATION_FPS=30 restores one picture per frame.
+  const animFps = Math.min(opts.fps, Number(process.env.RENDER_ANIMATION_FPS) || 15);
+  for (const t of sceneKeyTimes(scene, animFps)) {
     const html = renderSceneFrame(scene, t, { width, height });
     if (html === prevHtml) continue;
     prevHtml = html;

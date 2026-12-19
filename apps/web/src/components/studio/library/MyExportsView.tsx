@@ -166,7 +166,7 @@ export function MyExportsView({ accessToken }: { accessToken: string }) {
   async function download(r: RenderHistoryItem) {
     if (!r.exportId) return;
     try {
-      const { downloadUrl } = await api.getExportDownload(accessToken, r.exportId);
+      const { downloadUrl } = await api.getExportDownload(accessToken, r.exportId, r.projectTitle.replace(/[^\w\- ]+/g, '').trim() || 'quran-reel');
       const a = document.createElement('a');
       a.href = downloadUrl;
       a.download = `${r.projectTitle.replace(/[^\w\- ]+/g, '').trim() || 'quran-reel'}.mp4`;

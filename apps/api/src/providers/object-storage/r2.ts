@@ -105,6 +105,8 @@ export async function createPresignedUploadUrl(params: {
 export async function createPresignedDownloadUrl(params: {
   objectKey: string;
   expiresInSeconds?: number;
+  /** When set, the browser saves the file under this name instead of playing it. */
+  downloadFileName?: string;
 }): Promise<{ url: string; expiresAt: string }> {
   const expiresIn = params.expiresInSeconds ?? 300;
   const expiresAtMs = Date.now() + expiresIn * 1000;
@@ -120,6 +122,9 @@ export async function createPresignedDownloadUrl(params: {
   const command = new GetObjectCommand({
     Bucket: env.R2_BUCKET_NAME,
     Key: params.objectKey,
+    ...(params.downloadFileName
+      ? { ResponseContentDisposition: `attachment; filename="${params.downloadFileName.replace(/[^\w\- .]+/g, '').trim() || 'quran-video.mp4'}"` }
+      : {}),
   });
 
   const url = await getSignedUrl(client, command, { expiresIn });

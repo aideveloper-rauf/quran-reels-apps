@@ -226,28 +226,16 @@ export function EditorExportModal({
   async function handleDownload() {
     if (!renderJob?.exportId) return;
     try {
-      const dl = await api.getExportDownload(accessToken, renderJob.exportId);
-      const res = await fetch(dl.downloadUrl);
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `quran-reel-${projectId.slice(0, 8)}.mp4`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-      } else {
-        const a = document.createElement('a');
-        a.href = dl.downloadUrl;
-        a.download = `quran-reel-${projectId.slice(0, 8)}.mp4`;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        a.click();
-      }
+      // The link itself tells the browser to save the file, so it is opened directly.
+      const dl = await api.getExportDownload(accessToken, renderJob.exportId, `quran-reel-${projectId.slice(0, 8)}`);
+      const a = document.createElement('a');
+      a.href = dl.downloadUrl;
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to generate MP4 download.');
+      setError(err instanceof ApiError ? err.message : 'The download link could not be made. Please try again.');
     }
   }
 
