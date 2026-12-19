@@ -12,6 +12,27 @@ type TemplateLike = Pick<TemplateItem, 'id' | 'category' | 'aspectRatio' | 'spec
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+/** Our own background videos (template and stock backgrounds): the only videos used as backgrounds by URL. */
+const OWN_VIDEO = /^https:\/\/audio\.quranstudio\.org\/backgrounds\/[a-z0-9-]+\.mp4$/;
+export const isVideoUrl = (u: string | null | undefined): boolean => Boolean(u && /\.mp4(\?|$)/i.test(u));
+
+/** A video template's moving background (spec.videoUrl), else null. */
+export function templateVideo(t: TemplateLike | null | undefined): string | null {
+  const v = str(t?.spec?.videoUrl);
+  return v && OWN_VIDEO.test(v) ? v : null;
+}
+
+/** A small version of the template's video for cards and quick previews. */
+export function templatePreviewVideo(t: TemplateLike | null | undefined): string | null {
+  const v = str(t?.spec?.previewVideoUrl);
+  return v && OWN_VIDEO.test(v) ? v : templateVideo(t);
+}
+
+/** What the template shows behind the text: its video if it has one, else its picture. */
+export function templateBackground(t: TemplateLike | null | undefined): string {
+  return templateVideo(t) ?? templateImage(t);
+}
+
 /** The template's own picture (spec.thumbnailUrl), else the category image. */
 export function templateImage(t: TemplateLike | null | undefined): string {
   const own = str(t?.spec?.thumbnailUrl);

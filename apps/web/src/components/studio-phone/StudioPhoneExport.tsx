@@ -39,6 +39,7 @@ import shieldQuran from '../../assets/app/shield-quran.webp';
 import { catName, ErrorNote, Loading, SelectLine, StudioScreen, bytes, clock, errText, nextStepUrl, useProjectId } from './kit.tsx';
 import { Preview, useDesign } from './StudioPhoneDesign.tsx';
 import { TemplatePlayer } from '../scene/TemplatePlayer.tsx';
+import { TemplateThumb } from '../studio-design/TemplateThumb.tsx';
 import { ProjectRow } from './StudioPhoneFlow.tsx';
 
 type Props = { accessToken: string };
@@ -677,7 +678,7 @@ export function PhoneStudioTemplates() {
           {shown.map((t) => (
             <div key={t.id} className="relative h-[180px] overflow-hidden rounded-2xl border-2 border-[#B8923F]/60">
             <Link to={linkFor(t)} className="absolute inset-0 active:brightness-125" aria-label={`Use ${t.name}`}>
-              <img src={templateThumb(t)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+              <TemplateThumb template={t} badgeAt="top-2 left-2" />
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-2.5 pb-2 pt-8">
                 <span className="block truncate text-[15px] font-semibold text-white">{t.name}</span>
                 <span className="text-[12.5px] tabular-nums text-[#D5E2DE]">

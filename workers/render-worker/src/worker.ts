@@ -133,6 +133,11 @@ async function resolveAssetToLocalFile(
   return false;
 }
 
+/** Background videos come only from our own server (template and stock backgrounds). */
+function isOwnBackgroundVideo(url: string): boolean {
+  return /^https:\/\/audio\.quranstudio\.org\/backgrounds\/[a-z0-9-]+\.mp4$/.test(url);
+}
+
 function getDimensions(
   aspectRatio: string | undefined,
   resolution: string | undefined,
@@ -484,14 +489,16 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       (trackMap.get('background_image')?.visible ?? true);
     const bgAssetType = job.bg_asset_type ? String(job.bg_asset_type) : null;
     const isVisualBgAsset = bgAssetType === 'video' || bgAssetType === 'image';
-    const bgExt = bgAssetType === 'video' ? '.mp4' : '.jpg';
-    const bgLocalPath = path.join(workDir, `bg${bgExt}`);
-    // The template's own picture (spec.thumbnailUrl), as shown in the Template Library and studio.
+    // The template's own picture (spec.thumbnailUrl) and, for a video template, its video (spec.videoUrl).
     let templateThumb: string | null = null;
+    let templateVideo: string | null = null;
     try {
       const spec = typeof job.template_spec === 'string' ? JSON.parse(job.template_spec) : job.template_spec;
       if (spec && typeof spec.thumbnailUrl === 'string' && spec.thumbnailUrl.startsWith('/')) {
         templateThumb = spec.thumbnailUrl;
+      }
+      if (spec && typeof spec.videoUrl === 'string' && isOwnBackgroundVideo(spec.videoUrl)) {
+        templateVideo = spec.videoUrl;
       }
     } catch {
       // malformed spec: use the category image
@@ -502,10 +509,13 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         job.template_id ? String(job.template_id) : null,
         job.template_category ? String(job.template_category) : null,
       );
-    const presetOrTemplateImg =
-      design.presetBackgroundUrl && !design.presetBackgroundUrl.includes('gradient(')
-        ? design.presetBackgroundUrl
-        : fallbackTemplateImg;
+    // A chosen background (picture or one of our videos) wins; else the template's video, else its picture.
+    const chosen = design.presetBackgroundUrl && !design.presetBackgroundUrl.includes('gradient(') ? design.presetBackgroundUrl : null;
+    const chosenIsVideo = Boolean(chosen && /\.mp4(\?|$)/i.test(chosen));
+    const presetOrTemplateImg = chosen && (!chosenIsVideo || isOwnBackgroundVideo(chosen)) ? chosen : (templateVideo ?? fallbackTemplateImg);
+    const usesAsset = isVisualBgAsset && Boolean(job.bg_object_key);
+    const bgIsVideo = usesAsset ? bgAssetType === 'video' : /\.mp4(\?|$)/i.test(presetOrTemplateImg);
+    const bgLocalPath = path.join(workDir, `bg${bgIsVideo ? '.mp4' : '.jpg'}`);
 
     let hasBgFile = false;
     if (bgVisible) {
@@ -643,7 +653,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     // prepared ONCE with the same scale/crop/blur/grade, then drawn inside the frame page: frames
     // come out finished (fast JPEG capture) and FFmpeg only encodes. Video backgrounds change every
     // frame, so they keep the transparent overlay blended by FFmpeg.
-    const isVideoBg = hasBgFile && bgAssetType === 'video';
+    const isVideoBg = hasBgFile && bgIsVideo;
     let preparedBgDataUrl: string | null = null;
     if (!isVideoBg) {
       const preparedPath = path.join(workDir, 'bg-prepared.jpg');

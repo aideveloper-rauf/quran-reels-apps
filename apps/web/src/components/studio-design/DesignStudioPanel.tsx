@@ -26,7 +26,9 @@ import {
 } from 'lucide-react';
 import type { ProjectDesignConfig } from '@quran-reels/shared-types';
 import { ANIMATION_PRESETS, ARABIC_FONTS, FONT_CATALOG, frameBorderCss, HIGHLIGHT_EFFECTS, TRANSITION_PRESETS, TRANSLATION_FONTS, unitPx, type Scene } from '@quran-reels/scene';
-import { CURATED_BACKGROUNDS } from './templateVisuals.ts';
+import { CURATED_BACKGROUNDS, type CuratedBackgroundItem } from './templateVisuals.ts';
+import { BackgroundVideoPicker, KindSwitch, VIDEO_STILLS, type BackgroundKind } from './BackgroundVideoPicker.tsx';
+import { isVideoUrl } from './templateDefaults.ts';
 import { ELEMENT_PRESETS } from './DesignTabPanels.tsx';
 import { FRAME_BORDER_OPTIONS, type FrameBorderId } from './frameBorders.ts';
 import { EffectsSection, LooksSection, TransitionsSection } from '../scene/CreativeAssetSections.tsx';
@@ -102,6 +104,8 @@ interface DesignStudioPanelProps {
   fps?: number;
   onChangeFps?: (fps: 24 | 30 | 60) => void;
   previewImage?: string | null;
+  /** The chosen template's video and its still picture, for the Images | Videos switch. */
+  templateMedia?: { video: string | null; still: string };
 }
 
 /* ------------------------------- small controls -------------------------------- */
@@ -197,6 +201,7 @@ export function DesignStudioPanel({
   fps = 30,
   onChangeFps,
   previewImage,
+  templateMedia,
 }: DesignStudioPanelProps) {
   const [section, setSection] = useState<DesignConfigSection>(initialSection);
   const [logoBusy, setLogoBusy] = useState(false);
@@ -488,10 +493,11 @@ export function DesignStudioPanel({
                   </button>
                 </div>
               )}
-              <div>
+              <BackgroundChoice design={design} templateMedia={templateMedia} onSelectPresetBackground={onSelectPresetBackground} />
+              <div hidden={isVideoUrl(design.presetBackgroundUrl)}>
                 <H>Curated backgrounds</H>
                 <div className="grid grid-cols-3 gap-2">
-                  {CURATED_BACKGROUNDS.map((bg) => {
+                  {[...CURATED_BACKGROUNDS, ...VIDEO_STILLS.map((v): CuratedBackgroundItem => ({ id: v.id, name: v.name, category: "Nature", imageUrl: v.imageUrl }))].map((bg) => {
                     const on = design.presetBackgroundUrl === (bg.imageUrl ?? bg.gradientCss);
                     return (
                       <button key={bg.id} type="button" onClick={() => onSelectPresetBackground(bg.imageUrl ?? bg.gradientCss ?? null)} className={`relative overflow-hidden rounded-lg border bg-[#101C2C] text-left ${on ? 'border-[#34D399]' : 'border-white/15 hover:border-[#D4AF6A]'}`}>
@@ -837,5 +843,38 @@ export function DesignStudioPanel({
         </div>
       </div>
     </section>
+  );
+}
+
+/** Images | Videos switch for the background section; Videos shows our moving backgrounds. */
+function BackgroundChoice({
+  design,
+  templateMedia,
+  onSelectPresetBackground,
+}: {
+  design: ProjectDesignConfig;
+  templateMedia?: { video: string | null; still: string };
+  onSelectPresetBackground: (url: string | null) => void;
+}) {
+  const preset = design.presetBackgroundUrl;
+  const showsVideo = isVideoUrl(preset) || (!preset && Boolean(templateMedia?.video));
+  const [kind, setKind] = useState<BackgroundKind>(showsVideo ? 'video' : 'image');
+  return (
+    <div className="space-y-2">
+      <KindSwitch
+        value={kind}
+        onChange={(k) => {
+          setKind(k);
+          // Images: a moving background becomes the template's still picture (or the template default).
+          if (k === 'image' && showsVideo) onSelectPresetBackground(templateMedia?.video ? templateMedia.still : null);
+          // Videos: a video template goes back to its own video.
+          if (k === 'video' && !isVideoUrl(preset) && templateMedia?.video) onSelectPresetBackground(null);
+        }}
+      />
+      {templateMedia?.video && (
+        <p className="text-[10.5px] text-[#8A97AA]">This template has a moving background. Choose Images to use its still picture instead.</p>
+      )}
+      {kind === 'video' && <BackgroundVideoPicker selected={design.presetBackgroundUrl} onPick={onSelectPresetBackground} gridClass="grid grid-cols-3 gap-2" />}
+    </div>
   );
 }

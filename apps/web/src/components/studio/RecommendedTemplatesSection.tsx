@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, Eye, Layers, Play, Sparkles } from 'lucide-react';
 import type { TemplateItem } from '@quran-reels/shared-types';
+import { templatePreviewVideo } from '../studio-design/templateDefaults.ts';
+import { TemplateThumb } from '../studio-design/TemplateThumb.tsx';
 
 interface RecommendedTemplatesSectionProps {
   templates: TemplateItem[];
@@ -93,15 +95,19 @@ export function RecommendedTemplatesSection({
                   className="group snap-start overflow-hidden rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] transition hover:border-[#D4AF6A]"
                 >
                   <div className="relative aspect-[16/10] overflow-hidden bg-[#07111F]">
-                    <img
-                      src={thumb}
-                      alt={`${tpl.name} (${tpl.aspectRatio})`}
-                      loading="lazy"
-                      onError={(e) => {
-                        e.currentTarget.src = '/images/phone-sunrise.jpg';
-                      }}
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
+                    {templatePreviewVideo(tpl) ? (
+                      <TemplateThumb template={tpl} badgeAt="top-2 right-2" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    ) : (
+                      <img
+                        src={thumb}
+                        alt={`${tpl.name} (${tpl.aspectRatio})`}
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.src = '/images/phone-sunrise.jpg';
+                        }}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    )}
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25"

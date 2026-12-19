@@ -27,6 +27,7 @@ import type { ProjectDesignConfig, TemplateItem } from '@quran-reels/shared-type
 import { api, ApiError } from '../../../services/api.ts';
 import { formatTemplateDuration, templateDurationSec, templateSetup, templateThumb } from '../../studio-design/templateDefaults.ts';
 import { TemplatePlayer } from '../../scene/TemplatePlayer.tsx';
+import { TemplateThumb, hasVideo } from '../../studio-design/TemplateThumb.tsx';
 import { CategoryTiles, Chip, DetailRow, FilterSelect, LibraryHeader, Pager, ViewToggle, useLocalFavorites, type CategoryTile } from './LibraryUi.tsx';
 
 interface CustomTemplate {
@@ -69,6 +70,7 @@ export function TemplateLibraryView() {
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState('all');
   const [aspect, setAspect] = useState<'all' | '9:16' | '1:1' | '16:9'>('all');
+  const [kind, setKind] = useState<'all' | 'video' | 'image'>('all');
   const [sort, setSort] = useState<'popular' | 'name' | 'favorites'>('popular');
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'grid' | 'list'>('grid');
@@ -115,13 +117,14 @@ export function TemplateLibraryView() {
       (t) =>
         (category === 'all' || category === 'custom' || (category === 'favorites' ? favorites.has(t.id) : t.category === category)) &&
         (aspect === 'all' || t.aspectRatio === aspect) &&
+        (kind === 'all' || (kind === 'video') === hasVideo(t)) &&
         (!q || t.name.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)),
     );
     if (category === 'custom') list = [];
     if (sort === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     if (sort === 'favorites') list = [...list].sort((a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)));
     return list;
-  }, [templates, category, aspect, query, sort, favorites]);
+  }, [templates, category, aspect, kind, query, sort, favorites]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -187,6 +190,7 @@ export function TemplateLibraryView() {
                 className="w-full rounded-xl border border-[#D4AF6A]/20 bg-[#101C2C] py-2 pl-8 pr-3 text-xs text-[#F5F1E8] placeholder-[#AAB5C3]/60 focus:border-[#D4AF6A] focus:outline-none"
               />
             </label>
+            <FilterSelect label="Background" value={kind} onChange={(v) => { setKind(v); setPage(1); }} options={[['all', 'All'], ['video', 'Video'], ['image', 'Image']]} />
             <FilterSelect label="Aspect Ratio" value={aspect} onChange={(v) => { setAspect(v); setPage(1); }} options={[['all', 'All'], ['9:16', '9:16 Reels'], ['1:1', '1:1 Square'], ['16:9', '16:9 Landscape']]} />
             <FilterSelect label="Sort by" value={sort} onChange={setSort} options={[['popular', 'Popular'], ['name', 'Name'], ['favorites', 'Favorites first']]} />
             <ViewToggle value={view} onChange={setView} />
@@ -238,7 +242,7 @@ export function TemplateLibraryView() {
                     className={`group overflow-hidden rounded-2xl border bg-[#101C2C] text-left transition ${on ? 'border-[#34D399] shadow-[0_0_20px_rgba(52,211,153,0.35)]' : 'border-[#D4AF6A]/20 hover:border-[#D4AF6A]/60'}`}
                   >
                     <div className="relative aspect-[4/5] overflow-hidden">
-                      <img src={templateThumb(t)} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                      <TemplateThumb template={t} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#07111F]/80 via-transparent to-transparent" />
                       <button
                         type="button"

@@ -10,7 +10,8 @@ import {
 } from 'lucide-react';
 import type { MediaAssetItem, TemplateItem } from '@quran-reels/shared-types';
 import { formatTemplateCategory } from './templateVisuals.ts';
-import { templateThumb } from './templateDefaults.ts';
+
+import { TemplateThumb } from './TemplateThumb.tsx';
 
 interface TemplateLibraryPanelProps {
   mode: 'templates' | 'background';
@@ -232,7 +233,6 @@ export function TemplateLibraryPanel({
         ) : (
           filteredTemplates.map((tpl) => {
             const active = tpl.id === selectedTemplateId;
-            const previewImg = templateThumb(tpl);
 
             return (
               <button
@@ -245,11 +245,7 @@ export function TemplateLibraryPanel({
                     : 'border-[#D4AF6A]/25 hover:border-[#D4AF6A]/65'
                 }`}
               >
-                <img
-                  src={previewImg}
-                  alt={tpl.name}
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                />
+                <TemplateThumb template={tpl} badgeAt="top-8 right-2" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 bg-gradient-to-b from-[#07111F]/65 via-[#07111F]/25 to-[#07111F]/85"

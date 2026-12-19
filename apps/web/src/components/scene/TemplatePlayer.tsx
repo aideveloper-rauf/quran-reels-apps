@@ -8,7 +8,9 @@ import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import type { TemplateItem } from '@quran-reels/shared-types';
 import { buildScene, type SceneWord } from '@quran-reels/scene';
 import { SceneCanvas } from './SceneCanvas.tsx';
-import { templateDesign, templateImage } from '../studio-design/templateDefaults.ts';
+import { templateBackground, templateDesign, templateImage, templateVideo } from '../studio-design/templateDefaults.ts';
+import { VideoCredit } from '../studio-design/BackgroundVideoPicker.tsx';
+import { BackgroundMedia } from './BackgroundMedia.tsx';
 
 interface Passage { id: number; ref: string; surah: string; ar: string[][]; en: string; t: number[]; ms?: number }
 interface Clip { words: SceneWord[]; ayah: number; surah: string; surahNumber: number; en: string; durationMs: number; audio: string; copy: string }
@@ -185,7 +187,7 @@ export function TemplatePlayer({ template, autoPlay = true, sound = true, classN
             selectedId={null}
             onSelect={() => undefined}
             onTransform={() => undefined}
-            background={<img src={templateImage(template)} alt="" className="h-full w-full object-cover" />}
+            background={<BackgroundMedia src={templateBackground(template)} poster={templateImage(template)} />}
           />
         ) : (
           <img src={templateImage(template)} alt="" className="h-full w-full object-cover" />
@@ -238,6 +240,7 @@ export function TemplatePlayer({ template, autoPlay = true, sound = true, classN
           Sample: Surah {clip.surah} ({clip.surahNumber}:{clip.ayah}), Mishary Alafasy
         </p>
       )}
+      <VideoCredit url={templateVideo(template)} credit={template.spec?.credit} />
     </div>
   );
 }

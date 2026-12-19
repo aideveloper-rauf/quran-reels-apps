@@ -308,3 +308,64 @@ tpl-151.webp  Morning Blossom
   by Phil Hauser pjhauser, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:Walking_through_the_Himeji_Castle_park_(Unsplash).jpg
 tpl-152.webp  Pure Blossom
   by Caleb Wright cswright, CC0 (public domain dedication), https://commons.wikimedia.org/wiki/File:White_blossom_on_cherry_trees_(Unsplash).jpg
+
+Video templates (templates/v/*.webp and the moving backgrounds at audio.quranstudio.org/backgrounds)
+-------------------------------------------------------------------------------------------------
+Short loops cut from videos on Wikimedia Commons, scaled and cropped; public domain, CC0 or CC BY as listed.
+
+v/golden-clouds.webp  Golden Clouds
+  by NaIzletuSi ™, CC BY 3.0, https://commons.wikimedia.org/wiki/File:2022-06-03_LJUBLJANA_Doma_zanimivi_oblaki_2.webm
+v/evening-clouds.webp  Evening Clouds
+  by NaIzletuSi ™, CC BY 3.0, https://commons.wikimedia.org/wiki/File:2022-06-03_LJUBLJANA_Doma_zanimivi_oblaki.webm
+v/cloud-sea.webp  Sea of Clouds
+  by Vikram2784, CC0, https://commons.wikimedia.org/wiki/File:Chorla_ghat_sep_2020.ogv
+v/pink-dusk.webp  Pink Dusk
+  by စာကလေး, CC0, https://commons.wikimedia.org/wiki/File:%E1%80%94%E1%80%B1%E1%80%9D%E1%80%84%E1%80%BA%E1%80%86%E1%80%8A%E1%80%BA%E1%80%B8%E1%80%86%E1%80%AC_%E1%80%99%E1%80%AD%E1%80%AF%E1%80%B8%E1%80%90%E1%80%AD%E1%80%99%E1%80%BA%E1%80%80%E1%80%B1%E1%80%AC%E1%80%84%E1%80%BA%E1%80%B8%E1%80%80%E1%80%84%E1%80%BA.webm
+v/summer-sky.webp  Summer Sky
+  by Thomas Bresson, CC BY 2.0, https://commons.wikimedia.org/wiki/File:2011-06-06-Timelapse-clouds.ogv
+v/blue-hills-sky.webp  Blue Hills Sky
+  by Thomas Bresson, CC BY 3.0, https://commons.wikimedia.org/wiki/File:2011-08-05_21-45-00-timelapse-clouds-seloncourt.ogv
+v/bright-clouds.webp  Bright Clouds
+  by All4sounds, CC0, https://commons.wikimedia.org/wiki/File:All4sounds_-_Cloud_Time_lapse.webm
+v/drifting-clouds.webp  Drifting Clouds
+  by Error406, Public domain, https://commons.wikimedia.org/wiki/File:Cloud_time_lapse_1280.ogv
+v/soft-clouds.webp  Soft Clouds
+  by https://www.youtube.com/user/Editor, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Clouds_(time_lapse).webm
+v/cloud-tower.webp  Cloud Tower
+  by John Fowler, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Clouds_time_lapse.webm
+v/cloud-parade.webp  Cloud Parade
+  by Igor da Bari, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Clouds_transformations.webm
+v/dramatic-sky.webp  Dramatic Sky
+  by Jeffrey Beach, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Epic_Cloud_Time_Lapse_-_(Free_to_Use_HD_Stock_Video_Footage).webm
+v/white-clouds.webp  White Clouds
+  by Johann Mynhardt, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Free_Creative_Commons_Stock_video_-_Time_lapse_clouds.webm
+v/sunlit-clouds.webp  Sunlit Clouds
+  by Johann Mynhardt, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Free_HD_stock_video_-_time_lapse_clouds_with_sun_rays.webm
+v/canyon-clouds.webp  Canyon Clouds
+  by Grand Canyon NPS, Public domain, https://commons.wikimedia.org/wiki/File:Grand_Canyon_National_Park-_Three_Time-Lapse_Cloud_Videos_(8615519876).webm
+v/mountain-cloud.webp  Mountain Cloud
+  by Stepleton, CC0, https://commons.wikimedia.org/wiki/File:Lenticular_cloud_over_Longs_Peak,_Colorado_(time_lapse).ogv
+v/morning-light.webp  Morning Light
+  by https://www.youtube.com/user/FreeSwissVideo, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Morning_Sun_Timelapse_4k.webm
+v/sunset-glow.webp  Sunset Glow
+  by Thomas Bresson, CC BY 3.0, https://commons.wikimedia.org/wiki/File:2011-08-28_20-25-29-timelapse-sunset-salbert.ogv
+v/twilight.webp  Twilight
+  by Geri Toth, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Glasgow_sunset.webm
+v/fiery-sunset.webp  Fiery Sunset
+  by Grand Canyon NPS, Public domain, https://commons.wikimedia.org/wiki/File:Grand_Canyon_National_Park_B-roll_Video-_Cape_Royal_Sunset_-_Time-lapse_(8661965788).webm
+v/palm-sun.webp  Palm and Sun
+  by Johann Mynhardt, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Free_video_clip_-_Sunset_through_Palm_Tree.webm
+v/golden-sunset.webp  Golden Sunset
+  by Vicky Ponce, CC0, https://commons.wikimedia.org/wiki/File:Golden_sunset_filmed_in_January.webm
+v/sea-sunset.webp  Sea Sunset
+  by Reisen Und Leben Reiseblog Reisefotografie, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Sonnenuntergang_Izola_Isola_Adria_Slowenien_-reisenundleben.webm
+v/beach-sunset.webp  Beach Sunset
+  by https://www.youtube.com/user/langmale, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Sunset_2011_(_HD_).webm
+v/red-sun.webp  Red Sun
+  by RuinDig/Yuki Uchida, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Video-Diamond-Fuji_Mihama-Ohashi-Bridge_2021-02-21_01.webm
+v/river-dusk.webp  River at Dusk
+  by Sergey Sokolov, CC BY 3.0, https://commons.wikimedia.org/wiki/File:%D0%9F%D0%BB%D0%BE%D0%B2%D0%B4%D0%B8%D0%B2%D1%81%D0%BA%D0%B8_%D0%B7%D0%B0%D0%BB%D0%B5%D0%B7_14.12.2016.webm
+v/seaside.webp  Seaside
+  by Missvain, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Seaside_Beach_-_October_2022_-_Sarah_Stierch_05.webm
+v/ocean-waves.webp  Ocean Waves
+  by Nature video, HD - 4K, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Aerial_view_of_sand_beach._Top_view_sea_waves._Drone_footage.webm

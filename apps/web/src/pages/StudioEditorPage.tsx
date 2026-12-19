@@ -49,7 +49,9 @@ import type {
 import { StudioHeader } from '../components/studio/StudioHeader.tsx';
 import { StudioSidebar } from '../components/studio/StudioSidebar.tsx';
 import { ELEMENT_PRESETS } from '../components/studio-design/DesignTabPanels.tsx';
-import { templateImage } from '../components/studio-design/templateDefaults.ts';
+import { isVideoUrl, templateBackground, templateImage } from '../components/studio-design/templateDefaults.ts';
+import { videoPoster } from '../components/studio-design/backgroundVideos.ts';
+import { BackgroundMedia } from '../components/scene/BackgroundMedia.tsx';
 import { LayersPanel } from '../components/scene/LayersPanel.tsx';
 import {
   applyDesignTransform,
@@ -782,7 +784,7 @@ export function StudioEditorPage({
   const previewBg =
     backgroundMediaUrl ||
     design.presetBackgroundUrl ||
-    templateImage(activeTemplate);
+    templateBackground(activeTemplate);
   const firstSurah = ayahs[0];
 
   const layout = design.layout ?? {
@@ -1332,7 +1334,7 @@ export function StudioEditorPage({
                         />
                       )
                     ) : (
-                      bgImageVisible &&
+                      (isVideoUrl(previewBg) ? bgVideoVisible : bgImageVisible) &&
                       (previewBg.includes('gradient(') ? (
                         <div
                           className="absolute inset-0"
@@ -1342,12 +1344,11 @@ export function StudioEditorPage({
                           }}
                         />
                       ) : (
-                        <img
+                        <BackgroundMedia
                           src={previewBg}
+                          poster={videoPoster(previewBg) ?? templateImage(activeTemplate)}
+                          fallback={templateImage(activeTemplate)}
                           alt="Composition background"
-                          onError={(e) => {
-                            e.currentTarget.src = templateImage(activeTemplate);
-                          }}
                           className="absolute inset-0 h-full w-full object-cover"
                           style={{
                             filter: bgFilterCss,

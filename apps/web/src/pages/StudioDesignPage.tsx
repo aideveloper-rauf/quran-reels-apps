@@ -41,7 +41,7 @@ import {
 } from '../components/studio-design/DesignLayersOptionsPanel.tsx';
 import { DesignLivePreviewPanel } from '../components/studio-design/DesignLivePreviewPanel.tsx';
 import { DesignStudioPanel, type DesignConfigSection } from '../components/studio-design/DesignStudioPanel.tsx';
-import { templateDesign, templateImage, templateThumb } from '../components/studio-design/templateDefaults.ts';
+import { isVideoUrl, templateDesign, templateImage, templateThumb, templateVideo } from '../components/studio-design/templateDefaults.ts';
 import { TemplateLibraryPanel } from '../components/studio-design/TemplateLibraryPanel.tsx';
 import { StepActionBar } from '../components/studio-setup/StepActionBar.tsx';
 import { LayersPanel } from '../components/scene/LayersPanel.tsx';
@@ -880,7 +880,8 @@ export function StudioDesignPage({
                   onChangeResolution={setResolution}
                   fps={fps}
                   onChangeFps={setFps}
-                  previewImage={design.presetBackgroundUrl && !design.presetBackgroundUrl.includes('gradient(') ? design.presetBackgroundUrl : null}
+                  previewImage={design.presetBackgroundUrl && !design.presetBackgroundUrl.includes('gradient(') && !isVideoUrl(design.presetBackgroundUrl) ? design.presetBackgroundUrl : null}
+                  templateMedia={{ video: templateVideo(activeTemplate), still: templateImage(activeTemplate) }}
                   aiSlot={
                     <AiDesignAssistPanel
                       accessToken={accessToken}

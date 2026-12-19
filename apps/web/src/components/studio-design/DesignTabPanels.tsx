@@ -18,6 +18,9 @@ import type {
 } from '@quran-reels/shared-types';
 import { StudioSelect } from '../studio/StudioSelect.tsx';
 import { CURATED_BACKGROUNDS } from './templateVisuals.ts';
+import { BACKGROUND_VIDEOS } from './backgroundVideos.ts';
+import { BackgroundVideoPicker, KindSwitch, VIDEO_STILLS, type BackgroundKind } from './BackgroundVideoPicker.tsx';
+import { isVideoUrl } from './templateDefaults.ts';
 import { FRAME_BORDER_OPTIONS } from './frameBorders.ts';
 
 export const ELEMENT_PRESETS: Array<{
@@ -408,8 +411,14 @@ export function DesignBackgroundTabPanel({
   onUploadBackground: (file: File) => void;
   onChangeDesign: (patch: Partial<ProjectDesignConfig>) => void;
 }) {
-  const [cat, setCat] = useState<'All' | 'Masjid' | 'Nature' | 'Night' | 'Luxury'>('All');
-  const filtered = CURATED_BACKGROUNDS.filter((b) => cat === 'All' || b.category === cat);
+  const [cat, setCat] = useState<'All' | 'Masjid' | 'Nature' | 'Night' | 'Luxury' | 'Scenes'>('All');
+  const [kind, setKind] = useState<BackgroundKind>(isVideoUrl(design.presetBackgroundUrl) ? 'video' : 'image');
+  const pictures: Array<{ id: string; name: string; category: string; imageUrl?: string; gradientCss?: string }> = [
+    ...CURATED_BACKGROUNDS,
+    ...VIDEO_STILLS.map((v) => ({ ...v, category: 'Scenes' })),
+  ];
+  const filtered = pictures.filter((b) => cat === 'All' || b.category === cat);
+  const uploads = mediaAssets.filter((m) => (kind === 'video' ? m.assetType === 'video' : m.assetType !== 'video'));
 
   return (
     <section className="space-y-3 rounded-2xl border border-[#D4AF6A]/30 bg-[#101C2C] p-3.5 text-xs lg:col-span-6">
@@ -417,12 +426,13 @@ export function DesignBackgroundTabPanel({
         <div>
           <h2 className="flex items-center gap-1.5 text-sm font-bold text-[#F5F1E8]">
             <ImageIcon className="h-4 w-4 text-[#D4AF6A]" />
-            Background Gallery ({CURATED_BACKGROUNDS.length + mediaAssets.length} Available)
+            Background Gallery ({pictures.length + BACKGROUND_VIDEOS.length + mediaAssets.length} Available)
           </h2>
           <p className="text-[11px] text-[#AAB5C3]">
-            Choose a curated Islamic scene, luxury gradient, or upload your own MP4/JPG/PNG background.
+            Choose a picture or a moving video background, or upload your own MP4/JPG/PNG background.
           </p>
         </div>
+        <KindSwitch value={kind} onChange={setKind} />
         <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#D4AF6A] px-3 py-1.5 text-[11px] font-bold text-[#07111F] hover:bg-[#e1be7c]">
           <Upload className="h-3.5 w-3.5" />
           {uploadingMedia ? 'Uploading...' : 'Upload Background'}
@@ -439,8 +449,18 @@ export function DesignBackgroundTabPanel({
         </label>
       </div>
 
+      {kind === 'video' && (
+        <BackgroundVideoPicker
+          selected={selectedBackgroundMediaId ? null : design.presetBackgroundUrl}
+          onPick={(url) => {
+            onSelectBackgroundMedia(null);
+            onSelectPresetBackground(url);
+          }}
+        />
+      )}
+      {kind === 'image' && (
       <div className="flex flex-wrap gap-1.5">
-        {(['All', 'Masjid', 'Nature', 'Night', 'Luxury'] as const).map((c) => (
+        {(['All', 'Masjid', 'Nature', 'Night', 'Luxury', 'Scenes'] as const).map((c) => (
           <button
             key={c}
             type="button"
@@ -455,9 +475,10 @@ export function DesignBackgroundTabPanel({
           </button>
         ))}
       </div>
+      )}
 
       <div className="grid max-h-[340px] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4">
-        {filtered.map((bg) => {
+        {kind === 'image' && filtered.map((bg) => {
           const val = bg.imageUrl ?? bg.gradientCss ?? '';
           const active = !selectedBackgroundMediaId && design.presetBackgroundUrl === val;
           return (
@@ -485,7 +506,7 @@ export function DesignBackgroundTabPanel({
           );
         })}
 
-        {mediaAssets.map((m) => {
+        {uploads.map((m) => {
           const active = selectedBackgroundMediaId === m.id;
           return (
             <button

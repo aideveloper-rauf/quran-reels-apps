@@ -10,7 +10,9 @@ import type {
   TemplateItem,
   WordTimingEntry,
 } from '@quran-reels/shared-types';
-import { templateImage } from './templateDefaults.ts';
+import { templateBackground, templateImage } from './templateDefaults.ts';
+import { videoPoster } from './backgroundVideos.ts';
+import { BackgroundMedia } from '../scene/BackgroundMedia.tsx';
 import { getFrameBorderClass } from './frameBorders.ts';
 
 interface DesignLivePreviewPanelProps {
@@ -374,8 +376,10 @@ export function DesignLivePreviewPanel({
                 }}
               />
             ) : (
-              <img
-                src={design.presetBackgroundUrl || defaultTemplateImage}
+              <BackgroundMedia
+                src={design.presetBackgroundUrl || templateBackground(template)}
+                poster={videoPoster(design.presetBackgroundUrl) ?? defaultTemplateImage}
+                fallback={defaultTemplateImage}
                 alt={template?.name ?? 'Template background'}
                 className="absolute inset-0 h-full w-full object-cover"
                 style={{

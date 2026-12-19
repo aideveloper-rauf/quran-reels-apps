@@ -27,8 +27,10 @@ import type { MediaAssetItem, ProjectDesignConfig } from '@quran-reels/shared-ty
 import { ANIMATION_PRESETS, ARABIC_FONTS, ELEMENT_LIBRARY, FILTER_PRESETS, HIGHLIGHT_EFFECTS, TEXT_STYLE_PRESETS, TRANSITION_PRESETS, getLibraryElement, type LibraryElement } from '@quran-reels/scene';
 import { api } from '../../services/api.ts';
 import { DesignLivePreviewPanel } from '../studio-design/DesignLivePreviewPanel.tsx';
-import { templateDesign, templateThumb } from '../studio-design/templateDefaults.ts';
+import { isVideoUrl, templateDesign, templateImage, templateVideo } from '../studio-design/templateDefaults.ts';
 import { CURATED_BACKGROUNDS } from '../studio-design/templateVisuals.ts';
+import { TemplateThumb } from '../studio-design/TemplateThumb.tsx';
+import { BackgroundVideoPicker, VIDEO_STILLS } from '../studio-design/BackgroundVideoPicker.tsx';
 import { applyAiSuggestion } from '../studio-design/designPresets.ts';
 import { CARD, GOLD, GOLD_CARD, ON, Heading, Line, Pills, Tiles, Toggle } from '../app/ui.tsx';
 import { DEFAULT_DESIGN, catName, ErrorNote, FullTool, Loading, Stepper, StudioScreen, errText, useProjectId, useStudioProject } from './kit.tsx';
@@ -232,7 +234,7 @@ export function PhoneStudioDesign({ accessToken }: Props) {
   const titles: Record<Tab, [string, string]> = {
     templates: ['Video Template Selection', 'Choose a template for your video'],
     text: ['Text Style & Typography', 'Arabic font, translation and colours'],
-    background: ['Background Library', 'Pictures and your own videos'],
+    background: ['Background Library', 'Pictures, moving videos and your own media'],
     elements: ['Frames & Decorations', 'Add Islamic frames and ornaments'],
     motion: ['Animation & Effects', 'Text motion, transitions and colour'],
   };
@@ -316,7 +318,7 @@ function TemplatesTab({ d, accessToken }: { d: D; accessToken: string }) {
               }}
               className={`relative h-[168px] overflow-hidden rounded-2xl border-2 text-start ${on ? 'border-[#86EFAC] shadow-[0_0_16px_var(--ap-glow)]' : 'border-[#B8923F]/60'}`}
             >
-              <img src={templateThumb(t)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+              <TemplateThumb template={t} badgeAt="top-2 left-2" />
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-2.5 pb-2 pt-8">
                 <span className="block truncate text-[15px] font-semibold text-white">{t.name}</span>
                 <span className="text-[12.5px] tabular-nums text-[#D5E2DE]">{t.aspectRatio}</span>
@@ -418,7 +420,16 @@ function Swatches({ value, onChange, label }: { value: string; onChange: (c: str
 }
 
 function BackgroundTab({ d, accessToken }: { d: D; accessToken: string }) {
-  const [kind, setKind] = useState<'images' | 'colours' | 'mine'>('images');
+  const tplVideo = templateVideo(d.templates.find((t) => t.id === d.templateId) ?? null);
+  const tplStill = templateImage(d.templates.find((t) => t.id === d.templateId) ?? null);
+  const showsVideo = isVideoUrl(d.design.presetBackgroundUrl) || (!d.design.presetBackgroundUrl && !d.backgroundMediaId && Boolean(tplVideo));
+  const [kind, setKindState] = useState<'images' | 'videos' | 'colours' | 'mine'>(showsVideo ? 'videos' : 'images');
+  const setKind = (k: 'images' | 'videos' | 'colours' | 'mine') => {
+    setKindState(k);
+    // A video template: Pictures shows its still picture, Videos goes back to its own video.
+    if (k === 'images' && showsVideo && tplVideo) d.change({ presetBackgroundUrl: tplStill });
+    if (k === 'videos' && tplVideo && !isVideoUrl(d.design.presetBackgroundUrl) && !d.backgroundMediaId) d.change({ presetBackgroundUrl: null });
+  };
   const [media, setMedia] = useState<MediaAssetItem[] | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(false);
@@ -462,7 +473,7 @@ function BackgroundTab({ d, accessToken }: { d: D; accessToken: string }) {
     }
   }
 
-  const pictures = CURATED_BACKGROUNDS.filter((b) => b.imageUrl);
+  const pictures = [...CURATED_BACKGROUNDS.filter((b) => b.imageUrl), ...VIDEO_STILLS];
   const colours = CURATED_BACKGROUNDS.filter((b) => b.gradientCss);
   const pick = (value: string) => {
     d.setBackgroundMediaId(null);
@@ -474,11 +485,12 @@ function BackgroundTab({ d, accessToken }: { d: D; accessToken: string }) {
     <>
       <Tiles
         label="Background kind"
-        cols={3}
+        cols={4}
         value={kind}
         onChange={setKind}
         items={[
           ['images', 'Pictures', ImageIcon],
+          ['videos', 'Videos', Film],
           ['colours', 'Colours', Sparkles],
           ['mine', 'My Media', Upload],
         ]}
@@ -497,6 +509,7 @@ function BackgroundTab({ d, accessToken }: { d: D; accessToken: string }) {
           })}
         </div>
       )}
+      {kind === 'videos' && <BackgroundVideoPicker selected={d.backgroundMediaId ? null : current} onPick={pick} gridClass="grid grid-cols-2 gap-2.5" />}
       {kind === 'colours' && (
         <div className="grid grid-cols-3 gap-2.5">
           {colours.map((b) => {
