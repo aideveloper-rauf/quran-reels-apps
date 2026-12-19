@@ -8,6 +8,8 @@ import { loadHisn, type HisnChapter, type QuranRef } from '../adhkar/hisn.tsx';
 
 export const HISN_ID_BASE = 100000;
 export const QURANIC_ID_BASE = 200000;
+/** Duas added by admins (admin.quranstudio.org → Content Management → Duas). */
+export const CUSTOM_ID_BASE = 300000;
 const AUDIO = 'https://audio.quranstudio.org/duas';
 
 export interface LibraryDua {
@@ -126,10 +128,31 @@ function build(quranic: QuranicDua[], hisn: Awaited<ReturnType<typeof loadHisn>>
 let loading: Promise<LibraryDua[]> | null = null;
 const loadQuranic = () => import('../../data/quranic-duas.json').then((m) => m.default as unknown as QuranicDua[]);
 
+interface AddedDua { id: number; title: string; titleAr?: string; arabic: string; transliteration?: string; translation: string; source: string; category: string }
+/** Duas added by admins; the library still works if they cannot be loaded. */
+const loadAdded = (): Promise<LibraryDua[]> =>
+  fetch('/api/v1/site-content')
+    .then((r) => (r.ok ? (r.json() as Promise<{ duas?: AddedDua[] }>) : { duas: [] }))
+    .then((d) =>
+      (d.duas ?? []).map((a): LibraryDua => ({
+        id: CUSTOM_ID_BASE + a.id,
+        slug: `c${a.id}`,
+        category: a.category,
+        cats: [a.category],
+        title: a.title,
+        titleAr: a.titleAr || a.title,
+        arabic: a.arabic,
+        transliteration: a.transliteration || undefined,
+        translation: a.translation,
+        source: a.source,
+      })),
+    )
+    .catch(() => []);
+
 /** All duas, without React: also used by the site's search. */
 export function loadDuaLibrary(): Promise<LibraryDua[]> {
-  loading ??= Promise.all([loadQuranic(), loadHisn()])
-    .then(([q, h]) => build(q, h))
+  loading ??= Promise.all([loadQuranic(), loadHisn(), loadAdded()])
+    .then(([q, h, added]) => [...build(q, h), ...added])
     .catch((e) => {
       loading = null;
       throw e;

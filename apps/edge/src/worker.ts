@@ -152,6 +152,22 @@ async function serverFeed<T>(env: Env, name: 'news' | 'talks' | 'nasheeds'): Pro
   }
 }
 
+/** Items added by admins and items they hid (admin.quranstudio.org → Content Management). */
+interface SiteContent {
+  talks: Array<{ id: number; title: string; videoId: string; speaker: string; lang: string; text?: string; cats?: string[]; createdAt: string }>;
+  nasheeds: SiteContent['talks'];
+  news: Array<{ id: number; title: string; url: string; src: string; text?: string; cat?: string; region?: string; lang: 'en' | 'ar'; createdAt: string }>;
+  hidden: { talks: string[]; nasheeds: string[]; news: string[] };
+}
+async function siteContent(env: Env): Promise<SiteContent | null> {
+  try {
+    const res = await fetch(`${env.API_ORIGIN}/api/v1/site-content`, { signal: AbortSignal.timeout(3000), cf: { cacheTtl: 60 } } as RequestInit);
+    return res.ok ? ((await res.json()) as SiteContent) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function readyOnServer(env: Env): Promise<Ready> {
   if (readyState && Date.now() - readyState.at < 300_000) return readyState.value;
   let value: Ready = readyState?.value ?? { words: [], audio: [] };
@@ -395,16 +411,41 @@ async function route(url: URL, env: Env): Promise<Response | null> {
   // --- Talks and Nasheeds: the speakers' and artists' own channels ---
   if ((m = p.match(/^\/content\/(talks|nasheeds)$/))) {
     const kind = m[1] as MediaKind;
-    const data = await liveMedia(kind, (await serverFeed<MediaFile>(env, kind)) ?? (await dataJson<MediaFile>(env, origin, `media/${kind}.json`)));
-    return json({ data, sources: [{ name: 'YouTube', url: 'https://www.youtube.com' }] }, 200, CACHE.medium);
+    const [data, extra] = await Promise.all([
+      liveMedia(kind, (await serverFeed<MediaFile>(env, kind)) ?? (await dataJson<MediaFile>(env, origin, `media/${kind}.json`))),
+      siteContent(env),
+    ]);
+    if (extra) {
+      // Admin picks first (each under its own "channel": the speaker's name), hidden videos left out.
+      const added = extra[kind];
+      // One "channel" per speaker name; keys fit the /media/c/<key>.jpg pattern.
+      const chKey = (speaker: string) => `qs${speaker.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'picks'}`;
+      const hidden = new Set([...extra.hidden[kind], ...added.map((a) => a.videoId)]);
+      data.items = [
+        ...added.map((a) => ({ id: a.videoId, ch: chKey(a.speaker), title: a.title, date: a.createdAt.slice(0, 10), views: 0, cats: a.cats ?? [], lang: a.lang, ...(a.text ? { text: a.text } : {}) })),
+        ...data.items.filter((i) => !hidden.has(i.id)),
+      ];
+      const speakers = [...new Map(added.map((a) => [chKey(a.speaker), a.speaker])).entries()];
+      data.channels = [...data.channels, ...speakers.map(([key, name]) => ({ key, name, ar: name, role: ['Added by Quran Studio', 'أضافه فريق Quran Studio'] as [string, string], handle: '' }))];
+    }
+    return json({ data, sources: [{ name: 'YouTube', url: 'https://www.youtube.com' }] }, 200, extra ? 'public, max-age=120' : CACHE.medium);
   }
   // --- News: the list saved at build time, then each publisher's feed ---
   if (p === '/content/news') {
-    const fresh = await serverFeed<{ data: unknown }>(env, 'news');
-    if (fresh?.data) return json(fresh, 200, 'public, max-age=900, stale-while-revalidate=3600');
-    const res = await dataFile(env, origin, 'media/news.json');
-    if (!res) throw new HttpError(503, 'DATA_UNAVAILABLE', 'The news is not available right now.');
-    return passThrough(res, CACHE.medium);
+    type NewsData = { data: { sources: Array<{ key: string; name: string; site: string; lang: string }>; items: Array<{ url: string } & Record<string, unknown>> }; sources?: unknown };
+    const [fresh, extra] = await Promise.all([serverFeed<NewsData>(env, 'news'), siteContent(env)]);
+    const news = fresh?.data ? fresh : await dataJson<NewsData>(env, origin, 'media/news.json');
+    if (!news?.data) throw new HttpError(503, 'DATA_UNAVAILABLE', 'The news is not available right now.');
+    if (extra) {
+      // Admin-added articles first (each under its publisher's name), hidden articles left out.
+      const hidden = new Set([...extra.hidden.news, ...extra.news.map((a) => a.url)]);
+      news.data.items = [
+        ...extra.news.map((a) => ({ url: a.url, src: `qs${a.id}`, title: a.title, text: a.text ?? '', at: a.createdAt, cat: a.cat ?? 'ummah', region: a.region ?? 'global', lang: a.lang })),
+        ...news.data.items.filter((i) => !hidden.has(i.url)),
+      ];
+      news.data.sources = [...news.data.sources, ...extra.news.map((a) => ({ key: `qs${a.id}`, name: a.src, site: new URL(a.url).hostname.replace(/^www\./, ''), lang: a.lang }))];
+    }
+    return json(news, 200, extra ? 'public, max-age=120' : 'public, max-age=900, stale-while-revalidate=3600');
   }
   if ((m = p.match(/^\/content\/news\/([a-z]{2,16})$/))) {
     const live = await liveNews(m[1]).catch(() => {
@@ -413,6 +454,8 @@ async function route(url: URL, env: Env): Promise<Response | null> {
     if (!live) throw new HttpError(404, 'NOT_FOUND', 'Unknown source.');
     return json({ data: live, sources: [] }, 200, 'public, max-age=1800');
   }
+  // Speakers added by admins have no YouTube channel picture: show the site's icon.
+  if ((m = p.match(/^\/media\/c\/qs[\w-]{1,14}\.jpg$/))) return Response.redirect(`${origin}/icons/icon-192.png`, 302);
   if ((m = p.match(/^\/media\/([vhc])\/([\w-]{2,16})\.jpg$/))) return (await mediaImage(m[1], m[2])) ?? new Response('Not found', { status: 404 });
 
   // --- Discover (Qurani.ai via the shared service code) ---

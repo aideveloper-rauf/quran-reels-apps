@@ -14,6 +14,7 @@ import { QUIZZES } from '../components/quiz/quiz.ts';
 import { HISN_ID_BASE, QURANIC_ID_BASE, loadDuaLibrary } from '../components/duas/library.ts';
 import { SITE, adminSend, ago, date, num, useAdmin, type Overview } from './data.ts';
 import { BTN_GHOST, Banner, Empty, INPUT, Loading, PANEL, Panel, Pill } from './ui.tsx';
+import { CompetitionsSection, DuasSection, HadithSection, KidsSection, ManzilSection, MediaSection, NewsSection, QiraatSection } from './ContentSections.tsx';
 
 interface Surah { surahNumber: number; nameArabic: string; nameTransliteration: string; nameEnglish: string; revelationPlace: string; ayahCount: number }
 interface Edition { id: string; code: string; name: string; reading: string; script_type: string; source_name: string; license_name: string; version: string; is_approved: number; is_active: number; created_at: string }
@@ -23,7 +24,9 @@ interface Report { type: 'posts' | 'answers'; id: string; postId: string; title:
 
 const CAT: Record<string, string> = { cinematic_nature: 'Nature', sea_sky: 'Sea & Sky', dark_luxury: 'Night & Moon', gardens: 'Gardens', minimal_arabic: 'Minimal', mosque_architecture: 'Masjid', reflection_inspiration: 'Reflection' };
 const auth = () => ({ Authorization: `Bearer ${getSession().token ?? ''}`, 'Content-Type': 'application/json' });
-type Tab = 'quran' | 'editions' | 'templates' | 'ummah';
+type Tab = 'quran' | 'editions' | 'templates' | 'ummah' | 'hadith' | 'duas' | 'adhkar' | 'manzil' | 'qiraat' | 'news' | 'talks' | 'nasheeds' | 'kids' | 'competitions';
+/** The Quran tab's own sub-tabs (surahs, editions); every other tile is one screen. */
+const QURAN_TABS = new Set<Tab>(['quran', 'editions', 'templates', 'ummah']);
 const TABS: [Tab, string, LucideIcon][] = [
   ['quran', 'Surahs (114)', BookOpen],
   ['editions', 'Quran Editions', Library],
@@ -63,16 +66,16 @@ export function ContentPage() {
   const show = (v: number | null | undefined, unit: string) => (v == null ? '…' : `${num(v)} ${unit}`);
   const tiles: [LucideIcon, string, string, string, string][] = [
     [BookOpen, 'Quran', '114 Surahs', '?tab=quran', 'from-[#16A34A] to-[#14532D] border-[#4ADE80]/70'],
-    [BookOpenText, 'Hadith', `${BOOKS.length} Collections`, `${SITE}/hadith`, 'from-[#0E7490] to-[#164E63] border-[#22D3EE]/60'],
-    [HandHeart, 'Duas', show(c.duas, 'Duas'), `${SITE}/duas`, 'from-[#7C3AED] to-[#4C1D95] border-[#C084FC]/60'],
-    [Hand, 'Adhkar', show(c.adhkar, 'Adhkar'), `${SITE}/daily-adhkar`, 'from-[#0F766E] to-[#134E4A] border-[#2DD4BF]/60'],
-    [FolderOpen, 'Manzil', '1 Collection', `${SITE}/manzil`, 'from-[#B45309] to-[#78350F] border-[#FBBF24]/60'],
-    [Waves, "Qira'at", `${QIRAAT_LESSONS.length} Lessons`, `${SITE}/qiraat`, 'from-[#1D4ED8] to-[#1E3A8A] border-[#60A5FA]/60'],
-    [Newspaper, 'News', show(c.news, 'Articles'), `${SITE}/news`, 'from-[#6D28D9] to-[#3B0764] border-[#A78BFA]/60'],
-    [Mic, 'Talks', show(c.talks, 'Videos'), `${SITE}/talks`, 'from-[#BE123C] to-[#4C0519] border-[#FB7185]/60'],
-    [Music, 'Nasheeds', show(c.nasheeds, 'Audio'), `${SITE}/nasheeds`, 'from-[#9D174D] to-[#500724] border-[#F472B6]/60'],
-    [Sparkles, 'Kids', `${KIDS_LESSONS} Lessons`, `${SITE}/kids`, 'from-[#047857] to-[#064E3B] border-[#34D399]/60'],
-    [Trophy, 'Competitions', `${QUIZZES.length} Quizzes`, `${SITE}/competitions`, 'from-[#A16207] to-[#713F12] border-[#FACC15]/60'],
+    [BookOpenText, 'Hadith', `${BOOKS.length} Collections`, '?tab=hadith', 'from-[#0E7490] to-[#164E63] border-[#22D3EE]/60'],
+    [HandHeart, 'Duas', show(c.duas, 'Duas'), '?tab=duas', 'from-[#7C3AED] to-[#4C1D95] border-[#C084FC]/60'],
+    [Hand, 'Adhkar', show(c.adhkar, 'Adhkar'), '?tab=adhkar', 'from-[#0F766E] to-[#134E4A] border-[#2DD4BF]/60'],
+    [FolderOpen, 'Manzil', '1 Collection', '?tab=manzil', 'from-[#B45309] to-[#78350F] border-[#FBBF24]/60'],
+    [Waves, "Qira'at", `${QIRAAT_LESSONS.length} Lessons`, '?tab=qiraat', 'from-[#1D4ED8] to-[#1E3A8A] border-[#60A5FA]/60'],
+    [Newspaper, 'News', show(c.news, 'Articles'), '?tab=news', 'from-[#6D28D9] to-[#3B0764] border-[#A78BFA]/60'],
+    [Mic, 'Talks', show(c.talks, 'Videos'), '?tab=talks', 'from-[#BE123C] to-[#4C0519] border-[#FB7185]/60'],
+    [Music, 'Nasheeds', show(c.nasheeds, 'Audio'), '?tab=nasheeds', 'from-[#9D174D] to-[#500724] border-[#F472B6]/60'],
+    [Sparkles, 'Kids', `${KIDS_LESSONS} Lessons`, '?tab=kids', 'from-[#047857] to-[#064E3B] border-[#34D399]/60'],
+    [Trophy, 'Competitions', `${QUIZZES.length} Quizzes`, '?tab=competitions', 'from-[#A16207] to-[#713F12] border-[#FACC15]/60'],
     [Users, 'Ummah', overview.data ? `${num(overview.data.content.posts)} Posts` : '…', '?tab=ummah', 'from-[#4338CA] to-[#1E1B4B] border-[#818CF8]/60'],
   ];
 
@@ -103,10 +106,10 @@ export function ContentPage() {
         })}
       </div>
       <p className="rounded-xl border border-[#38BDF8]/30 bg-[#0C4A6E]/20 px-4 py-2.5 text-[13.5px] leading-relaxed text-[#BAE6FD]">
-        The Quran text, hadith, duas and adhkar come from verified published sources and are not edited here. News, talks and nasheeds are collected automatically every hour. Templates and Ummah
-        posts are managed below.
+        Press a section to manage it here. The Quran text, hadith and the built-in duas and adhkar come from verified published sources and are not edited. You can add your own duas, talks,
+        nasheeds and news articles, and hide items collected automatically.
       </p>
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex gap-2 overflow-x-auto pb-1" hidden={!QURAN_TABS.has(tab)}>
         {TABS.map(([t, label, Icon]) => (
           <Pill key={t} on={tab === t} onClick={() => setParams({ tab: t }, { replace: true })}>
             <span className="flex items-center gap-1.5">
@@ -115,6 +118,16 @@ export function ContentPage() {
           </Pill>
         ))}
       </div>
+      {tab === 'hadith' && <HadithSection />}
+      {tab === 'duas' && <DuasSection />}
+      {tab === 'adhkar' && <DuasSection adhkar />}
+      {tab === 'manzil' && <ManzilSection />}
+      {tab === 'qiraat' && <QiraatSection />}
+      {tab === 'news' && <NewsSection />}
+      {tab === 'talks' && <MediaSection kind="talks" />}
+      {tab === 'nasheeds' && <MediaSection kind="nasheeds" />}
+      {tab === 'kids' && <KidsSection />}
+      {tab === 'competitions' && <CompetitionsSection />}
       {tab === 'quran' && <QuranTab />}
       {tab === 'editions' && <EditionsTab />}
       {tab === 'templates' && <TemplatesTab />}
