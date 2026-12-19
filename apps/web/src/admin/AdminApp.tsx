@@ -22,6 +22,7 @@ import { ContentPage } from './ContentPage.tsx';
 import { AnalyticsPage } from './AnalyticsPage.tsx';
 import { MediaPage } from './MediaPage.tsx';
 import { AiPage } from './AiPage.tsx';
+import { NotificationsPage } from './NotificationsPage.tsx';
 import { SITE } from './data.ts';
 
 const BASE = typeof window !== 'undefined' && window.location.hostname.startsWith('admin.') ? '' : '/admin';
@@ -57,7 +58,7 @@ const NAV: NavItem[] = [
     ],
   },
   { icon: BrainCircuit, label: 'AI & Automation', to: '/ai' },
-  { icon: Bell, label: 'Notifications', to: '/soon/notifications' },
+  { icon: Bell, label: 'Notifications', to: '/notifications' },
   { icon: Settings, label: 'Settings', to: '/soon/settings' },
   { icon: Server, label: 'System Health', to: '/system' },
   { icon: FileText, label: 'Logs & Monitoring', to: '/logs' },
@@ -72,6 +73,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/analytics/, 'Analytics & Reports'],
   [/^\/media/, 'Media & Storage'],
   [/^\/ai/, 'AI & Automation'],
+  [/^\/notifications/, 'Notifications & Email'],
   [/^\/soon\//, 'Admin Panel'],
   [/^\/$/, 'Admin Dashboard'],
 ];
@@ -99,6 +101,7 @@ export function AdminApp({ onAuthenticated }: { onAuthenticated: (auth: AuthResp
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/media" element={<MediaPage />} />
           <Route path="/ai" element={<AiPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/soon/:key" element={<SoonPage />} />
           <Route path="*" element={<SoonPage />} />
         </Routes>

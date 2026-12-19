@@ -13,6 +13,7 @@ import { adminOverviewRouter } from './admin-overview.router.js';
 import { analyticsRouter } from '../stats/stats.router.js';
 import { adminMediaRouter } from './admin-media.router.js';
 import { adminAiRouter } from './admin-ai.router.js';
+import { adminNotifyRouter } from './admin-notify.router.js';
 
 
 
@@ -266,6 +267,7 @@ adminRouter.use(adminOverviewRouter);
 adminRouter.use(analyticsRouter);
 adminRouter.use(adminMediaRouter);
 adminRouter.use(adminAiRouter);
+adminRouter.use(adminNotifyRouter);
 adminRouter.use(adminAdvancedRouter);
 
 adminRouter.get('/editions', async (_req, res, next) => {
