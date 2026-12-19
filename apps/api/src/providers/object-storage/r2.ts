@@ -6,6 +6,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -201,4 +202,17 @@ export async function putStoredObjectBuffer(
       ContentType: contentType,
     }),
   );
+}
+
+/** Lists stored objects under a prefix (read-only; used by the admin Backup screen). */
+export async function listStoredObjects(prefix: string, max = 2000): Promise<{ key: string; size: number; lastModified: string | null }[]> {
+  if (!isObjectStorageConfigured()) return [];
+  const out: { key: string; size: number; lastModified: string | null }[] = [];
+  let token: string | undefined;
+  do {
+    const page = await getS3Client().send(new ListObjectsV2Command({ Bucket: env.R2_BUCKET_NAME, Prefix: prefix, ContinuationToken: token }));
+    for (const o of page.Contents ?? []) if (o.Key) out.push({ key: o.Key, size: Number(o.Size ?? 0), lastModified: o.LastModified ? o.LastModified.toISOString() : null });
+    token = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (token && out.length < max);
+  return out;
 }
