@@ -20,6 +20,7 @@ import { LogsPage, SystemPage } from './SystemPages.tsx';
 import { SoonPage } from './SoonPage.tsx';
 import { ContentPage } from './ContentPage.tsx';
 import { AnalyticsPage } from './AnalyticsPage.tsx';
+import { MediaPage } from './MediaPage.tsx';
 import { SITE } from './data.ts';
 
 const BASE = typeof window !== 'undefined' && window.location.hostname.startsWith('admin.') ? '' : '/admin';
@@ -45,7 +46,15 @@ const NAV: NavItem[] = [
       { label: 'Ummah Moderation', to: '/content?tab=ummah' },
     ],
   },
-  { icon: FolderOpen, label: 'Media & Files', to: '/soon/media' },
+  {
+    icon: FolderOpen,
+    label: 'Media & Files',
+    children: [
+      { label: 'Quran Audio', to: '/media' },
+      { label: 'Rendered Videos', to: '/media?tab=videos' },
+      { label: 'Uploads', to: '/media?tab=uploads' },
+    ],
+  },
   { icon: BrainCircuit, label: 'AI & Training', to: '/soon/ai' },
   { icon: Bell, label: 'Notifications', to: '/soon/notifications' },
   { icon: Settings, label: 'Settings', to: '/soon/settings' },
@@ -60,6 +69,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/system/, 'System Health'],
   [/^\/content/, 'Content Management'],
   [/^\/analytics/, 'Analytics & Reports'],
+  [/^\/media/, 'Media & Storage'],
   [/^\/soon\//, 'Admin Panel'],
   [/^\/$/, 'Admin Dashboard'],
 ];
@@ -85,6 +95,7 @@ export function AdminApp({ onAuthenticated }: { onAuthenticated: (auth: AuthResp
           <Route path="/system" element={<SystemPage />} />
           <Route path="/content" element={<ContentPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/media" element={<MediaPage />} />
           <Route path="/soon/:key" element={<SoonPage />} />
           <Route path="*" element={<SoonPage />} />
         </Routes>
@@ -256,7 +267,7 @@ function Shell({ children }: { children: ReactNode }) {
 
 function NavRow({ item }: { item: NavItem }) {
   const { pathname, search } = useLocation();
-  const here = (to: string) => (to.includes('?') ? `${pathname}${search}` === to : pathname === to && (!search || (pathname === '/content' && search === '?tab=quran')));
+  const here = (to: string) => (to.includes('?') ? `${pathname}${search}` === to : pathname === to && (!search || ((pathname === '/content' && search === '?tab=quran') || (pathname === '/media' && search === '?tab=audio'))));
   const inside = item.children?.some((c) => pathname === c.to.split('?')[0]) ?? false;
   const [open, setOpen] = useState(inside);
   const row = 'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-[15.5px]';

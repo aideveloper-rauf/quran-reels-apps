@@ -9,7 +9,7 @@ const JOB_COLOR: Record<string, string> = { completed: 'text-[#86EFAC]', failed:
 export function LogsPage() {
   const logs = useAdmin<{ logs: LogRow[] }>('/audit-logs/details');
   const jobs = useAdmin<{ jobs: RenderJob[] }>('/jobs');
-  const [tab, setTab] = useState<'audit' | 'renders'>('audit');
+  const [tab, setTab] = useState<'audit' | 'renders'>(() => (new URLSearchParams(window.location.search).get('tab') === 'renders' ? 'renders' : 'audit'));
   const [q, setQ] = useState('');
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();

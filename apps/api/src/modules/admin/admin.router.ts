@@ -11,6 +11,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { adminAdvancedRouter } from './admin-advanced.router.js';
 import { adminOverviewRouter } from './admin-overview.router.js';
 import { analyticsRouter } from '../stats/stats.router.js';
+import { adminMediaRouter } from './admin-media.router.js';
 
 
 
@@ -262,6 +263,7 @@ export const adminRouter = Router();
 adminRouter.use(requireAuth, requireRole('admin'));
 adminRouter.use(adminOverviewRouter);
 adminRouter.use(analyticsRouter);
+adminRouter.use(adminMediaRouter);
 adminRouter.use(adminAdvancedRouter);
 
 adminRouter.get('/editions', async (_req, res, next) => {
