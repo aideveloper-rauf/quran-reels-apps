@@ -109,7 +109,17 @@ export function RecommendedTemplatesSection({
                     <span className="absolute left-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-[#D4AF6A]">
                       {tpl.aspectRatio}
                     </span>
-                    <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-[#F5F1E8]">
+                    <button
+                      type="button"
+                      onClick={() => onPreviewTemplate(tpl)}
+                      aria-label={`Play preview of ${tpl.name}`}
+                      className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100"
+                    >
+                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F5F1E8]/90 text-[#07111F] shadow-lg">
+                        <Play className="ms-0.5 h-5 w-5 fill-current" aria-hidden="true" />
+                      </span>
+                    </button>
+                    <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-[#F5F1E8]">
                       <Play className="h-2.5 w-2.5 fill-current text-[#D4AF6A]" aria-hidden="true" />
                       {duration}
                     </span>

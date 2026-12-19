@@ -1,167 +1,94 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Pause, Play, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { QuranAyah } from '@quran-reels/shared-types';
+import type { QuranAyah, TemplateItem } from '@quran-reels/shared-types';
 import type { TemplateCardSpec } from './homeData.ts';
+import { api } from '../../services/api.ts';
+import { TemplatePlayer } from '../scene/TemplatePlayer.tsx';
 
 interface DemoAndPreviewModalProps {
   open: boolean;
   title: string;
   templateCard: TemplateCardSpec | null;
-  ayah: QuranAyah | null;
+  /** Kept for callers; the preview plays its own recited sample. */
+  ayah?: QuranAyah | null;
   editionLabel: string;
   onClose: () => void;
 }
 
-export function DemoAndPreviewModal({
-  open,
-  title,
-  templateCard,
-  ayah,
-  editionLabel,
-  onClose,
-}: DemoAndPreviewModalProps) {
-  const [playing, setPlaying] = useState(true);
-  const [wordIdx, setWordIdx] = useState(0);
-
-  const words = ayah?.words ?? [];
+/** A template (or the demo) played like a finished video, with recitation and word highlighting. */
+export function DemoAndPreviewModal({ open, title, templateCard, editionLabel, onClose }: DemoAndPreviewModalProps) {
+  const [templates, setTemplates] = useState<TemplateItem[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!open || !playing || words.length === 0) return;
-    const timer = window.setInterval(() => {
-      setWordIdx((prev) => (prev + 1) % words.length);
-    }, 850);
-    return () => window.clearInterval(timer);
-  }, [open, playing, words.length]);
+    if (!open || templates) return;
+    api
+      .getTemplates()
+      .then((r) => setTemplates(r.templates))
+      .catch(() => setFailed(true));
+  }, [open, templates]);
+
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [open, onClose]);
 
   if (!open) return null;
-
-  const targetStudioUrl = templateCard
-    ? `/app/studio/new?method=template&template=${encodeURIComponent(templateCard.templateId)}`
-    : '/app/studio/new';
+  const template = templates?.find((t) => t.id === templateCard?.templateId) ?? templates?.[0] ?? null;
+  const targetStudioUrl = template ? `/app/studio/new?method=template&template=${encodeURIComponent(template.id)}` : '/app/studio/new';
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-    >
-      <div className="relative w-full max-w-2xl rounded-2xl border border-[#D4AF6A]/40 bg-[#07111F] p-6 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#D4AF6A]/20 pb-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#D4AF6A]">
-              Interactive Canonical Preview
-            </p>
-            <h2 className="font-display text-xl font-bold text-[#F5F1E8]">{title}</h2>
+    <div role="dialog" aria-modal="true" aria-label={title} onClick={onClose} className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm">
+      <div onClick={(e) => e.stopPropagation()} className="relative my-auto w-full max-w-2xl rounded-2xl border border-[#D4AF6A]/40 bg-[#07111F] p-5 shadow-2xl sm:p-6">
+        <div className="flex items-center justify-between gap-3 border-b border-[#D4AF6A]/20 pb-4">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#D4AF6A]">Video Preview</p>
+            <h2 className="truncate font-display text-xl font-bold text-[#F5F1E8]">{template && templateCard ? template.name : title}</h2>
           </div>
-          <button
-            type="button"
-            aria-label="Close preview modal"
-            onClick={onClose}
-            className="rounded-lg border border-[#D4AF6A]/30 bg-[#101C2C] p-2 text-[#F5F1E8] hover:border-[#D4AF6A]"
-          >
+          <button type="button" aria-label="Close preview" onClick={onClose} className="shrink-0 rounded-lg border border-[#D4AF6A]/30 bg-[#101C2C] p-2 text-[#F5F1E8] hover:border-[#D4AF6A]">
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="mt-5 grid gap-6 md:grid-cols-2 md:items-center">
-          {/* Vertical 9:16 Demo Frame */}
-          <div
-            className={`relative mx-auto flex aspect-[9/16] w-full max-w-[230px] flex-col justify-between overflow-hidden rounded-2xl border border-[#D4AF6A]/40 bg-gradient-to-b ${
-              templateCard?.gradientClass ?? 'from-[#17283D] via-[#0B1726] to-[#07111F]'
-            } p-5 text-center`}
-          >
-            <img
-              src={templateCard?.imageUrl ?? '/images/phone-sunrise.jpg'}
-              alt={templateCard?.name ?? 'Quran Reel Demo'}
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-black/45 to-black/80"
-            />
-            <span className="relative z-10 rounded-full border border-[#0D806A]/60 bg-[#07111F]/80 px-2.5 py-0.5 text-[10px] font-medium text-[#6ee7b7]">
-              {editionLabel}
-            </span>
-
-            <div className="relative z-10 my-auto space-y-3">
-              {ayah ? (
-                <>
-                  <p dir="rtl" lang="ar" className="font-quran text-xl leading-[2] text-[#F5F1E8]">
-                    {words.map((w, idx) => (
-                      <span
-                        key={w.id}
-                        className={`inline-block px-1 transition-colors ${
-                          idx === wordIdx ? 'rounded bg-[#D4AF6A]/25 text-[#D4AF6A]' : ''
-                        }`}
-                      >
-                        {w.tokenCanonical}{' '}
-                      </span>
-                    ))}
-                  </p>
-                  <p className="text-[11px] text-[#AAB5C3]">
-                    {ayah.translationText ?? templateCard?.translationFallback}
-                  </p>
-                  <p className="text-[10px] font-semibold text-[#D4AF6A]">
-                    {templateCard?.referenceLabel ?? `Surah ${ayah.surahNumber}:${ayah.ayahNumber}`}
-                  </p>
-                </>
-              ) : (
-                <p className="text-xs text-[#AAB5C3]">
-                  Start the local API to stream verified Uthmani tokens from MySQL.
-                </p>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setPlaying((p) => !p)}
-              className="relative z-10 mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#D4AF6A] px-3 py-1 text-xs font-semibold text-[#07111F]"
-            >
-              {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-              {playing ? 'Pause Highlight' : 'Play Highlight'}
-            </button>
+          <div className="mx-auto w-full max-w-[260px]">
+            {template ? (
+              <TemplatePlayer template={template} />
+            ) : (
+              <div className="flex aspect-[9/16] w-full items-center justify-center rounded-xl bg-[#101C2C] text-xs text-[#AAB5C3]">
+                {failed ? 'The preview could not be loaded. Please try again.' : 'Loading preview…'}
+              </div>
+            )}
           </div>
 
-          {/* Verification & Sync Distinction */}
           <div className="space-y-4">
             <div className="rounded-xl border border-[#0D806A]/50 bg-[#0D806A]/15 p-4 text-xs">
               <div className="flex items-center gap-2 font-semibold text-[#6ee7b7]">
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                Canonical Content Verification
+                Verified Quran Text
               </div>
               <p className="mt-1.5 text-[#AAB5C3]">
-                100% deterministic match against versioned database edition{' '}
-                <code className="text-[#F5F1E8]">{editionLabel}</code>. Never generated by AI.
+                Every word comes from the verified edition <code className="text-[#F5F1E8]">{editionLabel}</code>. Never generated by AI.
               </p>
             </div>
-
             <div className="rounded-xl border border-[#D4AF6A]/30 bg-[#101C2C] p-4 text-xs">
               <div className="flex items-center gap-2 font-semibold text-[#D4AF6A]">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                Audio Sync Confidence (Separate Metric)
+                Word-by-Word Highlight
               </div>
               <p className="mt-1.5 text-[#AAB5C3]">
-                Word-by-word timestamps are scored for alignment confidence and can be manually
-                reviewed in the Alignment Studio before export.
+                Each word lights up as it is recited. In your video you choose the surah, the ayahs and the reciter, and can check the timing before export.
               </p>
             </div>
-
             <div className="flex flex-wrap gap-3 pt-2">
-              <Link
-                to={targetStudioUrl}
-                onClick={onClose}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#D4AF6A] px-4 py-2.5 text-sm font-bold text-[#07111F] hover:bg-[#e2c285]"
-              >
+              <Link to={targetStudioUrl} onClick={onClose} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#D4AF6A] px-4 py-2.5 text-sm font-bold text-[#07111F] hover:bg-[#e2c285]">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
-                Use in Studio
+                Use This Template
               </Link>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-xl border border-[#D4AF6A]/30 bg-[#101C2C] px-4 py-2.5 text-sm font-medium text-[#F5F1E8]"
-              >
+              <button type="button" onClick={onClose} className="rounded-xl border border-[#D4AF6A]/30 bg-[#101C2C] px-4 py-2.5 text-sm font-medium text-[#F5F1E8]">
                 Close
               </button>
             </div>

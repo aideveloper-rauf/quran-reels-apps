@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bookmark,
@@ -15,7 +15,6 @@ import {
   Monitor,
   Sunset,
   Moon,
-  Pause,
   Pencil,
   Play,
   Plus,
@@ -25,10 +24,9 @@ import {
   Wand2,
 } from 'lucide-react';
 import type { ProjectDesignConfig, TemplateItem } from '@quran-reels/shared-types';
-import { buildScene } from '@quran-reels/scene';
 import { api, ApiError } from '../../../services/api.ts';
-import { formatTemplateDuration, templateDesign, templateDurationSec, templateImage, templateSetup, templateThumb } from '../../studio-design/templateDefaults.ts';
-import { SceneCanvas } from '../../scene/SceneCanvas.tsx';
+import { formatTemplateDuration, templateDurationSec, templateSetup, templateThumb } from '../../studio-design/templateDefaults.ts';
+import { TemplatePlayer } from '../../scene/TemplatePlayer.tsx';
 import { CategoryTiles, Chip, DetailRow, FilterSelect, LibraryHeader, Pager, ViewToggle, useLocalFavorites, type CategoryTile } from './LibraryUi.tsx';
 
 interface CustomTemplate {
@@ -52,15 +50,6 @@ const CATEGORY_META: Record<string, { label: string; icon: typeof Star }> = {
 };
 const catLabel = (c: string) => CATEGORY_META[c]?.label ?? c.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
 
-const SAMPLE_WORDS = ['بِسْمِ', 'ٱللَّهِ', 'ٱلرَّحْمَٰنِ', 'ٱلرَّحِيمِ'].map((token, i) => ({
-  wordId: i + 1,
-  ayahNumber: 1,
-  token,
-  startMs: 600 + i * 1100,
-  endMs: 600 + (i + 1) * 1100,
-}));
-const SAMPLE_TRANSLATION = 'In the name of Allah, the Most Gracious, the Most Merciful.';
-const PREVIEW_MS = 6000;
 const PAGE_SIZE = 10;
 
 function readCustomTemplates(): CustomTemplate[] {
@@ -70,11 +59,6 @@ function readCustomTemplates(): CustomTemplate[] {
   } catch {
     return [];
   }
-}
-
-/** Exactly the design a project made from this template starts with (see templateDefaults.ts). */
-function designFromSpec(t: TemplateItem): Record<string, unknown> {
-  return { themeColor: 'gold', highlightEffect: 'glow', ...templateDesign(t) };
 }
 
 export function TemplateLibraryView() {
@@ -327,74 +311,10 @@ export function TemplateLibraryView() {
 }
 
 function TemplatePreviewCard({ template, favorite, onFavorite, onUse }: { template: TemplateItem; favorite: boolean; onFavorite: () => void; onUse: () => void }) {
-  const [t, setT] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  const raf = useRef<number | null>(null);
-  const boxRef = useRef<HTMLDivElement | null>(null);
-  const [size, setSize] = useState({ w: 220, h: 391 });
-
-  useEffect(() => {
-    const el = boxRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setSize({ w: Math.round(e.contentRect.width), h: Math.round(e.contentRect.height) }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  useEffect(() => {
-    setT(0);
-  }, [template.id]);
-
-  useEffect(() => {
-    if (!playing) return;
-    const start = performance.now() - t;
-    const tick = () => {
-      setT((performance.now() - start) % PREVIEW_MS);
-      raf.current = requestAnimationFrame(tick);
-    };
-    raf.current = requestAnimationFrame(tick);
-    return () => {
-      if (raf.current !== null) cancelAnimationFrame(raf.current);
-    };
-    // restart the loop only when play state / template changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, template.id]);
-
-  const scene = useMemo(
-    () =>
-      buildScene({
-        design: designFromSpec(template),
-        words: SAMPLE_WORDS,
-        translations: { 1: SAMPLE_TRANSLATION },
-        durationMs: PREVIEW_MS,
-        meta: { surahName: 'Al-Fatihah', surahNumber: 1 },
-      }),
-    [template],
-  );
-  const ratioClass = template.aspectRatio === '1:1' ? 'aspect-square' : template.aspectRatio === '16:9' ? 'aspect-video' : 'aspect-[9/16]';
-
   return (
     <div className="space-y-3 rounded-2xl border border-[#D4AF6A]/25 bg-[#101C2C] p-3 xl:sticky xl:top-0">
       <div className="rounded-xl bg-[#07111F] p-2">
-        <div ref={boxRef} className={`relative mx-auto w-full max-w-[260px] overflow-hidden rounded-xl ring-1 ring-[#D4AF6A]/60 ${ratioClass}`}>
-          <SceneCanvas
-            scene={scene}
-            timeMs={t}
-            width={size.w}
-            height={size.h}
-            interactive={false}
-            selectedId={null}
-            onSelect={() => undefined}
-            onTransform={() => undefined}
-            background={<img src={templateImage(template)} alt="" className="h-full w-full object-cover" />}
-          />
-        </div>
-        <div className="mt-2 flex items-center gap-2 px-1">
-          <button type="button" aria-label={playing ? 'Pause preview' : 'Play preview'} onClick={() => setPlaying((p) => !p)} className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F5F1E8] text-[#07111F]">
-            {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-          </button>
-          <input type="range" aria-label="Preview position" min={0} max={PREVIEW_MS} value={Math.round(t)} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)); }} className="h-1 flex-1 accent-[#0D806A]" />
-        </div>
+        <TemplatePlayer template={template} className="mx-auto max-w-[260px]" />
       </div>
       <div className="flex items-start justify-between gap-2">
         <div>
