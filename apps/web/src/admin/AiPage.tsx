@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { AudioWaveform, Bot, Check, ChevronLeft, ChevronRight, CircleAlert, Clock, Cpu, ExternalLink, Gauge, ListChecks, Search, ShieldCheck, Timer, Workflow } from 'lucide-react';
 import { SITE, ago, num, useAdmin } from './data.ts';
 import { Bar, Banner, BTN_GHOST, Empty, INPUT, Loading, Panel, Ring, Stat } from './ui.tsx';
+import { AiProvidersEditor } from './AiProvidersEditor.tsx';
 
 interface Reciter {
   id: string;
@@ -187,9 +188,9 @@ function Body({ d }: { d: Ai }) {
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#4ADE80]" aria-hidden="true" /> Provider keys stay on the server and are never shown here.
             </li>
           </ul>
-          <a href={`${SITE}/app/studio?section=admin`} target="_blank" rel="noreferrer" className={`${BTN_GHOST} mt-4 w-full`}>
-            Set up providers in the Studio settings <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          </a>
+          <div className="mt-4 border-t border-white/10 pt-4">
+            <AiProvidersEditor />
+          </div>
         </Panel>
       </div>
     </>

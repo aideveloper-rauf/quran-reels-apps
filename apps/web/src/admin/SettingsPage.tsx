@@ -26,7 +26,7 @@ export function SettingsPage() {
               <Where icon={Mail} title="Mail" what="Mail server, sender name, test email" to="/notifications" />
               <Where icon={ShieldCheck} title="Roles & Permissions" what="Who may do what" to="/roles" />
               <Where icon={Globe} title="Quran Editions" what="Which text editions are approved and in use" to="/content?tab=editions" />
-              <Where icon={Bot} title="AI Providers" what="Only for the Studio's AI design helper" href={`${SITE}/app/studio?section=admin`} />
+              <Where icon={Bot} title="AI Providers" what="Keys for the Studio's AI design helper" to="/ai" />
             </ul>
             {data.lastUpdatedAt && <p className="mt-3 text-[13px] text-[#9AA8C7]">Last change to any setting: {ago(data.lastUpdatedAt)}.</p>}
           </Panel>

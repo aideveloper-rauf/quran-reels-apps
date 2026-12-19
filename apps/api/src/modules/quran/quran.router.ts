@@ -122,7 +122,7 @@ quranRouter.get('/surahs/:surahNumber/ayahs', async (req, res, next) => {
     }
 
     const translationId =
-      typeof req.query.translationId === 'string' ? req.query.translationId : 'en-sahih-dev-sample-v1';
+      typeof req.query.translationId === 'string' ? req.query.translationId : 'en-sahih';
 
     const [ayahRows] = await pool.query<mysql.RowDataPacket[]>(
       `SELECT qa.id, qa.edition_id, qa.surah_number, qa.ayah_number, qa.text_canonical, qa.juz_number, qa.page_number,

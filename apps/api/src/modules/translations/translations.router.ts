@@ -17,7 +17,7 @@ translationsRouter.get('/', async (_req, res, next) => {
 
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
       `SELECT id, language_code, name, translator_name, source_name, license_name, version
-       FROM translations WHERE is_approved = TRUE ORDER BY language_code ASC, name ASC`,
+       FROM translations WHERE is_approved = TRUE ORDER BY language_code ASC, (id = 'en-sahih') DESC, name ASC`,
     );
 
     const translations: TranslationItem[] = rows.map((r) => ({

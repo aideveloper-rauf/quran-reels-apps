@@ -10,7 +10,6 @@ import {
   Layers,
   Mic,
   Settings,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -34,7 +33,6 @@ interface StudioSidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   /** Shows the Admin Panel entry. Server-side RBAC still guards every admin API. */
-  isAdmin?: boolean;
 }
 
 const NAV_ITEMS: Array<{
@@ -52,17 +50,15 @@ const NAV_ITEMS: Array<{
   { key: 'settings', label: 'Account & Settings', icon: Settings },
 ];
 
-const ADMIN_NAV_ITEM = { key: 'admin' as StudioSectionKey, label: 'Admin Panel', icon: ShieldCheck };
-
 export function StudioSidebar({
   activeSection,
   onSelectSection,
   onCreateNewVideo,
   mobileOpen,
   onCloseMobile,
-  isAdmin = false,
 }: StudioSidebarProps) {
-  const navItems = isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS;
+  // Admin tools live on admin.quranstudio.org, not in the Studio.
+  const navItems = NAV_ITEMS;
   const sidebarBody = (
     <div className="relative flex h-full flex-col justify-between overflow-y-auto bg-[#060F1C] px-3.5 py-4 border-r border-[#D4AF6A]/20">
       <div>

@@ -7,11 +7,11 @@ import { BTN_VIOLET, Banner, Panel } from './ui.tsx';
 const STUDIO_ADMIN = `${SITE}/app/studio?section=admin`;
 const SECTIONS: Record<string, { icon: LucideIcon; title: string; what: string[]; now?: string }> = {
   analytics: { icon: ChartNoAxesColumn, title: 'Analytics & Reports', what: ['Visitors, page views and countries from Cloudflare', 'Most read surahs, most heard reciters', 'Reports to download'] },
-  content: { icon: Library, title: 'Content Management', what: ['Quran editions, translations and reciters', 'Hadith, duas, adhkar, talks, news and nasheeds', 'Templates and Ummah moderation'], now: STUDIO_ADMIN },
+  content: { icon: Library, title: 'Content Management', what: ['Quran editions, translations and reciters', 'Hadith, duas, adhkar, talks, news and nasheeds', 'Templates and Ummah moderation'] },
   media: { icon: FolderOpen, title: 'Media & Files', what: ['Uploaded backgrounds and audio', 'Video files and storage use'] },
-  ai: { icon: BrainCircuit, title: 'AI & Training', what: ['Word-sync training data and jobs', 'Model versions and their accuracy'], now: STUDIO_ADMIN },
+  ai: { icon: BrainCircuit, title: 'AI & Training', what: ['Word-sync training data and jobs', 'Model versions and their accuracy'] },
   notifications: { icon: Bell, title: 'Notifications', what: ['Messages to users', 'Account emails and their delivery'] },
-  settings: { icon: Settings, title: 'Settings', what: ['Platform, email server and AI keys', 'Studio limits and defaults'], now: STUDIO_ADMIN },
+  settings: { icon: Settings, title: 'Settings', what: ['Platform, email server and AI keys', 'Studio limits and defaults'] },
   backup: { icon: CloudUpload, title: 'Backup & Maintenance', what: ['Database backups', 'Maintenance mode and cache clearing'] },
 };
 

@@ -21,7 +21,6 @@ import { RecommendedTemplatesSection } from '../components/studio/RecommendedTem
 import { StartCreatingSection } from '../components/studio/StartCreatingSection.tsx';
 import { StudioHeader } from '../components/studio/StudioHeader.tsx';
 import { StudioSidebar, type StudioSectionKey } from '../components/studio/StudioSidebar.tsx';
-import { SystemSettingsPanel } from '../components/studio/SystemSettingsPanel.tsx';
 import { StudioWelcomeBanner } from '../components/studio/StudioWelcomeBanner.tsx';
 import { QuranExplorerSection } from '../components/studio-discover/QuranExplorerSection.tsx';
 import { api, ApiError } from '../services/api.ts';
@@ -47,8 +46,9 @@ const SECTION_TITLES: Record<StudioSectionKey, string> = {
 export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePageProps) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const section: StudioSectionKey =
-    (searchParams.get('section') as StudioSectionKey) || 'home';
+  // The admin tools moved to admin.quranstudio.org; an old ?section=admin link opens the Studio home.
+  const requested = searchParams.get('section') as StudioSectionKey | null;
+  const section: StudioSectionKey = requested && requested !== 'admin' ? requested : 'home';
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [stats, setStats] = useState<StudioSummaryStats | null>(null);
@@ -167,7 +167,6 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
   return (
     <div className="flex h-screen overflow-hidden bg-[#07111F] text-[#F5F1E8]">
       <StudioSidebar
-        isAdmin={user.roles.includes('admin')}
         activeSection={section}
         onSelectSection={navigateSection}
         onCreateNewVideo={() => navigate('/app/studio/new')}
@@ -263,21 +262,8 @@ export function StudioHomePage({ user, accessToken, onLogout }: StudioHomePagePr
                 onAuthenticated={() => undefined}
                 onLogout={onLogout}
               />
-              {user.roles.includes('admin') && (
-                <button
-                  type="button"
-                  onClick={() => navigateSection('admin')}
-                  className="w-full rounded-xl border border-[#D4AF6A]/40 bg-[#101C2C] p-4 text-left text-sm text-[#F5F1E8] hover:border-[#D4AF6A]"
-                >
-                  <span className="font-semibold text-[#D4AF6A]">Administrator tools →</span>
-                  <span className="mt-1 block text-xs text-[#AAB5C3]">
-                    Manage users, roles &amp; privileges, AI providers, Quran data and system settings.
-                  </span>
-                </button>
-              )}
             </div>
           )}
-          {section === 'admin' && <SystemSettingsPanel user={user} accessToken={accessToken} />}
         </main>
       </div>
 
