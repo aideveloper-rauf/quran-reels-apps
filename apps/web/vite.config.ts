@@ -16,9 +16,20 @@ const oldSafariCss = (): Plugin => ({
   },
 });
 
+/** A new id per build, compiled into the app and written to /version.json, so open tabs notice updates. */
+const BUILD_ID = Date.now().toString(36);
+const buildVersion = (): Plugin => ({
+  name: 'build-version',
+  apply: 'build',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ id: BUILD_ID }) });
+  },
+});
+
 export default defineConfig(({ mode }) => ({
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   // Public site address for canonical URLs, sitemap and structured data (apps/web/.env: VITE_SITE_URL).
-  plugins: [react(), tailwindcss(), oldSafariCss(), seoPages(loadEnv(mode, '.', 'VITE_').VITE_SITE_URL || 'https://quranreels.app')],
+  plugins: [react(), tailwindcss(), oldSafariCss(), buildVersion(), seoPages(loadEnv(mode, '.', 'VITE_').VITE_SITE_URL || 'https://quranreels.app')],
   // Frontend env is read ONLY from apps/web/.env* and ONLY VITE_-prefixed keys are exposed.
   // The repository-root .env (database, JWT, R2, SMTP, LLM keys) is backend-only and is
   // never bundled into the browser build.

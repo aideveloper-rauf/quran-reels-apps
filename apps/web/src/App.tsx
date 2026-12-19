@@ -119,6 +119,7 @@ import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/
 import { setSession } from './site/session.ts';
 import { api, restoreSession, setAuthSessionHandlers } from './services/api.ts';
 import { AppErrorBoundary, lazyPage } from './components/app/resilience.tsx';
+import { UpdateNotice } from './components/app/UpdateNotice.tsx';
 
 /**
  * Downloads every studio step's code in the background once a user is signed in, so moving from
@@ -395,6 +396,7 @@ export default function App() {
     <BrowserRouter>
       <ScrollToTop />
       <PageHit />
+      <UpdateNotice />
       <RoutedErrorBoundary>
       <Routes>
         <Route path="/" element={<HomePage isAuthenticated={Boolean(user)} />} />
