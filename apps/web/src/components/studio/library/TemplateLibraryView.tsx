@@ -74,6 +74,12 @@ export function TemplateLibraryView() {
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** The preview plays by itself only for a template the person picked (not the one chosen on load). */
+  const [picked, setPicked] = useState(false);
+  const pick = (id: string) => {
+    setPicked(true);
+    setSelectedId(id);
+  };
   const [favorites, toggleFavorite] = useLocalFavorites('qr.templates.favorites');
 
   useEffect(() => {
@@ -226,8 +232,8 @@ export function TemplateLibraryView() {
                     key={t.id}
                     role="button"
                     tabIndex={0}
-                    onClick={() => setSelectedId(t.id)}
-                    onKeyDown={(e) => e.key === 'Enter' && setSelectedId(t.id)}
+                    onClick={() => pick(t.id)}
+                    onKeyDown={(e) => e.key === 'Enter' && pick(t.id)}
                     onDoubleClick={() => startWithTemplate(t)}
                     className={`group overflow-hidden rounded-2xl border bg-[#101C2C] text-left transition ${on ? 'border-[#34D399] shadow-[0_0_20px_rgba(52,211,153,0.35)]' : 'border-[#D4AF6A]/20 hover:border-[#D4AF6A]/60'}`}
                   >
@@ -268,8 +274,8 @@ export function TemplateLibraryView() {
                   key={t.id}
                   role="button"
                   tabIndex={0}
-                  onClick={() => setSelectedId(t.id)}
-                  onKeyDown={(e) => e.key === 'Enter' && setSelectedId(t.id)}
+                  onClick={() => pick(t.id)}
+                  onKeyDown={(e) => e.key === 'Enter' && pick(t.id)}
                   className={`flex items-center gap-3 border-b border-white/5 px-3 py-2 last:border-0 ${t.id === selectedId ? 'bg-[#0D806A]/15' : 'bg-[#101C2C] hover:bg-[#13233a]'}`}
                 >
                   <img src={templateThumb(t)} alt="" loading="lazy" className="h-12 w-9 rounded-md object-cover" />
@@ -303,18 +309,18 @@ export function TemplateLibraryView() {
         </div>
 
         <aside className="xl:col-span-3">
-          {selected ? <TemplatePreviewCard template={selected} favorite={favorites.has(selected.id)} onFavorite={() => toggleFavorite(selected.id)} onUse={() => startWithTemplate(selected)} /> : null}
+          {selected ? <TemplatePreviewCard template={selected} autoPlay={picked} favorite={favorites.has(selected.id)} onFavorite={() => toggleFavorite(selected.id)} onUse={() => startWithTemplate(selected)} /> : null}
         </aside>
       </div>
     </div>
   );
 }
 
-function TemplatePreviewCard({ template, favorite, onFavorite, onUse }: { template: TemplateItem; favorite: boolean; onFavorite: () => void; onUse: () => void }) {
+function TemplatePreviewCard({ template, autoPlay, favorite, onFavorite, onUse }: { template: TemplateItem; autoPlay: boolean; favorite: boolean; onFavorite: () => void; onUse: () => void }) {
   return (
     <div className="space-y-3 rounded-2xl border border-[#D4AF6A]/25 bg-[#101C2C] p-3 xl:sticky xl:top-0">
       <div className="rounded-xl bg-[#07111F] p-2">
-        <TemplatePlayer template={template} className="mx-auto max-w-[260px]" />
+        <TemplatePlayer template={template} autoPlay={autoPlay} className="mx-auto max-w-[260px]" />
       </div>
       <div className="flex items-start justify-between gap-2">
         <div>

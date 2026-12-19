@@ -97,6 +97,7 @@ export function TemplatePlayer({ template, autoPlay = true, sound = true, classN
   // New template or passage: back to the start, playing if asked.
   useEffect(() => {
     setT(0);
+    setSilent(false);
     const a = audio.current;
     if (a) a.currentTime = 0;
     if (clip && autoPlay) setPlaying(true);
@@ -146,6 +147,24 @@ export function TemplatePlayer({ template, autoPlay = true, sound = true, classN
     }
   }, [t, clip, playing]);
 
+  /** A tap: try the sound again (browsers allow it after a tap). */
+  function togglePlay() {
+    setSilent(false);
+    setPlaying((p) => !p);
+  }
+  function toggleSound() {
+    const a = audio.current;
+    if (silent || muted) {
+      setSilent(false);
+      setMuted(false);
+      if (a) {
+        a.muted = false;
+        a.currentTime = t / 1000;
+        if (playing) void a.play().catch(() => undefined);
+      }
+    } else setMuted(true);
+  }
+
   function seek(ms: number) {
     setT(ms);
     if (audio.current) audio.current.currentTime = ms / 1000;
@@ -172,7 +191,7 @@ export function TemplatePlayer({ template, autoPlay = true, sound = true, classN
           <img src={templateImage(template)} alt="" className="h-full w-full object-cover" />
         )}
         {!playing && scene && (
-          <button type="button" onClick={() => setPlaying(true)} aria-label="Play preview" className="absolute inset-0 flex items-center justify-center bg-black/25">
+          <button type="button" onClick={togglePlay} aria-label="Play preview" className="absolute inset-0 flex items-center justify-center bg-black/25">
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F5F1E8]/90 text-[#07111F] shadow-xl">
               <Play className="ms-1 h-6 w-6 fill-current" aria-hidden="true" />
             </span>
@@ -195,7 +214,7 @@ export function TemplatePlayer({ template, autoPlay = true, sound = true, classN
         />
       )}
       <div className="mt-2 flex items-center gap-2 px-1">
-        <button type="button" aria-label={playing ? 'Pause preview' : 'Play preview'} onClick={() => setPlaying((p) => !p)} disabled={!scene} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F5F1E8] text-[#07111F] disabled:opacity-50">
+        <button type="button" aria-label={playing ? 'Pause preview' : 'Play preview'} onClick={togglePlay} disabled={!scene} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F5F1E8] text-[#07111F] disabled:opacity-50">
           {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
         </button>
         <input
@@ -210,7 +229,7 @@ export function TemplatePlayer({ template, autoPlay = true, sound = true, classN
         <span className="w-[72px] shrink-0 text-right text-[11px] tabular-nums text-[#AAB5C3]">
           {clock(t)} / {clock(clip?.durationMs ?? 0)}
         </span>
-        <button type="button" aria-label={muted || silent ? 'Sound on' : 'Sound off'} onClick={() => setMuted((m) => !m)} disabled={silent} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#F5F1E8]/25 text-[#F5F1E8] disabled:opacity-40">
+        <button type="button" aria-label={muted || silent ? 'Sound on' : 'Sound off'} onClick={toggleSound} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#F5F1E8]/25 text-[#F5F1E8] disabled:opacity-40">
           {muted || silent ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
         </button>
       </div>
