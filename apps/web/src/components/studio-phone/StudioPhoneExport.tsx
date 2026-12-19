@@ -123,6 +123,7 @@ export function PhoneStudioExport({ accessToken }: Props) {
   const [fps, setFps] = useState<24 | 30 | 60>(30);
   const [caps, setCaps] = useState<{ resolutions: string[]; frameRates: number[] }>({ resolutions: ['720p', '1080p'], frameRates: [24, 30, 60] });
   const [job, setJob] = useState<RenderJobStatusResponse | null>(null);
+  const [pollRetry, setPollRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -165,10 +166,11 @@ export function PhoneStudioExport({ accessToken }: Props) {
       api
         .getRenderJob(accessToken, job.id)
         .then((r) => setJob(r.renderJob))
-        .catch(() => undefined);
-    }, 2000);
+        // A failed check (e.g. the server restarting) schedules another one instead of stopping.
+        .catch(() => setPollRetry((n) => n + 1));
+    }, pollRetry > 0 ? 3000 : 2000);
     return () => window.clearTimeout(timer);
-  }, [accessToken, job]);
+  }, [accessToken, job, pollRetry]);
 
   async function verify() {
     if (!projectId) return;

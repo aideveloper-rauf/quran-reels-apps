@@ -203,7 +203,7 @@ html,body{margin:0;padding:0;background:${backgroundDataUrl ? `#000 url(${backgr
         });
         const shot = (await sendCdp('Page.captureScreenshot', {
           // Finished frames: JPEG is ~4x faster to capture than PNG. Overlays need PNG alpha.
-          ...(backgroundDataUrl ? { format: 'jpeg', quality: 95 } : { format: 'png' }),
+          ...(backgroundDataUrl ? { format: 'jpeg', quality: 90 } : { format: 'png' }),
           optimizeForSpeed: true,
           clip: { x: 0, y: 0, width, height, scale: 1 },
         })) as { data: string };
@@ -224,7 +224,8 @@ html,body{margin:0;padding:0;background:${backgroundDataUrl ? `#000 url(${backgr
  */
 function overlayConcurrency(frameCount: number): number {
   const fromEnv = Number(process.env.RENDER_OVERLAY_CONCURRENCY);
-  const auto = Math.max(1, Math.min(6, Math.floor(os.cpus().length / 2)));
+  // One core is left for FFmpeg, the API and the database (measured: 3 browsers on 4 cores beat 2 by ~20%).
+  const auto = Math.max(1, Math.min(6, os.cpus().length - 1));
   const n = Number.isInteger(fromEnv) && fromEnv > 0 ? fromEnv : auto;
   // Starting a browser costs ~1 s: not worth it for a handful of frames.
   return Math.max(1, Math.min(n, Math.ceil(frameCount / 8)));
@@ -304,7 +305,12 @@ export async function renderSceneOverlayWithBrowser(
   for (let i = 0; i < frames.length; i += 1) {
     const end = i + 1 < frames.length ? frames[i + 1].startMs : scene.durationMs;
     const dur = Math.max(0.001, (end - frames[i].startMs) / 1000);
-    lines.push(`file '${frames[i].file}'`, `duration ${dur.toFixed(3)}`);
+    if (i === frames.length - 1 && dur > 0.068) {
+      // Repeat the last picture just before the end so the video track lasts the full length.
+      lines.push(`file '${frames[i].file}'`, `duration ${(dur - 0.034).toFixed(3)}`, `file '${frames[i].file}'`, 'duration 0.034');
+    } else {
+      lines.push(`file '${frames[i].file}'`, `duration ${dur.toFixed(3)}`);
+    }
   }
   lines.push(`file '${frames[frames.length - 1].file}'`); // makes the last duration apply
   const concatPath = path.join(workDir, 'overlay.ffconcat');

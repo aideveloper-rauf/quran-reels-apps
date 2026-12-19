@@ -180,7 +180,9 @@ export function EditorExportModal({
     };
   }, [accessToken, aspectRatio, fps, open, projectId, resolution]);
 
-  // Poll render job progress
+  // Poll render job progress. A failed check (e.g. the server restarting) schedules another
+  // one, so the dialog never freezes on "rendering" after the video is ready.
+  const [pollRetry, setPollRetry] = useState(0);
   useEffect(() => {
     if (!open || !renderJob) return;
     if (renderJob.status === 'completed' || renderJob.status === 'failed') return;
@@ -190,12 +192,12 @@ export function EditorExportModal({
         const res = await api.getRenderJob(accessToken, renderJob.id);
         setRenderJob(res.renderJob);
       } catch {
-        // Retry next tick
+        setPollRetry((n) => n + 1);
       }
-    }, 1500);
+    }, pollRetry > 0 ? 3000 : 1500);
 
     return () => window.clearTimeout(timer);
-  }, [accessToken, open, renderJob]);
+  }, [accessToken, open, renderJob, pollRetry]);
 
   if (!open) return null;
 
