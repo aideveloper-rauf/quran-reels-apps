@@ -72,7 +72,7 @@ function request(provider: Provider, path: string, params: Record<string, string
 }
 
 /** Fetch JSON from a provider through the two cache tiers; serves stale data if the provider fails. */
-async function cached<T>(provider: Provider, path: string, params: Record<string, string | number | undefined>, ttlMs: number): Promise<T> {
+export async function cached<T>(provider: Provider, path: string, params: Record<string, string | number | undefined>, ttlMs: number): Promise<T> {
   const { url, cacheKey, headers } = request(provider, path, params);
   const memKey = `${provider}:${cacheKey}`;
   const now = Date.now();

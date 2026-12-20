@@ -5,7 +5,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Bell, BrainCircuit, Inbox, ChartNoAxesColumn, ChevronDown, CloudUpload, ExternalLink, FileText, FolderOpen, House, LayoutDashboard, Library, LockKeyhole, LogOut, Menu,
+  Bell, BrainCircuit, Inbox, Newspaper, ChartNoAxesColumn, ChevronDown, CloudUpload, ExternalLink, FileText, FolderOpen, House, LayoutDashboard, Library, LockKeyhole, LogOut, Menu,
   Search, Server, Settings, ShieldCheck, Users, X, type LucideIcon,
 } from 'lucide-react';
 import type { AuthResponse } from '@quran-reels/shared-types';
@@ -24,6 +24,7 @@ import { MediaPage } from './MediaPage.tsx';
 import { AiPage } from './AiPage.tsx';
 import { NotificationsPage } from './NotificationsPage.tsx';
 import { EmailPage } from './EmailPage.tsx';
+import { NewsletterAdminPage } from './NewsletterAdminPage.tsx';
 import { SettingsPage } from './SettingsPage.tsx';
 import { BackupPage } from './BackupPage.tsx';
 import { SITE } from './data.ts';
@@ -65,6 +66,7 @@ const NAV: NavItem[] = [
   { icon: BrainCircuit, label: 'AI & Automation', to: '/ai' },
   { icon: Bell, label: 'Notifications', to: '/notifications' },
   { icon: Inbox, label: 'Email & Mailboxes', to: '/email' },
+  { icon: Newspaper, label: 'Daily Newsletter', to: '/newsletter' },
   { icon: Settings, label: 'Settings', to: '/settings' },
   { icon: Server, label: 'System Health', to: '/system' },
   { icon: FileText, label: 'Logs & Monitoring', to: '/logs' },
@@ -81,6 +83,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/ai/, 'AI & Automation'],
   [/^\/notifications/, 'Notifications & Email'],
   [/^\/email/, 'Email & Mailboxes'],
+  [/^\/newsletter/, 'Daily Newsletter'],
   [/^\/settings/, 'Settings'],
   [/^\/backup/, 'Backup & Maintenance'],
   [/^\/soon\//, 'Admin Panel'],
@@ -113,6 +116,7 @@ export function AdminApp({ onAuthenticated }: { onAuthenticated: (auth: AuthResp
           <Route path="/ai" element={<AiPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/email" element={<EmailPage />} />
+          <Route path="/newsletter" element={<NewsletterAdminPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/backup" element={<BackupPage />} />
           <Route path="/soon/:key" element={<SoonPage />} />

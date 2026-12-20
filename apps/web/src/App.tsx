@@ -99,6 +99,7 @@ const APP_PATHS = ['/juz', '/reciters', '/reciters/:id', '/my', '/my/:screen', '
 const ProfilePage = lazy(() => import('./pages/ProfilePage.tsx').then((m) => ({ default: m.ProfilePage })));
 const SearchPage = lazy(() => import('./pages/SearchPage.tsx').then((m) => ({ default: m.SearchPage })));
 const TalksPage = lazy(() => import('./pages/MediaPage.tsx').then((m) => ({ default: m.TalksPage })));
+const NewsletterPage = lazy(() => import('./pages/NewsletterPage.tsx').then((m) => ({ default: m.NewsletterPage })));
 const NasheedsPage = lazy(() => import('./pages/MediaPage.tsx').then((m) => ({ default: m.NasheedsPage })));
 const UmmahPage = lazy(() => import('./pages/UmmahPage.tsx').then((m) => ({ default: m.UmmahPage })));
 const ManzilPage = lazy(() => import('./pages/ManzilPage.tsx').then((m) => ({ default: m.ManzilPage })));
@@ -432,6 +433,8 @@ export default function App() {
             ['/search', SearchPage],
             ['/profile', ProfilePage],
             ['/news', NewsPage],
+            ['/daily-newsletter', NewsletterPage],
+            ['/daily-newsletter/:date', NewsletterPage],
             ['/nasheeds', NasheedsPage],
             ['/ummah', UmmahPage],
             ['/manzil', ManzilPage],

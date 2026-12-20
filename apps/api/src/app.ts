@@ -1,3 +1,4 @@
+import { newsletterRouter } from './modules/newsletter/newsletter.router.js';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -109,6 +110,9 @@ export function createApp() {
   app.use('/api/v1/discover', discoverLimiter, discoverRouter);
   app.use('/api/v1/content', discoverLimiter, contentRouter);
   app.use('/api/v1/site-content', siteContentRouter);
+  // Subscribing sends a confirmation email: same limit as the other email-sending routes.
+  app.use('/api/v1/newsletter/subscribe', emailFlowLimiter);
+  app.use('/api/v1/newsletter', express.urlencoded({ extended: false, limit: '2kb' }), newsletterRouter);
   app.use('/api/v1/community', communityRouter);
   app.use('/api/v1/translations', translationsRouter);
   app.use('/api/v1', recitersRouter);

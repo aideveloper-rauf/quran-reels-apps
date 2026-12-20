@@ -1,0 +1,405 @@
+/**
+ * Collects one day's Daily Islamic Newsletter from Quran Studio's own sources. Nothing here is
+ * written by AI: every text is copied from its source, with the reference kept next to it.
+ *
+ *  - Quran: our verified Uthmani text (tanzil-uthmani-v1) and Sahih International, from the database.
+ *    The ayah is chosen from a fixed list of references; the text itself is never typed here.
+ *  - Hadith: HadeethEnc.com (Arabic, English, narrator reference and grade), weak grades skipped.
+ *  - Dua: UmmahAPI duas (the website's Dua of the Day source), with its reference.
+ *  - Adhkar: Hisn al-Muslim (the website's Daily Adhkar data), morning and evening chapter.
+ *  - News and talks: the lists the server collects every hour (feeds.timer), hidden items excluded.
+ *  - Prayer times: UmmahAPI for Doha, Qatar, with the Qatar calculation method.
+ * A section that cannot be fetched or checked is stored as unavailable with a plain message.
+ */
+import { readFile } from 'node:fs/promises';
+import type mysql from 'mysql2/promise';
+import { cached } from '../../modules/content/content.router.js';
+
+export const SITE_URL = 'https://quranstudio.org';
+const DAY = 86_400_000;
+const FEEDS_DIR = process.env.NEWSLETTER_FEEDS_DIR || '/opt/feeds/data/media';
+const HISN_FILE = new URL('../../../../web/src/data/hisn-muslim.json', import.meta.url);
+export const DOHA = { name: 'Doha, Qatar', lat: 25.29, lng: 51.53, method: 'Qatar', timezone: 'Asia/Qatar' };
+
+export interface Source { name: string; url: string }
+export type Section<T> = { ok: true; data: T; source: Source } | { ok: false; message: string };
+
+export interface AyahData { surah: number; ayah: number; surahAr: string; surahName: string; surahMeaning: string; arabic: string; translation: string; translator: string; link: string }
+export interface HadithData { id: string; title: string; arabic: string; english: string; attribution: string; attributionAr: string; grade: string; gradeAr: string; link: string; sourceLink: string }
+export interface DuaData { title: string; arabic: string; transliteration: string; translation: string; reference: string; repeat: number; link: string }
+export interface DhikrData { chapter: string; chapterAr: string; arabic: string; transliteration: string; translation: string; repeat: number; link: string }
+export interface NewsData { items: { title: string; text: string; source: string; at: string; url: string; category: string; picture: string }[]; link: string }
+export interface PrayerData { city: string; date: string; method: string; times: { fajr: string; sunrise: string; dhuhr: string; asr: string; maghrib: string; isha: string }; link: string }
+export interface TalkData { id: string; title: string; speaker: string; text: string; date: string; thumb: string; link: string }
+
+export interface IssueContent {
+  version: 1;
+  date: string;
+  weekday: string;
+  longDate: string;
+  hijri: string;
+  greeting: { arabic: string; english: string; intro: string };
+  ayah: Section<AyahData>;
+  hadith: Section<HadithData>;
+  dua: Section<DuaData>;
+  dhikr: Section<DhikrData>;
+  news: Section<NewsData>;
+  prayer: Section<PrayerData>;
+  talk: Section<TalkData>;
+}
+
+/**
+ * Ayahs that read well on their own (references only; the text comes from the verified edition).
+ * One a day in order; an ayah too long for the card is passed over.
+ */
+const AYAHS: [number, number][] = [
+  [94, 6], [2, 152], [13, 28], [65, 3], [2, 186], [39, 53], [3, 139], [2, 153], [14, 7], [40, 60],
+  [9, 51], [12, 87], [20, 114], [21, 87], [29, 69], [33, 41], [49, 10], [50, 16], [51, 56], [55, 13],
+  [64, 11], [93, 5], [94, 5], [3, 8], [3, 173], [3, 200], [8, 46], [16, 128], [18, 10], [23, 118],
+  [25, 63], [39, 10], [2, 45], [2, 216], [3, 31], [3, 92], [4, 28], [6, 162], [7, 56], [7, 205],
+  [8, 2], [10, 62], [13, 11], [15, 99], [16, 90], [20, 46], [25, 74], [28, 24], [29, 45], [31, 17],
+  [40, 44], [47, 7], [52, 48], [61, 2], [62, 10], [64, 16], [65, 2], [67, 2], [87, 14], [112, 1],
+  [16, 97], [33, 56], [59, 18], [2, 155], [3, 159], [11, 115], [17, 80], [27, 62], [42, 19], [57, 4],
+];
+
+/** HadeethEnc categories used in turn: Virtues and Manners, the Quran, the Creed. */
+const HADITH_CATEGORIES = [5, 1, 3];
+
+const TALK_SPEAKERS: Record<string, string> = {
+  menk: 'Mufti Menk', qadhi: 'Yasir Qadhi', bayyinah: 'Nouman Ali Khan (Bayyinah)', yaqeen: 'Yaqeen Institute (Omar Suleiman)',
+  zad: 'Zad TV', islamweb: 'Islamweb', assim: 'Assim Al-Hakeem', qalam: 'Qalam Institute', epic: 'EPIC Masjid',
+  webb: 'Suhaib Webb', onepath: 'OnePath Network', onemessage: 'One Message Foundation', fqe: 'FreeQuranEducation',
+};
+const NEWS_SOURCES: Record<string, string> = {
+  aljazeera: 'Al Jazeera', saudigazette: 'Saudi Gazette', arabnews: 'Arab News', dailysabah: 'Daily Sabah', un: 'UN News',
+  hajj: 'Hajj Reporters', halal: 'Halal Times', aboutislam: 'About Islam', muslimmatters: 'MuslimMatters',
+};
+const NEWS_CATEGORIES: Record<string, string> = {
+  ummah: 'Ummah', hajj: 'Hajj & Umrah', quran: 'Quran & Faith', science: 'Halal & Science', mideast: 'Middle East',
+  opinion: 'Opinion', education: 'Education', world: 'World',
+};
+
+const HIJRI_MONTHS = ['Muharram', 'Safar', 'Rabi al-Awwal', 'Rabi al-Akhir', 'Jumada al-Ula', 'Jumada al-Akhirah', 'Rajab', 'Shaban', 'Ramadan', 'Shawwal', 'Dhu al-Qadah', 'Dhu al-Hijjah'];
+
+/** Today's date in Qatar, YYYY-MM-DD. */
+export function qatarToday(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: DOHA.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+function dayIndex(date: string): number {
+  return Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY);
+}
+
+export function dateLabels(date: string): { weekday: string; longDate: string; hijri: string } {
+  const at = new Date(`${date}T09:00:00Z`);
+  const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(at);
+  const longDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(at);
+  let hijri = '';
+  try {
+    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }).formatToParts(at);
+    const get = (t: string) => Number(parts.find((p) => p.type === t)?.value.replace(/\D/g, ''));
+    const m = get('month');
+    if (m >= 1 && m <= 12) hijri = `${get('day')} ${HIJRI_MONTHS[m - 1]} ${get('year')} AH`;
+  } catch {
+    hijri = '';
+  }
+  return { weekday, longDate, hijri };
+}
+
+const fail = (message: string): { ok: false; message: string } => ({ ok: false, message });
+const clean = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim();
+
+async function ayahSection(pool: mysql.Pool, date: string): Promise<Section<AyahData>> {
+  const start = dayIndex(date) % AYAHS.length;
+  for (let k = 0; k < AYAHS.length; k++) {
+    const [s, a] = AYAHS[(start + k) % AYAHS.length];
+    const r = await ayahFor(pool, s, a);
+    if (r.ok && r.data.arabic.length <= 260) return r; // a long ayah is passed over to keep the card readable
+  }
+  return fail('The Quran text could not be read from the verified edition today.');
+}
+
+interface HeList { data?: { id: string; title: string }[]; meta?: { last_page?: number | string; total_items?: number | string } }
+interface HeOne { id: string; title: string; hadeeth: string; hadeeth_ar: string; attribution: string; attribution_ar: string; grade: string; grade_ar: string }
+
+async function hadithSection(date: string): Promise<Section<HadithData>> {
+  const n = dayIndex(date);
+  const category = HADITH_CATEGORIES[n % HADITH_CATEGORIES.length];
+  try {
+    const first = await cached<HeList>('hadeethenc', '/hadeeths/list/', { language: 'en', category_id: category, page: 1, per_page: 20 }, 7 * DAY);
+    const pages = Math.max(1, Number(first.meta?.last_page) || 1);
+    const page = (Math.floor(n / HADITH_CATEGORIES.length) % pages) + 1;
+    const list = page === 1 ? first : await cached<HeList>('hadeethenc', '/hadeeths/list/', { language: 'en', category_id: category, page, per_page: 20 }, 7 * DAY);
+    const items = list.data ?? [];
+    for (let k = 0; k < items.length; k++) {
+      const id = items[(n + k) % items.length].id;
+      const h = await cached<HeOne>('hadeethenc', '/hadeeths/one/', { language: 'en', id }, 30 * DAY);
+      const english = clean(h.hadeeth);
+      const arabic = clean(h.hadeeth_ar);
+      const grade = clean(h.grade);
+      if (!english || !arabic || !grade || /weak|da.?if|fabricat/i.test(grade)) continue;
+      if (english.length > 600 || arabic.length > 500) continue;
+      return {
+        ok: true,
+        data: {
+          id: String(h.id),
+          title: clean(h.title),
+          arabic,
+          english,
+          attribution: clean(h.attribution),
+          attributionAr: clean(h.attribution_ar),
+          grade,
+          gradeAr: clean(h.grade_ar),
+          link: `${SITE_URL}/hadith?q=${encodeURIComponent(clean(h.title).split(/\s+/).slice(0, 6).join(' '))}`,
+          sourceLink: `https://hadeethenc.com/en/browse/hadith/${h.id}`,
+        },
+        source: { name: 'HadeethEnc.com (Encyclopedia of Translated Prophetic Hadiths)', url: `https://hadeethenc.com/en/browse/hadith/${h.id}` },
+      };
+    }
+    return fail('No hadith with a verified grade was found for today.');
+  } catch {
+    return fail('The hadith source could not be reached today.');
+  }
+}
+
+interface UmmahEnvelope<T> { data: T }
+interface DuaCategory { id: string; name: string; count: number }
+interface Dua { id: number; title: string; arabic: string; transliteration: string; translation: string; source: string; reference: string | null; repeat: number }
+
+async function duaSection(date: string): Promise<Section<DuaData>> {
+  try {
+    const cats = (await cached<UmmahEnvelope<{ categories: DuaCategory[] }>>('ummahapi', '/api/duas/categories', {}, 7 * DAY)).data.categories.filter((c) => c.count > 0);
+    const total = cats.reduce((s, c) => s + c.count, 0);
+    let k = (dayIndex(date) * 7) % Math.max(1, total); // a different walk from the website's Dua of the Day
+    const cat = cats.find((c) => (k < c.count ? true : ((k -= c.count), false))) ?? cats[0];
+    const r = await cached<UmmahEnvelope<{ duas: Dua[] }>>('ummahapi', `/api/duas/category/${cat.id}`, {}, 7 * DAY);
+    const duas = r.data.duas.filter((d) => d.arabic && d.translation && (d.reference || d.source));
+    if (!duas.length) return fail('No dua with a reference was found for today.');
+    const d = duas[k % duas.length];
+    return {
+      ok: true,
+      data: {
+        title: clean(d.title),
+        arabic: clean(d.arabic),
+        transliteration: clean(d.transliteration),
+        translation: clean(d.translation),
+        reference: clean(d.reference || d.source),
+        repeat: Number(d.repeat) || 1,
+        link: `${SITE_URL}/duas`,
+      },
+      source: { name: 'UmmahAPI duas', url: 'https://ummahapi.com' },
+    };
+  } catch {
+    return fail('The dua source could not be reached today.');
+  }
+}
+
+interface HisnItem { id: number; c: number; ar: string; tr: string; en: string; r: number; q?: unknown }
+interface HisnChapter { id: number; en: string; ar: string; items: number[] }
+
+async function dhikrSection(date: string): Promise<Section<DhikrData>> {
+  try {
+    const hisn = JSON.parse(await readFile(HISN_FILE, 'utf8')) as { chapters: HisnChapter[]; items: HisnItem[] };
+    const chapter = hisn.chapters.find((c) => c.id === 27);
+    if (!chapter) return fail('The morning and evening adhkar could not be read today.');
+    // Adhkar that quote the Quran are left to the website, where the verses come from the verified text.
+    const items = chapter.items.map((id) => hisn.items.find((i) => i.id === id)).filter((i): i is HisnItem => Boolean(i && !i.q && i.ar && i.en && i.ar.length < 420));
+    if (!items.length) return fail('No dhikr was found for today.');
+    const it = items[dayIndex(date) % items.length];
+    return {
+      ok: true,
+      data: {
+        chapter: chapter.en,
+        chapterAr: chapter.ar,
+        arabic: clean(it.ar),
+        transliteration: clean(it.tr),
+        translation: clean(it.en),
+        repeat: Number(it.r) || 1,
+        link: `${SITE_URL}/daily-adhkar?c=morning`,
+      },
+      source: { name: 'Hisn al-Muslim (Fortress of the Muslim) by Said ibn Wahf al-Qahtani, from HisnMuslim.com', url: 'https://www.hisnmuslim.com/' },
+    };
+  } catch {
+    return fail('The adhkar could not be read today.');
+  }
+}
+
+async function hiddenRefs(pool: mysql.Pool, target: string): Promise<Set<string>> {
+  const [rows] = await pool
+    .query<mysql.RowDataPacket[]>(`SELECT data_json FROM site_content WHERE kind = 'hide' AND is_published = 1`)
+    .catch(() => [[] as mysql.RowDataPacket[]]);
+  const out = new Set<string>();
+  for (const r of rows as mysql.RowDataPacket[]) {
+    const d = typeof r.data_json === 'string' ? JSON.parse(r.data_json) : r.data_json;
+    if (d?.target === target && d.ref) out.add(String(d.ref));
+  }
+  return out;
+}
+
+/** Our own subject illustrations (the same set as the News page), never press photos. */
+function newsPicture(n: { title: string; text: string }, i: number): string {
+  const t = `${n.title} ${n.text}`;
+  const pick =
+    /gaza|palestin|jerusalem|aqsa|west bank/i.test(t) ? 'aqsa'
+    : /madin|medina|prophet.?s mosque/i.test(t) ? 'nabawi'
+    : /makkah|mecca|hajj|umrah|pilgrim|kaaba/i.test(t) ? 'kaaba'
+    : /mosque|masjid/i.test(t) ? 'mosque'
+    : /halal|financ|\bbank|\bcourt|\blaws?\b|zakat/i.test(t) ? 'scales'
+    : /school|student|universit|education|children|youth/i.test(t) ? 'school'
+    : /quran|qur.an/i.test(t) ? 'quran'
+    : /aid|relief|charity|refugee|famine|humanitarian/i.test(t) ? 'charity'
+    : ['lamps', 'books', 'tree'][i % 3];
+  return `${SITE_URL}/newsletter/topics/${pick}.jpg`;
+}
+
+interface FeedNews { url: string; src: string; title: string; text: string; at: string; cat: string; lang: string }
+
+async function newsSection(pool: mysql.Pool, date: string): Promise<Section<NewsData>> {
+  try {
+    const feed = JSON.parse(await readFile(`${FEEDS_DIR}/news.json`, 'utf8')) as { data: { items: FeedNews[] } };
+    const hidden = await hiddenRefs(pool, 'news');
+    const end = Date.parse(`${date}T23:59:59+03:00`);
+    const recent = feed.data.items
+      .filter((n) => n.lang === 'en' && n.title && n.url.startsWith('https://') && !hidden.has(n.url) && NEWS_SOURCES[n.src])
+      .filter((n) => Date.parse(n.at) <= end && end - Date.parse(n.at) < 3 * DAY)
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    // Three headlines from different publishers, newest first.
+    const picked: FeedNews[] = [];
+    for (const n of recent) if (!picked.some((p) => p.src === n.src) && picked.length < 3) picked.push(n);
+    for (const n of recent) if (picked.length < 3 && !picked.includes(n)) picked.push(n);
+    if (!picked.length) return fail('No recent news from our publishers was found today.');
+    return {
+      ok: true,
+      data: {
+        items: picked.map((n, i) => ({
+          picture: newsPicture(n, i),
+          title: clean(n.title),
+          text: clean(n.text).slice(0, 220),
+          source: NEWS_SOURCES[n.src],
+          at: n.at,
+          url: n.url,
+          category: NEWS_CATEGORIES[n.cat] ?? 'News',
+        })),
+        link: `${SITE_URL}/news`,
+      },
+      source: { name: 'Publishers’ public news feeds (headlines and excerpts as published)', url: `${SITE_URL}/news` },
+    };
+  } catch {
+    return fail('The news list could not be read today.');
+  }
+}
+
+async function prayerSection(date: string): Promise<Section<PrayerData>> {
+  try {
+    const r = await cached<UmmahEnvelope<{ date: string; calculation_method: string; prayer_times: Record<string, string> }>>(
+      'ummahapi',
+      '/api/prayer-times',
+      { lat: DOHA.lat, lng: DOHA.lng, method: DOHA.method, date },
+      2 * DAY,
+    );
+    const t = r.data.prayer_times;
+    const keys = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+    if (r.data.date !== date || !keys.every((k) => /^\d{2}:\d{2}$/.test(t[k] ?? ''))) return fail('Today’s prayer times could not be confirmed.');
+    return {
+      ok: true,
+      data: {
+        city: DOHA.name,
+        date,
+        method: r.data.calculation_method === 'Qatar' ? 'Qatar (Ministry of Awqaf method)' : r.data.calculation_method,
+        times: { fajr: t.fajr, sunrise: t.sunrise, dhuhr: t.dhuhr, asr: t.asr, maghrib: t.maghrib, isha: t.isha },
+        link: `${SITE_URL}/daily-adhkar`,
+      },
+      source: { name: 'UmmahAPI prayer times (astronomical calculation)', url: 'https://ummahapi.com' },
+    };
+  } catch {
+    return fail('Prayer times could not be fetched today.');
+  }
+}
+
+interface FeedTalk { id: string; ch: string; title: string; date: string; views: number; cats: string[]; lang: string; text?: string }
+
+async function talkSection(pool: mysql.Pool, date: string): Promise<Section<TalkData>> {
+  try {
+    const feed = JSON.parse(await readFile(`${FEEDS_DIR}/talks.json`, 'utf8')) as { items: FeedTalk[] };
+    const hidden = await hiddenRefs(pool, 'talks');
+    const ok = (t: FeedTalk) => t.lang === 'en' && t.cats.length > 0 && TALK_SPEAKERS[t.ch] && !hidden.has(t.id) && /^[\w-]{11}$/.test(t.id) && t.date <= date;
+    const since = (days: number) => new Date(Date.parse(`${date}T00:00:00Z`) - days * DAY).toISOString().slice(0, 10);
+    let pool2 = feed.items.filter((t) => ok(t) && t.date >= since(3));
+    if (!pool2.length) pool2 = feed.items.filter((t) => ok(t) && t.date >= since(21));
+    if (!pool2.length) return fail('No new talk was published by our speakers this week.');
+    const t = [...pool2].sort((a, b) => b.views - a.views)[0];
+    return {
+      ok: true,
+      data: {
+        id: t.id,
+        title: clean(t.title),
+        speaker: TALK_SPEAKERS[t.ch],
+        text: clean(t.text).slice(0, 200),
+        date: t.date,
+        thumb: `https://i.ytimg.com/vi/${t.id}/hqdefault.jpg`,
+        link: `${SITE_URL}/talks?v=${t.id}`,
+      },
+      source: { name: `${TALK_SPEAKERS[t.ch]} on YouTube`, url: `https://www.youtube.com/watch?v=${t.id}` },
+    };
+  } catch {
+    return fail('The talks list could not be read today.');
+  }
+}
+
+export async function collectIssue(pool: mysql.Pool, date: string): Promise<IssueContent> {
+  const labels = dateLabels(date);
+  const [ayah, hadith, dua, dhikr, news, prayer, talk] = await Promise.all([
+    ayahSection(pool, date),
+    hadithSection(date),
+    duaSection(date),
+    dhikrSection(date),
+    newsSection(pool, date),
+    prayerSection(date),
+    talkSection(pool, date),
+  ]);
+  return {
+    version: 1,
+    date,
+    ...labels,
+    greeting: {
+      arabic: 'السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ',
+      english: 'Assalamu Alaikum wa Rahmatullahi wa Barakatuh',
+      intro: 'Here is your daily Islamic update from Quran Studio — a reminder to strengthen your faith, increase your knowledge and keep you connected to the Ummah.',
+    },
+    ayah,
+    hadith,
+    dua,
+    dhikr,
+    news,
+    prayer,
+    talk,
+  };
+}
+
+/** Re-reads the Quran section for an admin-chosen reference (the text is never typed by hand). */
+export async function ayahFor(pool: mysql.Pool, surah: number, ayah: number): Promise<Section<AyahData>> {
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    `SELECT q.text_canonical AS arabic, t.text_translated AS translation, s.name_arabic, s.name_transliteration, s.name_english
+       FROM quran_ayahs q JOIN quran_surahs s ON s.surah_number = q.surah_number
+       LEFT JOIN ayah_translations t ON t.translation_id = 'en-sahih' AND t.surah_number = q.surah_number AND t.ayah_number = q.ayah_number
+      WHERE q.edition_id = 'tanzil-uthmani-v1' AND q.surah_number = ? AND q.ayah_number = ?`,
+    [surah, ayah],
+  );
+  const r = rows[0];
+  if (!r?.arabic || !r.translation) return fail('That ayah was not found in the verified edition.');
+  return {
+    ok: true,
+    data: {
+      surah,
+      ayah,
+      surahAr: r.name_arabic,
+      surahName: r.name_transliteration,
+      surahMeaning: r.name_english,
+      arabic: String(r.arabic),
+      translation: clean(r.translation),
+      translator: 'Sahih International',
+      link: `${SITE_URL}/quran/${surah}?ayah=${ayah}`,
+    },
+    source: { name: 'Tanzil Uthmani text (verified) · Sahih International', url: `${SITE_URL}/content-sources` },
+  };
+}

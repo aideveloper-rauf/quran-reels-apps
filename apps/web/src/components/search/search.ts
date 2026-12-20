@@ -119,6 +119,7 @@ const PAGES: [Two, string, string, string][] = [
   [['Noorani Qaida', 'القاعدة النورانية'], '/kids/quran?module=qaida', 'kids learn reading children tajweed الاطفال تعلم', 'The first steps of reading the Quran.'],
   [['Tajweed Basics for Children', 'أساسيات التجويد للأطفال'], '/kids/quran?module=tajweed', 'kids rules learn children noon qalqalah الاطفال تعلم', 'The first rules of tajweed.'],
   [["Children's Memorisation", 'تحفيظ الأطفال'], '/kids/quran?view=memorize', 'kids hifz memorize memorise children الاطفال حفظ', 'Short surahs, word by word.'],
+  [['Daily Islamic Newsletter', 'النشرة الإسلامية اليومية'], '/daily-newsletter', 'newsletter email subscribe daily ayah hadith dua prayer times نشرة اشتراك', 'The ayah, hadith, dua and adhkar of the day, news and prayer times, every morning.'],
   [['Daily Adhkar', 'الأذكار اليومية'], '/daily-adhkar', 'morning evening remembrance dhikr zikr azkar الصباح المساء اذكار الذكر', 'Morning, evening and daily remembrance with audio.'],
   [['Morning Adhkar', 'أذكار الصباح'], '/daily-adhkar?c=morning', 'dhikr remembrance azkar الذكر', 'Remembrance for the morning.'],
   [['Evening Adhkar', 'أذكار المساء'], '/daily-adhkar?c=evening', 'dhikr remembrance azkar الذكر', 'Remembrance for the evening.'],

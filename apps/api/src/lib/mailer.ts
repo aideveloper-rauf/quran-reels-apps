@@ -8,6 +8,8 @@ export interface MailMessage {
   subject: string;
   text: string;
   html: string;
+  /** Extra headers, e.g. List-Unsubscribe for the newsletter. */
+  headers?: Record<string, string>;
 }
 
 function escapeHtml(s: string): string {
@@ -24,10 +26,10 @@ export function buildActionEmail(opts: {
 }): { text: string; html: string } {
   const text = `Assalamu alaikum ${opts.greetingName},\n\n${opts.intro}\n\n${opts.actionLabel}: ${opts.actionUrl}\n\n${opts.footer}\n\n— ${opts.appName}`;
   const html = `<!doctype html><html><body style="margin:0;background:#07111F;font-family:Arial,sans-serif;color:#F5F1E8">
-<table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
-<table width="520" cellpadding="0" cellspacing="0" style="background:#101C2C;border:1px solid #3a3424;border-radius:16px;padding:28px">
+<table width="100%" cellpadding="0" cellspacing="0" bgcolor="#07111F" style="background:#07111F;color:#F5F1E8"><tr><td align="center" style="padding:32px 16px">
+<table width="520" cellpadding="0" cellspacing="0" bgcolor="#101C2C" style="max-width:100%;background:#101C2C;border:1px solid #3a3424;border-radius:16px;padding:28px;color:#F5F1E8">
 <tr><td style="font-size:20px;font-weight:bold;color:#D4AF6A">${escapeHtml(opts.appName)}</td></tr>
-<tr><td style="padding-top:16px;font-size:14px;line-height:1.6">Assalamu alaikum ${escapeHtml(opts.greetingName)},<br><br>${escapeHtml(opts.intro)}</td></tr>
+<tr><td style="padding-top:16px;font-size:14px;line-height:1.6;color:#F5F1E8">Assalamu alaikum ${escapeHtml(opts.greetingName)},<br><br>${escapeHtml(opts.intro)}</td></tr>
 <tr><td style="padding:24px 0"><a href="${escapeHtml(opts.actionUrl)}" style="background:#0D806A;color:#F5F1E8;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;font-size:14px">${escapeHtml(opts.actionLabel)}</a></td></tr>
 <tr><td style="font-size:12px;color:#AAB5C3;line-height:1.6">${escapeHtml(opts.footer)}<br><br>If the button does not work, copy this link:<br><span style="color:#D4AF6A;word-break:break-all">${escapeHtml(opts.actionUrl)}</span></td></tr>
 </table></td></tr></table></body></html>`;
@@ -55,6 +57,7 @@ async function sendViaBrevoApi(
       subject: message.subject,
       textContent: message.text,
       htmlContent: message.html,
+      ...(message.headers ? { headers: message.headers } : {}),
     }),
     signal: AbortSignal.timeout(15_000),
   });
@@ -104,6 +107,7 @@ export async function sendMail(message: MailMessage): Promise<boolean> {
       subject: message.subject,
       text: message.text,
       html: message.html,
+      headers: message.headers,
     });
     status = 'sent';
     }

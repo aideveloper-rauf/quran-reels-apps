@@ -35,6 +35,7 @@ const COLUMNS: Array<{ title: string; links: FooterLink[] }> = [
     links: [
       { label: 'Read the Quran', to: '/quran' },
       { label: 'Listen to Recitation', to: '/listen' },
+      { label: 'Daily Islamic Newsletter', to: '/daily-newsletter' },
       { label: 'Creator Studio', to: '/app/studio' },
       { label: 'FAQ', to: '/#faq' },
     ],
