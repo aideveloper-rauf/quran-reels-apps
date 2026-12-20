@@ -824,9 +824,11 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       '-c:v',
       'libx264',
       '-preset',
-      process.env.RENDER_X264_PRESET || 'veryfast',
+      // A moving background is encoded at every frame (395 for 13 s, against ~100 distinct pictures
+      // over a still): superfast is ~37% quicker there and looks the same (SSIM 0.996), crf 21 keeps the size down.
+      isVideoBg ? process.env.RENDER_X264_PRESET_VIDEO || 'superfast' : process.env.RENDER_X264_PRESET || 'veryfast',
       '-crf',
-      width * height > 1920 * 1080 ? '18' : '20',
+      isVideoBg ? '21' : width * height > 1920 * 1080 ? '18' : '20',
       '-profile:v',
       'high',
       '-pix_fmt',
