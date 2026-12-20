@@ -17,6 +17,8 @@ const EnvSchema = z.object({
   JWT_SECRET: z.string().default('dev-only-change-me-before-production-32chars'),
   JWT_ACCESS_EXPIRES_SECONDS: z.coerce.number().int().positive().default(3600),
   JWT_REFRESH_EXPIRES_DAYS: z.coerce.number().int().positive().default(14),
+  /** 32 random bytes, base64: encrypts two-factor secrets. Only in the server's environment file. */
+  MFA_ENC_KEY: z.string().optional().default(''),
 
   MYSQL_HOST: z.string().optional().default(''),
   MYSQL_PORT: z.coerce.number().int().positive().default(3306),

@@ -1,3 +1,4 @@
+import { askMfaCode } from './mfaPrompt.ts';
 import type {
   AlignmentJobDetail,
   DiscoverAudioManifest,
@@ -277,12 +278,58 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  login: (payload: { email: string; password: string }) =>
-    request<AuthResponse>('/auth/login', {
+  /** Signs in; with two-factor on, the code dialog (MfaPromptHost) finishes the sign-in. */
+  login: async (payload: { email: string; password: string }): Promise<AuthResponse> => {
+    const r = await request<AuthResponse | { mfaRequired: true; mfaToken: string }>('/auth/login', {
       method: 'POST',
       credentials: 'include',
       headers: AUTH_HEADERS,
       body: JSON.stringify(payload),
+    });
+    if ('mfaRequired' in r) return askMfaCode((input) => api.mfaLogin({ mfaToken: r.mfaToken, ...input }));
+    return r;
+  },
+
+  mfaLogin: (payload: { mfaToken: string; code?: string; backupCode?: string }) =>
+    request<AuthResponse & { backupCodesLeft?: number }>('/auth/mfa/login', {
+      method: 'POST',
+      credentials: 'include',
+      headers: AUTH_HEADERS,
+      body: JSON.stringify(payload),
+    }),
+
+  mfaStatus: (accessToken: string) =>
+    request<{ available: boolean; enabled: boolean; enabledAt: string | null; backupCodesLeft: number; sessionVerified: boolean }>('/auth/mfa/status', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  mfaSetup: (accessToken: string, password: string) =>
+    request<{ secret: string; otpauthUri: string }>('/auth/mfa/setup', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ password }),
+    }),
+
+  mfaEnable: (accessToken: string, code: string) =>
+    request<{ backupCodes: string[]; auth: AuthResponse | null }>('/auth/mfa/enable', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { ...AUTH_HEADERS, Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ code }),
+    }),
+
+  mfaBackupCodes: (accessToken: string, code: string) =>
+    request<{ backupCodes: string[] }>('/auth/mfa/backup-codes', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ code }),
+    }),
+
+  mfaDisable: (accessToken: string, password: string, code: string) =>
+    request<{ disabled: boolean }>('/auth/mfa/disable', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ password, code }),
     }),
 
   logout: () =>

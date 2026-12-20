@@ -97,6 +97,7 @@ export function createApp() {
   app.use('/api/v1', apiLimiter);
   app.use('/api/v1', healthRouter);
   app.use('/api/v1/auth/login', credentialLimiter);
+  app.use('/api/v1/auth/mfa', credentialLimiter);
   app.use('/api/v1/auth/register', credentialLimiter);
   app.use('/api/v1/auth/reset-password', credentialLimiter);
   app.use('/api/v1/auth/change-password', credentialLimiter);

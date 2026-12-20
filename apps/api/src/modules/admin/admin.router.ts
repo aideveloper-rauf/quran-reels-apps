@@ -8,6 +8,7 @@ import { getMysqlPool } from '../../database/mysql.js';
 import { encryptJsonSecrets, decryptJsonSecrets } from '../../lib/secrets.js';
 import { invalidateSettingsCache } from '../../lib/settings.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { requireMfaSession } from '../../lib/mfa.js';
 import { adminAdvancedRouter } from './admin-advanced.router.js';
 import { adminOverviewRouter } from './admin-overview.router.js';
 import { analyticsRouter } from '../stats/stats.router.js';
@@ -264,7 +265,8 @@ const DEFAULT_SYSTEM_SETTINGS: Record<string, Record<string, unknown>> = {
 
 export const adminRouter = Router();
 
-adminRouter.use(requireAuth, requireRole('admin'));
+// Admins must have signed in with a two-factor code (see lib/mfa.ts).
+adminRouter.use(requireAuth, requireRole('admin'), requireMfaSession);
 adminRouter.use(adminOverviewRouter);
 adminRouter.use(analyticsRouter);
 adminRouter.use(adminMediaRouter);

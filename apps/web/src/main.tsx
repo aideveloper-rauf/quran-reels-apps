@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { MfaPromptHost } from './components/MfaPromptHost.tsx';
 import { reloadForNewBuild } from './components/app/resilience.tsx';
 import { applyTone } from './components/app/tone.ts';
 import { initInstallCapture } from './components/InstallApp.tsx';
@@ -25,6 +26,7 @@ void startAutoTranslate().finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
+      <MfaPromptHost />
     </StrictMode>,
   );
 });

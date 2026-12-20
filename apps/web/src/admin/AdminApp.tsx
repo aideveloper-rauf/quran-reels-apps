@@ -26,6 +26,7 @@ import { NotificationsPage } from './NotificationsPage.tsx';
 import { SettingsPage } from './SettingsPage.tsx';
 import { BackupPage } from './BackupPage.tsx';
 import { SITE } from './data.ts';
+import { MfaGate } from './MfaGate.tsx';
 
 const BASE = typeof window !== 'undefined' && window.location.hostname.startsWith('admin.') ? '' : '/admin';
 
@@ -94,6 +95,7 @@ export function AdminApp({ onAuthenticated }: { onAuthenticated: (auth: AuthResp
   if (!user) return <SignIn onAuthenticated={onAuthenticated} />;
   if (!user.roles.includes('admin')) return <NoAccess />;
   return (
+    <MfaGate onAuthenticated={onAuthenticated}>
     <BrowserRouter basename={BASE}>
       <Shell>
         <Routes>
@@ -114,6 +116,7 @@ export function AdminApp({ onAuthenticated }: { onAuthenticated: (auth: AuthResp
         </Routes>
       </Shell>
     </BrowserRouter>
+    </MfaGate>
   );
 }
 

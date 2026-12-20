@@ -14,6 +14,18 @@ import { env } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
 import { buildActionEmail, sendMail } from '../../lib/mailer.js';
 import { sha256Hex } from '../../lib/secrets.js';
+import { checkSecondFactor, MFA_MESSAGES } from '../../lib/mfa.js';
+import {
+  decryptSecret,
+  encryptSecret,
+  hashBackupCode,
+  mfaAvailable,
+  mfaPendingKey,
+  newBackupCodes,
+  newTotpSecret,
+  otpauthUri,
+  verifyTotp,
+} from '../../lib/totp.js';
 import { getGeneralSettings, getUsersAccessSettings } from '../../lib/settings.js';
 import { getUserPermissions, invalidateUserAccessCache, requireAuth } from '../../middleware/auth.js';
 
@@ -81,8 +93,8 @@ function readRefreshToken(req: Request): string {
   return fromBody || readCookie(req, REFRESH_COOKIE_NAME);
 }
 
-function signAccessToken(user: { id: string; email: string; roles: string[] }): string {
-  return jwt.sign({ email: user.email, roles: user.roles }, env.JWT_SECRET, {
+function signAccessToken(user: { id: string; email: string; roles: string[] }, mfa = false): string {
+  return jwt.sign({ email: user.email, roles: user.roles, ...(mfa ? { mfa: true } : {}) }, env.JWT_SECRET, {
     subject: user.id,
     expiresIn: env.JWT_ACCESS_EXPIRES_SECONDS,
     algorithm: 'HS256',
@@ -124,8 +136,9 @@ async function issueTokens(
   user: UserProfile,
   req: Request,
   res: Response,
+  mfa = false,
 ): Promise<AuthResponse> {
-  const accessToken = signAccessToken(user);
+  const accessToken = signAccessToken(user, mfa);
   const refreshToken = crypto.randomBytes(48).toString('base64url');
   const access = await getUsersAccessSettings(pool);
   // Sliding idle timeout: each refresh issues a new token, so active users stay signed in.
@@ -136,8 +149,8 @@ async function issueTokens(
   const expiresAt = new Date(Date.now() + lifetimeMs);
 
   await pool.query(
-    'INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)',
-    [crypto.randomUUID(), user.id, sha256Hex(refreshToken), expiresAt],
+    'INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at, mfa_at) VALUES (?, ?, ?, ?, ?)',
+    [crypto.randomUUID(), user.id, sha256Hex(refreshToken), expiresAt, mfa ? new Date() : null],
   );
 
   setRefreshCookie(res, refreshToken, expiresAt);
@@ -338,6 +351,14 @@ authRouter.post('/login', async (req, res, next) => {
       return;
     }
 
+    // Two-factor on: the password is right, but the session starts only after the code.
+    const [mfaRows] = await pool.query<mysql.RowDataPacket[]>('SELECT totp_enabled_at FROM users WHERE id = ?', [profile.id]);
+    if (mfaRows[0]?.totp_enabled_at) {
+      const mfaToken = jwt.sign({ typ: 'mfa-pending' }, mfaPendingKey(), { subject: profile.id, expiresIn: 300, algorithm: 'HS256' });
+      res.status(200).json({ mfaRequired: true, mfaToken });
+      return;
+    }
+
     res.status(200).json(await issueTokens(pool, profile, req, res));
   } catch (err) {
     next(err);
@@ -356,7 +377,7 @@ authRouter.post('/refresh', async (req, res, next) => {
     }
 
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, user_id, expires_at, revoked_at FROM refresh_tokens WHERE token_hash = ?',
+      'SELECT id, user_id, expires_at, revoked_at, mfa_at FROM refresh_tokens WHERE token_hash = ?',
       [sha256Hex(rawToken)],
     );
 
@@ -395,7 +416,7 @@ authRouter.post('/refresh', async (req, res, next) => {
       return;
     }
 
-    res.status(200).json(await issueTokens(pool, profile, req, res));
+    res.status(200).json(await issueTokens(pool, profile, req, res, Boolean(rows[0].mfa_at)));
   } catch (err) {
     next(err);
   }
@@ -595,3 +616,200 @@ authRouter.post('/change-password', requireAuth, async (req, res, next) => {
 });
 
 const DUMMY_HASH = argon2.hash('timing-equalizer-not-a-real-password', { type: argon2.argon2id });
+
+// ---------------------------------------------------------------------------------------------
+// Two-factor sign-in (authenticator app). Required for the admin panel; optional for everyone else.
+// ---------------------------------------------------------------------------------------------
+
+async function auditAuth(pool: mysql.Pool, req: Request, userId: string, action: string, meta: object = {}) {
+  await pool
+    .query(
+      `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, metadata_json, ip_address) VALUES (?, ?, 'user', ?, ?, ?)`,
+      [userId, action, userId, JSON.stringify(meta), req.ip ?? null],
+    )
+    .catch(() => undefined);
+}
+
+async function passwordMatches(pool: mysql.Pool, userId: string, password: unknown): Promise<boolean> {
+  if (typeof password !== 'string' || !password) return false;
+  const [rows] = await pool.query<mysql.RowDataPacket[]>('SELECT password_hash FROM users WHERE id = ?', [userId]);
+  return rows.length > 0 && (await argon2.verify(String(rows[0].password_hash), password).catch(() => false));
+}
+
+/** Ends the session this request came from (its refresh token), so a new one replaces it. */
+async function endCurrentSession(pool: mysql.Pool, req: Request): Promise<void> {
+  const raw = readRefreshToken(req);
+  if (raw) await pool.query('UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP(3) WHERE token_hash = ? AND revoked_at IS NULL', [sha256Hex(raw)]);
+}
+
+const MfaLoginSchema = z.object({
+  mfaToken: z.string().min(20).max(1000),
+  code: z.string().max(12).optional(),
+  backupCode: z.string().max(20).optional(),
+});
+
+/** Second step of signing in: the code from the authenticator app (or a backup code). */
+authRouter.post('/mfa/login', async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) return dbUnavailable(res);
+    const parsed = MfaLoginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Enter the 6-digit code.' } });
+      return;
+    }
+    let userId: string;
+    try {
+      const d = jwt.verify(parsed.data.mfaToken, mfaPendingKey(), { algorithms: ['HS256'] }) as { sub?: string; typ?: string };
+      if (d.typ !== 'mfa-pending' || !d.sub) throw new Error('wrong token');
+      userId = d.sub;
+    } catch {
+      res.status(401).json({ error: { code: 'MFA_EXPIRED', message: 'This sign-in took too long. Please enter your password again.' } });
+      return;
+    }
+    const r = await checkSecondFactor(pool, userId, parsed.data);
+    if (!r.ok) {
+      await auditAuth(pool, req, userId, 'auth.mfa.failed', { reason: r.code });
+      res.status(r.code === 'MFA_LOCKED' ? 429 : 401).json({ error: { code: r.code, message: MFA_MESSAGES[r.code] } });
+      return;
+    }
+    const profile = await loadUserProfile(pool, userId);
+    if (!profile) {
+      res.status(401).json({ error: { code: 'ACCOUNT_UNAVAILABLE', message: 'User account is inactive.' } });
+      return;
+    }
+    if (r.usedBackup) await auditAuth(pool, req, userId, 'auth.mfa.backup_used', { left: r.backupLeft });
+    res.status(200).json({ ...(await issueTokens(pool, profile, req, res, true)), ...(r.usedBackup ? { backupCodesLeft: r.backupLeft } : {}) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.get('/mfa/status', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) return dbUnavailable(res);
+    const [rows] = await pool.query<mysql.RowDataPacket[]>('SELECT totp_enabled_at, totp_backup_json FROM users WHERE id = ?', [req.authUser!.userId]);
+    const raw = rows[0]?.totp_backup_json;
+    const backups = Array.isArray(raw) ? raw : typeof raw === 'string' ? JSON.parse(raw) : [];
+    res.json({
+      available: mfaAvailable(),
+      enabled: Boolean(rows[0]?.totp_enabled_at),
+      enabledAt: rows[0]?.totp_enabled_at ?? null,
+      backupCodesLeft: backups.length,
+      sessionVerified: Boolean(req.authUser!.mfa),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Step 1 of turning it on: confirm the password, get a new secret for the authenticator app. */
+authRouter.post('/mfa/setup', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) return dbUnavailable(res);
+    if (!mfaAvailable()) {
+      res.status(503).json({ error: { code: 'MFA_UNAVAILABLE', message: 'Two-factor sign-in is not configured on the server yet.' } });
+      return;
+    }
+    const userId = req.authUser!.userId;
+    if (!(await passwordMatches(pool, userId, req.body?.password))) {
+      res.status(401).json({ error: { code: 'INVALID_PASSWORD', message: 'Your password is not right.' } });
+      return;
+    }
+    const [rows] = await pool.query<mysql.RowDataPacket[]>('SELECT email, totp_enabled_at FROM users WHERE id = ?', [userId]);
+    if (rows[0]?.totp_enabled_at) {
+      res.status(409).json({ error: { code: 'MFA_ALREADY_ON', message: 'Two-factor sign-in is already on.' } });
+      return;
+    }
+    const secret = newTotpSecret();
+    await pool.query('UPDATE users SET totp_pending_enc = ? WHERE id = ?', [encryptSecret(secret), userId]);
+    res.json({ secret: secret.replace(/(.{4})/g, '$1 ').trim(), otpauthUri: otpauthUri(secret, String(rows[0].email)) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Step 2: the first code from the app proves it is set up; the session becomes a two-factor one. */
+authRouter.post('/mfa/enable', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) return dbUnavailable(res);
+    const userId = req.authUser!.userId;
+    const [rows] = await pool.query<mysql.RowDataPacket[]>('SELECT totp_pending_enc, totp_enabled_at FROM users WHERE id = ?', [userId]);
+    if (rows[0]?.totp_enabled_at) {
+      res.status(409).json({ error: { code: 'MFA_ALREADY_ON', message: 'Two-factor sign-in is already on.' } });
+      return;
+    }
+    if (!rows[0]?.totp_pending_enc) {
+      res.status(400).json({ error: { code: 'MFA_NO_SETUP', message: 'Start the setup again.' } });
+      return;
+    }
+    const pending = String(rows[0].totp_pending_enc);
+    const step = verifyTotp(decryptSecret(pending), String(req.body?.code ?? ''), null);
+    if (step === null) {
+      res.status(400).json({ error: { code: 'MFA_INVALID', message: MFA_MESSAGES.MFA_INVALID } });
+      return;
+    }
+    const codes = newBackupCodes();
+    await pool.query(
+      `UPDATE users SET totp_secret_enc = ?, totp_pending_enc = NULL, totp_enabled_at = CURRENT_TIMESTAMP(3),
+         totp_last_step = ?, totp_backup_json = ? WHERE id = ?`,
+      [pending, step, JSON.stringify(codes.map(hashBackupCode)), userId],
+    );
+    await auditAuth(pool, req, userId, 'auth.mfa.enabled');
+    const profile = await loadUserProfile(pool, userId);
+    await endCurrentSession(pool, req);
+    res.json({ backupCodes: codes, auth: profile ? await issueTokens(pool, profile, req, res, true) : null });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** New backup codes (the old ones stop working). Needs a current code. */
+authRouter.post('/mfa/backup-codes', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) return dbUnavailable(res);
+    const userId = req.authUser!.userId;
+    const r = await checkSecondFactor(pool, userId, { code: req.body?.code });
+    if (!r.ok) {
+      res.status(r.code === 'MFA_LOCKED' ? 429 : 400).json({ error: { code: r.code, message: MFA_MESSAGES[r.code] } });
+      return;
+    }
+    const codes = newBackupCodes();
+    await pool.query('UPDATE users SET totp_backup_json = ? WHERE id = ?', [JSON.stringify(codes.map(hashBackupCode)), userId]);
+    await auditAuth(pool, req, userId, 'auth.mfa.backup_renewed');
+    res.json({ backupCodes: codes });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Turning it off needs the password and a current code; every session loses its two-factor mark. */
+authRouter.post('/mfa/disable', requireAuth, async (req, res, next) => {
+  try {
+    const pool = getMysqlPool();
+    if (!pool) return dbUnavailable(res);
+    const userId = req.authUser!.userId;
+    if (!(await passwordMatches(pool, userId, req.body?.password))) {
+      res.status(401).json({ error: { code: 'INVALID_PASSWORD', message: 'Your password is not right.' } });
+      return;
+    }
+    const r = await checkSecondFactor(pool, userId, { code: req.body?.code, backupCode: req.body?.backupCode });
+    if (!r.ok) {
+      res.status(r.code === 'MFA_LOCKED' ? 429 : 400).json({ error: { code: r.code, message: MFA_MESSAGES[r.code] } });
+      return;
+    }
+    await pool.query(
+      `UPDATE users SET totp_secret_enc = NULL, totp_pending_enc = NULL, totp_enabled_at = NULL, totp_last_step = NULL, totp_backup_json = NULL WHERE id = ?`,
+      [userId],
+    );
+    await pool.query('UPDATE refresh_tokens SET mfa_at = NULL WHERE user_id = ?', [userId]);
+    await auditAuth(pool, req, userId, 'auth.mfa.disabled');
+    res.json({ disabled: true });
+  } catch (err) {
+    next(err);
+  }
+});

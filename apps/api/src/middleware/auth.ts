@@ -10,6 +10,8 @@ export interface AuthenticatedUser {
   email: string;
   roles: string[];
   permissions: string[];
+  /** The session was started with a confirmed two-factor code. */
+  mfa?: boolean;
 }
 
 declare global {
@@ -126,13 +128,17 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   }
 
   const token = authHeader.slice('Bearer '.length).trim();
-  let decoded: { sub: string; email: string; roles: string[] };
+  let decoded: { sub: string; email: string; roles: string[]; mfa?: boolean; typ?: string };
   try {
     decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as {
       sub: string;
       email: string;
       roles: string[];
+      mfa?: boolean;
+      typ?: string;
     };
+    // Only plain access tokens sign requests (no special-purpose token is ever accepted here).
+    if (decoded.typ) throw new Error('not an access token');
   } catch {
     res.status(401).json({
       error: { code: 'INVALID_TOKEN', message: 'Access token is invalid or expired.' },
@@ -156,6 +162,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
       email: decoded.email,
       roles,
       permissions: roles.flatMap((r) => DEFAULT_ROLE_PERMISSIONS[r] ?? []),
+      mfa: decoded.mfa === true,
     };
     next();
     return;
@@ -176,6 +183,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
         email: decoded.email,
         roles: snap.roles,
         permissions: snap.permissions,
+        mfa: decoded.mfa === true,
       };
       if (snap.roles.includes('admin') || (req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/v1/me')) {
         next();
