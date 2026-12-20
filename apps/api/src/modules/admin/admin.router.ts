@@ -15,6 +15,7 @@ import { analyticsRouter } from '../stats/stats.router.js';
 import { adminMediaRouter } from './admin-media.router.js';
 import { adminAiRouter } from './admin-ai.router.js';
 import { adminNotifyRouter } from './admin-notify.router.js';
+import { adminMailRouter } from './admin-mail.router.js';
 import { adminBackupRouter } from './admin-backup.router.js';
 import { adminSiteContentRouter } from '../site-content/site-content.router.js';
 
@@ -272,6 +273,7 @@ adminRouter.use(analyticsRouter);
 adminRouter.use(adminMediaRouter);
 adminRouter.use(adminAiRouter);
 adminRouter.use(adminNotifyRouter);
+adminRouter.use(adminMailRouter);
 adminRouter.use(adminBackupRouter);
 adminRouter.use(adminSiteContentRouter);
 adminRouter.use(adminAdvancedRouter);

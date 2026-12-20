@@ -5,6 +5,8 @@
  */
 export type MfaInput = { code?: string; backupCode?: string };
 export interface MfaRequest {
+  /** Confirming a risky admin action (a fresh code) rather than signing in. */
+  confirm?: string;
   submit: (input: MfaInput) => Promise<unknown>;
   resolve: (value: unknown) => void;
   reject: (err: Error) => void;
@@ -24,9 +26,10 @@ function set(r: MfaRequest | null) {
   for (const fn of listeners) fn(r);
 }
 
-export function askMfaCode<T>(submit: (input: MfaInput) => Promise<T>): Promise<T> {
+export function askMfaCode<T>(submit: (input: MfaInput) => Promise<T>, confirm?: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     set({
+      confirm,
       submit,
       resolve: (v) => {
         set(null);

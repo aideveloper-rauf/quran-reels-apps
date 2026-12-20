@@ -19,6 +19,9 @@ const EnvSchema = z.object({
   JWT_REFRESH_EXPIRES_DAYS: z.coerce.number().int().positive().default(14),
   /** 32 random bytes, base64: encrypts two-factor secrets. Only in the server's environment file. */
   MFA_ENC_KEY: z.string().optional().default(''),
+  /** Limited login to the mail server's account database (admin email management). */
+  MAILDB_USER: z.string().optional().default(''),
+  MAILDB_PASSWORD: z.string().optional().default(''),
 
   MYSQL_HOST: z.string().optional().default(''),
   MYSQL_PORT: z.coerce.number().int().positive().default(3306),

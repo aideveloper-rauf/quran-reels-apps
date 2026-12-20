@@ -1,6 +1,7 @@
 /** Admin panel data: the API's /admin routes, with the signed-in admin's token. */
 import { useEffect, useState } from 'react';
-import { apiRequest } from '../services/api.ts';
+import { ApiError, apiRequest } from '../services/api.ts';
+import { askMfaCode } from '../services/mfaPrompt.ts';
 import { getSession, useSession } from '../site/session.ts';
 
 export interface Overview {
@@ -107,8 +108,24 @@ export function useAdmin<T>(path: string) {
   return { data, error, reload: () => setTick((t) => t + 1) };
 }
 
-export const adminSend = <T>(path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: unknown) =>
-  apiRequest<T>(`/admin${path}`, { method, headers: auth(), body: body === undefined ? undefined : JSON.stringify(body) });
+/**
+ * Sends an admin change. Risky changes answer MFA_CODE_NEEDED: the code dialog then asks for a
+ * current authenticator code and the change is sent again with it.
+ */
+export const adminSend = async <T>(path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: unknown, confirm?: string): Promise<T> => {
+  const send = (code?: string) =>
+    apiRequest<T>(`/admin${path}`, {
+      method,
+      headers: { ...auth(), ...(code ? { 'X-MFA-Code': code } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  try {
+    return await send();
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.code !== 'MFA_CODE_NEEDED') throw e;
+    return askMfaCode((input) => send(input.code), confirm ?? 'This change needs a fresh code.');
+  }
+};
 
 /* ---------------------------------- format --------------------------------- */
 

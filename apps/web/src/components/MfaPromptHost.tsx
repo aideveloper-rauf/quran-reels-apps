@@ -49,9 +49,13 @@ export function MfaPromptHost() {
         <div className="flex items-center gap-3">
           <ShieldCheck className="h-9 w-9 shrink-0 text-[#D4AF6A]" aria-hidden="true" />
           <div>
-            <h2 id="mfa-title" className="text-[18px] font-bold text-white">Two-factor sign-in</h2>
+            <h2 id="mfa-title" className="text-[18px] font-bold text-white">{req.confirm ? 'Confirm with your code' : 'Two-factor sign-in'}</h2>
             <p className="text-[13.5px] text-[#AAB5C3]">
-              {backup ? 'Enter one of your backup codes (each works once).' : 'Enter the 6-digit code from your authenticator app.'}
+              {req.confirm
+                ? `${req.confirm} Enter the current 6-digit code from your authenticator app.`
+                : backup
+                  ? 'Enter one of your backup codes (each works once).'
+                  : 'Enter the 6-digit code from your authenticator app.'}
             </p>
           </div>
         </div>
@@ -72,13 +76,13 @@ export function MfaPromptHost() {
           </p>
         )}
         <button type="submit" disabled={busy || value.trim().length < 6} className="h-12 w-full rounded-xl bg-[#D4AF6A] text-[15.5px] font-bold text-[#07111F] disabled:opacity-50">
-          {busy ? 'Checking…' : 'Verify and sign in'}
+          {busy ? 'Checking…' : req.confirm ? 'Confirm' : 'Verify and sign in'}
         </button>
         <div className="flex items-center justify-between text-[13.5px]">
-          <button type="button" onClick={() => { setBackup(!backup); setValue(''); setError(null); }} className="inline-flex items-center gap-1.5 text-[#A5B4FC] hover:text-white">
+          {req.confirm ? <span /> : <button type="button" onClick={() => { setBackup(!backup); setValue(''); setError(null); }} className="inline-flex items-center gap-1.5 text-[#A5B4FC] hover:text-white">
             <KeyRound className="h-4 w-4" aria-hidden="true" /> {backup ? 'Use the app code' : 'Use a backup code'}
-          </button>
-          <button type="button" onClick={() => req.reject(new Error('Sign-in cancelled.'))} className="text-[#AAB5C3] hover:text-white">
+          </button>}
+          <button type="button" onClick={() => req.reject(new Error(req.confirm ? 'Cancelled.' : 'Sign-in cancelled.'))} className="text-[#AAB5C3] hover:text-white">
             Cancel
           </button>
         </div>
