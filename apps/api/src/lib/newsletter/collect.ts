@@ -70,6 +70,8 @@ const TALK_SPEAKERS: Record<string, string> = {
   zad: 'Zad TV', islamweb: 'Islamweb', assim: 'Assim Al-Hakeem', qalam: 'Qalam Institute', epic: 'EPIC Masjid',
   webb: 'Suhaib Webb', onepath: 'OnePath Network', onemessage: 'One Message Foundation', fqe: 'FreeQuranEducation',
 };
+/** Channels of lectures and lessons (not question-and-answer or debate channels). */
+const LECTURE_CHANNELS = new Set(['menk', 'qadhi', 'bayyinah', 'yaqeen', 'qalam', 'epic', 'webb', 'fqe']);
 const NEWS_SOURCES: Record<string, string> = {
   aljazeera: 'Al Jazeera', saudigazette: 'Saudi Gazette', arabnews: 'Arab News', dailysabah: 'Daily Sabah', un: 'UN News',
   hajj: 'Hajj Reporters', halal: 'Halal Times', aboutislam: 'About Islam', muslimmatters: 'MuslimMatters',
@@ -307,7 +309,7 @@ async function prayerSection(date: string): Promise<Section<PrayerData>> {
         date,
         method: r.data.calculation_method === 'Qatar' ? 'Qatar (Ministry of Awqaf method)' : r.data.calculation_method,
         times: { fajr: t.fajr, sunrise: t.sunrise, dhuhr: t.dhuhr, asr: t.asr, maghrib: t.maghrib, isha: t.isha },
-        link: `${SITE_URL}/daily-adhkar`,
+        link: `${SITE_URL}/ummah?t=prayer`,
       },
       source: { name: 'UmmahAPI prayer times (astronomical calculation)', url: 'https://ummahapi.com' },
     };
@@ -322,9 +324,12 @@ async function talkSection(pool: mysql.Pool, date: string): Promise<Section<Talk
   try {
     const feed = JSON.parse(await readFile(`${FEEDS_DIR}/talks.json`, 'utf8')) as { items: FeedTalk[] };
     const hidden = await hiddenRefs(pool, 'talks');
-    const ok = (t: FeedTalk) => t.lang === 'en' && t.cats.length > 0 && TALK_SPEAKERS[t.ch] && !hidden.has(t.id) && /^[\w-]{11}$/.test(t.id) && t.date <= date;
+    // Lectures and lessons only: question-and-answer clips, debates and clickbait titles are left to the Talks page.
+    const calm = (title: string) => !/\p{Extended_Pictographic}|‼|!!/u.test(title) && !/\b[A-Z]{3,}\b(\s+\b[A-Z]{2,}\b){1,}/.test(title.replace(/\b(PBUH|SAW|SWT|USA|UK|UN|EP)\b/g, ''));
+    const ok = (t: FeedTalk) =>
+      t.lang === 'en' && t.cats.length > 0 && LECTURE_CHANNELS.has(t.ch) && calm(t.title) && !hidden.has(t.id) && /^[\w-]{11}$/.test(t.id) && t.date <= date;
     const since = (days: number) => new Date(Date.parse(`${date}T00:00:00Z`) - days * DAY).toISOString().slice(0, 10);
-    let pool2 = feed.items.filter((t) => ok(t) && t.date >= since(3));
+    let pool2 = feed.items.filter((t) => ok(t) && t.date >= since(5));
     if (!pool2.length) pool2 = feed.items.filter((t) => ok(t) && t.date >= since(21));
     if (!pool2.length) return fail('No new talk was published by our speakers this week.');
     const t = [...pool2].sort((a, b) => b.views - a.views)[0];
