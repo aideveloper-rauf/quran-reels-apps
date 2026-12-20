@@ -341,7 +341,7 @@ async function talkSection(pool: mysql.Pool, date: string): Promise<Section<Talk
         speaker: TALK_SPEAKERS[t.ch],
         text: clean(t.text).slice(0, 200),
         date: t.date,
-        thumb: `https://i.ytimg.com/vi/${t.id}/hqdefault.jpg`,
+        thumb: `${SITE_URL}/api/v1/media/v/${t.id}.jpg`,
         link: `${SITE_URL}/talks?v=${t.id}`,
       },
       source: { name: `${TALK_SPEAKERS[t.ch]} on YouTube`, url: `https://www.youtube.com/watch?v=${t.id}` },

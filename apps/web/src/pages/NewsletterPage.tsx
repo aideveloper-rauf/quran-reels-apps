@@ -326,7 +326,7 @@ function Paper({ issue }: { issue: Issue }) {
           {c.talk.ok ? (
             <div className="grid items-center gap-4 text-start sm:grid-cols-[46%_1fr]">
               <Link to={local(c.talk.data.link)} className="relative block overflow-hidden rounded-xl">
-                <img src={c.talk.data.thumb} alt="" className="aspect-video w-full object-cover" />
+                <img src={`/api/v1/media/v/${c.talk.data.id}.jpg`} alt="" className="aspect-video w-full object-cover" />
                 <PlayCircle className="absolute inset-0 m-auto h-14 w-14 text-white/90 drop-shadow" aria-hidden="true" />
               </Link>
               <div>
@@ -420,7 +420,7 @@ function Subscribe() {
       <p className="mt-1 text-[14.5px] text-[#DDEBE2]">One email a day after Fajr: the Quran ayah, hadith, dua and adhkar of the day, Islamic news and prayer times. Unsubscribe any time with one tap.</p>
       <form onSubmit={submit} className="mt-4 flex flex-col gap-2 sm:flex-row lg:flex-col">
         <label htmlFor="nl-email" className="sr-only">Email address</label>
-        <input id="nl-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="your@email.com" className="h-11 min-w-0 flex-1 rounded-full border border-white/30 bg-white px-4 text-[15px] text-[#1E2A23] outline-none focus:border-[#E3C77A]" />
+        <input id="nl-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="your@email.com" className="h-11 min-h-[44px] min-w-0 flex-1 rounded-full border border-white/30 lg:flex-none bg-white px-4 text-[15px] text-[#1E2A23] outline-none focus:border-[#E3C77A]" />
         <button type="submit" disabled={busy} className="h-11 rounded-full bg-[#C9A24B] px-6 text-[15px] font-bold text-[#073D27] hover:bg-[#E3C77A] disabled:opacity-60">{busy ? 'Please wait…' : 'Subscribe'}</button>
       </form>
       {msg && <p role="status" className={`mt-3 text-[14px] ${msg.ok ? 'text-[#E3C77A]' : 'text-[#FECACA]'}`}>{msg.text}</p>}
