@@ -109,6 +109,16 @@ async function resolveAssetToLocalFile(
     }
   }
   if (externalUrl) {
+    // Our background videos live on this server: copy the file instead of downloading it.
+    if (isOwnBackgroundVideo(externalUrl)) {
+      const local = path.join(BG_LOCAL_DIR, path.basename(new URL(externalUrl).pathname));
+      try {
+        await fs.copyFile(local, destPath);
+        return true;
+      } catch {
+        // not on this machine: download it below
+      }
+    }
     if (externalUrl.startsWith('http://') || externalUrl.startsWith('https://')) {
       try {
         const res = await fetch(externalUrl);
@@ -131,6 +141,56 @@ async function resolveAssetToLocalFile(
     }
   }
   return false;
+}
+
+const BG_LOCAL_DIR = process.env.RENDER_BG_LOCAL_DIR || '/srv/recitations/backgrounds';
+const BG_CACHE_DIR = process.env.RENDER_BG_CACHE_DIR || path.join(os.tmpdir(), 'qs-bg-cache');
+const BG_CACHE_MB = Number(process.env.RENDER_BG_CACHE_MB) || 3000;
+
+/**
+ * One of our background videos, cropped, coloured, scaled (and blurred) for this video's shape and
+ * look, ONCE per loop (at most 15 s) and kept in a cache. Grading every frame of the whole video
+ * instead was the slowest part of a moving-background render. Returns null to grade per frame.
+ */
+async function prepareOwnVideoBackground(ffmpegBin: string, url: string, srcPath: string, vf: string[], fps: number): Promise<string | null> {
+  try {
+    const st = await fs.stat(srcPath);
+    const key = crypto.createHash('sha1').update(`${url}|${st.size}|${vf.join(',')}|${fps}`).digest('hex').slice(0, 24);
+    await fs.mkdir(BG_CACHE_DIR, { recursive: true });
+    const out = path.join(BG_CACHE_DIR, `${key}.mp4`);
+    try {
+      await fs.access(out);
+      const now = new Date();
+      await fs.utimes(out, now, now).catch(() => undefined);
+      return out;
+    } catch {
+      // not prepared yet
+    }
+    const tmp = `${out}.${process.pid}.${Date.now()}.part.mp4`;
+    await execFileAsync(ffmpegBin, ['-y', '-i', srcPath, '-vf', [...vf, `fps=${fps}`].join(','), '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p', '-g', String(fps), tmp]);
+    await fs.rename(tmp, out);
+    void pruneBgCache();
+    return out;
+  } catch (err) {
+    console.warn('[render] Background video preparation failed; grading every frame instead:', err);
+    return null;
+  }
+}
+
+/** Keeps the prepared-background cache under RENDER_BG_CACHE_MB (least recently used go first). */
+async function pruneBgCache(): Promise<void> {
+  try {
+    const names = (await fs.readdir(BG_CACHE_DIR)).filter((n) => n.endsWith('.mp4') && !n.includes('.part.'));
+    const files = await Promise.all(names.map(async (n) => ({ p: path.join(BG_CACHE_DIR, n), st: await fs.stat(path.join(BG_CACHE_DIR, n)) })));
+    files.sort((a, b) => b.st.mtimeMs - a.st.mtimeMs);
+    let total = 0;
+    for (const f of files) {
+      total += f.st.size;
+      if (total > BG_CACHE_MB * 1024 * 1024) await fs.rm(f.p, { force: true });
+    }
+  } catch {
+    // best effort
+  }
 }
 
 /** Background videos come only from our own server (template and stock backgrounds). */
@@ -644,7 +704,18 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         reciterName: reciterMetaRows[0]?.name ? String(reciterMetaRows[0].name) : '',
       },
     });
-    baseVfParts.push(...filterFfmpeg(scene.filter));
+    const colourParts = filterFfmpeg(scene.filter);
+    baseVfParts.push(...colourParts);
+    // Moving backgrounds are filtered on every frame: crop to the video's shape first, colour the
+    // smaller picture, then scale (bicubic). About a third faster than scale-then-filter on 1080x1920.
+    const videoVfParts = [
+      `crop='min(iw,ih*${width}/${height})':'min(ih,iw*${height}/${width})'`,
+      'format=yuv420p',
+      ...colourParts,
+      `scale=${width}:${height}:flags=bicubic`,
+      'setsar=1',
+      ...(blurPx > 0 ? [`gblur=sigma=${(blurPx * sceneUnit).toFixed(2)}`] : []),
+    ];
 
     const setProgress = (pct: number) =>
       pool.query(`UPDATE render_jobs SET progress_pct = ? WHERE id = ? AND status = 'processing'`, [pct, jobId]).catch(() => undefined);
@@ -665,6 +736,9 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         console.warn('Background preparation failed; blending per frame instead:', prepErr);
       }
     }
+    // Our own moving backgrounds: grade one loop (cached) while the text frames are drawn.
+    const ownVideoBg = isVideoBg && !usesAsset && isOwnBackgroundVideo(presetOrTemplateImg);
+    const videoBgPrep = ownVideoBg ? prepareOwnVideoBackground(ffmpegBin, presetOrTemplateImg, bgLocalPath, videoVfParts, fps) : Promise.resolve(null);
     mark('prepare');
     await setProgress(20);
 
@@ -686,6 +760,8 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       console.warn('[render] No headless Chrome found (set CHROME_PATH). Output will use the simplified ASS fallback.');
     }
     mark(`frames(${sceneOverlay?.frameCount ?? 0}${sceneOverlay?.opaque ? ' full' : ''})`);
+    const preparedVideoBg = await videoBgPrep;
+    if (ownVideoBg) mark(preparedVideoBg ? 'bg-video-ready' : 'bg-video-per-frame');
     await setProgress(70);
 
     const ffmpegArgs: string[] = ['-y'];
@@ -693,7 +769,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       // Finished frames: just encode them.
       ffmpegArgs.push('-f', 'concat', '-safe', '0', '-i', sceneOverlay.concatPath);
     } else if (isVideoBg) {
-      ffmpegArgs.push('-stream_loop', '-1', '-i', bgLocalPath);
+      ffmpegArgs.push('-stream_loop', '-1', '-i', preparedVideoBg ?? bgLocalPath);
     } else if (hasBgFile) {
       // Decode the picture once and repeat it (a looped image input re-decodes every frame).
       ffmpegArgs.push('-i', bgLocalPath);
@@ -717,7 +793,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       ffmpegArgs.push(
         '-filter_complex',
         // Blend in YUV (much cheaper than RGBA at 1080x1920 per frame).
-        `[0:v]${baseVfParts.join(',')},format=yuv420p${stillLoop}[bg];[2:v]format=yuva420p[ov];[bg][ov]overlay=0:0:format=yuv420:eof_action=repeat[vout]`,
+        `[0:v]${(isVideoBg ? (preparedVideoBg ? ['setsar=1'] : videoVfParts) : baseVfParts).join(',')},format=yuv420p${stillLoop}[bg];[2:v]format=yuva420p[ov];[bg][ov]overlay=0:0:format=yuv420:eof_action=repeat[vout]`,
         '-map',
         '[vout]',
         '-map',

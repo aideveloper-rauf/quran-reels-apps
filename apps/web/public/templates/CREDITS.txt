@@ -369,3 +369,31 @@ v/seaside.webp  Seaside
   by Missvain, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Seaside_Beach_-_October_2022_-_Sarah_Stierch_05.webm
 v/ocean-waves.webp  Ocean Waves
   by Nature video, HD - 4K, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Aerial_view_of_sand_beach._Top_view_sea_waves._Drone_footage.webm
+v/tropical-shore.webp  Tropical Shore
+  by Nicolas de Camaret, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Beach_filmed_with_a_drone.webm
+v/calm-beach.webp  Calm Beach
+  by JaredMcKenzie, CC0, https://commons.wikimedia.org/wiki/File:Forster_breakwater_and_beach.webm
+v/raindrops.webp  Raindrops
+  by Nesnad, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Rain_drops_-_Japan_-2016_July_20.webm
+v/misty-morning.webp  Misty Morning
+  by Sillerkiil, CC0, https://commons.wikimedia.org/wiki/File:Drone_video_of_foggy_Vetla_village_in_Estonia.ogv
+v/foggy-forest.webp  Foggy Forest
+  by Reza Rafizadeh, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Foggy_day_of_hyrcanian_forest_of_iran.webm
+v/misty-river.webp  Misty River
+  by Digitura, CC0, https://commons.wikimedia.org/wiki/File:Misty_river_47_seconds.webm
+v/great-falls.webp  Great Falls
+  by Shyamal, CC0, https://commons.wikimedia.org/wiki/File:Athirapally_falls.webm
+v/canyon-falls.webp  Canyon Falls
+  by Marius Arnesen, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Diving_V%C3%B8ringsfossen_waterfall_by_drone.webm
+v/high-waterfall.webp  High Waterfall
+  by https://www.flickr.com/photos/flowcomm/, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Karkloof_Falls.webm
+v/forest-falls.webp  Forest Falls
+  by MKFI, Public domain, https://commons.wikimedia.org/wiki/File:Kullaojan_putous_7.webm
+v/seven-falls.webp  Seven Falls
+  by Wann Majaw, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Nohsngithiang_Falls.webm
+v/valley-falls.webp  Valley Falls
+  by Wann Majaw, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Phe_Phe_falls.webm
+v/fern.webp  Fern Leaves
+  by Mostafameraji, CC0, https://commons.wikimedia.org/wiki/File:Mazandaran_Province_04.ogv
+v/desert-dusk.webp  Desert Dusk
+  by blmcalifornia, Public domain, https://commons.wikimedia.org/wiki/File:Mojave_Desert_Sunset_(40480403760).webm
