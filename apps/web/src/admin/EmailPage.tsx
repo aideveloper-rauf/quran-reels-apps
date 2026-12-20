@@ -91,7 +91,7 @@ function Body({ d, reload }: { d: MailData; reload: () => void }) {
                   <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${m.active ? 'bg-[#7C3AED]/25 text-[#E9D5FF]' : 'bg-white/10 text-[#9AA8C7]'}`}>
                     <Mail className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[13rem] flex-1">
                     <p className="truncate text-[15px] font-semibold text-white">
                       {m.address} {!m.active && <span className="ms-1 rounded-md bg-white/10 px-1.5 py-0.5 text-[12px] font-normal text-[#C9D3EA]">Off</span>}
                     </p>
