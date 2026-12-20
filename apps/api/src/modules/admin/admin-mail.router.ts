@@ -314,7 +314,7 @@ adminMailRouter.delete('/mail/mailboxes/:address', requireFreshCode, async (req,
   try {
     const address = String(req.params.address).toLowerCase();
     const db = mailDb()!;
-    const [users] = await db.query<Rows>('SELECT address FROM alias WHERE address <> ? AND FIND_IN_SET(?, REPLACE(goto, ' ', ''))', [address, address]);
+    const [users] = await db.query<Rows>("SELECT address FROM alias WHERE address <> ? AND FIND_IN_SET(?, REPLACE(goto, ' ', ''))", [address, address]);
     if (users.length)
       throw new MailError(409, 'IN_USE', `These addresses deliver to this mailbox: ${users.map((u) => u.address).join(', ')}. Send them to another mailbox first.`);
     const [r] = await db.query<mysql.ResultSetHeader>('DELETE FROM mailbox WHERE username = ?', [address]);
