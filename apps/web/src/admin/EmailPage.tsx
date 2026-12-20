@@ -18,6 +18,7 @@ interface MailData {
   aliases: Alias[];
   services: { name: string; label: string; active: boolean }[];
   queued: number | null;
+  measuredAt: string | null;
   webmail: { name: string; url: string; note: string }[];
   imap: { host: string; imapPort: number; smtpPort: number; security: string };
 }
@@ -63,7 +64,7 @@ function Body({ d, reload }: { d: MailData; reload: () => void }) {
         <Stat icon={Inbox} label="Mailboxes" value={d.mailboxes.length} sub={`${d.mailboxes.filter((m) => m.active).length} active`} tone="violet" />
         <Stat icon={AtSign} label="Forwarding Addresses" value={d.aliases.length} sub="deliver to a mailbox" tone="blue" />
         <Stat icon={Server} label="Mail Services" value={down.length ? `${down.length} down` : 'All running'} sub={down.length ? down.map((s) => s.name).join(', ') : `${d.services.length} services`} tone={down.length ? 'rose' : 'green'} />
-        <Stat icon={Mail} label="Waiting to Send" value={d.queued ?? '?'} sub="emails in the queue" tone={d.queued ? 'amber' : 'teal'} />
+        <Stat icon={Mail} label="Waiting to Send" value={d.queued ?? '?'} sub={d.measuredAt ? `in the queue · checked ${ago(d.measuredAt)}` : 'in the queue'} tone={d.queued ? 'amber' : 'teal'} />
       </div>
 
       {msg && (

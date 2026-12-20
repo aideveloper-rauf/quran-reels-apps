@@ -97,12 +97,16 @@ async function domainExists(db: mysql.Pool, domain: string): Promise<boolean> {
   return r.length > 0;
 }
 
-/** Mailbox sizes, written every 15 minutes by a root job (the API cannot read the mail folders). */
-async function usage(): Promise<Record<string, number>> {
+/**
+ * Mailbox sizes and the send-queue length, written every 5 minutes by a root job
+ * (/usr/local/sbin/quranstudio-mail-usage): the API's sandbox cannot read the mail folders or the queue.
+ */
+async function usage(): Promise<{ mailboxes: Record<string, number>; queued: number | null; updated: number | null }> {
   try {
-    return JSON.parse(await readFile('/var/lib/quranstudio/mail-usage.json', 'utf8')).mailboxes ?? {};
+    const j = JSON.parse(await readFile('/var/lib/quranstudio/mail-usage.json', 'utf8'));
+    return { mailboxes: j.mailboxes ?? {}, queued: typeof j.queued === 'number' ? j.queued : null, updated: typeof j.updated === 'number' ? j.updated : null };
   } catch {
-    return {};
+    return { mailboxes: {}, queued: null, updated: null };
   }
 }
 
@@ -121,18 +125,9 @@ async function serviceStates(): Promise<{ name: string; label: string; active: b
   );
 }
 
-async function queueSize(): Promise<number | null> {
-  try {
-    const r = await run('postqueue', ['-j'], { timeout: 5000, maxBuffer: 4 * 1024 * 1024 });
-    return String(r.stdout).split('\n').filter((l) => l.trim()).length;
-  } catch {
-    return null;
-  }
-}
-
 type Check = { key: string; label: string; ok: boolean; value: string; fix: string | null };
 
-async function deliverability(domain: string): Promise<Check[]> {
+export async function deliverability(domain: string): Promise<Check[]> {
   const txt = async (name: string) => (await dns.resolveTxt(name).catch(() => [] as string[][])).map((p) => p.join(''));
   const mailHost = `mail.${domain}`;
   const ips = await dns.resolve4(mailHost).catch(() => [] as string[]);
@@ -175,14 +170,14 @@ adminMailRouter.use('/mail', (_req, res, next) => {
 adminMailRouter.get('/mail', async (_req, res, next) => {
   try {
     const db = mailDb()!;
-    const [[domains], [mailboxes], [aliases], sizes, services, queued] = await Promise.all([
+    const [[domains], [mailboxes], [aliases], measured, services] = await Promise.all([
       db.query<Rows>('SELECT domain, description, active, created FROM domain ORDER BY domain'),
       db.query<Rows>('SELECT username, name, quota, active, created, modified FROM mailbox ORDER BY username'),
       db.query<Rows>('SELECT address, goto, active, created, modified FROM alias ORDER BY address'),
       usage(),
       serviceStates(),
-      queueSize(),
     ]);
+    const sizes = measured.mailboxes;
     const boxes = new Set(mailboxes.map((m) => String(m.username)));
     res.json({
       domains: domains.map((d) => ({ domain: d.domain, description: d.description, active: Boolean(d.active), created: d.created })),
@@ -207,7 +202,8 @@ adminMailRouter.get('/mail', async (_req, res, next) => {
           modified: a.modified,
         })),
       services,
-      queued,
+      queued: measured.queued,
+      measuredAt: measured.updated ? new Date(measured.updated * 1000).toISOString() : null,
       webmail: WEBMAIL,
       imap: { host: `mail.${String(domains[0]?.domain ?? 'quranstudio.org')}`, imapPort: 993, smtpPort: 587, security: 'SSL/TLS (993), STARTTLS (587)' },
     });
