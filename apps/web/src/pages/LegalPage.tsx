@@ -16,6 +16,7 @@ const DOCS: Record<LegalDoc, { title: string; sections: Array<{ heading: string;
         body: [
           'Account data: your email address, display name and a salted Argon2id hash of your password. We never store your password in plain text.',
           'Content you create: projects, selected verses, design settings, uploaded audio, images and video, and rendered exports.',
+          'Daily newsletter: your email address, the language you use, and your approximate city and time zone (from your internet connection when you sign in or subscribe, or the city you choose), so the prayer times are right and it arrives in your morning. Every email has a link to change them or to unsubscribe.',
           'Community posts: the questions, discussions and answers you write in the Ummah section are public and shown with your display name, never with your email address. Your likes and reports are kept with your account; who reported something is not shown to the writer.',
           'Talks and nasheeds play in YouTube’s own player (privacy-enhanced mode). Nothing is loaded from YouTube until you press play; from then on Google’s privacy policy applies to the player.',
           'What you read and hear, your bookmarks, playlists, notes, memorization, goals, prayer and worship marks and profile photo are kept on your own device only. We do not receive them (apart from the anonymous visit counts described below); clearing the site’s data removes them, and you can save them to a file in the app settings.',

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type mysql from 'mysql2/promise';
 import { UserPreferencesUpdateSchema } from '@quran-reels/shared-types';
 import { getMysqlPool } from '../../database/mysql.js';
+import { noteMemberLang } from '../../lib/newsletter/service.js';
 import { invalidateUserAccessCache, requireAuth } from '../../middleware/auth.js';
 
 export const usersRouter = Router();
@@ -89,6 +90,7 @@ usersRouter.patch('/me/preferences', requireAuth, async (req, res, next) => {
       values.push(userId);
       await pool.query(`UPDATE user_preferences SET ${updates.join(', ')} WHERE user_id = ?`, values);
     }
+    if (parsed.data.uiLanguage !== undefined) await noteMemberLang(pool, userId, parsed.data.uiLanguage).catch(() => undefined);
 
     res.json({ updated: true });
   } catch (err) {

@@ -26,6 +26,7 @@ import {
   otpauthUri,
   verifyTotp,
 } from '../../lib/totp.js';
+import { noteMemberPlace } from '../../lib/newsletter/service.js';
 import { getGeneralSettings, getUsersAccessSettings } from '../../lib/settings.js';
 import { getUserPermissions, invalidateUserAccessCache, requireAuth } from '../../middleware/auth.js';
 
@@ -153,6 +154,8 @@ async function issueTokens(
     [crypto.randomUUID(), user.id, sha256Hex(refreshToken), expiresAt, mfa ? new Date() : null],
   );
 
+  // The city their newsletter's prayer times are for; signing in never waits for it or fails with it.
+  void noteMemberPlace(pool, user.id, req.headers).catch(() => undefined);
   setRefreshCookie(res, refreshToken, expiresAt);
   const payload: AuthResponse = { accessToken, expiresInSeconds: env.JWT_ACCESS_EXPIRES_SECONDS, user };
   if (!wantsCookieTransport(req)) payload.refreshToken = refreshToken; // mobile / API clients

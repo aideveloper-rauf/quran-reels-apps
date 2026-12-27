@@ -7,7 +7,8 @@ import type mysql from 'mysql2/promise';
 import { z } from 'zod';
 import { getMysqlPool } from '../../database/mysql.js';
 import { qatarToday } from '../../lib/newsletter/collect.js';
-import { confirmSubscriber, subscribe, toIssue, unsubscribe } from '../../lib/newsletter/service.js';
+import { isNlLang, localize, NL_LANGS, type NlLang } from '../../lib/newsletter/i18n.js';
+import { cleanPlace, confirmSubscriber, getPreferences, requestPlace, savePreferences, subscribe, toIssue, unsubscribe } from '../../lib/newsletter/service.js';
 
 const SITE = 'https://quranstudio.org';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -23,12 +24,12 @@ newsletterRouter.use((_req, res, next) => {
 });
 
 /** Today's (or the latest published) issue with the dates of the archive. */
-newsletterRouter.get('/latest', async (_req, res, next) => {
+newsletterRouter.get('/latest', async (req, res, next) => {
   try {
     const pool = getMysqlPool()!;
     const [rows] = await pool.query<mysql.RowDataPacket[]>("SELECT * FROM newsletters WHERE status = 'published' AND issue_date <= ? ORDER BY issue_date DESC LIMIT 1", [qatarToday()]);
     res.set('Cache-Control', 'public, max-age=300');
-    res.json({ issue: rows[0] ? publicIssue(rows[0]) : null });
+    res.json({ issue: rows[0] ? publicIssue(rows[0], req.query.lang) : null });
   } catch (err) {
     next(err);
   }
@@ -76,18 +77,20 @@ newsletterRouter.get('/issue/:date', async (req, res, next) => {
       return;
     }
     res.set('Cache-Control', 'public, max-age=300');
-    res.json({ issue: publicIssue(rows[0]) });
+    res.json({ issue: publicIssue(rows[0], req.query.lang) });
   } catch (err) {
     next(err);
   }
 });
 
-function publicIssue(r: mysql.RowDataPacket) {
+/** An issue in one of the newsletter's languages (English when none is asked). */
+function publicIssue(r: mysql.RowDataPacket, lang: unknown) {
   const i = toIssue(r);
-  return { date: i.date, publishedAt: i.publishedAt, content: i.content };
+  return { date: i.date, publishedAt: i.publishedAt, content: localize(i.content, isNlLang(lang) ? lang : 'en') };
 }
 
-const SubscribeBody = z.object({ email: z.string().trim().toLowerCase().email().max(255) });
+const LANG = z.enum(NL_LANGS as unknown as [NlLang, ...NlLang[]]);
+const SubscribeBody = z.object({ email: z.string().trim().toLowerCase().email().max(255), lang: LANG.optional().catch(undefined) });
 
 newsletterRouter.post('/subscribe', async (req, res, next) => {
   try {
@@ -96,7 +99,7 @@ newsletterRouter.post('/subscribe', async (req, res, next) => {
       res.status(400).json({ error: { code: 'INVALID_EMAIL', message: 'Please enter a valid email address.' } });
       return;
     }
-    await subscribe(getMysqlPool()!, p.data.email);
+    await subscribe(getMysqlPool()!, p.data.email, { lang: p.data.lang, place: requestPlace(req.headers) });
     // The same answer for every address, so the form never tells who is already subscribed.
     res.json({ message: 'Please check your inbox and tap the confirmation link. The newsletter starts after you confirm.' });
   } catch (err) {
@@ -108,6 +111,36 @@ newsletterRouter.get('/confirm', async (req, res, next) => {
   try {
     const ok = await confirmSubscriber(getMysqlPool()!, Number(req.query.s), Number(req.query.at), String(req.query.t ?? ''));
     res.redirect(303, `${SITE}/daily-newsletter?subscribed=${ok ? '1' : 'invalid'}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Language and city of one reader, opened from the signed link in their own newsletter. */
+newsletterRouter.get('/preferences', async (req, res, next) => {
+  try {
+    const prefs = await getPreferences(getMysqlPool()!, Number(req.query.s), String(req.query.t ?? ''));
+    res.set('Cache-Control', 'private, no-store');
+    if (!prefs) res.status(400).json({ error: { code: 'INVALID_LINK', message: 'This link is not valid. Use the link in your latest newsletter email.' } });
+    else res.json(prefs);
+  } catch (err) {
+    next(err);
+  }
+});
+
+newsletterRouter.post('/preferences', async (req, res, next) => {
+  try {
+    const lang = LANG.safeParse(req.body?.lang);
+    const place = req.body?.place ? cleanPlace(req.body.place) : null;
+    if (!lang.success || (req.body?.place && !place)) {
+      res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Please choose a language and a city from the lists.' } });
+      return;
+    }
+    if (!(await savePreferences(getMysqlPool()!, Number(req.body?.s), String(req.body?.t ?? ''), lang.data, place))) {
+      res.status(400).json({ error: { code: 'INVALID_LINK', message: 'This link is not valid. Use the link in your latest newsletter email.' } });
+      return;
+    }
+    res.json({ saved: true });
   } catch (err) {
     next(err);
   }

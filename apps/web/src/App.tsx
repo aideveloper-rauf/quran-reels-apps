@@ -117,8 +117,9 @@ import { upcomingFeatures } from './features.ts';
 const STUDIO_ENABLED = import.meta.env.VITE_STUDIO_ENABLED !== 'false';
 import { LegalPage } from './pages/LegalPage.tsx';
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/AccountRecoveryPages.tsx';
+import { getLang, subscribeLang } from './site/lang.ts';
 import { setSession } from './site/session.ts';
-import { api, restoreSession, setAuthSessionHandlers } from './services/api.ts';
+import { api, apiRequest, restoreSession, setAuthSessionHandlers } from './services/api.ts';
 import { AppErrorBoundary, lazyPage } from './components/app/resilience.tsx';
 import { UpdateNotice } from './components/app/UpdateNotice.tsx';
 
@@ -382,6 +383,20 @@ export default function App() {
   }
 
   useEffect(() => setSession({ user, token: accessToken, ready: authReady, logout: handleLogout }), [user, accessToken, authReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A member's site language is kept with their account, so their daily newsletter comes in it too.
+  useEffect(() => {
+    if (IS_ADMIN || !accessToken || !user) return;
+    let saved = user.preferences.uiLanguage;
+    const save = () => {
+      const lang = getLang();
+      if (lang === saved) return;
+      saved = lang;
+      void apiRequest('/me/preferences', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ uiLanguage: lang }) }).catch(() => undefined);
+    };
+    save();
+    const stop = subscribeLang(save);
+    return () => void stop();
+  }, [accessToken, user]);
   useEffect(() => {
     if (!IS_ADMIN) prefetchSitePages();
   }, []);

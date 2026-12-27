@@ -46,7 +46,25 @@ export interface IssueContent {
   news: Section<NewsData>;
   prayer: Section<PrayerData>;
   talk: Section<TalkData>;
+  /** Published translations of the same day's texts, by language (missing in issues made before 27 Dec 2026). */
+  l10n?: Record<string, LocalTexts>;
 }
+export interface LocalTexts {
+  ayah?: { translation: string; translator: string };
+  hadith?: { title: string; english: string; attribution: string; grade: string };
+  news?: NewsData['items'];
+  talk?: TalkData;
+}
+
+/** Quran translations of our own database, by newsletter language. */
+const QURAN_TRANSLATIONS: Record<string, [id: string, translator: string]> = {
+  ur: ['ur-jalandhry', 'Fateh Muhammad Jalandhry'], ta: ['ta-tamil', 'Jan Trust Foundation'], hi: ['hi-hindi', 'Suhel Farooq Khan and Saifur Rahman Nadwi'],
+  bn: ['bn-bengali', 'Muhiuddin Khan'], si: ['si-naseemismail', 'Naseem Ismail, Masoor Maulana, Kaleel'], id: ['id-indonesian', 'Kementerian Agama RI'],
+  ms: ['ms-basmeih', 'Abdullah Muhammad Basmeih'], tr: ['tr-diyanet', 'Diyanet İşleri'], fr: ['fr-hamidullah', 'Muhammad Hamidullah'],
+  es: ['es-cortes', 'Julio Cortés'], de: ['de-aburida', 'Abu Rida Muhammad ibn Ahmad ibn Rassoul'], ru: ['ru-kuliev', 'Elmir Kuliev'],
+};
+/** Languages HadeethEnc publishes (it has no Malay edition: that hadith stays in English). */
+const HADITH_LANGS = ['ur', 'ta', 'hi', 'bn', 'si', 'id', 'tr', 'fr', 'es', 'de', 'ru'];
 
 /**
  * Ayahs that read well on their own (references only; the text comes from the verified edition).
@@ -71,8 +89,11 @@ const TALK_SPEAKERS: Record<string, string> = {
   webb: 'Suhaib Webb', onepath: 'OnePath Network', onemessage: 'One Message Foundation', fqe: 'FreeQuranEducation',
 };
 /** Channels of lectures and lessons (not question-and-answer or debate channels). */
+const AR_TALK_CHANNELS = new Set(['zad', 'islamweb']);
 const LECTURE_CHANNELS = new Set(['menk', 'qadhi', 'bayyinah', 'yaqeen', 'qalam', 'epic', 'webb', 'fqe']);
 const NEWS_SOURCES: Record<string, string> = {
+  // Arabic: only the news agency of the Islamic countries (the general Arabic channels bring sport and celebrity news).
+  una: 'يونا — اتحاد وكالات أنباء دول منظمة التعاون الإسلامي',
   aljazeera: 'Al Jazeera', saudigazette: 'Saudi Gazette', arabnews: 'Arab News', dailysabah: 'Daily Sabah', un: 'UN News',
   hajj: 'Hajj Reporters', halal: 'Halal Times', aboutislam: 'About Islam', muslimmatters: 'MuslimMatters',
 };
@@ -242,27 +263,27 @@ async function hiddenRefs(pool: mysql.Pool, target: string): Promise<Set<string>
 function newsPicture(n: { title: string; text: string }, i: number): string {
   const t = `${n.title} ${n.text}`;
   const pick =
-    /gaza|palestin|jerusalem|aqsa|west bank/i.test(t) ? 'aqsa'
-    : /madin|medina|prophet.?s mosque/i.test(t) ? 'nabawi'
-    : /makkah|mecca|hajj|umrah|pilgrim|kaaba/i.test(t) ? 'kaaba'
-    : /mosque|masjid/i.test(t) ? 'mosque'
-    : /halal|financ|\bbank|\bcourt|\blaws?\b|zakat/i.test(t) ? 'scales'
-    : /school|student|universit|education|children|youth/i.test(t) ? 'school'
-    : /quran|qur.an/i.test(t) ? 'quran'
-    : /aid|relief|charity|refugee|famine|humanitarian/i.test(t) ? 'charity'
+    /gaza|palestin|jerusalem|aqsa|west bank|غزة|فلسطين|القدس|الأقصى|الضفة/i.test(t) ? 'aqsa'
+    : /madin|medina|prophet.?s mosque|المدينة المنورة|المسجد النبوي/i.test(t) ? 'nabawi'
+    : /makkah|mecca|hajj|umrah|pilgrim|kaaba|مكة|الحج|العمرة|الكعبة|المسجد الحرام/i.test(t) ? 'kaaba'
+    : /mosque|masjid|مسجد|مساجد/i.test(t) ? 'mosque'
+    : /halal|financ|\bbank|\bcourt|\blaws?\b|zakat|اقتصاد|مصرف|زكاة|محكمة/i.test(t) ? 'scales'
+    : /school|student|universit|education|children|youth|مدرسة|جامعة|تعليم|طلاب/i.test(t) ? 'school'
+    : /quran|qur.an|القرآن/i.test(t) ? 'quran'
+    : /aid|relief|charity|refugee|famine|humanitarian|إغاثة|مساعدات|لاجئ|إنساني/i.test(t) ? 'charity'
     : ['lamps', 'books', 'tree'][i % 3];
   return `${SITE_URL}/newsletter/topics/${pick}.jpg`;
 }
 
 interface FeedNews { url: string; src: string; title: string; text: string; at: string; cat: string; lang: string }
 
-async function newsSection(pool: mysql.Pool, date: string): Promise<Section<NewsData>> {
+async function newsSection(pool: mysql.Pool, date: string, lang: 'en' | 'ar' = 'en'): Promise<Section<NewsData>> {
   try {
     const feed = JSON.parse(await readFile(`${FEEDS_DIR}/news.json`, 'utf8')) as { data: { items: FeedNews[] } };
     const hidden = await hiddenRefs(pool, 'news');
     const end = Date.parse(`${date}T23:59:59+03:00`);
     const recent = feed.data.items
-      .filter((n) => n.lang === 'en' && n.title && n.url.startsWith('https://') && !hidden.has(n.url) && NEWS_SOURCES[n.src])
+      .filter((n) => n.lang === lang && n.title && n.url.startsWith('https://') && !hidden.has(n.url) && NEWS_SOURCES[n.src])
       .filter((n) => Date.parse(n.at) <= end && end - Date.parse(n.at) < 3 * DAY)
       .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     // Three headlines from different publishers, newest first.
@@ -291,12 +312,17 @@ async function newsSection(pool: mysql.Pool, date: string): Promise<Section<News
   }
 }
 
-async function prayerSection(date: string): Promise<Section<PrayerData>> {
+export interface ReaderPlace { lat: number; lng: number; city: string; country: string | null }
+
+/** Prayer times of a place; Doha when it is not known. Same source and methods as the site's prayer page. */
+export async function prayerSection(date: string, place?: ReaderPlace | null): Promise<Section<PrayerData>> {
   try {
     const r = await cached<UmmahEnvelope<{ date: string; calculation_method: string; prayer_times: Record<string, string> }>>(
       'ummahapi',
       '/api/prayer-times',
-      { lat: DOHA.lat, lng: DOHA.lng, method: DOHA.method, date },
+      place
+        ? { lat: Math.round(place.lat * 100) / 100, lng: Math.round(place.lng * 100) / 100, method: place.country === 'QA' ? DOHA.method : undefined, date }
+        : { lat: DOHA.lat, lng: DOHA.lng, method: DOHA.method, date },
       2 * DAY,
     );
     const t = r.data.prayer_times;
@@ -305,9 +331,9 @@ async function prayerSection(date: string): Promise<Section<PrayerData>> {
     return {
       ok: true,
       data: {
-        city: DOHA.name,
+        city: place ? place.city : DOHA.name,
         date,
-        method: r.data.calculation_method === 'Qatar' ? 'Qatar (Ministry of Awqaf method)' : r.data.calculation_method,
+        method: r.data.calculation_method === 'Qatar' ? 'Qatar (Ministry of Awqaf method)' : r.data.calculation_method.replace(/([a-z])([A-Z])/g, '$1 $2'),
         times: { fajr: t.fajr, sunrise: t.sunrise, dhuhr: t.dhuhr, asr: t.asr, maghrib: t.maghrib, isha: t.isha },
         link: `${SITE_URL}/ummah?t=prayer`,
       },
@@ -320,14 +346,14 @@ async function prayerSection(date: string): Promise<Section<PrayerData>> {
 
 interface FeedTalk { id: string; ch: string; title: string; date: string; views: number; cats: string[]; lang: string; text?: string }
 
-async function talkSection(pool: mysql.Pool, date: string): Promise<Section<TalkData>> {
+async function talkSection(pool: mysql.Pool, date: string, lang: 'en' | 'ar' = 'en'): Promise<Section<TalkData>> {
   try {
     const feed = JSON.parse(await readFile(`${FEEDS_DIR}/talks.json`, 'utf8')) as { items: FeedTalk[] };
     const hidden = await hiddenRefs(pool, 'talks');
     // Lectures and lessons only: question-and-answer clips, debates and clickbait titles are left to the Talks page.
     const calm = (title: string) => !/\p{Extended_Pictographic}|‼|!!/u.test(title) && !/\b[A-Z]{3,}\b(\s+\b[A-Z]{2,}\b){1,}/.test(title.replace(/\b(PBUH|SAW|SWT|USA|UK|UN|EP)\b/g, ''));
     const ok = (t: FeedTalk) =>
-      t.lang === 'en' && t.cats.length > 0 && LECTURE_CHANNELS.has(t.ch) && calm(t.title) && !hidden.has(t.id) && /^[\w-]{11}$/.test(t.id) && t.date <= date;
+      t.lang === lang && t.cats.length > 0 && (lang === 'ar' ? AR_TALK_CHANNELS : LECTURE_CHANNELS).has(t.ch) && calm(t.title) && !hidden.has(t.id) && /^[\w-]{11}$/.test(t.id) && t.date <= date;
     const since = (days: number) => new Date(Date.parse(`${date}T00:00:00Z`) - days * DAY).toISOString().slice(0, 10);
     let pool2 = feed.items.filter((t) => ok(t) && t.date >= since(5));
     if (!pool2.length) pool2 = feed.items.filter((t) => ok(t) && t.date >= since(21));
@@ -362,7 +388,7 @@ export async function collectIssue(pool: mysql.Pool, date: string): Promise<Issu
     prayerSection(date),
     talkSection(pool, date),
   ]);
-  return {
+  const content: IssueContent = {
     version: 1,
     date,
     ...labels,
@@ -379,6 +405,46 @@ export async function collectIssue(pool: mysql.Pool, date: string): Promise<Issu
     prayer,
     talk,
   };
+  content.l10n = await collectLocalTexts(pool, content);
+  return content;
+}
+
+/**
+ * The published translations of an issue's ayah and hadith, and Arabic news and an Arabic talk.
+ * Only a section that is on gets one, and a hadith edited by hand has none. A language whose
+ * source does not answer is left out, and the reader sees that text in English.
+ */
+export async function collectLocalTexts(pool: mysql.Pool, c: IssueContent): Promise<Record<string, LocalTexts>> {
+  const out: Record<string, LocalTexts> = { ar: {} };
+  for (const lang of Object.keys(QURAN_TRANSLATIONS)) out[lang] = {};
+  const jobs: Promise<unknown>[] = [];
+  if (c.ayah.ok) {
+    const { surah, ayah } = c.ayah.data;
+    jobs.push(
+      pool
+        .query<mysql.RowDataPacket[]>('SELECT translation_id, text_translated FROM ayah_translations WHERE surah_number = ? AND ayah_number = ?', [surah, ayah])
+        .then(([rows]) => {
+          for (const [lang, [id, translator]] of Object.entries(QURAN_TRANSLATIONS)) {
+            const text = clean(rows.find((r) => r.translation_id === id)?.text_translated);
+            if (text) out[lang].ayah = { translation: text, translator };
+          }
+        }),
+    );
+  }
+  if (c.hadith.ok && /^\d+$/.test(c.hadith.data.id)) {
+    const id = c.hadith.data.id;
+    for (const lang of HADITH_LANGS)
+      jobs.push(
+        cached<HeOne>('hadeethenc', '/hadeeths/one/', { language: lang, id }, 30 * DAY).then((h) => {
+          const text = clean(h.hadeeth);
+          if (text) out[lang].hadith = { title: clean(h.title), english: text, attribution: clean(h.attribution), grade: clean(h.grade) };
+        }),
+      );
+  }
+  if (c.news.ok) jobs.push(newsSection(pool, c.date, 'ar').then((s) => void (s.ok && (out.ar.news = s.data.items))));
+  if (c.talk.ok) jobs.push(talkSection(pool, c.date, 'ar').then((s) => void (s.ok && (out.ar.talk = s.data))));
+  await Promise.allSettled(jobs);
+  return out;
 }
 
 /** Re-reads the Quran section for an admin-chosen reference (the text is never typed by hand). */

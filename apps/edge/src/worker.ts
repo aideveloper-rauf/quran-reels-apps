@@ -355,6 +355,13 @@ async function proxyToStudio(request: Request, url: URL, env: Env): Promise<Resp
   const country = (request as Request & { cf?: { country?: string } }).cf?.country;
   if (country) headers.set('X-QS-Country', country);
   else headers.delete('X-QS-Country');
+  // Approximate city and time zone, only where a newsletter reader's place is kept (sign-in and subscribing).
+  for (const h of ['X-QS-Lat', 'X-QS-Lng', 'X-QS-City', 'X-QS-TZ']) headers.delete(h);
+  if (/^\/api\/v1\/(auth\/|newsletter\/subscribe$)/.test(url.pathname)) {
+    const at = (request as Request & { cf?: Record<string, unknown> }).cf ?? {};
+    for (const [h, v] of [['X-QS-Lat', at.latitude], ['X-QS-Lng', at.longitude], ['X-QS-City', at.city], ['X-QS-TZ', at.timezone]] as const)
+      if (typeof v === 'string' && v) headers.set(h, encodeURIComponent(v).replaceAll('%2F', '/'));
+  }
   headers.set('X-Forwarded-Host', url.host);
   headers.set('X-Forwarded-Proto', 'https');
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';

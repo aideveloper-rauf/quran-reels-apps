@@ -4,17 +4,21 @@
  *
  * Rules:
  *  - one issue per date (Asia/Qatar); making it again replaces its content only when asked;
- *  - emails go only to confirmed subscribers (website form with a confirmation link, members with
- *    a verified email when "include members" is on, or people an admin adds), never to someone
- *    who unsubscribed; every email has a one-click unsubscribe link and header;
+ *  - emails go only to confirmed subscribers (website form with a confirmation link, or people an
+ *    admin adds) and to members when "include members" is on (those who have not verified their email
+ *    only when "include unverified" is on too), never to someone who unsubscribed; every email has a
+ *    one-click unsubscribe link and header;
+ *  - each reader gets it in their language, with their city's prayer times, at the send time on
+ *    their own clock (Doha and Qatar time when their place is not known);
  *  - each subscriber gets an issue at most once, even when a send is retried.
  */
 import crypto from 'node:crypto';
 import type mysql from 'mysql2/promise';
 import { env } from '../../config/env.js';
 import { sendMail } from '../mailer.js';
-import { collectIssue, qatarToday, SITE_URL, type IssueContent } from './collect.js';
+import { collectIssue, collectLocalTexts, prayerSection, qatarToday, SITE_URL, type IssueContent } from './collect.js';
 import { esc, issueUrl, renderEmail } from './email.js';
+import { isNlLang, NL_LANGS, type NlLang } from './i18n.js';
 
 type Rows = mysql.RowDataPacket[];
 
@@ -22,12 +26,14 @@ export interface NewsletterSettings {
   autoGenerate: boolean;
   autoPublish: boolean;
   autoSend: boolean;
-  /** Qatar time, HH:MM: the email goes out from then on. */
+  /** The reader's own clock, HH:MM: the email goes out from then on (until 22:00). */
   sendTime: string;
   /** Members with a verified email receive it unless they unsubscribe. */
   includeMembers: boolean;
+  /** Members who have not verified their email yet receive it too. */
+  includeUnverified: boolean;
 }
-const DEFAULTS: NewsletterSettings = { autoGenerate: true, autoPublish: true, autoSend: true, sendTime: '06:00', includeMembers: true };
+const DEFAULTS: NewsletterSettings = { autoGenerate: true, autoPublish: true, autoSend: true, sendTime: '06:00', includeMembers: true, includeUnverified: false };
 
 export async function getNewsletterSettings(pool: mysql.Pool): Promise<NewsletterSettings> {
   const [rows] = await pool.query<Rows>("SELECT value_json FROM system_settings WHERE setting_key = 'newsletter'");
@@ -134,17 +140,85 @@ export function checkConfirm(id: number, email: string, at: number, t: string) {
   return Date.now() - at < 7 * 86_400_000 && sameToken(t, token('confirm', [id, email.toLowerCase(), at]));
 }
 
-/** Members with a verified email become confirmed subscribers (anyone who unsubscribed stays out). */
-export async function syncMembers(pool: mysql.Pool): Promise<number> {
+export function prefsUrl(id: number, email: string) {
+  return `${SITE_URL}/daily-newsletter?prefs=1&s=${id}&t=${token('prefs', [id, email.toLowerCase()])}`;
+}
+
+export interface PlaceInput { lat: number; lng: number; city: string; country: string | null; timezone: string }
+const validZone = (z: string) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: z });
+    return true;
+  } catch {
+    return false;
+  }
+};
+/** Checks a place that came from a request; null when anything is missing or wrong. */
+export function cleanPlace(p: { lat?: unknown; lng?: unknown; city?: unknown; country?: unknown; timezone?: unknown } | null | undefined): PlaceInput | null {
+  if (!p || p.lat == null || p.lng == null || p.lat === '' || p.lng === '') return null;
+  const lat = Number(p.lat);
+  const lng = Number(p.lng);
+  const city = String(p.city ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 80);
+  const timezone = String(p.timezone ?? '');
+  const country = /^[A-Za-z]{2}$/.test(String(p.country ?? '')) ? String(p.country).toUpperCase() : null;
+  if (!(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180) || !city || !timezone || timezone.length > 64 || !validZone(timezone)) return null;
+  // Two decimals (about 1 km) are enough for prayer times: nothing more exact is kept.
+  return { lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100, city, country, timezone };
+}
+/** The approximate place Cloudflare gives with a request (set by our edge worker only). */
+export function requestPlace(headers: Record<string, unknown>): PlaceInput | null {
+  let city = '';
+  try {
+    city = decodeURIComponent(String(headers['x-qs-city'] ?? ''));
+  } catch {
+    return null;
+  }
+  return cleanPlace({ lat: headers['x-qs-lat'], lng: headers['x-qs-lng'], city, country: headers['x-qs-country'], timezone: headers['x-qs-tz'] });
+}
+
+async function savePlace(pool: mysql.Pool, where: 'id' | 'user_id', key: number | string, p: PlaceInput, source: 'ip' | 'chosen') {
+  await pool.query(
+    `UPDATE newsletter_subscribers SET lat = ?, lng = ?, city = ?, country = ?, timezone = ?, place_source = ?, place_at = CURRENT_TIMESTAMP(3)
+      WHERE ${where} = ? AND (? = 'chosen' OR place_source IS NULL OR place_source <> 'chosen')`,
+    [p.lat, p.lng, p.city, p.country, p.timezone, source, key, source],
+  );
+}
+/** Member signed in or came back: keep the city their newsletter's prayer times are for. */
+export async function noteMemberPlace(pool: mysql.Pool, userId: string, headers: Record<string, unknown>) {
+  const p = requestPlace(headers);
+  if (p) await savePlace(pool, 'user_id', userId, p, 'ip');
+}
+/** Member's site language also becomes the newsletter's, unless they chose another one for it. */
+export async function noteMemberLang(pool: mysql.Pool, userId: string, lang: string) {
+  if (isNlLang(lang)) await pool.query("UPDATE newsletter_subscribers SET lang = ?, lang_source = 'site' WHERE user_id = ? AND lang_source <> 'chosen'", [lang, userId]);
+}
+
+export async function getPreferences(pool: mysql.Pool, id: number, t: string) {
+  const [rows] = await pool.query<Rows>('SELECT email, lang, city FROM newsletter_subscribers WHERE id = ?', [id]);
+  if (!rows[0] || !sameToken(t, token('prefs', [id, String(rows[0].email).toLowerCase()]))) return null;
+  return { lang: String(rows[0].lang), city: rows[0].city ? String(rows[0].city) : null };
+}
+export async function savePreferences(pool: mysql.Pool, id: number, t: string, lang: NlLang, place: PlaceInput | null): Promise<boolean> {
+  if (!(await getPreferences(pool, id, t))) return false;
+  await pool.query("UPDATE newsletter_subscribers SET lang = ?, lang_source = 'chosen' WHERE id = ?", [lang, id]);
+  if (place) await savePlace(pool, 'id', id, place, 'chosen');
+  return true;
+}
+
+/** Members join the list (anyone who unsubscribed stays out); sending checks the settings again. */
+export async function syncMembers(pool: mysql.Pool, includeUnverified = false): Promise<number> {
   const [r] = await pool.query<mysql.ResultSetHeader>(
-    `INSERT IGNORE INTO newsletter_subscribers (email, user_id, source, status, confirmed_at)
-     SELECT LOWER(email), id, 'account', 'confirmed', CURRENT_TIMESTAMP(3) FROM users WHERE email_verified_at IS NOT NULL AND is_active = 1`,
+    `INSERT IGNORE INTO newsletter_subscribers (email, user_id, source, status, confirmed_at, lang, lang_source)
+     SELECT LOWER(u.email), u.id, 'account', 'confirmed', CURRENT_TIMESTAMP(3), IF(p.ui_language IN (?), p.ui_language, 'en'), 'site'
+       FROM users u LEFT JOIN user_preferences p ON p.user_id = u.id
+      WHERE (u.email_verified_at IS NOT NULL OR ?) AND u.is_active = 1`,
+    [NL_LANGS, includeUnverified ? 1 : 0],
   );
   return r.affectedRows;
 }
 
 /** Website form: a confirmation email first (double opt-in). Answers the same way whatever the address's state. */
-export async function subscribe(pool: mysql.Pool, emailRaw: string): Promise<void> {
+export async function subscribe(pool: mysql.Pool, emailRaw: string, opts: { lang?: NlLang; place?: PlaceInput | null } = {}): Promise<void> {
   const email = emailRaw.trim().toLowerCase();
   const [rows] = await pool.query<Rows>('SELECT id, status, confirm_sent_at FROM newsletter_subscribers WHERE email = ?', [email]);
   const row = rows[0];
@@ -161,6 +235,8 @@ export async function subscribe(pool: mysql.Pool, emailRaw: string): Promise<voi
     const [ins] = await pool.query<mysql.ResultSetHeader>("INSERT INTO newsletter_subscribers (email, source, status, confirm_sent_at) VALUES (?, 'form', 'pending', ?)", [email, new Date(at)]);
     id = ins.insertId;
   }
+  if (opts.lang) await pool.query("UPDATE newsletter_subscribers SET lang = ?, lang_source = 'chosen' WHERE id = ?", [opts.lang, id]);
+  if (opts.place) await savePlace(pool, 'id', id, opts.place, 'ip');
   const url = confirmUrl(id, email, at);
   await sendMail({
     to: email,
@@ -191,8 +267,20 @@ export async function unsubscribe(pool: mysql.Pool, id: number, t: string): Prom
 
 /* --------------------------------- sending -------------------------------- */
 
-/** Sends a published issue to every confirmed subscriber who has not received it yet. */
-export async function sendIssue(pool: mysql.Pool, date: string, opts: { onlyEmail?: string } = {}): Promise<{ sent: number; failed: number; skipped: string | null }> {
+/** The readers an issue may go to under the current settings. */
+const READERS = `s.status = 'confirmed' AND (s.source <> 'account' OR (? AND u.is_active = 1 AND (u.email_verified_at IS NOT NULL OR ?)))`;
+const readerArgs = (s: NewsletterSettings) => [s.includeMembers ? 1 : 0, s.includeUnverified ? 1 : 0];
+
+/** Adds the translations to an issue made before they existed. */
+async function withTexts(pool: mysql.Pool, issue: IssueRow): Promise<IssueContent> {
+  if (issue.content.l10n) return issue.content;
+  const content = { ...issue.content, l10n: await collectLocalTexts(pool, issue.content) };
+  await pool.query('UPDATE newsletters SET content_json = ? WHERE id = ?', [JSON.stringify(content), issue.id]);
+  return content;
+}
+
+/** Sends a published issue to every reader who has not received it yet (onlyIds: just these readers). */
+export async function sendIssue(pool: mysql.Pool, date: string, opts: { onlyEmail?: string; onlyIds?: number[]; lang?: NlLang } = {}): Promise<{ sent: number; failed: number; skipped: string | null }> {
   // One send at a time across the API and the scheduled job (a database lock, released when done).
   const lock = await pool.getConnection();
   const [[got]] = await lock.query<Rows>("SELECT GET_LOCK('qs_newsletter_send', 0) AS l");
@@ -205,32 +293,40 @@ export async function sendIssue(pool: mysql.Pool, date: string, opts: { onlyEmai
     if (!issue) return { sent: 0, failed: 0, skipped: 'There is no issue for that date.' };
     if (issue.status !== 'published' && !opts.onlyEmail) return { sent: 0, failed: 0, skipped: 'The issue is not published.' };
     const settings = await getNewsletterSettings(pool);
-    if (settings.includeMembers) await syncMembers(pool);
-    const { subject, html, text } = renderEmail(issue.content);
+    if (settings.includeMembers) await syncMembers(pool, settings.includeUnverified);
+    const content = await withTexts(pool, issue);
 
     if (opts.onlyEmail) {
       // A test copy to one address (the admin): not counted, not logged as a subscriber send.
-      const ok = await sendMail({ to: opts.onlyEmail, subject: `[Test] ${subject}`, html: html.replaceAll('{{UNSUBSCRIBE_URL}}', issueUrl(date)), text: text.replaceAll('{{UNSUBSCRIBE_URL}}', issueUrl(date)) });
+      const { subject, html, text } = renderEmail(content, { lang: opts.lang });
+      const fill = (s: string) => s.replace(/\{\{(UNSUBSCRIBE|PREFS)_URL\}\}/g, issueUrl(date));
+      const ok = await sendMail({ to: opts.onlyEmail, subject: `[Test] ${subject}`, html: fill(html), text: fill(text) });
       return { sent: ok ? 1 : 0, failed: ok ? 0 : 1, skipped: null };
     }
 
     const [subs] = await pool.query<Rows>(
-      `SELECT s.id, s.email FROM newsletter_subscribers s
+      `SELECT s.id, s.email, s.lang, s.lat, s.lng, s.city, s.country FROM newsletter_subscribers s
+        LEFT JOIN users u ON u.id = s.user_id
         LEFT JOIN newsletter_sends d ON d.newsletter_id = ? AND d.subscriber_id = s.id
-       WHERE s.status = 'confirmed' AND (s.source <> 'account' OR ?) AND (d.status IS NULL OR (d.status = 'failed' AND d.attempts < 3))
-       ORDER BY s.id`,
-      [issue.id, settings.includeMembers ? 1 : 0],
+       WHERE ${READERS} AND (d.status IS NULL OR (d.status = 'failed' AND d.attempts < 3))
+       ${opts.onlyIds ? 'AND s.id IN (?)' : ''} ORDER BY s.id`,
+      [issue.id, ...readerArgs(settings), ...(opts.onlyIds ? [opts.onlyIds.length ? opts.onlyIds : [0]] : [])],
     );
+    if (!subs.length) return { sent: 0, failed: 0, skipped: null };
     await pool.query('UPDATE newsletters SET email_started_at = COALESCE(email_started_at, CURRENT_TIMESTAMP(3)) WHERE id = ?', [issue.id]);
     let sent = 0;
     let failed = 0;
     for (const s of subs) {
       const unsub = unsubscribeUrl(Number(s.id), String(s.email));
+      const prefs = prefsUrl(Number(s.id), String(s.email));
+      // Their city's prayer times; the issue's own (Doha) when the place or its times are not known.
+      const prayer = s.lat != null && s.lng != null ? await prayerSection(date, { lat: Number(s.lat), lng: Number(s.lng), city: String(s.city ?? ''), country: s.country }) : null;
+      const { subject, html, text } = renderEmail(content, { lang: isNlLang(s.lang) ? s.lang : 'en', prayer });
       const ok = await sendMail({
         to: String(s.email),
         subject,
-        html: html.replaceAll('{{UNSUBSCRIBE_URL}}', esc(unsub)),
-        text: text.replaceAll('{{UNSUBSCRIBE_URL}}', unsub),
+        html: html.replaceAll('{{UNSUBSCRIBE_URL}}', esc(unsub)).replaceAll('{{PREFS_URL}}', esc(prefs)),
+        text: text.replaceAll('{{UNSUBSCRIBE_URL}}', unsub).replaceAll('{{PREFS_URL}}', prefs),
         headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click', 'List-Id': 'Quran Studio Daily <daily.quranstudio.org>' },
       });
       await pool.query(
@@ -257,14 +353,21 @@ export async function sendIssue(pool: mysql.Pool, date: string, opts: { onlyEmai
   }
 }
 
-/** Qatar time now as HH:MM. */
-function qatarClock(now = new Date()) {
-  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', hour: '2-digit', minute: '2-digit', hour12: false }).format(now);
+/** The date and HH:MM on the reader's own clock (Qatar's when their time zone is not known). */
+export function readerClock(timezone: string | null, now = new Date()): { date: string; time: string } {
+  const timeZone = timezone && validZone(timezone) ? timezone : 'Asia/Qatar';
+  return {
+    date: new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now),
+    time: new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now),
+  };
 }
+/** Nobody is emailed late at night: a reader who missed the day gets the next morning's issue. */
+const QUIET_FROM = '22:00';
 
 /**
  * The scheduled step (every 10 minutes): make and publish today's issue if it is missing, and send
- * it once the send time has passed. Safe to run any number of times.
+ * each reader the issue of their own date once the send time has passed on their own clock. Readers
+ * east of Qatar can be a date ahead: that issue is then made early. Safe to run any number of times.
  */
 export async function scheduledRun(pool: mysql.Pool): Promise<string> {
   const settings = await getNewsletterSettings(pool);
@@ -280,9 +383,24 @@ export async function scheduledRun(pool: mysql.Pool): Promise<string> {
       return `generate failed: ${(e as Error).message}`;
     }
   }
-  if (issue && settings.autoSend && issue.status === 'published' && !issue.emailFinishedAt && qatarClock() >= settings.sendTime) {
-    const r = await sendIssue(pool, date);
-    notes.push(r.skipped ?? `sent ${r.sent}, failed ${r.failed}`);
+  if (settings.autoSend) {
+    if (settings.includeMembers) await syncMembers(pool, settings.includeUnverified);
+    const [readers] = await pool.query<Rows>(`SELECT s.id, s.timezone FROM newsletter_subscribers s LEFT JOIN users u ON u.id = s.user_id WHERE ${READERS}`, readerArgs(settings));
+    const due = new Map<string, number[]>();
+    for (const r of readers) {
+      const local = readerClock(r.timezone);
+      if (local.time >= settings.sendTime && local.time < QUIET_FROM) due.set(local.date, [...(due.get(local.date) ?? []), Number(r.id)]);
+    }
+    for (const [day, ids] of due) {
+      let theirs = await getIssue(pool, day);
+      if (!theirs && day > date && settings.autoGenerate) {
+        theirs = (await generateIssue(pool, day, { publish: settings.autoPublish })).issue;
+        notes.push(`made ${day} early`);
+      }
+      if (theirs?.status !== 'published') continue;
+      const r = await sendIssue(pool, day, { onlyIds: ids });
+      if (r.skipped || r.sent || r.failed) notes.push(`${day}: ${r.skipped ?? `sent ${r.sent}, failed ${r.failed}`}`);
+    }
   }
   return notes.join('; ') || 'nothing to do';
 }

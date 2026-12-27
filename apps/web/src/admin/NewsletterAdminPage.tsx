@@ -9,7 +9,7 @@ import {
 import { SITE, adminSend, ago, dateTime, num, useAdmin } from './data.ts';
 import { BTN_GHOST, BTN_VIOLET, Banner, Empty, INPUT, Loading, Panel, Pill, Stat } from './ui.tsx';
 
-interface Settings { autoGenerate: boolean; autoPublish: boolean; autoSend: boolean; sendTime: string; includeMembers: boolean }
+interface Settings { autoGenerate: boolean; autoPublish: boolean; autoSend: boolean; sendTime: string; includeMembers: boolean; includeUnverified: boolean }
 interface IssueSummary {
   id: number; date: string; status: 'draft' | 'published' | 'unpublished'; generatedAt: string; publishedAt: string | null; emailStartedAt: string | null;
   emailFinishedAt: string | null; emailSent: number; emailFailed: number; editedAt: string | null; missing: string[]; ayah: string | null;
@@ -18,6 +18,7 @@ interface Overview {
   today: string;
   settings: Settings;
   verifiedMembers: number;
+  unverifiedMembers: number;
   subscribers: { status: string; source: string; count: number }[];
   issues: IssueSummary[];
   runs: { id: number; at: string; kind: string; date: string | null; ok: boolean; message: string }[];
@@ -68,7 +69,7 @@ function Body({ d, reload }: { d: Overview; reload: () => void }) {
         <Stat icon={Users} label="Confirmed Subscribers" value={num(count('confirmed'))} sub={`${count('confirmed', 'account')} members · ${count('confirmed', 'form')} from the form`} tone="green" />
         <Stat icon={Mail} label="Waiting to Confirm" value={num(count('pending'))} sub={`${num(count('unsubscribed'))} unsubscribed`} tone="amber" />
         <Stat icon={CalendarCheck} label="Today’s Issue" value={today ? today.status[0].toUpperCase() + today.status.slice(1) : 'Not made yet'} sub={today ? `${7 - today.missing.length} of 7 sections` : `${d.today} · made automatically`} tone={today?.status === 'published' ? 'teal' : 'slate'} />
-        <Stat icon={MailCheck} label="Last Email" value={lastSent ? `${num(lastSent.emailSent)} sent` : 'Not sent yet'} sub={lastSent ? `${lastSent.date}${lastSent.emailFailed ? ` · ${lastSent.emailFailed} failed` : ''}` : `at ${d.settings.sendTime} Qatar time`} tone={lastSent?.emailFailed ? 'rose' : 'violet'} />
+        <Stat icon={MailCheck} label="Last Email" value={lastSent ? `${num(lastSent.emailSent)} sent` : 'Not sent yet'} sub={lastSent ? `${lastSent.date}${lastSent.emailFailed ? ` · ${lastSent.emailFailed} failed` : ''}` : `at ${d.settings.sendTime}, each reader’s time`} tone={lastSent?.emailFailed ? 'rose' : 'violet'} />
       </div>
 
       {msg && (
@@ -77,7 +78,7 @@ function Body({ d, reload }: { d: Overview; reload: () => void }) {
 
       <div className="grid gap-4 xl:grid-cols-[360px_1fr]">
         <div className="space-y-4">
-          <SettingsCard s={d.settings} members={d.verifiedMembers} act={act} />
+          <SettingsCard s={d.settings} members={d.verifiedMembers} unverified={d.unverifiedMembers} act={act} />
           <Panel icon={FileText} title="Issues" note={`${d.issues.length}`}>
             {!today && (
               <button type="button" onClick={() => void act(() => adminSend(`/newsletter/issues/${d.today}/generate`, 'POST', {}), `The issue for ${d.today} was made.`).then(() => setSelected(d.today))} className={`${BTN_VIOLET} mb-3 w-full`}>
@@ -146,7 +147,7 @@ function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v: boole
   );
 }
 
-function SettingsCard({ s, members, act }: { s: Settings; members: number; act: (fn: () => Promise<unknown>, ok: string) => Promise<void> }) {
+function SettingsCard({ s, members, unverified, act }: { s: Settings; members: number; unverified: number; act: (fn: () => Promise<unknown>, ok: string) => Promise<void> }) {
   const [f, setF] = useState(s);
   const changed = JSON.stringify(f) !== JSON.stringify(s);
   return (
@@ -157,9 +158,10 @@ function SettingsCard({ s, members, act }: { s: Settings; members: number; act: 
       <label className="flex items-center gap-3 py-1.5 text-[14px] text-[#D6DEF0]">
         Send at
         <input type="time" value={f.sendTime} onChange={(e) => setF({ ...f, sendTime: e.target.value })} className={`${INPUT} h-9 w-[7.5rem]`} />
-        Qatar time
+        each reader’s own time
       </label>
       <Toggle on={f.includeMembers} onChange={(v) => setF({ ...f, includeMembers: v })} label="Include registered members" sub={`${members} member${members === 1 ? '' : 's'} with a verified email; each email has a one-tap unsubscribe`} />
+      <Toggle on={f.includeUnverified} onChange={(v) => setF({ ...f, includeUnverified: v })} label="Include unverified members" sub={`${unverified} member${unverified === 1 ? '' : 's'} who have not confirmed their email address`} />
       <button type="button" disabled={!changed} onClick={() => void act(() => adminSend('/newsletter/settings', 'PUT', f), 'Automation settings saved.')} className={`${BTN_VIOLET} mt-2 w-full`}>
         Save
       </button>
@@ -377,7 +379,7 @@ function Subscribers({ act }: { act: (fn: () => Promise<unknown>, ok: string) =>
     const t = window.setTimeout(() => setQuery(q.trim()), 300);
     return () => window.clearTimeout(t);
   }, [q]);
-  const { data, error, reload } = useAdmin<{ items: { id: number; email: string; source: string; status: string; createdAt: string; lastSent: string | null }[] }>(
+  const { data, error, reload } = useAdmin<{ items: { id: number; email: string; source: string; status: string; lang: string; place: string | null; createdAt: string; lastSent: string | null }[] }>(
     `/newsletter/subscribers?${new URLSearchParams({ ...(status ? { status } : {}), ...(query ? { q: query } : {}) })}`,
   );
   const [invite, setInvite] = useState('');
@@ -407,7 +409,7 @@ function Subscribers({ act }: { act: (fn: () => Promise<unknown>, ok: string) =>
               <li key={s.id} className="flex items-center gap-2 py-2 text-[13.5px]">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-white">{s.email}</span>
-                  <span className="text-[12px] text-[#9AA8C7]">{s.status} · {s.source === 'account' ? 'member' : s.source} · {s.lastSent ? `last sent ${s.lastSent}` : `added ${ago(s.createdAt)}`}</span>
+                  <span className="text-[12px] text-[#9AA8C7]">{s.status} · {s.source === 'account' ? 'member' : s.source} · {s.lang.toUpperCase()}{s.place ? ` · ${s.place}` : ''} · {s.lastSent ? `last sent ${s.lastSent}` : `added ${ago(s.createdAt)}`}</span>
                 </span>
                 {s.status !== 'unsubscribed' && (
                   <button type="button" onClick={() => window.confirm(`Stop sending the newsletter to ${s.email}?`) && void run(() => adminSend(`/newsletter/subscribers/${s.id}`, 'DELETE'), `${s.email} will not receive it any more.`)} className={`${BTN_GHOST} h-8 px-3 text-[13px]`}>

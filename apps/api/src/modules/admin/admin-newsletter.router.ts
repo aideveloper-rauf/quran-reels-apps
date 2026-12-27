@@ -11,8 +11,9 @@ import type mysql from 'mysql2/promise';
 import { z } from 'zod';
 import { getMysqlPool } from '../../database/mysql.js';
 import { requireFreshCode } from '../../lib/mfa.js';
-import { ayahFor, qatarToday } from '../../lib/newsletter/collect.js';
+import { ayahFor, collectLocalTexts, qatarToday } from '../../lib/newsletter/collect.js';
 import { renderEmail } from '../../lib/newsletter/email.js';
+import { isNlLang } from '../../lib/newsletter/i18n.js';
 import {
   generateIssue, getIssue, getNewsletterSettings, logRun, saveNewsletterSettings, sendIssue, setStatus, subscribe, syncMembers, toIssue,
 } from '../../lib/newsletter/service.js';
@@ -49,11 +50,12 @@ adminNewsletterRouter.get('/newsletter', async (_req, res, next) => {
       pool.query<Rows>('SELECT * FROM newsletter_runs ORDER BY id DESC LIMIT 60'),
       getNewsletterSettings(pool),
     ]);
-    const [[members]] = await pool.query<Rows>('SELECT COUNT(*) AS n FROM users WHERE email_verified_at IS NOT NULL AND is_active = 1');
+    const [[members]] = await pool.query<Rows>('SELECT COALESCE(SUM(email_verified_at IS NOT NULL), 0) AS n, COALESCE(SUM(email_verified_at IS NULL), 0) AS unverified FROM users WHERE is_active = 1');
     res.json({
       today: qatarToday(),
       settings,
       verifiedMembers: Number(members.n),
+      unverifiedMembers: Number(members.unverified),
       subscribers: subs.map((s) => ({ status: s.status, source: s.source, count: Number(s.n) })),
       issues: issues.map((r) => {
         const i = toIssue(r);
@@ -75,8 +77,9 @@ adminNewsletterRouter.get('/newsletter/issues/:date', async (req, res, next) => 
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'There is no issue for that date yet.' } });
       return;
     }
-    const preview = renderEmail(issue.content);
-    res.json({ issue, previewHtml: preview.html.replaceAll('{{UNSUBSCRIBE_URL}}', '#'), subject: preview.subject });
+    const lang = isNlLang(req.query.lang) ? req.query.lang : 'en';
+    const preview = renderEmail(issue.content, { lang });
+    res.json({ issue, previewHtml: preview.html.replace(/\{\{(UNSUBSCRIBE|PREFS)_URL\}\}/g, '#'), subject: preview.subject });
   } catch (err) {
     next(err);
   }
@@ -174,6 +177,9 @@ adminNewsletterRouter.put('/newsletter/issues/:date/sections/:section', async (r
       value = { ok: true, data: { ...data, ...extra }, source };
     }
     const content = { ...issue.content, [section]: value };
+    // The translations follow the edit: a new ayah gets its own, a hand-written section has none.
+    content.l10n = await collectLocalTexts(pool, content);
+    if (section === 'talk') delete content.l10n.ar?.talk;
     await pool.query('UPDATE newsletters SET content_json = ?, edited_by = ?, edited_at = CURRENT_TIMESTAMP(3) WHERE id = ?', [JSON.stringify(content), req.authUser!.userId, issue.id]);
     await audit(req, 'newsletter.section_edited', date, { section, off: Boolean(req.body?.off) });
     res.json({ issue: await getIssue(pool, date) });
@@ -188,7 +194,7 @@ adminNewsletterRouter.post('/newsletter/issues/:date/test', async (req, res, nex
     const date = dateParam(req.params.date);
     const pool = getMysqlPool()!;
     const [[me]] = await pool.query<Rows>('SELECT email FROM users WHERE id = ?', [req.authUser!.userId]);
-    const r = await sendIssue(pool, date, { onlyEmail: String(me.email) });
+    const r = await sendIssue(pool, date, { onlyEmail: String(me.email), lang: isNlLang(req.body?.lang) ? req.body.lang : undefined });
     if (r.skipped) {
       res.status(409).json({ error: { code: 'NOT_SENT', message: r.skipped } });
       return;
@@ -221,6 +227,7 @@ const SettingsBody = z.object({
   autoSend: z.boolean(),
   sendTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   includeMembers: z.boolean(),
+  includeUnverified: z.boolean().default(false),
 });
 
 adminNewsletterRouter.put('/newsletter/settings', async (req, res, next) => {
@@ -228,9 +235,9 @@ adminNewsletterRouter.put('/newsletter/settings', async (req, res, next) => {
     const value = SettingsBody.parse(req.body);
     const pool = getMysqlPool()!;
     await saveNewsletterSettings(pool, value, req.authUser!.userId);
-    if (value.includeMembers) await syncMembers(pool);
+    if (value.includeMembers) await syncMembers(pool, value.includeUnverified);
     await audit(req, 'newsletter.settings', 'settings', value);
-    await logRun(pool, 'settings', null, true, `Settings changed: making ${value.autoGenerate ? 'on' : 'off'}, publishing ${value.autoPublish ? 'on' : 'off'}, sending ${value.autoSend ? `on at ${value.sendTime}` : 'off'}, members ${value.includeMembers ? 'included' : 'not included'}.`);
+    await logRun(pool, 'settings', null, true, `Settings changed: making ${value.autoGenerate ? 'on' : 'off'}, publishing ${value.autoPublish ? 'on' : 'off'}, sending ${value.autoSend ? `on at ${value.sendTime}` : 'off'}, members ${value.includeMembers ? 'included' : 'not included'}, unverified members ${value.includeUnverified ? 'included' : 'not included'}.`);
     res.json({ settings: value });
   } catch (err) {
     next(err);
@@ -246,7 +253,7 @@ adminNewsletterRouter.get('/newsletter/subscribers', async (req, res, next) => {
     if (status) (where.push('status = ?'), args.push(status));
     if (q) (where.push('email LIKE ?'), args.push(`%${q.replace(/[%_\\]/g, '\\$&')}%`));
     const [rows] = await getMysqlPool()!.query<Rows>(
-      `SELECT id, email, source, status, created_at, confirmed_at, unsubscribed_at, last_sent_date FROM newsletter_subscribers
+      `SELECT id, email, source, status, created_at, confirmed_at, unsubscribed_at, last_sent_date, lang, city, country FROM newsletter_subscribers
        ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY id DESC LIMIT 500`,
       args,
     );
@@ -256,6 +263,8 @@ adminNewsletterRouter.get('/newsletter/subscribers', async (req, res, next) => {
         email: r.email,
         source: r.source,
         status: r.status,
+        lang: r.lang,
+        place: r.city ? [r.city, r.country].filter(Boolean).join(', ') : null,
         createdAt: new Date(r.created_at).toISOString(),
         confirmedAt: r.confirmed_at ? new Date(r.confirmed_at).toISOString() : null,
         unsubscribedAt: r.unsubscribed_at ? new Date(r.unsubscribed_at).toISOString() : null,
