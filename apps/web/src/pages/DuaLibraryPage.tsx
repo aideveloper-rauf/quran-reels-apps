@@ -216,7 +216,7 @@ function DuasDesk({ isAuthenticated }: { isAuthenticated: boolean }) {
               <Panel title="Dua of the Day" icon={CalendarDays} className="!border-[#E0B44C]/60">
                 <div className="rounded-xl bg-gradient-to-b from-[#E9FCEB] to-[#BBF7C9] p-4 text-[#06281F] shadow-[0_0_24px_rgba(110,231,183,0.25)]">
                   {/* Kept short so a long dua or meaning never stretches the page; the full text opens in the reader. */}
-                  <button type="button" onClick={() => open(daily)} lang="ar" dir="rtl" className="line-clamp-3 w-full text-center font-quran text-[24px] leading-[1.95]">
+                  <button type="button" onClick={() => open(daily)} lang="ar" dir="rtl" className="w-full text-center font-quran text-[24px] leading-[2]">
                     {daily.arabic}
                   </button>
                   {dailyMeaning && (

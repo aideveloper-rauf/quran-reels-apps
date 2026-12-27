@@ -44,6 +44,14 @@
   font-feature-settings: 'liga' 1, 'calt' 1, 'kern' 1;
 }
 
+/* Vowel marks stand above the line box, and a shortened line hides whatever leaves its box: without
+   this room the small alif, shadda and fatha were cut off, which reads as a spelling mistake. */
+.font-quran.truncate:not([class*='h-[']),
+.font-quran[class*='line-clamp-'] {
+  padding-top: 0.6em;
+  margin-top: -0.4em;
+}
+
 .islamic-lattice-bg {
   background-image: radial-gradient(circle at 1px 1px, rgba(212, 175, 106, 0.08) 1px, transparent 0);
   background-size: 28px 28px;

@@ -162,7 +162,7 @@ export function TodayAtAGlance() {
           text={
             dua ? (
               <>
-                <span lang="ar" dir="rtl" className="block truncate font-quran text-lg text-[#F5F1E8]">
+                <span lang="ar" dir="rtl" className="block py-1.5 font-quran text-[23px] leading-[2] text-[#F5F1E8]">
                   {dua.arabic}
                 </span>
                 <span data-no-translate className="block truncate">{getLang() === 'ar' ? dua.titleAr : dua.title}</span>

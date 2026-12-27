@@ -141,7 +141,7 @@ export function Snippet({ surah, ayah }: { surah: number; ayah: number }) {
     };
   }, [surah, ayah]);
   return (
-    <span lang="ar" dir="rtl" className="font-quran block h-[38px] truncate text-[19px] leading-[38px] text-white">
+    <span lang="ar" dir="rtl" className="font-quran block h-[46px] truncate text-[19px] leading-[46px] text-white">
       {text}
     </span>
   );
