@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { IssueContent } from '../src/lib/newsletter/collect.js';
+import { cleanHadith, type IssueContent } from '../src/lib/newsletter/collect.js';
+import { ADHKAR, bookRef, DUAS } from '../src/lib/newsletter/references.js';
 import { renderEmail } from '../src/lib/newsletter/email.js';
 import { labelsFor, localize, NL_LANGS } from '../src/lib/newsletter/i18n.js';
 import { cleanPlace, readerClock, requestPlace } from '../src/lib/newsletter/service.js';
@@ -59,4 +60,22 @@ test('places are checked and rounded; a missing or bad one is refused', () => {
   assert.equal(requestPlace({ 'x-qs-city': '%E0%A4%A' }), null);
   assert.equal(cleanPlace({ lat: 95, lng: 0, city: 'x', timezone: 'UTC' }), null);
   assert.equal(cleanPlace({ lat: 1, lng: 1, city: 'x', timezone: 'Bad/Zone' }), null);
+});
+
+test('every dua and dhikr names its book and hadith number, in the reader’s script', () => {
+  for (const ref of [...DUAS.map((d) => d[2]), ...ADHKAR.map((a) => a[1])])
+    for (const one of ref.split(', ')) assert.match(one, /^(Sahih al-Bukhari|Sahih Muslim|Sunan Abi Dawud|Jami at-Tirmidhi|Sunan Ibn Majah) \d+$/);
+  assert.equal(bookRef('Sahih al-Bukhari 6346, Sahih Muslim 2730', 'ar'), 'صحيح البخاري ٦٣٤٦، صحيح مسلم ٢٧٣٠');
+  assert.equal(bookRef('Sahih Muslim 2730', 'fr'), 'Sahih Muslim 2730');
+});
+
+test('leftovers of the hadith editions are removed, the words are not', () => {
+  assert.equal(cleanHadith('Narrated Anas:The Prophet (ﷺ) said, "Be kind (See Hadith No. 5)', 'en'), 'Narrated Anas: The Prophet (ﷺ) said, "Be kind."');
+  assert.equal(cleanHadith('அவர்கள் அறிவிக்கிறார்கள்.35 அத்தியாயம் : 78', 'ta'), 'அவர்கள் அறிவிக்கிறார்கள்.');
+  assert.equal(cleanHadith('সদাকাহ। [৩৫৬৩] (আধুনিক প্রকাশনী- ৫০০৬, ইসলামিক ফাউন্ডেশন)', 'bn'), 'সদাকাহ।');
+});
+
+test('the date card stands in the middle of the email', () => {
+  assert.match(renderEmail(issue).html, /<td align="center" style="text-align:center"><table role="presentation"[^>]*align="center"/);
+  assert.doesNotMatch(renderEmail(issue).html, /display:block!important/);
 });

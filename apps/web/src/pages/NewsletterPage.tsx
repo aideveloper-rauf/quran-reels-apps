@@ -47,7 +47,7 @@ interface Issue {
     ayah: Section<{ surah: number; ayah: number; surahAr: string; surahName: string; surahMeaning: string; arabic: string; translation: string; translator: string; link: string }>;
     hadith: Section<{ title: string; arabic: string; english: string; attribution: string; grade: string; link: string; sourceLink: string }>;
     dua: Section<{ title: string; arabic: string; transliteration: string; translation: string; reference: string; repeat: number; link: string }>;
-    dhikr: Section<{ chapter: string; arabic: string; transliteration: string; translation: string; repeat: number; link: string }>;
+    dhikr: Section<{ chapter: string; reference?: string; arabic: string; transliteration: string; translation: string; repeat: number; link: string }>;
     news: Section<{ items: { title: string; text: string; source: string; at: string; url: string; category: string; picture: string }[]; link: string }>;
     prayer: Section<{ city: string; date: string; method: string; times: Record<'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', string>; link: string }>;
     talk: Section<{ id: string; title: string; speaker: string; text: string; date: string; thumb: string; link: string }>;
@@ -303,13 +303,13 @@ function Paper({ issue }: { issue: Issue }) {
         </div>
       </header>
 
-      <div className="relative grid items-center gap-4 px-5 pb-2 pt-6 text-center md:grid-cols-[1fr_auto] md:px-8 md:text-start">
-        <div className="md:text-center">
+      <div className="relative grid justify-items-center gap-4 px-5 pb-2 pt-6 text-center md:px-8">
+        <div>
           <p dir="rtl" lang="ar" className={`${AR} text-[30px] leading-[1.7] sm:text-[38px]`}>{c.greeting.arabic}</p>
           {c.greeting.english && <p dir="ltr" className="font-display text-[18px] font-semibold">{c.greeting.english}</p>}
           <p className="mx-auto mt-2 max-w-[640px] text-[15px] leading-relaxed text-[#5B6B62]">{c.greeting.intro}</p>
         </div>
-        <div className={`${EMERALD} mx-auto rounded-2xl px-6 py-3 text-center text-white shadow-md md:mx-0`}>
+        <div className={`${EMERALD} rounded-2xl px-8 py-3 text-center text-white shadow-md`}>
           <p className="flex items-center justify-center gap-2 text-[15px] text-[#DDEBE2]"><CalendarDays className="h-4 w-4 text-[#E3C77A]" aria-hidden="true" /> {c.weekday}</p>
           <p className="font-display text-[24px] font-semibold">{c.longDate}</p>
           {c.hijri && <p className="text-[14px] text-[#E3C77A]">{c.hijri}</p>}
@@ -336,7 +336,8 @@ function Paper({ issue }: { issue: Issue }) {
               <p dir="rtl" lang="ar" className={`${AR} text-[21px] leading-[1.9]`}>{c.hadith.data.arabic}</p>
               <En on={c.english.hadith} />
               {c.hadith.data.english && <p dir={c.english.hadith ? 'ltr' : undefined} className="mt-2 text-[15.5px] leading-relaxed">{c.hadith.data.english}</p>}
-              <Pill>{c.hadith.data.attribution}{c.hadith.data.grade ? ` · ${c.hadith.data.grade}` : ''}</Pill>
+              <Pill>{c.hadith.data.attribution}</Pill>
+              {c.lang === 'en' && c.hadith.data.title && <p className="mt-1 text-[12.5px] text-[#5B6B62]">{c.hadith.data.title}</p>}
               <Go to={c.hadith.data.link}>{L.moreHadith}</Go>
             </>
           ) : <Missing s={c.hadith} />}
@@ -361,7 +362,8 @@ function Paper({ issue }: { issue: Issue }) {
               <En on={c.english.dhikr} />
               {c.dhikr.data.translation && <p dir="ltr" className="mt-2 font-display text-[16.5px] leading-relaxed">“{c.dhikr.data.translation}”</p>}
               {c.dhikr.data.repeat > 1 && <p className="mt-2"><span className="rounded-full bg-[#0B5D3B] px-4 py-1 text-[14px] font-semibold text-white">{L.repeat.replace('{n}', String(c.dhikr.data.repeat))}</span></p>}
-              <Pill>{c.lang === 'ar' ? 'حصن المسلم' : 'Hisn al-Muslim'} · {c.dhikr.data.chapter}</Pill>
+              {c.dhikr.data.reference && <Pill>{c.dhikr.data.reference}</Pill>}
+              <p className="mt-1 text-[12.5px] text-[#5B6B62]">{c.lang === 'ar' ? 'حصن المسلم' : 'Hisn al-Muslim'} · {c.dhikr.data.chapter}</p>
               <Go to={c.dhikr.data.link}>{L.viewAdhkar}</Go>
             </>
           ) : <Missing s={c.dhikr} />}

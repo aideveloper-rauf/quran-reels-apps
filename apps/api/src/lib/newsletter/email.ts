@@ -98,7 +98,8 @@ export function renderEmail(issue: IssueContent, opts: { forWeb?: boolean; lang?
     ? arabic(c.hadith.data.arabic, 19) +
       inEnglish(c.english.hadith) +
       text(c.hadith.data.english, false, c.english.hadith) +
-      pill(`${c.hadith.data.attribution}${c.hadith.data.grade ? ` · ${c.hadith.data.grade}` : ''}`) +
+      pill(c.hadith.data.attribution) +
+      (lang === 'en' && c.hadith.data.title ? `<p style="margin:6px 0 0;font:12px ${SANS};color:${C.muted}">${esc(c.hadith.data.title)}</p>` : '') +
       button(L.moreHadith, c.hadith.data.link)
     : unavailable(c.hadith);
   const dua = c.dua.ok
@@ -110,7 +111,8 @@ export function renderEmail(issue: IssueContent, opts: { forWeb?: boolean; lang?
       inEnglish(c.english.dhikr) +
       text(c.dhikr.data.translation, true, true) +
       (c.dhikr.data.repeat > 1 ? `<span style="display:inline-block;margin-top:8px;padding:4px 14px;border-radius:12px;background:${C.emerald};font:600 13px ${SANS};color:#fff">${esc(L.repeat.replace('{n}', String(c.dhikr.data.repeat)))}</span><br>` : '') +
-      pill(`${lang === 'ar' ? 'حصن المسلم' : 'Hisn al-Muslim'} · ${c.dhikr.data.chapter}`) +
+      (c.dhikr.data.reference ? pill(c.dhikr.data.reference) : '') +
+      `<p style="margin:6px 0 0;font:12px ${SANS};color:${C.muted}">${esc(`${lang === 'ar' ? 'حصن المسلم' : 'Hisn al-Muslim'} · ${c.dhikr.data.chapter}`)}</p>` +
       button(L.viewAdhkar, c.dhikr.data.link)
     : unavailable(c.dhikr);
 
@@ -152,7 +154,7 @@ ${button(L.watch, c.talk.data.link)}</td></tr></table>`
 <style>
 body{margin:0;padding:0;background:#EDE5D3}
 a{color:${C.emerald}}
-@media (max-width:620px){.qs-wrap{width:100%!important}.qs-head-text{font-size:13px!important}.qs-date{display:block!important;margin:12px auto 0!important}}
+@media (max-width:620px){.qs-wrap{width:100%!important}.qs-head-text{font-size:13px!important}}
 </style></head>
 <body style="margin:0;padding:0;background:#EDE5D3">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(c.ayah.ok ? `${c.ayah.data.translation ? `“${c.ayah.data.translation}”` : c.ayah.data.arabic} — ${c.surahLabel} ${c.ayah.data.surah}:${c.ayah.data.ayah}` : L.tagline)}</div>
@@ -170,11 +172,11 @@ a{color:${C.emerald}}
 <p dir="rtl" lang="ar" style="margin:0;font:30px/1.6 ${AR};color:${C.deep}">${esc(c.greeting.arabic)}</p>
 ${c.greeting.english ? `<p dir="ltr" style="margin:2px 0 0;font:600 16px Georgia,'Times New Roman',serif;color:${C.ink}">${esc(c.greeting.english)}</p>` : ''}
 <p style="margin:8px auto 0;max-width:520px;font:14px/1.55 ${SANS};color:${C.muted}">${esc(c.greeting.intro)}</p>
-<table role="presentation" class="qs-date" cellpadding="0" cellspacing="0" align="center" style="margin:14px auto 0"><tr><td bgcolor="${C.emerald}" style="background:${C.emerald};border-radius:12px;padding:10px 22px;text-align:center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 0"><tr><td align="center" style="text-align:center"><table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto"><tr><td align="center" bgcolor="${C.emerald}" style="background:${C.emerald};border-radius:12px;padding:10px 22px;text-align:center">
 <p style="margin:0;font:14px ${SANS};color:#E9F3EC">${esc(c.weekday)}</p>
 <p style="margin:2px 0 0;font:600 20px Georgia,'Times New Roman',serif;color:#FFFFFF">${esc(c.longDate)}</p>
 ${c.hijri ? `<p style="margin:2px 0 0;font:13px ${SANS};color:${C.gold}">${esc(c.hijri)}</p>` : ''}
-</td></tr></table></td></tr>
+</td></tr></table></td></tr></table></td></tr>
 
 ${row(half('&#10070;', L.ayah, ayah), half('&#10070;', L.hadith, hadith))}
 ${row(half('&#10070;', L.dua, dua), half('&#10070;', L.dhikr, dhikr))}
@@ -186,7 +188,7 @@ ${full('&#10070;', L.talk, talk)}
 <p style="margin:0;font:600 20px Georgia,'Times New Roman',serif;color:${C.gold}">${esc(L.bless)}</p>
 <p style="margin:6px 0 0;font:14px/1.5 ${SANS};color:#E9F3EC">${esc(L.ameen)}</p>
 <p style="margin:16px 0 0;font:13px ${SANS};color:#E9F3EC"><a href="${esc(view)}" style="color:${C.gold}">${esc(L.view)}</a> &nbsp;·&nbsp; <a href="${SITE_URL}" style="color:${C.gold}">quranstudio.org</a>${opts.forWeb ? '' : `<br><br><a href="{{PREFS_URL}}" style="color:${C.gold}">${esc(L.prefs)}</a> &nbsp;·&nbsp; <a href="{{UNSUBSCRIBE_URL}}" style="color:#BFD3C6">${esc(L.unsubscribe)}</a>`}</p>
-<p style="margin:10px 0 0;font:11.5px/1.5 ${SANS};color:#9FB8A9">Quran text: verified Uthmani edition · Hadith: HadeethEnc.com · Duas: UmmahAPI · Adhkar: Hisn al-Muslim · News headlines link to their publishers.</p>
+<p style="margin:10px 0 0;font:11.5px/1.5 ${SANS};color:#9FB8A9">Quran text: verified Uthmani edition · Hadith: Sahih al-Bukhari and Sahih Muslim (hadith-api) · Duas: UmmahAPI · Adhkar: Hisn al-Muslim · News headlines link to their publishers.</p>
 </td></tr>
 </table></td></tr></table></body></html>`;
 
@@ -202,13 +204,13 @@ ${full('&#10070;', L.talk, talk)}
     line(c.ayah, () => (c.ayah.ok ? `${c.ayah.data.arabic}\n${c.ayah.data.translation ? `“${c.ayah.data.translation}” ` : ''}(${c.surahLabel} ${c.ayah.data.surah}:${c.ayah.data.ayah})\n${c.ayah.data.link}` : '')),
     '',
     L.hadith,
-    line(c.hadith, () => (c.hadith.ok ? `${c.hadith.data.english || c.hadith.data.arabic}\n${c.hadith.data.attribution} · ${c.hadith.data.grade}\n${c.hadith.data.link}` : '')),
+    line(c.hadith, () => (c.hadith.ok ? `${c.hadith.data.english || c.hadith.data.arabic}\n${c.hadith.data.attribution}\n${c.hadith.data.link}` : '')),
     '',
     L.dua,
     line(c.dua, () => (c.dua.ok ? [c.dua.data.arabic, c.dua.data.transliteration, c.dua.data.translation && `“${c.dua.data.translation}”`, `(${c.dua.data.reference})`].filter(Boolean).join('\n') : '')),
     '',
     L.dhikr,
-    line(c.dhikr, () => (c.dhikr.ok ? [c.dhikr.data.arabic, c.dhikr.data.transliteration, c.dhikr.data.translation && `“${c.dhikr.data.translation}”`, c.dhikr.data.repeat > 1 && L.repeat.replace('{n}', String(c.dhikr.data.repeat))].filter(Boolean).join('\n') : '')),
+    line(c.dhikr, () => (c.dhikr.ok ? [c.dhikr.data.arabic, c.dhikr.data.transliteration, c.dhikr.data.translation && `“${c.dhikr.data.translation}”`, c.dhikr.data.reference && `(${c.dhikr.data.reference})`, c.dhikr.data.repeat > 1 && L.repeat.replace('{n}', String(c.dhikr.data.repeat))].filter(Boolean).join('\n') : '')),
     '',
     c.prayer.ok ? `${L.prayer} — ${c.prayer.data.city}` : L.prayer,
     line(c.prayer, () => c.prayerTimes.map((p) => `${p.name} ${p.time}`).join(' · ')),

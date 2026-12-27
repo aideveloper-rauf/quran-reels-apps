@@ -257,7 +257,7 @@ function IssuePanel({ date, act }: { date: string; act: (fn: () => Promise<unkno
 const FIELDS: Record<string, [string, string, 'text' | 'area' | 'number'][]> = {
   hadith: [['arabic', 'Arabic', 'area'], ['english', 'English', 'area'], ['attribution', 'Reference (collection and number)', 'text'], ['grade', 'Grade (as given by the source)', 'text'], ['title', 'Short title', 'text'], ['link', 'Link', 'text']],
   dua: [['title', 'Title', 'text'], ['arabic', 'Arabic', 'area'], ['transliteration', 'Transliteration', 'area'], ['translation', 'Translation', 'area'], ['reference', 'Reference', 'text'], ['repeat', 'Repeat', 'number'], ['link', 'Link', 'text']],
-  dhikr: [['chapter', 'Chapter', 'text'], ['arabic', 'Arabic', 'area'], ['transliteration', 'Transliteration', 'area'], ['translation', 'Translation', 'area'], ['repeat', 'Repeat', 'number'], ['link', 'Link', 'text']],
+  dhikr: [['chapter', 'Chapter', 'text'], ['reference', 'Reference (book and number)', 'text'], ['arabic', 'Arabic', 'area'], ['transliteration', 'Transliteration', 'area'], ['translation', 'Translation', 'area'], ['repeat', 'Repeat', 'number'], ['link', 'Link', 'text']],
   talk: [['id', 'YouTube video id (11 characters)', 'text'], ['title', 'Title', 'text'], ['speaker', 'Speaker', 'text'], ['text', 'Short description', 'area'], ['date', 'Date (YYYY-MM-DD)', 'text']],
 };
 

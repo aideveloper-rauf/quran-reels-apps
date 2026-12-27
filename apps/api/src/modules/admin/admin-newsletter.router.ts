@@ -136,7 +136,7 @@ const EDITS = {
   ayah: z.object({ surah: z.coerce.number().int().min(1).max(114), ayah: z.coerce.number().int().min(1).max(286) }),
   hadith: z.object({ arabic: str(2000), english: str(2000), attribution: str(300), grade: str(80), title: z.string().max(300).default(''), link: z.string().url().max(500) }),
   dua: z.object({ title: z.string().max(200).default(''), arabic: str(1500), transliteration: z.string().max(1500).default(''), translation: str(1500), reference: str(300), repeat: z.coerce.number().int().min(1).max(1000).default(1), link: z.string().url().max(500) }),
-  dhikr: z.object({ chapter: str(200), chapterAr: z.string().max(200).default(''), arabic: str(1500), transliteration: z.string().max(1500).default(''), translation: str(1500), repeat: z.coerce.number().int().min(1).max(1000).default(1), link: z.string().url().max(500) }),
+  dhikr: z.object({ chapter: str(200), chapterAr: z.string().max(200).default(''), reference: str(300), arabic: str(1500), transliteration: z.string().max(1500).default(''), translation: str(1500), repeat: z.coerce.number().int().min(1).max(1000).default(1), link: z.string().url().max(500) }),
   talk: z.object({ id: z.string().regex(/^[\w-]{11}$/), title: str(300), speaker: str(120), text: z.string().max(400).default(''), date: z.string().regex(DATE) }),
 };
 const SOURCE = z.object({ name: str(200), url: z.string().url().max(500) });

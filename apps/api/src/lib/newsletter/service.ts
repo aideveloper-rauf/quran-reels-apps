@@ -16,7 +16,7 @@ import crypto from 'node:crypto';
 import type mysql from 'mysql2/promise';
 import { env } from '../../config/env.js';
 import { sendMail } from '../mailer.js';
-import { collectIssue, collectLocalTexts, prayerSection, qatarToday, SITE_URL, type IssueContent } from './collect.js';
+import { collectIssue, collectLocalTexts, prayerSection, qatarToday, refreshFeeds, SITE_URL, type IssueContent } from './collect.js';
 import { esc, issueUrl, renderEmail } from './email.js';
 import { isNlLang, NL_LANGS, type NlLang } from './i18n.js';
 
@@ -353,6 +353,16 @@ export async function sendIssue(pool: mysql.Pool, date: string, opts: { onlyEmai
   }
 }
 
+/** Keeps the news of today's issue up to date through the day; an issue an admin edited is left as it is. */
+export async function refreshNews(pool: mysql.Pool, issue: IssueRow): Promise<boolean> {
+  if (issue.editedAt) return false;
+  const content = await refreshFeeds(pool, issue.content);
+  if (JSON.stringify([content.news, content.l10n?.ar?.news]) === JSON.stringify([issue.content.news, issue.content.l10n?.ar?.news])) return false;
+  // Only while nobody has edited it in the meantime.
+  await pool.query('UPDATE newsletters SET content_json = ? WHERE id = ? AND edited_at IS NULL', [JSON.stringify(content), issue.id]);
+  return true;
+}
+
 /** The date and HH:MM on the reader's own clock (Qatar's when their time zone is not known). */
 export function readerClock(timezone: string | null, now = new Date()): { date: string; time: string } {
   const timeZone = timezone && validZone(timezone) ? timezone : 'Asia/Qatar';
@@ -365,7 +375,8 @@ export function readerClock(timezone: string | null, now = new Date()): { date: 
 const QUIET_FROM = '22:00';
 
 /**
- * The scheduled step (every 10 minutes): make and publish today's issue if it is missing, and send
+ * The scheduled step (every 10 minutes): make and publish today's issue if it is missing, bring its
+ * news up to date, and send
  * each reader the issue of their own date once the send time has passed on their own clock. Readers
  * east of Qatar can be a date ahead: that issue is then made early. Safe to run any number of times.
  */
@@ -383,6 +394,7 @@ export async function scheduledRun(pool: mysql.Pool): Promise<string> {
       return `generate failed: ${(e as Error).message}`;
     }
   }
+  if (issue && (await refreshNews(pool, issue).catch(() => false))) notes.push('news brought up to date');
   if (settings.autoSend) {
     if (settings.includeMembers) await syncMembers(pool, settings.includeUnverified);
     const [readers] = await pool.query<Rows>(`SELECT s.id, s.timezone FROM newsletter_subscribers s LEFT JOIN users u ON u.id = s.user_id WHERE ${READERS}`, readerArgs(settings));

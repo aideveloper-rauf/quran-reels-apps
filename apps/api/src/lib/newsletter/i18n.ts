@@ -3,6 +3,7 @@
  * every religious text comes from its own published translation, stored with the issue in
  * content.l10n. A text without a translation stays in English and is marked "(English)".
  */
+import { bookRef } from './references.js';
 import { SITE_URL, type IssueContent, type PrayerData, type Section } from './collect.js';
 
 export const NL_LANGS = ['en', 'ar', 'ur', 'ta', 'hi', 'bn', 'si', 'id', 'ms', 'tr', 'fr', 'es', 'de', 'ru'] as const;
@@ -133,7 +134,7 @@ export function localize(c: IssueContent, lang: NlLang, prayer?: Section<PrayerD
     }
     if (c.hadith.ok) {
       const h = c.hadith.data;
-      if (lang === 'ar') out.hadith = { ...c.hadith, data: { ...h, english: '', attribution: h.attributionAr, grade: h.gradeAr } };
+      if (lang === 'ar') out.hadith = { ...c.hadith, data: { ...h, english: '', attribution: h.attributionAr || h.attribution, grade: h.gradeAr } };
       else if (t?.hadith) out.hadith = { ...c.hadith, data: { ...h, ...t.hadith } };
       else out.english.hadith = true;
     }
@@ -155,6 +156,9 @@ export function localize(c: IssueContent, lang: NlLang, prayer?: Section<PrayerD
     }
     for (const k of ['ayah', 'hadith', 'dua', 'dhikr', 'news', 'prayer', 'talk'] as const) if (!out[k].ok) (out as unknown as Record<string, unknown>)[k] = { ok: false, message: labels.unavailable };
   }
+  if (out.hadith.ok) out.hadith = { ...out.hadith, data: { ...out.hadith.data, attribution: bookRef(out.hadith.data.attribution, lang) } };
+  if (out.dua.ok) out.dua = { ...out.dua, data: { ...out.dua.data, reference: bookRef(out.dua.data.reference, lang) } };
+  if (out.dhikr.ok) out.dhikr = { ...out.dhikr, data: { ...out.dhikr.data, reference: bookRef(out.dhikr.data.reference ?? '', lang) } };
   if (out.ayah.ok) out.surahLabel = labels.surah.replace('{s}', lang === 'ar' || lang === 'ur' ? out.ayah.data.surahAr : out.ayah.data.surahName);
   if (out.prayer.ok) {
     const times = out.prayer.data.times;

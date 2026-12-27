@@ -66,7 +66,7 @@ const JUZ_START_SURAH: Array<{ juz: number; surah: number; label: string }> = [
   { juz: 1, surah: 1, label: 'Al-Fatihah 1' },
   { juz: 2, surah: 2, label: 'Al-Baqarah 142' },
   { juz: 3, surah: 2, label: 'Al-Baqarah 253' },
-  { juz: 4, surah: 3, label: 'Ali Imran 93' },
+  { juz: 4, surah: 3, label: 'Aal-Imran 93' },
   { juz: 5, surah: 4, label: 'An-Nisa 24' },
   { juz: 6, surah: 4, label: 'An-Nisa 148' },
   { juz: 7, surah: 5, label: 'Al-Maidah 82' },
