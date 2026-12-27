@@ -147,7 +147,7 @@ const libHadith = (edition: string, n: number) => {
 };
 
 /** Words the Tamil edition breaks in two at its old line ends. */
-const TA_JOIN = ['கூறி னார்கள்', 'உயிருள்ள வரின்', 'உயிரற்ற வரின்', 'ஒத்திருக் கிறது', 'கிடைக் கும்', 'குடும்பத் தாருக்கு', 'என்னி டம்', 'அளவுக் கென்றால்', 'புன்னகைப்பவர்களா கவே'];
+const TA_JOIN = ['கூறி னார்கள்', 'உயிருள்ள வரின்', 'உயிரற்ற வரின்', 'ஒத்திருக் கிறது', 'கிடைக் கும்', 'குடும்பத் தாருக்கு', 'என்னி டம்', 'அளவுக் கென்றால்', 'புன்னகைப்பவர்களா கவே', 'சொர்க்கத் தில்', 'செயல் படுங்கள்', 'அறிமுகமானவருக் கும்', 'கூறுகிறார் கள்'];
 
 /** The words of the book, without the edition's leftovers (footnote marks, chapter stubs, print numbers). */
 export function cleanHadith(raw: string, lang: string): string {

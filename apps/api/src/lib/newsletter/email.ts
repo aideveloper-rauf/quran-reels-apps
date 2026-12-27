@@ -134,7 +134,7 @@ export function renderEmail(issue: IssueContent, opts: { forWeb?: boolean; lang?
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${c.prayerTimes
         .map(
           ({ name: n, time: t }, i) =>
-            `<td align="center" style="padding:6px 2px;${i ? 'border-${start}:1px solid #EFE6CF;' : ''}"><p style="margin:0;font:600 13px ${SANS};color:${C.deep}">${esc(n)}</p><p style="margin:3px 0 0;font:13px ${SANS};color:${C.ink};white-space:nowrap">${esc(t)}</p></td>`,
+            `<td class="qs-pt" align="center" style="padding:6px 2px;${i ? `border-${start}:1px solid #EFE6CF;` : ''}"><p style="margin:0;font:600 13px ${SANS};color:${C.deep}">${esc(n)}</p><p style="margin:3px 0 0;font:13px ${SANS};color:${C.ink};white-space:nowrap">${esc(t)}</p></td>`,
         )
         .join('')}</tr></table>
 <p style="margin:8px 0 0;font:12px ${SANS};color:${C.muted};text-align:center">${esc(c.prayer.data.city)} · ${esc(c.prayer.data.method)} · ${esc(L.mosqueNote)}</p>`
@@ -154,7 +154,7 @@ ${button(L.watch, c.talk.data.link)}</td></tr></table>`
 <style>
 body{margin:0;padding:0;background:#EDE5D3}
 a{color:${C.emerald}}
-@media (max-width:620px){.qs-wrap{width:100%!important}.qs-head-text{font-size:13px!important}}
+@media (max-width:620px){.qs-wrap{width:100%!important}.qs-head-text{font-size:13px!important}.qs-pt{display:inline-block!important;width:31%!important;border:0!important;text-align:center!important}}
 </style></head>
 <body style="margin:0;padding:0;background:#EDE5D3">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(c.ayah.ok ? `${c.ayah.data.translation ? `“${c.ayah.data.translation}”` : c.ayah.data.arabic} — ${c.surahLabel} ${c.ayah.data.surah}:${c.ayah.data.ayah}` : L.tagline)}</div>
