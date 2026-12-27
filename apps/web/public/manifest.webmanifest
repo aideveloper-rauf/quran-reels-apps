@@ -51,5 +51,28 @@
       "name": "Prayer Times",
       "url": "/ummah?t=prayer"
     }
+  ],
+  "screenshots": [
+    {
+      "src": "/images/app/home.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "The home screen"
+    },
+    {
+      "src": "/images/app/quran.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Reading the Quran"
+    },
+    {
+      "src": "/images/app/wide.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Read and listen, word by word"
+    }
   ]
 }

@@ -345,6 +345,9 @@ export function seoPages(siteUrl: string): Plugin {
     const slow = q.type === 'mujawwad';
     const kind = [q.riwayah === 'hafs' ? '' : riw, slow ? 'Mujawwad' : ''].filter(Boolean).join(', ');
     const kindAr = [q.riwayah === 'hafs' ? '' : `رواية ${riwAr}`, slow ? 'المصحف المجوّد' : ''].filter(Boolean).join('، ');
+    // Two recordings of one reciter can share the Arabic name: the English name tells them apart.
+    const twin = reciters.some((o) => o !== q && o.ar === q.ar && o.riwayah === q.riwayah);
+    const nameAr = twin ? `${q.ar} – ${q.en}` : q.ar;
     const near = reciters.filter((o) => o !== q && o.country && o.country[0] === q.country?.[0]).slice(0, 12);
     pages.push({
       route,
@@ -365,8 +368,8 @@ export function seoPages(siteUrl: string): Plugin {
   ${near.length ? `<h2 class="mt-8 text-xl font-bold">More reciters from ${esc(q.country![0])}</h2><ul class="mt-2 space-y-1">${near.map((o) => `<li><a href="/reciters/${o.slug}">${esc(o.en)}</a></li>`).join('')}</ul>` : ''}
   <p class="mt-4"><a href="/reciters">All reciters</a> · <a href="/quran">All 114 surahs</a></p>`),
       ar: {
-        title: `القارئ ${q.ar}${kindAr ? ` (${kindAr})` : ''} — استمع إلى القرآن الكريم | ${BRAND}`,
-        description: `استمع إلى القرآن الكريم بصوت القارئ ${q.ar}${q.country ? ` من ${q.country[1]}` : ''} برواية ${riwAr}. اختر السورة واستمع مجانًا دون حساب.`,
+        title: `القارئ ${nameAr}${kindAr ? ` (${kindAr})` : ''} — استمع إلى القرآن الكريم | ${BRAND}`,
+        description: `استمع إلى القرآن الكريم بصوت القارئ ${nameAr}${q.country ? ` من ${q.country[1]}` : ''} برواية ${riwAr}. اختر السورة واستمع مجانًا دون حساب.`,
         body: main(`  <p><a href="/reciters?lang=ar">قرّاء القرآن الكريم</a> › ${esc(q.ar)}</p>
   <h1 class="mt-2 text-3xl font-bold">القارئ ${esc(q.ar)}</h1>
   <p class="mt-3 text-[#CBD5E1]">استمع إلى القرآن الكريم بصوت ${esc(q.ar)}. الرواية: ${esc(riwAr)}.${q.country ? ` البلد: ${esc(q.country[1])}.` : ''}</p>
