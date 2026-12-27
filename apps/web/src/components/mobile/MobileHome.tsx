@@ -14,6 +14,7 @@ import { listenStorage } from '../listen/listenData.ts';
 import { useUnread } from '../community/store.ts';
 import { BrandLogo } from '../BrandLogo.tsx';
 import { AppMenu } from './AppMenu.tsx';
+import { SadakaNowButton } from '../SadakaNow.tsx';
 import { InstallAppButton } from '../InstallApp.tsx';
 import { usePhoto } from '../app/activity.ts';
 import nightArt from '../../assets/app/night.webp';
@@ -150,10 +151,13 @@ export function MobileHome() {
         </button>
         <AppMenu className={round} />
       </header>
-      <InstallAppButton
-        label={say(['Install the free app', 'ثبّت التطبيق المجاني'])}
-        className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#10B981]/60 bg-[#0D806A]/45 text-[15px] font-bold text-white active:brightness-125"
-      />
+      <div className="mt-3 flex gap-2.5">
+        <InstallAppButton
+          label={say(['Install App', 'ثبّت التطبيق'])}
+          className="flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-[#10B981]/60 bg-[#0D806A]/45 px-2 text-[15px] font-bold text-white active:brightness-125"
+        />
+        <SadakaNowButton className="flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#FFE27A] to-[#E5A11A] px-2 text-[15px] font-bold text-[#1A1405] active:brightness-110" />
+      </div>
 
       <section
         aria-label={say(["Today's Ayah", 'آية اليوم'])}

@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Clapperboard, GraduationCap, House, Library, Menu, Search, Settings, UserRound, type LucideIcon } from 'lucide-react';
+import { Clapperboard, GraduationCap, HandHeart, House, Library, Menu, Search, Settings, UserRound, type LucideIcon } from 'lucide-react';
 import { FEATURES, LEARN_MENU, PRIMARY_NAV, type FeatureKey } from '../../features.ts';
 import { useLang } from '../../site/lang.ts';
 import { useSession } from '../../site/session.ts';
@@ -26,6 +26,7 @@ export function AppMenu({ className }: { className: string }) {
   ];
   const more: [string, string, LucideIcon][] = [
     ['/app/studio', t('studio'), Clapperboard],
+    ['/sadaqah', say(['Sadaka Now', 'تصدّق الآن']), HandHeart],
     ['/search', t('search'), Search],
     ['/my/library', say(['My Library', 'مكتبتي']), Library],
     ['/my/settings', say(['Settings', 'الإعدادات']), Settings],

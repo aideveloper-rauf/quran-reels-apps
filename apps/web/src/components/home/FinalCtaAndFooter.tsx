@@ -45,6 +45,7 @@ const COLUMNS: Array<{ title: string; links: FooterLink[] }> = [
     title: 'About',
     links: [
       { label: 'About Quran Studio', to: '/#about' },
+      { label: 'Sadaka Now', to: '/sadaqah' },
       { label: 'Content Sources & Authenticity', to: '/content-sources' },
       { label: 'Editorial Policy', to: '/content-sources' },
       { label: 'Copyright & Takedown', to: '/content-sources' },

@@ -1,7 +1,7 @@
 /** User profile (app design, page 8): photo, account, what was achieved, the goal, settings and every section of the site. */
 import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, Bell, Info, LifeBuoy, Mail, CalendarCheck, Bookmark, BookOpen, Camera, ChartNoAxesColumn, ChevronRight, Clapperboard, Download, FileText, Flame, GraduationCap, Headphones, ListMusic, LogOut, MessageCircle, Search, Settings, ShieldCheck, Star, Target, Trash2, Trophy, UserRound, type LucideIcon } from 'lucide-react';
+import { Award, Bell, Info, LifeBuoy, Mail, CalendarCheck, Bookmark, BookOpen, Camera, ChartNoAxesColumn, ChevronRight, Clapperboard, Download, FileText, Flame, HandHeart, GraduationCap, Headphones, ListMusic, LogOut, MessageCircle, Search, Settings, ShieldCheck, Star, Target, Trash2, Trophy, UserRound, type LucideIcon } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo.tsx';
 import { AuthPanel } from '../components/AuthPanel.tsx';
 import { size, useGoal, useHifz, usePhoto, useStats } from '../components/app/activity.ts';
@@ -312,6 +312,7 @@ export function ProfilePage(_: { isAuthenticated: boolean }) {
         })}
       </div>
       <h2 className={head}>{say(['About', 'حول'])}</h2>
+      <Row icon={HandHeart} title={say(['Sadaka Now', 'تصدّق الآن'])} sub={say(['Support Quran Studio', 'ادعم Quran Studio'])} to="/sadaqah" />
       <Row icon={Info} title={say(['About Quran Studio', 'حول Quran Studio'])} to="/my/about" />
       <Row icon={LifeBuoy} title={say(['Help Centre & Support', 'مركز المساعدة والدعم'])} to="/my/help" />
       <Row icon={Mail} title={say(['Contact Us', 'تواصل معنا'])} to="/my/contact" />

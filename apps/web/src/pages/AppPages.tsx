@@ -10,6 +10,7 @@ import { AudioSettings, GoalsPage, Reminders, TodayPage } from '../components/ap
 import { ActivityPage, LanguagePage, WorshipPage } from '../components/app/Tracker.tsx';
 import { AboutPage, ContactPage, FeedbackPage, HelpPage, PrivacyPage, ReportPage } from '../components/app/Help.tsx';
 import { AchievementsPage, ChallengesPage, DirectoryPage, GivePage } from '../components/app/Achieve.tsx';
+import { SadaqahPage } from '../components/app/Sadaqah.tsx';
 import { AccountPhone } from '../components/app/Account.tsx';
 import { LearnPages } from '../components/learn/Learn.tsx';
 import { setPageSeo } from '../seo.ts';
@@ -52,11 +53,12 @@ export function AppPages() {
   const [, first, second] = pathname.split('/');
   useEffect(() => {
     window.scrollTo(0, 0);
-    if (first === 'about' || first === 'contact') setPageSeo({ title: 'Quran Studio', description: '', path: `/${first}` });
+    if (first === 'about' || first === 'contact' || first === 'sadaqah') setPageSeo({ title: 'Quran Studio', description: '', path: `/${first}` });
     if (first === 'my') setPageSeo({ title: `My ${second ?? 'library'} | Quran Studio`, description: 'What you keep on this device: bookmarks, playlists, progress and settings.', path: pathname });
   }, [pathname, first, second]);
   if (first === 'about') return <AboutPage />;
   if (first === 'contact') return <ContactPage />;
+  if (first === 'sadaqah') return <SadaqahPage />;
   if (first === 'learn') return <LearnPages />;
   if (first === 'juz') return <JuzExplorer />;
   if (first === 'reciters') return second ? <ReciterProfile /> : <ReciterLibrary />;

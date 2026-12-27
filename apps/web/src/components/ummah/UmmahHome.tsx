@@ -395,8 +395,8 @@ export function ReliefList({ news }: { news: NewsData | null | undefined }) {
       <Panel title={say(['Charity & Relief', 'الإغاثة والخير'])} icon={HandHeart} className={stories.length ? '' : 'flex-1'}>
         <p data-no-translate className="mb-4 text-sm leading-relaxed text-[#D5DCE6]">
           {say([
-            'Quran Studio does not collect money. These links open each organisation’s own site. A place in this list is not a recommendation: please check an organisation, and the rules of your country, before you give.',
-            'لا يجمع Quran Studio أي أموال. تفتح هذه الروابط الموقع الرسمي لكل جهة. وجود الجهة هنا ليس توصية: تحقّق منها ومن أنظمة بلدك قبل التبرع.',
+            'Quran Studio does not collect money for these organisations. These links open each organisation’s own site. A place in this list is not a recommendation: please check an organisation, and the rules of your country, before you give.',
+            'لا يجمع Quran Studio أي أموال لهذه الجهات. تفتح هذه الروابط الموقع الرسمي لكل جهة. وجود الجهة هنا ليس توصية: تحقّق منها ومن أنظمة بلدك قبل التبرع.',
           ])}
         </p>
         <OrgList list={RELIEF} action={['Open site', 'افتح الموقع']} />

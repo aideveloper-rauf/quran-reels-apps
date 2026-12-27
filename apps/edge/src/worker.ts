@@ -625,7 +625,7 @@ const SITE = 'quranstudio.org';
 const MOVED: Record<string, string> = {
   '/kids': '/kids/quran', '/quiz': '/competitions', '/recitations': '/reciters', '/recitation': '/reciters', '/qari': '/reciters', '/adhkar': '/daily-adhkar', '/azkar': '/daily-adhkar',
   '/dua': '/duas', '/hadid': '/hadith', '/hadiths': '/hadith', '/tajweed': '/learn/tajweed', '/courses': '/learn/courses', '/prayer-times': '/ummah', '/qibla': '/ummah', '/quran-studio': '/', '/home': '/',
-  '/surah': '/quran', '/studio': '/quran-video-maker', '/video-maker': '/quran-video-maker', '/my/about': '/about', '/my/contact': '/contact', '/privacy-policy': '/privacy',
+  '/surah': '/quran', '/studio': '/quran-video-maker', '/video-maker': '/quran-video-maker', '/my/about': '/about', '/sadaka': '/sadaqah', '/sadaqa': '/sadaqah', '/sadaka-now': '/sadaqah', '/donate': '/sadaqah', '/my/contact': '/contact', '/privacy-policy': '/privacy',
 };
 /** Screens of one person (sign-in, library, settings, Studio): open, but not for search results. */
 const PERSONAL = /^\/(app|my|profile|login|register|forgot-password|reset-password|verify-email|learn|reciters)(\/|$)/;

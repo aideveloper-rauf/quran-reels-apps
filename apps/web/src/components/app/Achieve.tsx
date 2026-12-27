@@ -439,7 +439,7 @@ export function GivePage() {
           ))}
           <p className={`${GOLD_CARD} mt-3 flex items-center gap-3 px-4 py-3.5 text-[15px] leading-snug text-white`}>
             <HandHeart className="h-8 w-8 shrink-0 text-[#FACC15]" aria-hidden="true" />
-            {say(['Quran Studio never takes money. You give on each organisation’s own site, straight to them.', 'لا يأخذ Quran Studio أي مال، وتتبرع في موقع كل هيئة مباشرة إليها.'])}
+            {say(['Quran Studio takes no money for these organisations. You give on each one’s own site, straight to them.', 'لا يأخذ Quran Studio أي مال نيابةً عن هذه الهيئات، وتتبرع في موقع كل هيئة مباشرة إليها.'])}
           </p>
         </>
       )}

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Check, ChevronDown, Clapperboard, Globe, GraduationCap, House, Menu, Search, UserRound, X } from 'lucide-react';
 import { InstallAppButton } from '../InstallApp.tsx';
+import { SadakaNowButton } from '../SadakaNow.tsx';
 import { BrandLogo } from '../BrandLogo.tsx';
 import { FEATURES, LEARN_MENU, PRIMARY_NAV, isLive, type FeatureKey } from '../../features.ts';
 import { LANGUAGES, setLang, useLang, type Lang } from '../../site/lang.ts';
@@ -32,7 +33,7 @@ function useClickOutside(open: boolean, close: () => void) {
 const SoonDot = () => <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[#D4AF6A]/80" aria-hidden="true" />;
 
 const itemCls = ({ isActive }: { isActive: boolean }) =>
-  `relative flex flex-col items-center gap-0.5 whitespace-nowrap rounded-xl px-2 py-1.5 text-[12px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A] 2xl:px-3.5 ${
+  `relative flex flex-col items-center gap-0.5 whitespace-nowrap rounded-xl px-1.5 py-1.5 text-[12px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A] min-[85rem]:px-2 min-[118rem]:px-3.5 ${
     isActive
       ? 'bg-gradient-to-b from-[#10B981]/35 to-[#0D806A]/25 text-white shadow-[inset_0_0_0_1px_rgba(16,185,129,0.55),0_0_16px_rgba(16,185,129,0.25)]'
       : 'text-[#D5DCE6] hover:bg-white/5 hover:text-[#F5D27A]'
@@ -220,7 +221,11 @@ export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
           <InstallAppButton
             className="hidden h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-[#10B981]/60 bg-[#0D806A]/35 px-3 text-sm font-bold text-[#A7F3D0] transition hover:bg-[#0D806A]/60 md:inline-flex"
             label="Install App"
-            labelClass="xl:hidden min-[85rem]:inline"
+            labelClass="hidden min-[54rem]:inline xl:hidden min-[90rem]:inline"
+          />
+          <SadakaNowButton
+            className="hidden h-10 items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-b from-[#FFE27A] to-[#E5A11A] px-3 text-sm font-bold text-[#1A1405] transition hover:brightness-110 sm:inline-flex"
+            labelClass="hidden min-[60rem]:inline xl:hidden min-[96rem]:inline"
           />
           <div className="hidden sm:block">
             <LanguageMenu />
@@ -267,6 +272,7 @@ export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
               <ChevronDown className="pointer-events-none absolute end-3 h-4 w-4 text-[#9FB0C2]" aria-hidden="true" />
             </label>
           </div>
+          <SadakaNowButton className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#FFE27A] to-[#E5A11A] px-3 py-3 text-sm font-bold text-[#1A1405] sm:hidden" />
           <InstallAppButton className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0D806A] px-3 py-3 text-sm font-bold text-white hover:bg-[#0F947B] md:hidden" label="Install the app" />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Link to="/" className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3 text-sm font-medium text-[#E3E8EE] hover:border-[#D4AF6A]/50">
