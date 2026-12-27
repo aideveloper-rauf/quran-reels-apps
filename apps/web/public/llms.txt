@@ -9,6 +9,8 @@ Quranic Arabic on Quran Studio is served read-only from an approved, versioned U
 - [Home — read & listen now]({{SITE_URL}}/): a reader that plays the recitation with every word highlighted, plus today's Hijri date, ayah and hadith of the day.
 - [All 114 surahs]({{SITE_URL}}/quran): surah and juz list, search, reciters, translations, tafsir, playlists, bookmarks, repeat and memorization.
 - [Listen — beautiful Quran recitation]({{SITE_URL}}/listen): famous reciters such as Mishary Rashid Alafasy, Mahmoud Khalil Al-Husary and Mohamed Siddiq Al-Minshawi; Quran MP3 download.
+- [Reciters]({{SITE_URL}}/reciters): more than 160 reciters by name and country, each with a page of their own.
+- [Juz and Hizb]({{SITE_URL}}/juz): the 30 juz, 60 hizb and 240 quarters.
 - [Qira'at]({{SITE_URL}}/qiraat): the Quran in the authentic narrations — Hafs, Warsh, Qalun, ad-Duri and more.
 - [Manzil]({{SITE_URL}}/manzil): the ayat recited for protection and ruqyah, with recitation.
 - Any surah: {{SITE_URL}}/quran/{surah number 1–114}; a specific ayah: {{SITE_URL}}/quran/{surah}?ayah={ayah}, e.g. {{SITE_URL}}/quran/2?ayah=255 (Ayat al-Kursi).
@@ -21,11 +23,16 @@ Quranic Arabic on Quran Studio is served read-only from an approved, versioned U
 - [Daily Adhkar]({{SITE_URL}}/daily-adhkar): morning and evening adhkar, after salah and before sleep, with a tasbeeh counter.
 - [Children's Quran]({{SITE_URL}}/kids/quran): short surahs for kids to listen to and memorise, everyday duas for children.
 - [Islamic Quiz]({{SITE_URL}}/competitions): quizzes on the 99 Names of Allah, surah meanings, surah order and ayah counts.
+- [Learn the Quran]({{SITE_URL}}/learn): [makharij and tajweed]({{SITE_URL}}/learn/tajweed), [Arabic letters and Quran reading]({{SITE_URL}}/learn/reading), [pronunciation practice]({{SITE_URL}}/learn/practice), [courses from explained hadiths]({{SITE_URL}}/learn/courses), [stories of the prophets]({{SITE_URL}}/learn/stories).
+- [Islamic Talks]({{SITE_URL}}/talks): lectures by subject and speaker, from the speakers' own channels.
+- [Nasheeds]({{SITE_URL}}/nasheeds): qasidahs and nasheeds, with voice-only and children's lists.
+- [Islamic News]({{SITE_URL}}/news): headlines from named publishers, by subject and region.
+- [Daily Islamic Newsletter]({{SITE_URL}}/daily-newsletter): a free daily email with an ayah, a hadith with book and number, a dua, adhkar, news and prayer times.
 - [Ummah]({{SITE_URL}}/ummah): prayer times for your city, Qibla direction, Hijri calendar with upcoming Islamic events, the 99 Names of Allah.
 
 ## Create Quran videos (Creator Studio)
 
-- Free Quran video maker / Islamic video studio: choose ayahs, a reciter or your own recitation, a background and style; the words are synced to the recitation; export a vertical 9:16 MP4 (1080×1920, H.264 + AAC, 30 seconds to 3 minutes) for Instagram Reels, TikTok, YouTube Shorts, Facebook Reels and Snapchat Spotlight. Sign-in is free. Start at {{SITE_URL}}/app/studio
+- Free Quran video maker / Islamic video studio: choose ayahs, a reciter or your own recitation, a background and style; the words are synced to the recitation; export a vertical 9:16 MP4 (1080×1920, H.264 + AAC, 30 seconds to 3 minutes) for Instagram Reels, TikTok, YouTube Shorts, Facebook Reels and Snapchat Spotlight. Sign-in is free. Start at {{SITE_URL}}/quran-video-maker
 
 ## Arabic — بالعربية
 
@@ -33,6 +40,8 @@ Quranic Arabic on Quran Studio is served read-only from an approved, versioned U
 
 ## Optional
 
+- [About Quran Studio]({{SITE_URL}}/about)
+- [Contact]({{SITE_URL}}/contact)
 - [Content sources and credits]({{SITE_URL}}/content-sources)
 - [Privacy policy]({{SITE_URL}}/privacy)
 - [Terms]({{SITE_URL}}/terms)

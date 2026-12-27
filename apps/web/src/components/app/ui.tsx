@@ -1,4 +1,5 @@
 /** Shared parts of the phone app screens: header, picture, pills, cards, rows, sheet, gold button. */
+import { SectionFaq } from '../site/SectionFaq.tsx';
 import { useEffect, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronRight, Play, Search, X, type LucideIcon } from 'lucide-react';
@@ -59,6 +60,7 @@ export function Screen({ tab, children, header }: { tab: MobileTab; header: Reac
       <main className="mx-auto w-full max-w-[640px] md:pt-5">
         {header}
         <div className="px-4">{children}</div>
+        <SectionFaq />
       </main>
       {mobile && <MobileTabBar active={tab} />}
     </div>

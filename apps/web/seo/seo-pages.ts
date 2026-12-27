@@ -8,17 +8,20 @@
  *   - schema.org JSON-LD (Organization, WebSite, WebApplication, FAQPage, BreadcrumbList,
  *     Chapter-of-the-Quran pages, the surah list);
  *   - readable fallback content inside #root (React replaces it when the app starts);
- * plus sitemap.xml. Surah metadata comes from the same list the API uses. No Quranic Arabic
- * text is written into these pages: the verified text is only ever served by the API.
+ * plus sitemap.xml. Surah metadata comes from the same list the API uses. The Arabic of the Quran on
+ * the surah pages is copied unchanged from the files exported from our verified database
+ * (apps/edge/data); without those files it is left out.
  *
- * nginx serves /quran/2 from dist/quran/2/index.html (try_files $uri $uri/index.html /index.html).
+ * Arabic versions are written to dist/_ar/…: the Cloudflare Worker serves them for ?lang=ar.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 import { SURAHS_114, type SurahSeed } from '../../api/src/database/surahs-data.ts';
 import { FAQ_ITEMS } from '../src/components/home/homeData.ts';
-import { HOME_SEO, SECTION_SEO } from '../src/seo-meta.ts';
+import { HOME_SEO, QURAN_SEO, SECTION_SEO, surahSeo } from '../src/seo-meta.ts';
+import { SECTION_FAQ, type Qa } from '../src/seo-faq.ts';
+import { DOCS, LAST_UPDATED } from '../src/pages/legalDocs.ts';
 
 const BRAND = 'Quran Studio';
 
@@ -30,7 +33,18 @@ interface PageSeo {
   body: string;
   ogType?: string;
   keywords?: string[];
+  image?: string;
+  /** The Arabic version, served at ?lang=ar. */
+  ar?: { title: string; description: string; body: string; jsonLd?: object[] };
 }
+
+interface ReciterSeed { slug: string; en: string; ar: string; country: [string, string] | null; riwayah: string; type: string; img: string | null }
+const RIWAYAT: Record<string, [string, string]> = {
+  hafs: ['Hafs from Asim', 'حفص عن عاصم'], shoba: ["Shu'bah from Asim", 'شعبة عن عاصم'], warsh: ["Warsh from Nafi'", 'ورش عن نافع'], qaloon: ["Qalun from Nafi'", 'قالون عن نافع'],
+  aldouri: ['ad-Duri', 'الدوري'], alsoosi: ['as-Susi from Abu Amr', 'السوسي عن أبي عمرو'], albazzi: ['al-Bazzi from Ibn Kathir', 'البزي عن ابن كثير'], qunbul: ['Qunbul from Ibn Kathir', 'قنبل عن ابن كثير'],
+  ibndhakwan: ['Ibn Dhakwan from Ibn Amir', 'ابن ذكوان عن ابن عامر'], khalaf: ['Khalaf', 'خلف'], kisai: ["al-Kisa'i", 'الكسائي'], yaqub: ["Ya'qub", 'يعقوب'],
+};
+const LEGAL: Array<[string, keyof typeof DOCS]> = [['/privacy', 'privacy'], ['/terms', 'terms'], ['/content-policy', 'content-policy']];
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const place = (s: SurahSeed) => (s.place === 'makkah' ? 'Makki (revealed in Makkah)' : 'Madani (revealed in Madinah)');
@@ -48,6 +62,7 @@ export function seoPages(siteUrl: string): Plugin {
     logo: { '@type': 'ImageObject', url: abs('/icons/icon-512.png'), width: 512, height: 512 },
     alternateName: ['Quran Studio — القرآن الكريم'],
     slogan: 'Read • Listen • Create • Edit',
+    contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'info@quranstudio.org', url: abs('/contact') },
   };
   const website = {
     '@type': 'WebSite',
@@ -67,6 +82,17 @@ export function seoPages(siteUrl: string): Plugin {
   const popular = [1, 2, 18, 36, 55, 56, 67, 112].map((n) => SURAHS_114[n - 1]);
 
   const pages: PageSeo[] = [];
+  const reciters = JSON.parse(fs.readFileSync(new URL('./reciters.json', import.meta.url), 'utf8')) as ReciterSeed[];
+  const verified = (n: number): Array<{ ayahNumber: number; textCanonical: string }> => {
+    const file = new URL(`../../edge/data/quran/ayahs/${n}.json`, import.meta.url);
+    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).ayahs : [];
+  };
+  const faqLd = (qa: readonly Qa[]) => ({ '@type': 'FAQPage', mainEntity: qa.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
+  const faqHtml = (qa: readonly Qa[], ar: boolean) =>
+    qa.length ? `<h2 class="mt-8 text-xl font-bold">${ar ? 'أسئلة وأجوبة' : 'Questions and answers'}</h2>\n  ${qa.map(([q, a]) => `<h3 class="mt-4 font-semibold">${esc(q)}</h3><p class="text-[#CBD5E1]">${esc(a)}</p>`).join('\n  ')}` : '';
+  const main = (inner: string) => `\n<main class="mx-auto max-w-4xl px-4 py-12 text-[#F5F1E8]">\n${inner}\n</main>`;
+  const surahLinkAr = (s: SurahSeed) => `<a href="/quran/${s.number}?lang=ar">${s.number}. سورة ${s.arabic}</a>`;
+  const sectionsAr = (skip: string) => `<h2 class="mt-8 text-xl font-bold">المزيد في ${BRAND}</h2>\n  <ul class="mt-2 space-y-1"><li><a href="/quran?lang=ar">القرآن الكريم — 114 سورة</a></li>${SECTION_SEO.filter((o) => o.route !== skip).map((o) => `<li><a href="${o.route}?lang=ar">${esc(o.nameAr)}</a></li>`).join('')}</ul>`;
 
   // Home
   pages.push({
@@ -114,7 +140,7 @@ export function seoPages(siteUrl: string): Plugin {
         operatingSystem: 'Web',
         isAccessibleForFree: true,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-        url: abs('/app/studio'),
+        url: abs('/quran-video-maker'),
         publisher: { '@id': `${site}/#organization` },
       },
       {
@@ -140,12 +166,32 @@ export function seoPages(siteUrl: string): Plugin {
 </main>`,
   });
 
+  pages[0].ar = {
+    title: HOME_SEO.titleAr,
+    description: HOME_SEO.descriptionAr,
+    body: main(`  <h1 class="text-3xl font-bold">اقرأ القرآن الكريم واستمع إليه مجانًا</h1>
+  <p class="mt-3 text-[#CBD5E1]">${esc(HOME_SEO.descriptionAr)}</p>
+  <h2 class="mt-8 text-xl font-bold">سور يكثر قراءتها</h2>
+  <ul class="mt-2 space-y-1">${popular.map((s) => `<li>${surahLinkAr(s)}</li>`).join('')}</ul>
+  <h2 class="mt-8 text-xl font-bold">أقسام الموقع</h2>
+  <ul class="mt-2 space-y-1"><li><a href="/quran?lang=ar">القرآن الكريم — 114 سورة</a></li>${SECTION_SEO.map((x) => `<li><a href="${x.route}?lang=ar">${esc(x.nameAr)}</a> — ${esc(x.descriptionAr)}</li>`).join('')}</ul>`),
+  };
+
   // All surahs
   pages.push({
     route: '/quran',
-    title: `Read & Listen to the Quran Online — All 114 Surahs with Audio | ${BRAND}`,
-    description:
-      'Browse all 114 surahs and 30 juz of the Holy Quran. Read the verified Arabic text and listen with word-by-word highlighting, translations in many languages, tafsir and MP3 downloads. Free, no sign-in.',
+    title: QURAN_SEO.title,
+    description: QURAN_SEO.description,
+    ar: {
+      title: QURAN_SEO.titleAr,
+      description: QURAN_SEO.descriptionAr,
+      jsonLd: [organization, website, faqLd(SECTION_FAQ['/quran'].ar)],
+      body: main(`  <h1 class="text-3xl font-bold">القرآن الكريم — قراءة واستماع</h1>
+  <p class="mt-3 text-[#CBD5E1]">${esc(QURAN_SEO.descriptionAr)}</p>
+  <ol class="mt-6 grid gap-1 sm:grid-cols-2">${SURAHS_114.map((s) => `<li>${surahLinkAr(s)} · ${s.ayahs} آية</li>`).join('')}</ol>
+  ${faqHtml(SECTION_FAQ['/quran'].ar, true)}
+  ${sectionsAr('/quran')}`),
+    },
     jsonLd: [
       organization,
       website,
@@ -165,12 +211,14 @@ export function seoPages(siteUrl: string): Plugin {
         [BRAND, '/'],
         ['Quran', '/quran'],
       ]),
+      faqLd(SECTION_FAQ['/quran'].en),
     ],
     body: `
 <main class="mx-auto max-w-4xl px-4 py-12 text-[#F5F1E8]">
   <h1 class="text-3xl font-bold">The Holy Quran — read &amp; listen to all 114 surahs</h1>
   <p class="mt-3 text-[#CBD5E1]">Choose a surah to read the verified Uthmani Arabic text and listen to the recitation with word-by-word highlighting, translations and tafsir. Free, no sign-in.</p>
   <ol class="mt-6 grid gap-1 sm:grid-cols-2">${SURAHS_114.map((s) => `<li>${surahLink(s)} · ${s.ayahs} ayahs</li>`).join('')}</ol>
+  ${faqHtml(SECTION_FAQ['/quran'].en, false)}
 </main>`,
   });
 
@@ -179,11 +227,22 @@ export function seoPages(siteUrl: string): Plugin {
     const route = `/quran/${s.number}`;
     const prev = SURAHS_114[s.number - 2];
     const next = SURAHS_114[s.number];
+    const m = { number: s.number, translit: s.translit, arabic: s.arabic, english: s.english, ayahs: s.ayahs, makki: s.place === 'makkah' };
+    const lines = verified(s.number);
+    const text = lines.length ? `<div lang="ar" dir="rtl" class="mt-6 space-y-3 text-2xl leading-loose">${lines.map((a) => `<p id="ayah-${a.ayahNumber}">${esc(a.textCanonical)} (${a.ayahNumber})</p>`).join('')}</div>` : '';
     pages.push({
       route,
       ogType: 'article',
-      title: `Surah ${s.translit} (${s.arabic}) — ${s.english} | Read & Listen with Audio`,
-      description: `Read and listen to Surah ${s.translit} (${s.english}), surah ${s.number} of the Quran — ${s.ayahs} ayahs, ${s.place === 'makkah' ? 'Makki' : 'Madani'}. Verified Arabic text with word-by-word recitation, translation, tafsir and MP3 download. Free on ${BRAND}.`,
+      ...surahSeo(m, false),
+      ar: {
+        ...surahSeo(m, true),
+        body: main(`  <p><a href="/quran?lang=ar">القرآن الكريم</a> › السورة ${s.number}</p>
+  <h1 class="mt-2 text-3xl font-bold">سورة ${s.arabic}</h1>
+  <p class="mt-3 text-[#CBD5E1]">${esc(surahSeo(m, true).description)}</p>
+  ${text}
+  <p class="mt-4">${[prev, next].filter(Boolean).map(surahLinkAr).join(' · ')}</p>
+  <p class="mt-2"><a href="/quran?lang=ar">كل السور</a></p>`),
+      },
       jsonLd: [
         organization,
         website,
@@ -215,6 +274,7 @@ export function seoPages(siteUrl: string): Plugin {
   <p><a href="/quran">The Holy Quran</a> › Surah ${s.number}</p>
   <h1 class="mt-2 text-3xl font-bold">${esc(surahTitle(s))}</h1>
   <p class="mt-3 text-[#CBD5E1]">Surah ${esc(s.translit)} (“${esc(s.english)}”) is surah ${s.number} of the Holy Quran. It has ${s.ayahs} ayahs and is ${place(s)}. Read the verified Uthmani Arabic text and listen to the recitation with each word highlighted as it is recited, with translations, tafsir and an MP3 download — free, no sign-in.</p>
+  ${text ? `<h2 class="mt-8 text-xl font-bold">Surah ${esc(s.translit)} in Arabic</h2>${text}` : ''}
   <p class="mt-4">${prev ? `← <a href="/quran/${prev.number}">Surah ${esc(prev.translit)}</a>` : ''}${prev && next ? ' · ' : ''}${next ? `<a href="/quran/${next.number}">Surah ${esc(next.translit)}</a> →` : ''}</p>
   <p class="mt-2"><a href="/quran">All 114 surahs</a></p>
 </main>`,
@@ -222,7 +282,10 @@ export function seoPages(siteUrl: string): Plugin {
   }
 
   // Section pages (Listen, Hadith, Duas, Adhkar, Ummah, Manzil, Qira'at, Kids, Quiz, Sources)
+  const byReciter = `<h2 class="mt-8 text-xl font-bold">All reciters</h2><ul class="mt-2 grid gap-1 sm:grid-cols-2">${reciters.map((q) => `<li><a href="/reciters/${q.slug}">${esc(q.en)}</a>${q.riwayah === 'hafs' ? '' : ` (${esc(RIWAYAT[q.riwayah]?.[0] ?? q.riwayah)})`}</li>`).join('')}</ul>`;
+  const byReciterAr = `<h2 class="mt-8 text-xl font-bold">كل القرّاء</h2><ul class="mt-2 grid gap-1 sm:grid-cols-2">${reciters.map((q) => `<li><a href="/reciters/${q.slug}?lang=ar">${esc(q.ar)}</a></li>`).join('')}</ul>`;
   for (const x of SECTION_SEO) {
+    const faq = SECTION_FAQ[x.route];
     pages.push({
       route: x.route,
       title: x.title,
@@ -246,13 +309,27 @@ export function seoPages(siteUrl: string): Plugin {
           [BRAND, '/'],
           [x.name, x.route],
         ]),
+        ...(faq ? [faqLd(faq.en)] : []),
       ],
+      ar: {
+        title: x.titleAr,
+        description: x.descriptionAr,
+        jsonLd: [organization, website, ...(faq ? [faqLd(faq.ar)] : [])],
+        body: main(`  <p><a href="/?lang=ar">${BRAND}</a> › ${esc(x.nameAr)}</p>
+  <h1 class="mt-2 text-3xl font-bold">${esc(x.titleAr.replace(/ \| Quran Studio$/, ''))}</h1>
+  <p class="mt-3 text-[#CBD5E1]">${esc(x.descriptionAr)}</p>
+  ${faqHtml(faq?.ar ?? [], true)}
+  ${x.route === '/reciters' ? byReciterAr : ''}
+  ${sectionsAr(x.route)}`),
+      },
       body: `
 <main class="mx-auto max-w-4xl px-4 py-12 text-[#F5F1E8]">
   <p><a href="/">${BRAND}</a> › ${esc(x.name)}</p>
   <h1 class="mt-2 text-3xl font-bold">${esc(x.title.replace(/ \| Quran Studio$/, ''))}</h1>
   <p class="mt-3 text-[#CBD5E1]">${esc(x.description)}</p>
   <ul class="mt-4 list-disc space-y-1 ps-6">${x.points.map((pt) => `<li>${esc(pt)}</li>`).join('')}</ul>
+  ${faqHtml(faq?.en ?? [], false)}
+  ${x.route === '/reciters' ? byReciter : ''}
   <h2 class="mt-8 text-xl font-bold" lang="ar" dir="rtl">${esc(x.nameAr)}</h2>
   <p class="mt-2 text-[#CBD5E1]" lang="ar" dir="rtl">${esc(x.descriptionAr)} <a href="${x.route}?lang=ar">النسخة العربية</a></p>
   <h2 class="mt-8 text-xl font-bold">More on ${BRAND}</h2>
@@ -261,27 +338,76 @@ export function seoPages(siteUrl: string): Plugin {
     });
   }
 
-  const head = (p: PageSeo) => {
-    const url = abs(p.route);
+  // Each reciter
+  for (const q of reciters) {
+    const route = `/reciters/${q.slug}`;
+    const [riw, riwAr] = RIWAYAT[q.riwayah] ?? [q.riwayah, q.riwayah];
+    const slow = q.type === 'mujawwad';
+    const kind = [q.riwayah === 'hafs' ? '' : riw, slow ? 'Mujawwad' : ''].filter(Boolean).join(', ');
+    const kindAr = [q.riwayah === 'hafs' ? '' : `رواية ${riwAr}`, slow ? 'المصحف المجوّد' : ''].filter(Boolean).join('، ');
+    const near = reciters.filter((o) => o !== q && o.country && o.country[0] === q.country?.[0]).slice(0, 12);
+    pages.push({
+      route,
+      ogType: 'profile',
+      image: q.img ? abs(q.img) : undefined,
+      title: `${q.en}${kind ? ` (${kind})` : ''} — Listen to the Quran Online Free | ${BRAND}`,
+      description: `Listen to the Holy Quran recited by ${q.en} (${q.ar})${q.country ? ` from ${q.country[0]}` : ''}, in the narration of ${riw}, ${slow ? 'mujawwad' : 'murattal'} style. Choose a surah and play it free, without an account.`,
+      jsonLd: [
+        organization,
+        website,
+        { '@type': 'ProfilePage', '@id': `${abs(route)}#page`, url: abs(route), name: `${q.en} — Quran recitation`, isPartOf: { '@id': `${site}/#website` }, mainEntity: { '@type': 'Person', name: q.en, alternateName: q.ar, jobTitle: 'Quran reciter', ...(q.country ? { nationality: { '@type': 'Country', name: q.country[0] } } : {}), ...(q.img ? { image: abs(q.img) } : {}) } },
+        breadcrumb([[BRAND, '/'], ['Quran Reciters', '/reciters'], [q.en, route]]),
+      ],
+      body: main(`  <p><a href="/reciters">Quran Reciters</a> › ${esc(q.en)}</p>
+  <h1 class="mt-2 text-3xl font-bold">${esc(q.en)} (${q.ar})</h1>
+  ${q.img ? `<img src="${q.img}" alt="${esc(q.en)}" width="160" height="160" class="mt-4 rounded-full" />` : ''}
+  <p class="mt-3 text-[#CBD5E1]">Listen to the Holy Quran recited by ${esc(q.en)}. Narration: ${esc(riw)}. Style: ${slow ? 'mujawwad (slow and melodic)' : 'murattal (steady and measured)'}.${q.country ? ` Country: ${esc(q.country[0])}.` : ''} Free, without an account.</p>
+  ${near.length ? `<h2 class="mt-8 text-xl font-bold">More reciters from ${esc(q.country![0])}</h2><ul class="mt-2 space-y-1">${near.map((o) => `<li><a href="/reciters/${o.slug}">${esc(o.en)}</a></li>`).join('')}</ul>` : ''}
+  <p class="mt-4"><a href="/reciters">All reciters</a> · <a href="/quran">All 114 surahs</a></p>`),
+      ar: {
+        title: `القارئ ${q.ar}${kindAr ? ` (${kindAr})` : ''} — استمع إلى القرآن الكريم | ${BRAND}`,
+        description: `استمع إلى القرآن الكريم بصوت القارئ ${q.ar}${q.country ? ` من ${q.country[1]}` : ''} برواية ${riwAr}. اختر السورة واستمع مجانًا دون حساب.`,
+        body: main(`  <p><a href="/reciters?lang=ar">قرّاء القرآن الكريم</a> › ${esc(q.ar)}</p>
+  <h1 class="mt-2 text-3xl font-bold">القارئ ${esc(q.ar)}</h1>
+  <p class="mt-3 text-[#CBD5E1]">استمع إلى القرآن الكريم بصوت ${esc(q.ar)}. الرواية: ${esc(riwAr)}.${q.country ? ` البلد: ${esc(q.country[1])}.` : ''}</p>
+  <p class="mt-4"><a href="/reciters?lang=ar">كل القرّاء</a></p>`),
+      },
+    });
+  }
+
+  // Legal pages (English only)
+  for (const [route, key] of LEGAL) {
+    const d = DOCS[key];
+    pages.push({
+      route,
+      title: `${d.title} | ${BRAND}`,
+      description: `${d.title} of ${BRAND}: ${d.sections.map((x) => x.heading.toLowerCase()).join(', ')}.`.slice(0, 300),
+      jsonLd: [organization, website, breadcrumb([[BRAND, '/'], [d.title, route]])],
+      body: main(`  <h1 class="text-3xl font-bold">${esc(d.title)}</h1>\n  <p>Last updated: ${LAST_UPDATED}</p>\n  ${d.sections.map((x) => `<h2 class="mt-6 text-xl font-bold">${esc(x.heading)}</h2>${x.body.map((t) => `<p class="mt-2 text-[#CBD5E1]">${esc(t)}</p>`).join('')}`).join('\n  ')}`),
+    });
+  }
+
+  const head = (page: PageSeo, ar = false) => {
+    const p = ar ? { ...page, ...page.ar!, jsonLd: page.ar!.jsonLd ?? page.jsonLd } : page;
+    const url = `${abs(p.route)}${ar ? '?lang=ar' : ''}`;
+    const base = abs(p.route);
+    const image = p.image ?? abs('/og-image.jpg');
     return [
       `<title>${esc(p.title)}</title>`,
       `<meta name="description" content="${esc(p.description)}" />`,
       `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />`,
       `<link rel="canonical" href="${url}" />`,
-      `<link rel="alternate" hreflang="en" href="${url}" />`,
-      `<link rel="alternate" hreflang="ar" href="${url}?lang=ar" />`,
-      `<link rel="alternate" hreflang="x-default" href="${url}" />`,
+      ...(page.ar ? [`<link rel="alternate" hreflang="en" href="${base}" />`, `<link rel="alternate" hreflang="ar" href="${base}?lang=ar" />`, `<link rel="alternate" hreflang="x-default" href="${base}" />`] : []),
       ...(p.keywords?.length ? [`<meta name="keywords" content="${esc(p.keywords.join(', '))}" />`] : []),
       `<meta property="og:type" content="${p.ogType ?? 'website'}" />`,
       `<meta property="og:site_name" content="${BRAND}" />`,
-      `<meta property="og:locale" content="en_US" />`,
-      `<meta property="og:locale:alternate" content="ar_AR" />`,
+      `<meta property="og:locale" content="${ar ? 'ar_AR' : 'en_US'}" />`,
+      ...(page.ar ? [`<meta property="og:locale:alternate" content="${ar ? 'en_US' : 'ar_AR'}" />`] : []),
       `<meta property="og:title" content="${esc(p.title)}" />`,
       `<meta property="og:description" content="${esc(p.description)}" />`,
       `<meta property="og:url" content="${url}" />`,
       `<meta property="og:image" content="${image}" />`,
-      `<meta property="og:image:width" content="1200" />`,
-      `<meta property="og:image:height" content="630" />`,
+      ...(p.image ? [] : [`<meta property="og:image:width" content="1200" />`, `<meta property="og:image:height" content="630" />`]),
       `<meta property="og:image:alt" content="${BRAND} — Read, Listen, Create Quran Reels" />`,
       `<meta name="twitter:card" content="summary_large_image" />`,
       `<meta name="twitter:title" content="${esc(p.title)}" />`,
@@ -303,33 +429,39 @@ export function seoPages(siteUrl: string): Plugin {
       const start = '<!--seo:start-->';
       const end = '<!--seo:end-->';
       if (!template.includes(start) || !template.includes(end)) throw new Error('[seo] index.html is missing the <!--seo:start--> / <!--seo:end--> markers');
-      for (const p of pages) {
-        const html = template
-          .replace(new RegExp(`${start}[\\s\\S]*?${end}`), `${start}\n    ${head(p)}\n    ${end}`)
-          .replace('<div id="root"></div>', `<div id="root">${p.body}</div>`);
-        const file = p.route === '/' ? path.join(outDir, 'index.html') : path.join(outDir, p.route, 'index.html');
+      const write = (p: PageSeo, ar: boolean) => {
+        const html = (ar ? template.replace('<html lang="en"', '<html lang="ar" dir="rtl"') : template)
+          .replace(new RegExp(`${start}[\\s\\S]*?${end}`), () => `${start}\n    ${head(p, ar)}\n    ${end}`)
+          .replace('<div id="root"></div>', () => `<div id="root">${ar ? p.ar!.body : p.body}</div>`);
+        const file = path.join(outDir, ar ? '_ar' : '', p.route, 'index.html');
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, html);
+      };
+      for (const p of pages) {
+        write(p, false);
+        if (p.ar) write(p, true);
       }
+      // Only pages that really change every day carry a date: a false one makes search engines ignore them all.
       const today = new Date().toISOString().slice(0, 10);
-      const entries: Array<[string, string, string]> = [
-        ['/', 'daily', '1.0'],
-        ['/quran', 'weekly', '0.9'],
-        ...SECTION_SEO.map((x): [string, string, string] => [x.route, x.changefreq, x.priority]),
-        ...SURAHS_114.map((s): [string, string, string] => [`/quran/${s.number}`, 'monthly', s.number === 1 || s.number === 36 || s.number === 18 || s.number === 67 ? '0.8' : '0.7']),
-        ['/register', 'monthly', '0.4'],
-        ['/privacy', 'yearly', '0.3'],
-        ['/terms', 'yearly', '0.3'],
-        ['/content-policy', 'yearly', '0.3'],
-      ];
+      const section = new Map(SECTION_SEO.map((x) => [x.route, x]));
+      const how = (route: string): [string, string] => {
+        const x = section.get(route);
+        if (x) return [x.changefreq, x.priority];
+        if (route === '/') return ['daily', '1.0'];
+        if (route === '/quran') return ['weekly', '0.9'];
+        if (route.startsWith('/quran/')) return ['monthly', ['/quran/1', '/quran/36', '/quran/18', '/quran/67'].includes(route) ? '0.8' : '0.7'];
+        return route.startsWith('/reciters/') ? ['monthly', '0.5'] : ['yearly', '0.3'];
+      };
+      const alternates = (r: string) => `<xhtml:link rel="alternate" hreflang="en" href="${abs(r)}"/><xhtml:link rel="alternate" hreflang="ar" href="${abs(r)}?lang=ar"/><xhtml:link rel="alternate" hreflang="x-default" href="${abs(r)}"/>`;
       fs.writeFileSync(
         path.join(outDir, 'sitemap.xml'),
-        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries
-          .map(
-            ([r, f, pr]) =>
-              `  <url><loc>${abs(r)}</loc><lastmod>${today}</lastmod><changefreq>${f}</changefreq><priority>${pr}</priority>` +
-              `<xhtml:link rel="alternate" hreflang="en" href="${abs(r)}"/><xhtml:link rel="alternate" hreflang="ar" href="${abs(r)}?lang=ar"/><xhtml:link rel="alternate" hreflang="x-default" href="${abs(r)}"/></url>`,
-          )
+        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${pages
+          .flatMap((p) => {
+            const [freq, priority] = how(p.route);
+            return ['', ...(p.ar ? ['?lang=ar'] : [])].map(
+              (q) => `  <url><loc>${abs(p.route)}${q}</loc>${freq === 'daily' ? `<lastmod>${today}</lastmod>` : ''}<changefreq>${freq}</changefreq><priority>${priority}</priority>${p.ar ? alternates(p.route) : ''}</url>`,
+            );
+          })
           .join('\n')}\n</urlset>\n`,
       );
       // robots.txt and llms.txt name the sitemap / pages on this site's own URL.
@@ -337,7 +469,7 @@ export function seoPages(siteUrl: string): Plugin {
         const file = path.join(outDir, f);
         if (fs.existsSync(file)) fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('{{SITE_URL}}', site));
       }
-      console.log(`[seo] wrote ${pages.length} pages and sitemap.xml for ${site}`);
+      console.log(`[seo] wrote ${pages.length} pages (${pages.filter((p) => p.ar).length} also in Arabic) and sitemap.xml for ${site}`);
     },
   };
 }

@@ -12,6 +12,8 @@ import { ListenBanner, ListenSidePanel, ListenStage } from '../components/listen
 import type { DiscoverEdition, DiscoverReciter, QuranAyah, QuranSurah } from '@quran-reels/shared-types';
 import { api, ApiError } from '../services/api.ts';
 import { setPageSeo } from '../seo.ts';
+import { useLang } from '../site/lang.ts';
+import { surahSeo } from '../seo-meta.ts';
 import { ShareSheet } from '../components/listen/ShareSheet.tsx';
 import { ReciterPickerModal } from '../components/quran-explorer/ReciterPicker.tsx';
 import { createReelUrl } from '../components/studio-discover/reelPrefill.ts';
@@ -80,6 +82,7 @@ function ListenPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   const [toast, setToast] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const installApp = useInstallApp();
+  const { lang } = useLang();
 
   const [surahs, setSurahs] = useState<QuranSurah[]>([]);
   const [verses, setVerses] = useState<{ surah: number; ayahs: QuranAyah[] } | null>(null);
@@ -338,12 +341,9 @@ function ListenPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   // Title, description and canonical URL for this surah (same wording as the built pages).
   useEffect(() => {
     if (!meta) return;
-    setPageSeo({
-      title: `Surah ${meta.nameTransliteration} (${meta.nameArabic}) — ${meta.nameEnglish} | Read & Listen with Audio`,
-      description: `Read and listen to Surah ${meta.nameTransliteration} (${meta.nameEnglish}), surah ${meta.surahNumber} of the Quran — ${meta.ayahCount} ayahs, ${meta.revelationPlace === 'makkah' ? 'Makki' : 'Madani'}. Verified Arabic text with word-by-word recitation, translation, tafsir and MP3 download. Free on Quran Studio.`,
-      path: `/quran/${meta.surahNumber}`,
-    });
-  }, [meta]);
+    const s = { number: meta.surahNumber, translit: meta.nameTransliteration, arabic: meta.nameArabic, english: meta.nameEnglish, ayahs: meta.ayahCount, makki: meta.revelationPlace === 'makkah' };
+    setPageSeo({ ...surahSeo(s, lang === 'ar'), path: `/quran/${meta.surahNumber}` });
+  }, [meta, lang]);
 
   // Lock-screen info.
   useEffect(() => {

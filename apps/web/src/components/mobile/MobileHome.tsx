@@ -14,6 +14,7 @@ import { listenStorage } from '../listen/listenData.ts';
 import { useUnread } from '../community/store.ts';
 import { BrandLogo } from '../BrandLogo.tsx';
 import { AppMenu } from './AppMenu.tsx';
+import { InstallAppButton } from '../InstallApp.tsx';
 import { usePhoto } from '../app/activity.ts';
 import nightArt from '../../assets/app/night.webp';
 import iQuran from '../../assets/app/i-quran.webp';
@@ -149,6 +150,10 @@ export function MobileHome() {
         </button>
         <AppMenu className={round} />
       </header>
+      <InstallAppButton
+        label={say(['Install the free app', 'ثبّت التطبيق المجاني'])}
+        className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#10B981]/60 bg-[#0D806A]/45 text-[15px] font-bold text-white active:brightness-125"
+      />
 
       <section
         aria-label={say(["Today's Ayah", 'آية اليوم'])}

@@ -620,19 +620,127 @@ async function rangedAudio(request: Request, env: Env): Promise<Response> {
   return new Response(request.method === 'HEAD' ? null : body.slice(start, end + 1), { status: 206, headers });
 }
 
+const SITE = 'quranstudio.org';
+/** Other names people type or that search engines remember, and the page they belong to. */
+const MOVED: Record<string, string> = {
+  '/kids': '/kids/quran', '/quiz': '/competitions', '/recitations': '/reciters', '/recitation': '/reciters', '/qari': '/reciters', '/adhkar': '/daily-adhkar', '/azkar': '/daily-adhkar',
+  '/dua': '/duas', '/hadid': '/hadith', '/hadiths': '/hadith', '/tajweed': '/learn/tajweed', '/courses': '/learn/courses', '/prayer-times': '/ummah', '/qibla': '/ummah', '/quran-studio': '/', '/home': '/',
+  '/surah': '/quran', '/studio': '/quran-video-maker', '/video-maker': '/quran-video-maker', '/my/about': '/about', '/my/contact': '/contact', '/privacy-policy': '/privacy',
+};
+/** Screens of one person (sign-in, library, settings, Studio): open, but not for search results. */
+const PERSONAL = /^\/(app|my|profile|login|register|forgot-password|reset-password|verify-email|learn|reciters)(\/|$)/;
+const isFile = (path: string) => path.startsWith('/assets/') || (/\.[a-z0-9]{2,11}$/i.test(path) && !(path.startsWith('/reciters/') && !/\.(webp|png|jpe?g|avif|svg)$/i.test(path)));
+const get = (env: Env, request: Request, url: URL, path: string) => env.ASSETS.fetch(new Request(`${url.origin}${path}`, { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers: request.headers }));
+const moveTo = (url: URL, path: string) => new Response(null, { status: 301, headers: { Location: `${url.origin}${path}${url.search}`, 'Cache-Control': CACHE.medium } });
+
+/** The app without the home page's words, kept out of search results. */
+async function shell(env: Env, request: Request, url: URL, title: string, status = 200): Promise<Response> {
+  // Without the visitor's "do I have it already?" headers: the answer is always the whole page.
+  const home = await env.ASSETS.fetch(new Request(`${url.origin}/`));
+  const gone = { element: (el: RwEl) => el.remove() };
+  const out = new HTMLRewriter()
+    .on('div#root', { element: (el) => el.setInnerContent('') })
+    .on('title', { element: (el) => el.setInnerContent(title) })
+    .on('meta[name="robots"]', gone)
+    .on('meta[name="description"]', gone)
+    .on('link[rel="canonical"]', gone)
+    .on('link[hreflang]', gone)
+    .on('script[type="application/ld+json"]', gone)
+    .on('head', { element: (el) => el.append('<meta name="robots" content="noindex, follow">', { html: true }) })
+    .transform(home);
+  const res = new Response(request.method === 'HEAD' ? null : out.body, { status, headers: out.headers });
+  res.headers.delete('ETag');
+  res.headers.set('X-Robots-Tag', 'noindex, follow');
+  if (status === 404) res.headers.set('Cache-Control', 'no-store');
+  return res;
+}
+
+const escHtml = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Our own question to the Studio server on behalf of this visitor (its rate limit counts visitors). */
+const visitor = (request: Request): Record<string, string> => {
+  const ip = request.headers.get('cf-connecting-ip');
+  return ip ? { 'cf-connecting-ip': ip } : {};
+};
+
+/** One day's newsletter with its own title and its real words, so each issue is a page of its own. */
+async function newsletterPage(request: Request, url: URL, env: Env, date: string): Promise<Response> {
+  const at = new URL(`${url.origin}/api/v1/newsletter/issue/${date}`);
+  const answer = await proxyToStudio(new Request(at, { headers: visitor(request) }), at, env).catch(() => null);
+  if (answer && (answer.status === 404 || answer.status === 400)) return shell(env, request, url, 'Page not found | Quran Studio', 404);
+  const base = await get(env, new Request(url.origin), url, '/daily-newsletter');
+  if (!answer?.ok || !base.ok) return base;
+  interface Part { ok: boolean; data?: Record<string, unknown> }
+  const { issue } = (await answer.json()) as { issue: { date: string; content: { longDate?: string } & Record<string, Part> } };
+  const c = issue.content;
+  const day = c.longDate ?? issue.date;
+  const link = `https://${SITE}/daily-newsletter/${issue.date}`;
+  const { ayah, hadith, dua, dhikr } = c;
+  const title = `Daily Islamic Newsletter, ${day} — Ayah, Hadith and Dua | Quran Studio`;
+  const description = `${ayah?.ok ? `“${String(ayah.data?.translation ?? '').slice(0, 150)}” (Quran ${ayah.data?.surah}:${ayah.data?.ayah}). ` : ''}The ayah, hadith, dua, adhkar and Islamic news of ${day}.`;
+  const block = (head: string, part: Part | undefined, text: unknown, ref: unknown) =>
+    part?.ok ? `<h2 class="mt-8 text-xl font-bold">${head}</h2><p lang="ar" dir="rtl" class="mt-2 text-2xl leading-loose">${escHtml(part.data?.arabic)}</p><p class="mt-2 text-[#CBD5E1]">${escHtml(text)}</p><p>${escHtml(ref)}</p>` : '';
+  const body = `<main class="mx-auto max-w-4xl px-4 py-12 text-[#F5F1E8]"><p><a href="/daily-newsletter">Daily Islamic Newsletter</a></p><h1 class="mt-2 text-3xl font-bold">Daily Islamic Newsletter — ${escHtml(day)}</h1>${block('Quran ayah of the day', ayah, ayah?.data?.translation, `Surah ${ayah?.data?.surahName} (${ayah?.data?.surah}:${ayah?.data?.ayah})`)}${block('Hadith of the day', hadith, hadith?.data?.english, hadith?.data?.attribution)}${block('Dua of the day', dua, dua?.data?.translation, dua?.data?.reference)}${block('Dhikr of the day', dhikr, dhikr?.data?.translation, dhikr?.data?.reference)}</main>`;
+  const set = (value: string) => ({ element: (el: RwEl) => el.setAttribute('content', value) });
+  const out = new HTMLRewriter()
+    .on('div#root', { element: (el) => el.setInnerContent(body, { html: true }) })
+    .on('title', { element: (el) => el.setInnerContent(title) })
+    .on('meta[name="description"]', set(description))
+    .on('meta[property="og:title"]', set(title))
+    .on('meta[property="og:description"]', set(description))
+    .on('meta[property="og:url"]', set(link))
+    .on('meta[name="twitter:title"]', set(title))
+    .on('meta[name="twitter:description"]', set(description))
+    .on('link[rel="canonical"]', { element: (el) => el.setAttribute('href', link) })
+    .on('link[hreflang]', { element: (el) => el.remove() })
+    .on('script[type="application/ld+json"]', { element: (el) => el.remove() })
+    .transform(base);
+  const res = new Response(request.method === 'HEAD' ? null : out.body, { status: 200, headers: out.headers });
+  res.headers.delete('ETag');
+  res.headers.set('Cache-Control', CACHE.short);
+  return res;
+}
+
+/** /sitemap-newsletter.xml: one address for each issue. */
+async function newsletterSitemap(request: Request, url: URL, env: Env): Promise<Response> {
+  const at = new URL(`${url.origin}/api/v1/newsletter/archive`);
+  const { items } = (await (await proxyToStudio(new Request(at, { headers: visitor(request) }), at, env)).json()) as { items: { date: string }[] };
+  const rows = items.map((i) => `  <url><loc>https://${SITE}/daily-newsletter/${escHtml(i.date)}</loc><lastmod>${escHtml(i.date)}</lastmod></url>`).join('\n');
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows}\n</urlset>\n`, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': CACHE.medium } });
+}
+
 /**
- * Addresses without a file of their own: pages get the app shell; a missing style, script or picture is a plain 404.
- * (It used to get the app shell too, which Safari then kept for a year as our styles: a page of bare text.)
+ * Every page. The built file when there is one (its Arabic version for ?lang=ar); the plain app for personal screens; and a
+ * true "not found" for anything else. (Unknown addresses used to get the home page, which search engines report as
+ * "soft 404" and "duplicate".) A missing style, script or picture is a plain 404: Safari once kept a page under such a name.
  */
 async function page(request: Request, url: URL, env: Env): Promise<Response> {
-  const res = await env.ASSETS.fetch(request);
-  if (res.status !== 404) return res;
-  if (url.pathname.startsWith('/assets/') || /\.[a-z0-9]{2,11}$/i.test(url.pathname)) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
-  return env.ASSETS.fetch(new Request(`${url.origin}/`, { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers: request.headers }));
+  const path = url.pathname;
+  if (path === '/sitemap-newsletter.xml') return newsletterSitemap(request, url, env).catch(() => new Response('Try again later', { status: 503, headers: { 'Retry-After': '600' } }));
+  if (isFile(path) && !path.endsWith('.html')) {
+    const res = await env.ASSETS.fetch(request);
+    return res.status === 404 ? new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } }) : res;
+  }
+  const clean = path.replace(/\/index\.html$/, '/').replace(/\/+$/, '') || '/';
+  const target = MOVED[clean] ?? clean;
+  if (target !== path) return moveTo(url, target);
+  const missing = () => shell(env, request, url, 'Page not found | Quran Studio', 404);
+  if (path.startsWith('/_')) return missing();
+  const issue = /^\/daily-newsletter\/(\d{4}-\d\d-\d\d)$/.exec(path);
+  if (issue) return newsletterPage(request, url, env, issue[1]);
+  // /listen/36 plays the same surah as /quran/36, and the children's screens are parts of one page.
+  const file = path.replace(/^\/listen\/(\d{1,3})$/, '/quran/$1').replace(/^\/kids\/.+$/, '/kids/quran');
+  if (url.searchParams.get('lang') === 'ar') {
+    const ar = await get(env, request, url, `/_ar${file === '/' ? '' : file}`);
+    if (ar.status === 200 || ar.status === 304) return ar;
+  }
+  const res = await get(env, request, url, file);
+  if (res.status === 200 || res.status === 304) return res;
+  return PERSONAL.test(path) ? shell(env, request, url, 'Quran Studio') : missing();
 }
 
 // Cloudflare's streaming HTML editor (a Workers global).
-interface RwEl { setInnerContent(c: string): void; append(c: string, o: { html: boolean }): void }
+interface RwEl { setInnerContent(c: string, o?: { html: boolean }): void; setAttribute(name: string, value: string): void; remove(): void; append(c: string, o: { html: boolean }): void }
 interface Rw { on(selector: string, handler: { element(el: RwEl): void }): Rw; transform(res: Response): Response }
 declare const HTMLRewriter: new () => Rw;
 const ADMIN_HOST = 'admin.quranstudio.org';
@@ -653,9 +761,27 @@ async function adminPage(request: Request, url: URL, env: Env): Promise<Response
   return res;
 }
 
+type Ctx = { waitUntil(p: Promise<unknown>): void };
 export default {
-  async fetch(request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     const url = new URL(request.url);
+    const reading = request.method === 'GET' || request.method === 'HEAD';
+    const api = url.pathname.startsWith('/api/');
+    // One address for the site: https://quranstudio.org. Not http, not www, not the workers.dev copy.
+    const ours = url.hostname === SITE || url.hostname === ADMIN_HOST;
+    if (reading && !api && ((ours && url.protocol === 'http:') || url.hostname === `www.${SITE}` || url.hostname.endsWith('.workers.dev'))) {
+      return Response.redirect(`https://${url.hostname === ADMIN_HOST ? ADMIN_HOST : SITE}${url.pathname}${url.search}`, 301);
+    }
+    const res = await answer(request, env, ctx, url);
+    if (!api) return res;
+    // Search engines may read the data (pages are empty to them without it) but do not list it.
+    const out = new Response(res.body, res);
+    out.headers.set('X-Robots-Tag', 'noindex');
+    return out;
+  },
+};
+
+async function answer(request: Request, env: Env, ctx: Ctx, url: URL): Promise<Response> {
     const isAdmin = url.hostname === ADMIN_HOST || (url.hostname !== 'quranstudio.org' && /^\/admin(\/|$)/.test(url.pathname));
     if (url.hostname === 'quranstudio.org' && /^\/admin(\/|$)/.test(url.pathname)) {
       return Response.redirect(`https://${ADMIN_HOST}${url.pathname.replace(/^\/admin/, '') || '/'}${url.search}`, 301);
@@ -705,5 +831,4 @@ export default {
       ctx.waitUntil(cache.put(request, res.clone()));
     }
     return res;
-  },
-};
+}

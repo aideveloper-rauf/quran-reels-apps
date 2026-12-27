@@ -14,12 +14,14 @@
     // /quran/36 serves /quran/36/index.html; unknown paths go to the Worker (page()).
     "html_handling": "drop-trailing-slash",
     "not_found_handling": "none",
-    // "/" and "/robots.txt" also pass the Worker so admin.quranstudio.org gets its own (private) page and robots file.
-    "run_worker_first": ["/api/*", "/audio/*", "/", "/index.html", "/robots.txt"]
+    // Pages pass the Worker (https, Arabic versions, real 404s, the admin host); pictures and built files do not.
+    "run_worker_first": ["/*", "!/assets/*", "!/images/*", "!/icons/*", "!/splash/*", "!/brand/*", "!/templates/*", "!/reciters/*.webp", "!/hadith/*.json", "!/hadith/*.webp", "!/qiraat/*.webp", "!/_data/*", "!/sw.js", "!/boot.js", "!/version.json", "!/favicon.ico", "!/og-image.jpg", "!/manifest.webmanifest"]
   },
   // The site's own domain (Cloudflare creates the DNS record and HTTPS certificate).
   "routes": [
     { "pattern": "quranstudio.org", "custom_domain": true },
+    // Sends visitors on to quranstudio.org.
+    { "pattern": "www.quranstudio.org", "custom_domain": true },
     // The admin panel: same Worker, the app switches to the admin screens on this host.
     { "pattern": "admin.quranstudio.org", "custom_domain": true }
   ],

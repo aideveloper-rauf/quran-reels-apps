@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Check, ChevronDown, Clapperboard, Globe, GraduationCap, House, Menu, Search, UserRound, X } from 'lucide-react';
+import { InstallAppButton } from '../InstallApp.tsx';
 import { BrandLogo } from '../BrandLogo.tsx';
 import { FEATURES, LEARN_MENU, PRIMARY_NAV, isLive, type FeatureKey } from '../../features.ts';
 import { LANGUAGES, setLang, useLang, type Lang } from '../../site/lang.ts';
@@ -183,10 +184,10 @@ export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
 
   return (
     <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top)] border-b border-[#D4AF6A]/15 bg-[#06101C]/92 backdrop-blur-md">
-      <div className="mx-auto flex h-[72px] max-w-[1680px] items-center gap-3 px-3 sm:px-5">
+      <div className="mx-auto flex h-[72px] max-w-[1680px] items-center gap-3 px-3 sm:px-5 xl:gap-1.5 xl:px-3 min-[85rem]:gap-3 min-[85rem]:px-5">
         <Brand />
 
-        <nav aria-label="Main" className="mx-2 hidden flex-1 items-center justify-evenly xl:flex 2xl:mx-6">
+        <nav aria-label="Main" className="mx-2 hidden flex-1 items-center justify-evenly xl:flex 2xl:mx-4">
           <NavLink to="/" end className={itemCls}>
             <House className="h-5 w-5" aria-hidden="true" />
             <span>{t('home')}</span>
@@ -210,10 +211,17 @@ export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
           </NavLink>
           <Link
             to="/app/studio"
+            aria-label={t('studio')}
+            title={t('studio')}
             className="hidden items-center gap-2 whitespace-nowrap rounded-xl border border-[#E9C46A] bg-gradient-to-b from-[#E9C46A]/20 to-[#B8893E]/10 px-4 py-2.5 text-sm font-bold text-[#F5D27A] shadow-[0_0_18px_rgba(233,196,106,0.25)] transition hover:from-[#E9C46A]/30 sm:inline-flex"
           >
-            <Clapperboard className="h-4 w-4" aria-hidden="true" /> {t('studio')}
+            <Clapperboard className="h-4 w-4" aria-hidden="true" /> <span className="xl:hidden min-[104rem]:inline">{t('studio')}</span>
           </Link>
+          <InstallAppButton
+            className="hidden h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-[#10B981]/60 bg-[#0D806A]/35 px-3 text-sm font-bold text-[#A7F3D0] transition hover:bg-[#0D806A]/60 md:inline-flex"
+            label="Install App"
+            labelClass="xl:hidden min-[85rem]:inline"
+          />
           <div className="hidden sm:block">
             <LanguageMenu />
           </div>
@@ -259,6 +267,7 @@ export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
               <ChevronDown className="pointer-events-none absolute end-3 h-4 w-4 text-[#9FB0C2]" aria-hidden="true" />
             </label>
           </div>
+          <InstallAppButton className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0D806A] px-3 py-3 text-sm font-bold text-white hover:bg-[#0F947B] md:hidden" label="Install the app" />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Link to="/" className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3 text-sm font-medium text-[#E3E8EE] hover:border-[#D4AF6A]/50">
               <House className="h-5 w-5 shrink-0 text-[#E9C46A]" aria-hidden="true" />

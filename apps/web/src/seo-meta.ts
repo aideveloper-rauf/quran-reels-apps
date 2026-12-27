@@ -353,13 +353,89 @@ export const SECTION_SEO: SectionSeo[] = [
     changefreq: 'monthly',
     priority: '0.4',
   },
+  {
+    route: '/quran-video-maker',
+    name: 'Quran Video Maker',
+    nameAr: 'صانع المقاطع القرآنية',
+    title: 'Free Quran Video Maker — Create Quran Reels, TikTok & Shorts | Quran Studio',
+    description: 'Turn any ayah into a vertical Quran video free: choose the ayahs and a reciter or your own recitation, a template or background, with the words synced. Export MP4 1080×1920.',
+    titleAr: 'صانع المقاطع القرآنية المجاني — Reels وTikTok وShorts | Quran Studio',
+    descriptionAr: 'حوّل أي آية إلى مقطع قرآني عمودي مجانًا: اختر الآيات والقارئ أو تلاوتك وقالبًا أو خلفية مع مزامنة الكلمات، ثم صدّر MP4 بدقة 1080×1920.',
+    keywords: ['Quran video maker', 'Quran video creator', 'Quran reels maker', 'Islamic video studio', 'Quran TikTok video', 'Quran shorts', 'free Quran video editor'],
+    keywordsAr: ['صانع مقاطع قرآنية', 'تصميم فيديو قرآن', 'مقاطع قرآن ريلز', 'استوديو فيديو إسلامي'],
+    points: ['Verified Quran text in every frame', 'Many reciters, or your own recitation', 'Word-by-word timing', 'Ready templates with moving backgrounds', 'Vertical MP4, 1080×1920, 30 seconds to 3 minutes'],
+    changefreq: 'monthly',
+    priority: '0.9',
+  },
+  {
+    route: '/daily-newsletter',
+    name: 'Daily Islamic Newsletter',
+    nameAr: 'النشرة الإسلامية اليومية',
+    title: 'Daily Islamic Newsletter — Ayah, Hadith, Dua & Prayer Times by Email | Quran Studio',
+    description: 'A free email every morning: an ayah, a hadith with its book and number, a dua and dhikr, Islamic news and the prayer times of your city, in 14 languages.',
+    titleAr: 'النشرة الإسلامية اليومية — آية وحديث ودعاء ومواقيت الصلاة | Quran Studio',
+    descriptionAr: 'رسالة مجانية كل صباح: آية وحديث بكتابه ورقمه ودعاء وذكر وأخبار إسلامية ومواقيت الصلاة في مدينتك، بأربع عشرة لغة.',
+    keywords: ['Islamic newsletter', 'daily hadith email', 'ayah of the day', 'hadith of the day', 'dua of the day'],
+    keywordsAr: ['نشرة إسلامية', 'آية اليوم', 'حديث اليوم', 'دعاء اليوم'],
+    points: ['Ayah of the day', 'Hadith of the day with book and number', 'Dua and dhikr of the day', 'Islamic news', 'Prayer times for your city'],
+    changefreq: 'daily',
+    priority: '0.7',
+  },
+  {
+    route: '/about',
+    name: 'About Quran Studio',
+    nameAr: 'حول Quran Studio',
+    title: 'About Quran Studio — Free Quran, Hadith and Islamic Learning',
+    description: 'Quran Studio is a free, non-commercial platform for the Quran, the Sunnah and authentic Islamic learning. Who builds it, where the content comes from and how to reach us.',
+    titleAr: 'حول Quran Studio — القرآن والحديث والعلم الشرعي مجانًا',
+    descriptionAr: 'منصة مجانية غير تجارية لنشر القرآن والسنة والعلم الشرعي الصحيح: من يبنيها، وما مصادر محتواها، وكيف تتواصل معنا.',
+    keywords: ['about Quran Studio'],
+    keywordsAr: ['حول Quran Studio'],
+    points: ['Free for everyone, without ads', 'Every ayah from published, checked editions', 'Every hadith with its book and number', 'Built and run by a small team'],
+    changefreq: 'monthly',
+    priority: '0.4',
+  },
+  {
+    route: '/contact',
+    name: 'Contact us',
+    nameAr: 'تواصل معنا',
+    title: 'Contact Quran Studio — Questions, Corrections and Feedback',
+    description: 'Write to Quran Studio: ask a question, report a mistake in a text or a problem on the site, or send your feedback.',
+    titleAr: 'تواصل مع Quran Studio — أسئلة وتصحيحات وملاحظات',
+    descriptionAr: 'راسل Quran Studio: اطرح سؤالًا، أو أبلغ عن خطأ في نص أو مشكلة في الموقع، أو أرسل ملاحظاتك.',
+    keywords: ['contact Quran Studio'],
+    keywordsAr: ['تواصل معنا'],
+    points: ['Ask a question', 'Report a wrong text or a problem', 'Send feedback'],
+    changefreq: 'monthly',
+    priority: '0.3',
+  },
 ];
+
+export const QURAN_SEO = {
+  title: 'Read & Listen to the Quran Online — All 114 Surahs with Audio | Quran Studio',
+  description: 'Browse all 114 surahs and 30 juz of the Holy Quran. Read the verified Arabic text and listen with word-by-word highlighting, translations in many languages, tafsir and MP3 downloads. Free, no sign-in.',
+  titleAr: 'القرآن الكريم — قراءة واستماع، 114 سورة كاملة | Quran Studio',
+  descriptionAr: 'تصفّح سور القرآن الكريم الـ114 وأجزاءه الثلاثين، واقرأ النص الموثّق بالرسم العثماني واستمع إلى التلاوة كلمة كلمة مع الترجمات والتفسير وتحميل MP3. مجانًا ودون تسجيل.',
+};
+
+/** One surah, for the built page and the live one. */
+export function surahSeo(s: { number: number; translit: string; arabic: string; english: string; ayahs: number; makki: boolean }, ar: boolean) {
+  return ar
+    ? {
+        title: `سورة ${s.arabic} — قراءة واستماع مع التفسير والترجمة | Quran Studio`,
+        description: `اقرأ سورة ${s.arabic} واستمع إليها: السورة رقم ${s.number} في المصحف، عدد آياتها ${s.ayahs}، ${s.makki ? 'مكية' : 'مدنية'}. النص العثماني الموثّق مع إبراز الكلمات أثناء التلاوة والتفسير والترجمة وتحميل MP3.`,
+      }
+    : {
+        title: `Surah ${s.translit} (${s.arabic}) — ${s.english} | Read & Listen with Audio`,
+        description: `Read and listen to Surah ${s.translit} (${s.english}), surah ${s.number} of the Quran — ${s.ayahs} ayahs, ${s.makki ? 'Makki' : 'Madani'}. Verified Arabic text with word-by-word recitation, translation, tafsir and MP3 download. Free on Quran Studio.`,
+      };
+}
 
 /** Titles for the live page: English, or Arabic on the Arabic site. */
 export function seoFor(path: string, lang: string): { title: string; description: string } | null {
   const ar = lang === 'ar';
   if (path === '/') return ar ? { title: HOME_SEO.titleAr, description: HOME_SEO.descriptionAr } : { title: HOME_SEO.title, description: HOME_SEO.description };
-  const s = SECTION_SEO.find((x) => x.route === path);
+  const s = path === '/quran' ? QURAN_SEO : SECTION_SEO.find((x) => x.route === path);
   if (!s) return null;
   return ar ? { title: s.titleAr, description: s.descriptionAr } : { title: s.title, description: s.description };
 }

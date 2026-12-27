@@ -1,31 +1,11 @@
-# Quran Studio — public Quran reading and listening pages are open to every crawler,
-# including AI answer engines. Private studio areas and the API are not for indexing.
+# Quran Studio — every public page is open to every crawler, including AI search and answer engines
+# (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, PerplexityBot, Google-Extended,
+# Applebot-Extended, Bingbot, CCBot, meta-externalagent and others).
+# Personal screens carry "noindex" instead of being blocked here, and /api/ stays open because the
+# pages read their Quran text, hadith and duas from it.
 User-agent: *
 Allow: /
-Disallow: /app/
-Disallow: /studio
-Disallow: /api/
-Disallow: /login
-Disallow: /forgot-password
-Disallow: /reset-password
-Disallow: /verify-email
-
-# AI search and answer engines (explicitly welcome)
-User-agent: GPTBot
-User-agent: OAI-SearchBot
-User-agent: ChatGPT-User
-User-agent: ClaudeBot
-User-agent: Claude-SearchBot
-User-agent: Claude-User
-User-agent: PerplexityBot
-User-agent: Perplexity-User
-User-agent: Google-Extended
-User-agent: Applebot-Extended
-User-agent: Bingbot
-User-agent: CCBot
-User-agent: meta-externalagent
-Allow: /
-Disallow: /app/
-Disallow: /api/
+Disallow: /api/v1/discover/audio-download
 
 Sitemap: {{SITE_URL}}/sitemap.xml
+Sitemap: {{SITE_URL}}/sitemap-newsletter.xml

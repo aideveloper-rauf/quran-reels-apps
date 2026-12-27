@@ -1,3 +1,4 @@
+import { SectionFaq } from '../site/SectionFaq.tsx';
 import { ArrowRight, Globe, Play, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BrandLogo } from '../BrandLogo.tsx';
@@ -63,6 +64,7 @@ const COLUMNS: Array<{ title: string; links: FooterLink[] }> = [
 export function FinalCtaAndFooter({ showCta = true }: { showCta?: boolean } = {}) {
   return (
     <>
+      <SectionFaq />
       {showCta && (
         <section className="relative overflow-hidden bg-[#07111F] py-14 text-center md:py-16">
           <img

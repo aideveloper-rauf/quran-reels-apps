@@ -52,8 +52,11 @@ export function AppPages() {
   const [, first, second] = pathname.split('/');
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (first === 'about' || first === 'contact') setPageSeo({ title: 'Quran Studio', description: '', path: `/${first}` });
     if (first === 'my') setPageSeo({ title: `My ${second ?? 'library'} | Quran Studio`, description: 'What you keep on this device: bookmarks, playlists, progress and settings.', path: pathname });
   }, [pathname, first, second]);
+  if (first === 'about') return <AboutPage />;
+  if (first === 'contact') return <ContactPage />;
   if (first === 'learn') return <LearnPages />;
   if (first === 'juz') return <JuzExplorer />;
   if (first === 'reciters') return second ? <ReciterProfile /> : <ReciterLibrary />;

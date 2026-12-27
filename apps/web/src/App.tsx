@@ -95,11 +95,12 @@ const DuasPage = lazy(() => import('./pages/DuaLibraryPage.tsx').then((m) => ({ 
 const HadithPage = lazy(() => import('./pages/HadithPage.tsx').then((m) => ({ default: m.HadithPage })));
 const NewsPage = lazy(() => import('./pages/NewsPage.tsx').then((m) => ({ default: m.NewsPage })));
 const AppPages = lazy(() => import('./pages/AppPages.tsx').then((m) => ({ default: m.AppPages })));
-const APP_PATHS = ['/juz', '/reciters', '/reciters/:id', '/my', '/my/:screen', '/learn', '/learn/:screen'];
+const APP_PATHS = ['/juz', '/reciters', '/reciters/:id', '/my', '/my/:screen', '/learn', '/learn/:screen', '/about', '/contact'];
 const ProfilePage = lazy(() => import('./pages/ProfilePage.tsx').then((m) => ({ default: m.ProfilePage })));
 const SearchPage = lazy(() => import('./pages/SearchPage.tsx').then((m) => ({ default: m.SearchPage })));
 const TalksPage = lazy(() => import('./pages/MediaPage.tsx').then((m) => ({ default: m.TalksPage })));
 const NewsletterPage = lazy(() => import('./pages/NewsletterPage.tsx').then((m) => ({ default: m.NewsletterPage })));
+const VideoMakerPage = lazy(() => import('./pages/VideoMakerPage.tsx').then((m) => ({ default: m.VideoMakerPage })));
 const NasheedsPage = lazy(() => import('./pages/MediaPage.tsx').then((m) => ({ default: m.NasheedsPage })));
 const UmmahPage = lazy(() => import('./pages/UmmahPage.tsx').then((m) => ({ default: m.UmmahPage })));
 const ManzilPage = lazy(() => import('./pages/ManzilPage.tsx').then((m) => ({ default: m.ManzilPage })));
@@ -450,6 +451,7 @@ export default function App() {
             ['/news', NewsPage],
             ['/daily-newsletter', NewsletterPage],
             ['/daily-newsletter/:date', NewsletterPage],
+            ['/quran-video-maker', VideoMakerPage],
             ['/nasheeds', NasheedsPage],
             ['/ummah', UmmahPage],
             ['/manzil', ManzilPage],

@@ -7,7 +7,7 @@ import { HomeHero } from '../components/home/HomeHero.tsx';
 import { ExploreQuran, LearnAndGrow, TodayAtAGlance } from '../components/home/HomeSections.tsx';
 import { TEMPLATE_CARDS } from '../components/home/homeData.ts';
 import { IntegritySection } from '../components/home/IntegritySection.tsx';
-import { InstallBanner, isStandalone } from '../components/InstallApp.tsx';
+import { isStandalone } from '../components/InstallApp.tsx';
 import { MobileHome } from '../components/mobile/MobileHome.tsx';
 import { MobileTabBar, useIsMobile } from '../components/mobile/MobileTabBar.tsx';
 import { Welcome, welcomeDue } from '../components/mobile/Welcome.tsx';
@@ -100,7 +100,6 @@ export function HomePage({ isAuthenticated }: HomePageProps) {
     <div className={`min-h-screen bg-[#06101C] text-[#F5F1E8] ${isMobile ? 'pb-[calc(84px+env(safe-area-inset-bottom))]' : ''}`}>
       {/* Phones get the app-style home screen and bottom tabs; larger screens the site header. */}
       {!isMobile && <SiteHeader isAuthenticated={isAuthenticated} />}
-      {!welcome && <InstallBanner />}
 
       <main>
         {/* Hero, then the Play Quran player directly below it (spec §1.3 B–C). */}

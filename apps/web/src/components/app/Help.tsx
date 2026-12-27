@@ -148,7 +148,7 @@ export function HelpPage() {
       <Tiles
         cols={3}
         value={kind}
-        onChange={(k) => (k === 'contact' ? navigate('/my/contact') : setKind(kind === k ? null : k))}
+        onChange={(k) => (k === 'contact' ? navigate('/contact') : setKind(kind === k ? null : k))}
         label={say(['Help topics', 'أقسام المساعدة'])}
         items={[
           ['faq', say(['FAQs', 'أسئلة شائعة']), CircleHelp],
@@ -193,7 +193,7 @@ export function AboutPage() {
       <Row icon={Users} title={say(['Our Team & Contributors', 'فريقنا والمساهمون'])} sub={say(['Who builds it, and whose work it shows', 'من يبنيه، وأعمال من يعرض'])} onClick={() => setOpen('team')} />
       <Row icon={Handshake} title={say(['Partners & Acknowledgements', 'الشركاء والشكر'])} sub={say(['Our sources, libraries and content partners', 'مصادرنا ومكتباتنا وشركاء المحتوى'])} to="/content-sources" />
       <Row icon={Info} title={say(['App Information', 'معلومات التطبيق'])} sub={<bdi dir="ltr">{`Version ${pkg.version} (PWA) • Open & Free`}</bdi>} right={null} />
-      <Row icon={Mail} title={say(['Contact Us', 'تواصل معنا'])} sub={<bdi dir="ltr">{CONTACT_EMAIL}</bdi>} to="/my/contact" />
+      <Row icon={Mail} title={say(['Contact Us', 'تواصل معنا'])} sub={<bdi dir="ltr">{CONTACT_EMAIL}</bdi>} to="/contact" />
       <p className={`${GOLD_CARD} mt-3 px-4 py-3.5 text-center text-[17px] font-bold text-white`}>{say(['100% Free • For Everyone • Always', 'مجاني 100% • للجميع • دائمًا'])}</p>
       {open && (
         <Sheet title={say(text[open][0])} onClose={() => setOpen(null)}>
@@ -328,7 +328,7 @@ export function ContactPage() {
           <Users className="h-7 w-7 text-[#FACC15]" aria-hidden="true" /> {say(['About Quran Studio', 'حول Quran Studio'])}
         </h2>
         <p className={P}>{say(['A free, non-commercial platform for spreading the Quran, the Sunnah and authentic Islamic learning, for everyone, everywhere.', 'منصة مجانية غير تجارية لنشر القرآن والسنة والعلم الشرعي الصحيح، للجميع في كل مكان.'])}</p>
-        <Link to="/my/about" className={`${LINK} mt-2 inline-block text-[15px]`}>{say(['More about us', 'المزيد عنا'])}</Link>
+        <Link to="/about" className={`${LINK} mt-2 inline-block text-[15px]`}>{say(['More about us', 'المزيد عنا'])}</Link>
       </section>
     </Screen>
   );

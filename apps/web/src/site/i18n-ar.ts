@@ -178,6 +178,7 @@ export const PHRASES: Record<string, string> = {
  "Add": "إضافة",
  "— Quran Studio appears on your Home Screen.": "— سيظهر Quran Studio على شاشتك الرئيسية.",
  "Install App": "تثبيت التطبيق",
+ "Install the app": "ثبّت التطبيق",
  "Get the Quran Studio app": "احصل على تطبيق Quran Studio",
  "Free · opens like an app · no app store needed": "مجاني · يعمل كالتطبيق · دون متجر تطبيقات",
  "Install": "تثبيت",
