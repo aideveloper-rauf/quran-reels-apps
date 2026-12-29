@@ -13,7 +13,7 @@ import { TRANSLITERATION_EDITION, type ListenPrefs } from './listenData.ts';
 import { EditionPicker } from '../quran-text/EditionPicker.tsx';
 import { litBox, QURAN_FONT } from '../quran-text/quranFont.ts';
 import { QuranTextButton, SizeStepper } from '../quran-text/QuranTextSettings.tsx';
-import { AyahEnd, QWord } from '../quran-text/QuranWords.tsx';
+import { AyahEnd, QWord, WithEnd } from '../quran-text/QuranWords.tsx';
 import { useCurrentAyah, useCurrentWord, useInBismillah, type ListenPlayer } from './useListenPlayer.ts';
 
 export { QURAN_FONT };
@@ -48,7 +48,8 @@ export const AyahBlock = memo(function AyahBlock({ ayah, active, activeWordId, m
         hidden ? 'blur-md hover:blur-sm' : ''
       }`}
     >
-      {ayah.words.length > 0
+      {!ayah.words?.length && ayah.textCanonical}
+      <WithEnd words={ayah.words.length > 0
         ? ayah.words.slice(skipWords).map((w) => {
             const on = showHighlight && mode === 'word' && w.id === activeWordId;
             return (
@@ -68,12 +69,13 @@ export const AyahBlock = memo(function AyahBlock({ ayah, active, activeWordId, m
               </span>
             );
           })
-        : ayah.textCanonical}
+        : []}>
       {showNumber && (
         <button type="button" onClick={() => onAyah(ayah.ayahNumber)} className="inline" aria-label={`Play from ayah ${ayah.ayahNumber}`}>
           <AyahEnd surah={ayah.surahNumber} ayah={ayah.ayahNumber} className={active ? 'text-[#FDE68A]' : 'text-[#D4AF6A]'} />
         </button>
-      )}{' '}
+      )}
+      </WithEnd>{' '}
     </span>
   );
 });

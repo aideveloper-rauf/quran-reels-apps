@@ -7,7 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Languages, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import type { QuranAyah, QuranSurah } from '@quran-reels/shared-types';
 import { litBox, QURAN_FONT } from '../quran-text/quranFont.ts';
-import { AyahEnd, QWord, QWords } from '../quran-text/QuranWords.tsx';
+import { AyahEnd, QWord, QWords, WithEnd } from '../quran-text/QuranWords.tsx';
 import layout from './mushaf-pages.json';
 
 /** In our verified text, ayah 1 of most surahs starts with the four words of the Bismillah. */
@@ -82,7 +82,8 @@ function Page({ page, ayahs, meta, current, currentWord, highlight, onAyah, side
             const active = highlight && a.ayahNumber === current;
             return (
               <span key={a.ayahNumber} id={`mushaf-ayah-${a.ayahNumber}`} onClick={() => onAyah(a.ayahNumber)} className={`cursor-pointer rounded-md transition-colors ${active ? 'bg-[#10B981]/20' : 'hover:bg-[#B8893E]/10'}`}>
-                {a.words?.length
+                {!a.words?.length && a.textCanonical}
+                <WithEnd words={a.words?.length
                   ? splitBasmala(a).rest.map((w) => (
                       <Fragment key={w.id}>
                         <span style={active && w.id === currentWord ? litBox([w]) : undefined} className={active && w.id === currentWord ? 'q-lit [--q-bg:rgba(233,196,106,0.75)]' : undefined}>
@@ -90,8 +91,9 @@ function Page({ page, ayahs, meta, current, currentWord, highlight, onAyah, side
                         </span>{' '}
                       </Fragment>
                     ))
-                  : `${a.textCanonical} `}
-                <AyahEnd surah={a.surahNumber} ayah={a.ayahNumber} className="text-[#8A6420]" />{' '}
+                  : []}>
+                  <AyahEnd surah={a.surahNumber} ayah={a.ayahNumber} className="text-[#8A6420]" />
+                </WithEnd>{' '}
               </span>
             );
           })}

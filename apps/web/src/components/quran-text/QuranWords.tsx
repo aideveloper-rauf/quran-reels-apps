@@ -38,6 +38,19 @@ export function QAyah({ surah, ayah, text, always }: { surah: number; ayah: numb
   return glyph && text ? <Drawn glyph={glyph}>{text}</Drawn> : <span ref={ref}>{text}</span>;
 }
 
+/** An ayah's words with its number held to the last of them, so a line never opens with the number alone. */
+export function WithEnd({ words, children }: { words: ReactNode[]; children: ReactNode }) {
+  return (
+    <>
+      {words.slice(0, -1)}
+      <span className="whitespace-nowrap">
+        {words.slice(-1)}
+        {children}
+      </span>
+    </>
+  );
+}
+
 const arabic = (n: number) => n.toLocaleString('ar-EG', { useGrouping: false });
 
 /** The ayah's number, straight after its last word (no space before it in the caller): it never stands alone on a line. */

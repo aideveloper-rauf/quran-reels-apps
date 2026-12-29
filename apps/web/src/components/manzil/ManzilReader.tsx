@@ -7,7 +7,7 @@ import { GREEN } from '../site/Board.tsx';
 import { centerAyah, languageName, QURAN_FONT, useBasmalaWords, usePassage } from '../listen/ReaderPanel.tsx';
 import { arabicNumber } from '../listen/listenData.ts';
 import { useCurrentAyah, useCurrentWord, useInBismillah, type ListenPlayer } from '../listen/useListenPlayer.ts';
-import { AyahEnd, QWord } from '../quran-text/QuranWords.tsx';
+import { AyahEnd, QWord, WithEnd } from '../quran-text/QuranWords.tsx';
 import type { ManzilSurah } from './manzil.ts';
 
 /** The page's first Arabic size; the other texts are measured against it. */
@@ -31,7 +31,8 @@ function Ayah({ ayah, skip, lit, word, onAyah, children }: { ayah: QuranAyah; sk
   return (
     <>
       <span data-ayah={ayah.ayahNumber} className={`transition-colors ${lit && word === null ? 'text-[#FACC15]' : ''}`}>
-        {ayah.words.length
+        {!ayah.words?.length && ayah.textCanonical}
+        <WithEnd words={ayah.words.length
           ? ayah.words.slice(skip).map((w) => (
               <span key={w.id}>
                 <span
@@ -43,10 +44,11 @@ function Ayah({ ayah, skip, lit, word, onAyah, children }: { ayah: QuranAyah; sk
                 </span>{' '}
               </span>
             ))
-          : ayah.textCanonical}
+          : []}>
         <button type="button" onClick={() => onAyah(ayah.ayahNumber, 0)} aria-label={`Play from ayah ${ayah.ayahNumber}`} className="mx-1 text-[#E9C46A] hover:text-[#FDE68A]">
           <AyahEnd surah={ayah.surahNumber} ayah={ayah.ayahNumber} className="" />
-        </button>{' '}
+        </button>
+        </WithEnd>{' '}
       </span>
       {children}
     </>
