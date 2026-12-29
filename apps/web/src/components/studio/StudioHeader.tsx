@@ -69,7 +69,7 @@ export function StudioHeader({
     : [];
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[#D4AF6A]/20 bg-[#07111F]/95 px-4 py-3 backdrop-blur-md sm:px-6">
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[#D4AF6A]/20 bg-[#07111F]/95 px-4 pb-3 pt-[calc(12px+env(safe-area-inset-top))] backdrop-blur-md sm:px-6">
       <div className="flex items-center gap-3">
         <button
           type="button"

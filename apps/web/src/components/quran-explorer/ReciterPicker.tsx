@@ -148,7 +148,7 @@ export function ReciterPickerModal({ reciters, selectedId, onSelect, onClose }: 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label="Choose a reciter">
       <div
-        className="flex max-h-[88vh] w-full max-w-4xl flex-col rounded-2xl border border-[#D4AF6A]/50 bg-[#0B1726] p-5 shadow-2xl"
+        className="flex max-h-[min(88vh,calc(100dvh-2*max(16px,env(safe-area-inset-top))))] w-full max-w-4xl flex-col rounded-2xl border border-[#D4AF6A]/50 bg-[#0B1726] p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-start justify-between gap-3">

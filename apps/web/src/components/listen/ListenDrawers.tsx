@@ -22,16 +22,17 @@ export function Drawer({ title, onClose, children, side = 'right' }: { title: st
         className={
           side === 'center'
             ? 'm-auto flex max-h-[85vh] w-[min(720px,94vw)] flex-col overflow-hidden rounded-2xl border border-[#D4AF6A]/30 bg-[#0A1624] shadow-2xl'
-            : 'ms-auto flex h-full w-[min(420px,100vw)] flex-col border-s border-[#D4AF6A]/30 bg-[#0A1624] shadow-2xl'
+            : 'ms-auto flex h-full w-[min(420px,92vw)] flex-col border-s border-[#D4AF6A]/30 bg-[#0A1624] shadow-2xl'
         }
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-          <h2 className="text-base font-bold text-[#F5F1E8]">{title}</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 text-[#CBD5E1] hover:bg-white/5">
+        {/* The side panel is as tall as the screen: its title and close button stay below a phone's status bar. */}
+        <div className={`flex shrink-0 items-center justify-between gap-3 border-b border-slate-800 px-4 pb-2 ${side === 'center' ? 'pt-2' : 'pt-[calc(8px+env(safe-area-inset-top))]'}`}>
+          <h2 className="min-w-0 truncate text-lg font-bold text-[#F5F1E8]">{title}</h2>
+          <button type="button" aria-label="Close" onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 text-white hover:bg-white/10">
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(16px,env(safe-area-inset-bottom))]">{children}</div>
       </div>
     </div>
   );

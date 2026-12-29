@@ -93,7 +93,7 @@ export function ListenHeader({ active, isAuthenticated, language, onLanguage, on
     </>
   );
   return (
-    <header className="sticky top-0 z-40 border-b border-[#D4AF6A]/15 bg-[#050D18]/90 backdrop-blur">
+    <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top)] border-b border-[#D4AF6A]/15 bg-[#050D18]/90 backdrop-blur">
       <div className="mx-auto flex max-w-[1680px] items-center gap-3 px-3 py-2.5 sm:px-5">
         <Link to="/" aria-label="Quran Studio home" className="flex min-w-0 shrink-0 items-center">
           <BrandLogo className="h-10 sm:h-12" />

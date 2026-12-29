@@ -277,7 +277,7 @@ export function EditorExportModal({
       aria-label="Render and Export Configuration"
       className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm"
     >
-      <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#D4AF6A]/45 bg-[#07111F] p-5 text-[#F5F1E8] shadow-2xl">
+      <div className="max-h-[min(92vh,calc(100dvh-2*max(12px,env(safe-area-inset-top))))] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#D4AF6A]/45 bg-[#07111F] p-5 text-[#F5F1E8] shadow-2xl">
         <div className="mb-3 flex items-center justify-between border-b border-[#D4AF6A]/20 pb-3">
           <div className="flex items-center gap-2.5">
             <Film className="h-5 w-5 text-[#D4AF6A]" />

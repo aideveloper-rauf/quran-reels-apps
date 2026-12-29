@@ -1934,7 +1934,7 @@ export function QuranLibrary({ accessToken }: QuranLibraryProps) {
 
       {detailRef && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={() => setDetailRef(null)} role="dialog" aria-modal="true">
-          <div className="h-full w-full max-w-md overflow-y-auto bg-[#0B1726] p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="h-full w-full max-w-md overflow-y-auto bg-[#0B1726] p-4 pt-[calc(16px+env(safe-area-inset-top))] shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <Suspense fallback={LAZY_FALLBACK}>
               <AyahDetailPanel reference={detailRef} translations={quraniTranslations} onClose={() => setDetailRef(null)} />
             </Suspense>

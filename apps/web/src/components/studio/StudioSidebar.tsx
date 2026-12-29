@@ -168,7 +168,7 @@ export function StudioSidebar({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative z-10 h-full w-60 max-w-[80vw]">{sidebarBody}</aside>
+          <aside className="relative z-10 h-full w-60 max-w-[80vw] bg-[#07111F] pt-[env(safe-area-inset-top)]">{sidebarBody}</aside>
         </div>
       )}
     </>

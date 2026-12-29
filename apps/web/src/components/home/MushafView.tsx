@@ -179,11 +179,11 @@ export function MushafView(props: Props) {
 
   return (
     <div ref={rootRef} dir="ltr" role="dialog" aria-modal="true" aria-label={`Reading mode: Surah ${p.meta?.nameTransliteration ?? ''}`} className="fixed inset-0 z-[70] flex flex-col bg-[radial-gradient(ellipse_at_center,#3A2714,#140C05)] text-[#F5F1E8]">
-      <div className="flex items-center justify-between gap-2 px-4 py-2">
+      <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-[calc(8px+env(safe-area-inset-top))]">
         <p className="truncate text-sm text-[#E9D7A6]">
           Surah {p.meta?.nameTransliteration} · {p.meta?.nameEnglish}
         </p>
-        <button type="button" onClick={p.onClose} aria-label="Leave reading mode" className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E9C46A]/40 text-[#F5D27A] hover:bg-white/10">
+        <button type="button" onClick={p.onClose} aria-label="Leave reading mode" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#E9C46A]/40 text-[#F5D27A] hover:bg-white/10">
           <X className="h-5 w-5" />
         </button>
       </div>

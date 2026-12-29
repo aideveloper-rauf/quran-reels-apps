@@ -667,8 +667,8 @@ function ListenPage({ isAuthenticated }: { isAuthenticated: boolean }) {
       )}
 
       {overlay === 'surahs' && (
-        <div className="fixed inset-0 z-50 bg-black/60 p-3 backdrop-blur-sm" onClick={() => setOverlay(null)} role="presentation">
-          <div className="mx-auto h-full max-w-md" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex flex-col bg-black/60 p-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-[calc(8px+env(safe-area-inset-top))] backdrop-blur-sm" onClick={() => setOverlay(null)} role="presentation">
+          <div className="mx-auto min-h-0 w-full max-w-md flex-1" onClick={(e) => e.stopPropagation()}>
             {sidebar}
           </div>
         </div>
