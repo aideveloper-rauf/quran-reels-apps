@@ -26,3 +26,11 @@
   X-Robots-Tag: noindex
 /manifest.webmanifest
   X-Robots-Tag: noindex
+/hadith/*.json
+  X-Robots-Tag: noindex
+
+# A PDF cannot hold a canonical tag, so its one address is stated here.
+/downloads/quran-studio-manzil.pdf
+  Link: <https://quranstudio.org/downloads/quran-studio-manzil.pdf>; rel="canonical"
+/downloads/quran-studio-manzil-ar.pdf
+  Link: <https://quranstudio.org/downloads/quran-studio-manzil-ar.pdf>; rel="canonical"
