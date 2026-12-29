@@ -266,7 +266,7 @@ function Letters({ kit, child, go }: Props) {
                 <p className="px-1 text-[14.5px] leading-snug text-[#4A3B17]">{say(l.sound)}</p>
               </div>
             </div>
-            <div className="mt-2 flex items-center justify-between">
+            <div dir="rtl" className="arabic-order mt-2 flex items-center justify-between">
               <button type="button" aria-label={say(['Previous letter', 'الحرف السابق'])} onClick={() => pick(at - 1)} className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0F7A55] text-white">
                 <ChevronLeft className="h-7 w-7" aria-hidden="true" />
               </button>
@@ -285,7 +285,7 @@ function Letters({ kit, child, go }: Props) {
             {sound.failed && <p role="alert" className="mt-2 text-center text-[14.5px] text-[#9F1239]">{say(['The sound could not be played.', 'تعذّر تشغيل الصوت.'])}</p>}
           </section>
           <Heading>{say(['Write it with your finger', 'اكتبه بإصبعك'])}</Heading>
-          <div className="grid grid-flow-col gap-2">
+          <div dir="rtl" className="grid grid-flow-col gap-2">
             {forms.map(([text, name], i) => (
               <button key={name[0]} type="button" aria-pressed={form === i} onClick={() => setForm(i)} className={`rounded-2xl border px-1 pb-1.5 text-center text-white ${form === i ? ON : 'border-[color:var(--ap-line)] bg-[var(--ap-c2)]'}`}>
                 <span lang="ar" className="font-quran block text-[32px] leading-[1.7]">

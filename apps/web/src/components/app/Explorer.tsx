@@ -136,7 +136,7 @@ export function Explorer() {
                   </span>
                   <span className="pe-2 text-end">
                     {!ar && (
-                      <span lang="ar" dir="rtl" className="font-quran block text-[18px] leading-tight text-white">
+                      <span lang="ar" dir="rtl" className="font-quran block text-start text-[18px] leading-tight text-white">
                         {s.nameArabic}
                       </span>
                     )}

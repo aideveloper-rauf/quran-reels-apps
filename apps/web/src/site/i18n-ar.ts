@@ -140,6 +140,7 @@ export const PHRASES: Record<string, string> = {
  "Deleting…": "جارٍ الحذف…",
  "Permanently delete": "حذف نهائي",
  "Passwords do not match.": "كلمتا المرور غير متطابقتين.",
+ "Too many requests from your network. Please wait a few minutes and try again.": "طلبات كثيرة من شبكتك. يُرجى الانتظار بضع دقائق ثم المحاولة مجددًا.",
  "Cannot reach the server. Please check your connection and try again.": "تعذّر الاتصال بالخادم. يُرجى التحقق من اتصالك والمحاولة مرة أخرى.",
  "Create your free account": "أنشئ حسابك المجاني",
  "Welcome back": "مرحبًا بعودتك",

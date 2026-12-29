@@ -566,7 +566,7 @@ export function ListenSidePanel({
               <li key={r.identifier} className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 ${on ? 'border-[#34D399]/70 bg-gradient-to-r from-[#10B981]/25 to-[#10B981]/5 rtl:bg-gradient-to-l' : 'border-transparent hover:bg-white/5'}`}>
                 <button type="button" onClick={() => onPick(r.identifier)} aria-pressed={on} className="flex min-w-0 flex-1 items-center gap-2.5 text-start">
                   <ReciterAvatar reciter={r} className="h-10 w-10 shrink-0 rounded-full" />
-                  <span className="min-w-0">
+                  <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-white">{r.englishName}</span>
                     <span lang="ar" dir="rtl" className="block truncate text-xs text-[#9FB0C2]" data-no-translate>
                       {r.name}

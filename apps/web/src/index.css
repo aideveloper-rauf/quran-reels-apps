@@ -109,7 +109,9 @@
   background: linear-gradient(90deg, transparent 0%, rgba(212, 175, 106, 0.55) 50%, transparent 100%);
 }
 
-/* Right-to-left pages (Arabic, Urdu): times and numbers keep their own order, and a paragraph
+/* Each text is aligned by its own language, whatever the site's language: Arabic and Urdu from the right,
+   the others from the left.
+   Right-to-left pages (Arabic, Urdu): times and numbers keep their own order, and a paragraph
    written in a left-to-right language (an English translation) keeps its punctuation in place. */
 [dir='rtl'] .tabular-nums,
 [dir='rtl'] time {
@@ -118,10 +120,16 @@
 }
 /* Never on an element that states its own dir: with tappable inline-block words there is no text for
    'plaintext' to judge by, it falls back to left-to-right, and Quran words appear in reverse order. */
-[dir='rtl'] p:not([dir]),
-[dir='rtl'] li:not([dir]),
-[dir='rtl'] blockquote:not([dir]) {
+:is(p, li, blockquote, h1, h2, h3, h4, dd, .truncate, [class*='line-clamp-']):not([dir]) {
   unicode-bidi: plaintext;
+}
+/* Arabic reads from the right in every site language, also where only its language is stated. */
+:not(html)[lang='ar']:not([dir]) {
+  direction: rtl;
+}
+/* A row that runs in Arabic order on a left-to-right page: its arrows point the Arabic way. */
+html[dir='ltr'] .arabic-order :is(.lucide-chevron-left, .lucide-chevron-right) {
+  transform: scaleX(-1);
 }
 
 /* Content that exists only in English (transliterations, English translations and meanings) is hidden

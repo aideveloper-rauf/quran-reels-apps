@@ -776,16 +776,16 @@ export function NamesPhone() {
       </label>
       {loading && <Loading label={say(['Loading…', 'جارٍ التحميل…'])} />}
       {error && <Failed message={say(['The names could not be loaded.', 'تعذّر تحميل الأسماء.'])} retry={retry} />}
-      <ul className="grid grid-cols-2 gap-2.5">
+      <ul dir="rtl" className="grid grid-cols-2 gap-2.5">
         {list.map((n) => (
           <li key={n.number}>
             <button type="button" disabled={ar} onClick={() => setOpen(n)} className={`${GOLD_CARD} relative flex h-full min-h-[112px] w-full flex-col items-center justify-center px-2 pb-2.5 pt-3 text-center`}>
-              <span className="absolute start-2.5 top-2 text-[12.5px] text-[#FDE68A]">{n.number}</span>
+              <span className="absolute right-2.5 top-2 text-[12.5px] text-[#FDE68A]">{n.number}</span>
               <span lang="ar" dir="rtl" className="font-quran text-[29px] leading-[1.7] text-[#FDE9B0]">{n.arabic}</span>
               {!ar && (
                 <>
-                  <span className="text-[15.5px] font-semibold text-white">{n.transliteration}</span>
-                  <span className="line-clamp-2 text-[13.5px] leading-tight text-[#C3D4CE]">{n.english}</span>
+                  <span dir="ltr" className="text-[15.5px] font-semibold text-white">{n.transliteration}</span>
+                  <span dir="ltr" className="line-clamp-2 text-[13.5px] leading-tight text-[#C3D4CE]">{n.english}</span>
                 </>
               )}
             </button>

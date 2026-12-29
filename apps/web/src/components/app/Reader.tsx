@@ -389,11 +389,11 @@ function WordView(c: ReaderContext) {
             </button>
             <div className="mt-1 flex items-center gap-3">
               <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-baseline gap-x-3">
+                <p dir="rtl" className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <span lang="ar" dir="rtl" className="text-[27px] leading-[2.1] text-white" style={{ fontFamily: QURAN_FONT }}>
                     {g.words.map((w) => w.tokenCanonical).join(' ')}
                   </span>
-                  {!ar && spelling && <span className="text-[15.5px] text-[#CFDDD8]">({spelling.slice(g.position - 1, g.position - 1 + g.words.length).join(' ')})</span>}
+                  {!ar && spelling && <span dir="ltr" className="text-[15.5px] text-[#CFDDD8]">({spelling.slice(g.position - 1, g.position - 1 + g.words.length).join(' ')})</span>}
                 </p>
                 {ar
                   ? info && <p className="text-[16px] text-[#E9F0ED]">{[info.kind?.[1], info.root && `الجذر ${[...info.root].join(' ')}`].filter(Boolean).join(' • ')}</p>

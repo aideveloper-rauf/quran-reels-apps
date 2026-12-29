@@ -47,11 +47,28 @@ export function createApp() {
   app.use('/api/v1/admin', express.json({ limit: '75mb' }));
   app.use(express.json({ limit: '15mb' }));
 
+  const tooMany = { error: { code: 'TOO_MANY_REQUESTS', message: 'Too many requests from your network. Please wait a few minutes and try again.' } };
+
+  // Every page view asks once whether a session exists. That must never use up the allowance for signing in:
+  // people behind one address (a family, an office, a mobile network) locked each other out of login.
+  // The token it carries is long and random, so there is nothing to guess here.
+  const REFRESH = '/api/v1/auth/refresh';
+  const isRefresh = (req: Request) => req.originalUrl.split('?')[0].replace(/\/+$/, '').toLowerCase() === REFRESH;
+  const refreshLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: env.NODE_ENV === 'production' ? 3000 : 20000,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: tooMany,
+  });
+
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: env.NODE_ENV === 'production' ? 120 : 2000,
     standardHeaders: true,
     legacyHeaders: false,
+    skip: isRefresh,
+    message: tooMany,
   });
 
   // Strict brute-force protection for credential endpoints (per IP, failed attempts only).
@@ -82,6 +99,8 @@ export function createApp() {
     max: env.NODE_ENV === 'production' ? 600 : 5000,
     standardHeaders: true,
     legacyHeaders: false,
+    skip: isRefresh,
+    message: tooMany,
   });
 
   // Discover proxies a free third-party service: keep per-IP traffic modest so we stay a fair user.
@@ -95,6 +114,7 @@ export function createApp() {
 
   // Page views have their own limit, so counting never uses up a visitor's normal API allowance.
   app.use('/api/v1/stats', statsRouter);
+  app.use(REFRESH, refreshLimiter);
   app.use('/api/v1', apiLimiter);
   app.use('/api/v1', healthRouter);
   app.use('/api/v1/auth/login', credentialLimiter);

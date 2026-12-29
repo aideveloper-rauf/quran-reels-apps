@@ -354,7 +354,7 @@ export function ChapterPicker({ chapters, value, onChange, lang }: { chapters: H
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm leading-snug text-white">{title(c)}</span>
                           {!ar && (
-                            <span lang="ar" dir="rtl" className="mt-0.5 inline-block max-w-full truncate align-top font-quran text-xs text-[#9FB0C2]">
+                            <span lang="ar" dir="rtl" className="mt-0.5 block truncate font-quran text-xs text-[#9FB0C2]">
                               {c.ar}
                             </span>
                           )}

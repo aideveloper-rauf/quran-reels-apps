@@ -422,9 +422,9 @@ function Paper({ issue }: { issue: Issue }) {
                 <En on={c.english.talk} />
                 <p className="line-clamp-3 font-display text-[17px] font-semibold leading-snug text-[#073D27]">{c.talk.data.title}</p>
                 <p className="mt-1 text-[14px] text-[#5B6B62]">{c.talk.data.speaker}</p>
-                <p className="mt-3">
+                <div className="mt-3">
                   <Link to={local(c.talk.data.link)} className={BTN}>{L.watch} <span aria-hidden="true" className="rtl:-scale-x-100">→</span></Link>
-                </p>
+                </div>
               </div>
             </div>
           ) : <Missing s={c.talk} />}
@@ -443,6 +443,7 @@ function Paper({ issue }: { issue: Issue }) {
 }
 
 function Archive({ current }: { current?: string }) {
+  const site = useLang();
   const [month, setMonth] = useState('');
   const [items, setItems] = useState<ArchiveItem[] | null>(null);
   useEffect(() => {
@@ -471,7 +472,7 @@ function Archive({ current }: { current?: string }) {
             <li key={i.date}>
               <Link to={`/daily-newsletter/${i.date}`} className={`block rounded-xl border px-4 py-3 hover:border-[#0B5D3B] ${i.date === current ? 'border-[#0B5D3B] bg-[#E6F2EA]' : 'border-[#EFE6CF] bg-white'}`}>
                 <span className="block text-[15px] font-semibold text-[#073D27]">
-                  {new Date(`${i.date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}
+                  {new Date(`${i.date}T12:00:00Z`).toLocaleDateString(site.lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}
                 </span>
                 {i.hijri && <span className="block text-[12.5px] text-[#9A7B2F]">{i.hijri}</span>}
                 {i.ayah && <span className="mt-1 line-clamp-2 block text-[13.5px] text-[#5B6B62]">“{i.ayah}” {i.surah && `— ${i.surah}`}</span>}

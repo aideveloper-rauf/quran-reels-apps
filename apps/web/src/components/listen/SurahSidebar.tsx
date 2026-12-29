@@ -184,7 +184,7 @@ export function SurahSidebar({ surahs, current, progress, bookmarks, onSelectSur
                       <span className="block truncate text-xs text-[#AAB5C3]">{s.nameEnglish}</span>
                     </span>
                     <span className="shrink-0 text-end">
-                      <span className="block font-['Amiri',serif] text-lg leading-6 text-[#F5F1E8]" dir="rtl" lang="ar">
+                      <span className="block text-start font-['Amiri',serif] text-lg leading-6 text-[#F5F1E8]" dir="rtl" lang="ar">
                         {s.nameArabic}
                       </span>
                       <span className="flex items-center justify-end gap-1 text-xs text-[#AAB5C3]">

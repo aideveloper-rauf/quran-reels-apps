@@ -425,9 +425,9 @@ function UmmahDesk({ isAuthenticated }: { isAuthenticated: boolean }) {
             >
               {names.loading && <Loading />}
               {names.error && <Failed message={names.error} retry={names.retry} />}
-              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              <ul dir="rtl" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 {filtered.map((n) => (
-                  <li key={n.number} className="rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.05] to-transparent p-4">
+                  <li key={n.number} dir="ltr" className="rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.05] to-transparent p-4">
                     <div className="flex items-start justify-between gap-2">
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#D4AF6A]/50 text-xs text-[#F5D27A]">{n.number}</span>
                       <span lang="ar" dir="rtl" className="font-quran text-3xl text-[#F5D27A]">

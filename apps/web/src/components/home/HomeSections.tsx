@@ -210,7 +210,7 @@ export function TodayAtAGlance() {
           }
         />
       </div>
-      {hijri && <p className="mt-2 text-end text-[11px] text-[#7E8DA0]">The Hijri date is calculated; local moon sighting may differ by a day.</p>}
+      {hijri && <p className="mt-2 text-[11px] text-[#7E8DA0]">The Hijri date is calculated; local moon sighting may differ by a day.</p>}
     </section>
   );
 }

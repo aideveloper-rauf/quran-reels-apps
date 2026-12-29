@@ -100,8 +100,8 @@ async function refreshOnce(): Promise<AuthResponse | null> {
   localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
 
   let res = await callRefreshEndpoint(legacy);
-  if (res.status === 401) {
-    // Another tab may have just rotated the cookie; retry once with the fresh cookie.
+  if (res.status === 401 && (legacy || !('locks' in navigator))) {
+    // Without locks another tab may have just rotated the cookie; retry once with the fresh cookie.
     await new Promise((r) => setTimeout(r, 350));
     res = await callRefreshEndpoint();
   }
@@ -183,8 +183,8 @@ async function request<T>(path: string, options?: RequestInit, allowRetry = true
   if (!res.ok) {
     throw new ApiError(
       res.status,
-      data.error?.code ?? 'HTTP_ERROR',
-      data.error?.message ?? `Request failed with HTTP ${res.status}`,
+      data.error?.code ?? (res.status === 429 ? 'TOO_MANY_REQUESTS' : 'HTTP_ERROR'),
+      data.error?.message ?? (res.status === 429 ? 'Too many requests from your network. Please wait a few minutes and try again.' : `Request failed with HTTP ${res.status}`),
     );
   }
 

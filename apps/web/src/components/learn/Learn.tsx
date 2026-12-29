@@ -289,7 +289,7 @@ function Tajweed() {
               </div>
             </div>
             <p className="mt-3 min-h-[52px] px-1 text-[15.5px] leading-relaxed text-white">{say(p.text)}</p>
-            <div className="mt-3 flex items-center gap-1.5">
+            <div dir="rtl" className="arabic-order mt-3 flex items-center gap-1.5">
               <button type="button" aria-label={say(['Previous letter', 'الحرف السابق'])} onClick={() => move(at - 1)} className="flex h-11 w-9 items-center justify-center text-white">
                 <ChevronLeft className="h-6 w-6" aria-hidden="true" />
               </button>
@@ -306,7 +306,7 @@ function Tajweed() {
           {examples.length > 0 && (
             <>
               <Heading>{say(['Hear it in the Quran', 'اسمعه في القرآن'])}</Heading>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div dir="rtl" className="grid grid-cols-2 gap-2.5">
                 {examples.map(([s, a, id, w]) => {
                   const on = sound.key === `w${id}`;
                   return (

@@ -78,7 +78,7 @@ function Alert({ ok, children }: { ok?: boolean; children: ReactNode }) {
 }
 
 const reason = (err: unknown, say: (t: Two) => string) =>
-  err instanceof ApiError && err.status !== 0 && err.code !== 'HTTP_ERROR' ? err.message : say(['Cannot reach the server. Check your connection and try again.', 'تعذّر الوصول إلى الخادم. تحقق من الاتصال وحاول مجددًا.']);
+  err instanceof ApiError && err.status === 429 ? say([err.message, 'محاولات كثيرة. يُرجى الانتظار قليلًا ثم المحاولة مجددًا.']) : err instanceof ApiError && err.status !== 0 && err.code !== 'HTTP_ERROR' ? err.message : say(['Cannot reach the server. Check your connection and try again.', 'تعذّر الوصول إلى الخادم. تحقق من الاتصال وحاول مجددًا.']);
 
 const Or = ({ children }: { children: ReactNode }) => (
   <p className="my-4 flex items-center gap-3 text-[15px] text-[#D9E7E2] before:h-px before:flex-1 before:bg-white/25 after:h-px after:flex-1 after:bg-white/25">{children}</p>
