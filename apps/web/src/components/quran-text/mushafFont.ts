@@ -42,6 +42,14 @@ export function setMushafFont(use: boolean) {
 const family = (page: number) => `QCF2-${page}`;
 type Row = [page: number, firstWord: number, ...glyphs: string[]];
 
+/** A file that did not come is asked for again, a little later each time. */
+const tries = new Map<string, number>();
+function again(key: string, load: () => void) {
+  const n = (tries.get(key) ?? 0) + 1;
+  tries.set(key, n);
+  if (n < 8) window.setTimeout(load, Math.min(60_000, 1500 * 2 ** n));
+}
+
 function loadSurah(s: number) {
   if (surahs.has(s) || s < 1 || s > 114) return;
   surahs.add(s);
@@ -59,7 +67,10 @@ function loadSurah(s: number) {
       });
       tell();
     })
-    .catch(() => window.setTimeout(() => surahs.delete(s), 15_000));
+    .catch(() => {
+      surahs.delete(s);
+      again(`w${s}`, () => loadSurah(s));
+    });
 }
 
 function loadPage(page: number) {
@@ -74,7 +85,10 @@ function loadPage(page: number) {
       pages.set(page, 'ready');
       tell();
     })
-    .catch(() => window.setTimeout(() => pages.delete(page), 15_000));
+    .catch(() => {
+      pages.delete(page);
+      again(`p${page}`, () => loadPage(page));
+    });
 }
 
 // A long surah has up to 48 pages: only those near the screen are fetched.
