@@ -719,6 +719,12 @@ async function page(request: Request, url: URL, env: Env): Promise<Response> {
   if (path === '/sitemap-newsletter.xml') return newsletterSitemap(request, url, env).catch(() => new Response('Try again later', { status: 503, headers: { 'Retry-After': '600' } }));
   if (isFile(path) && !path.endsWith('.html')) {
     const res = await env.ASSETS.fetch(request);
+    // Data files have no canonical tag to show: search engines may read them, not list them.
+    if (res.ok && (path.startsWith('/_data/') || /\.(json|webmanifest)$/i.test(path))) {
+      const data = new Response(res.body, res);
+      data.headers.set('X-Robots-Tag', 'noindex');
+      return data;
+    }
     return res.status === 404 ? new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } }) : res;
   }
   const clean = path.replace(/\/index\.html$/, '/').replace(/\/+$/, '') || '/';
@@ -754,6 +760,9 @@ async function adminPage(request: Request, url: URL, env: Env): Promise<Response
   const out = new HTMLRewriter()
     .on('div#root', { element: (el) => el.setInnerContent('') })
     .on('title', { element: (el) => el.setInnerContent('Quran Studio Admin') })
+    .on('meta[name="robots"]', { element: (el) => el.remove() })
+    .on('link[rel="canonical"]', { element: (el) => el.remove() })
+    .on('link[hreflang]', { element: (el) => el.remove() })
     .on('head', { element: (el) => el.append('<meta name="robots" content="noindex, nofollow">', { html: true }) })
     .transform(shell);
   const res = new Response(out.body, out);

@@ -20,3 +20,9 @@
 # App start pictures.
 /splash/*
   Cache-Control: public, max-age=604800
+
+# Data files: search engines may read them, not list them.
+/_data/*
+  X-Robots-Tag: noindex
+/manifest.webmanifest
+  X-Robots-Tag: noindex
