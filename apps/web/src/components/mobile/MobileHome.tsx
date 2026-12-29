@@ -27,6 +27,7 @@ import iDua from '../../assets/app/i-dua.webp';
 import iAdhkar from '../../assets/app/i-adhkar.webp';
 import iStudio from '../../assets/app/i-studio.webp';
 import iLearn from '../../assets/app/i-learn.webp';
+import { AyahEnd, QAyah } from '../quran-text/QuranWords.tsx';
 import iMushaf from '../../assets/app/i-mushaf.webp';
 
 const TodaySheet = lazy(() => import('./TodaySheet.tsx').then((m) => ({ default: m.TodaySheet })));
@@ -175,12 +176,12 @@ export function MobileHome() {
         <div className="relative flex min-h-[188px] flex-col px-4 pb-3.5 pt-3">
           <h2 className="text-[19px] font-bold text-[#FACC15]">{say(["Today's Ayah", 'آية اليوم'])}</h2>
           {now ? (
-            <Link to={`/quran/${now.surah}?ayah=${now.ayah}`} className="flex flex-1 flex-col items-center justify-center text-center">
-              <p lang="ar" dir="rtl" className={`font-quran leading-[1.85] text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.9)] ${now.arabic.length > 110 ? 'text-[19px]' : now.arabic.length > 60 ? 'text-[23px]' : 'text-[28px]'}`}>
-                {now.arabic}
+            <Link to={`/quran/${now.surah}?ayah=${now.ayah}`} className="flex flex-1 flex-col items-center justify-center pt-4 text-center">
+              <p lang="ar" dir="rtl" className={`font-quran leading-[2.05] text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.9)] ${now.arabic.length > 110 ? 'text-[19px]' : now.arabic.length > 60 ? 'text-[23px]' : 'text-[28px]'}`}>
+                <QAyah surah={now.surah} ayah={now.ayah} text={now.arabic} /><AyahEnd surah={now.surah} ayah={now.ayah} className="text-[#FACC15]" />
               </p>
               {now.translation && (
-                <p dir="auto" className="mt-1 text-[15px] leading-snug text-[#F1F5F9] [text-shadow:0_1px_8px_rgba(0,0,0,0.95)]">
+                <p dir="auto" className="mt-3 text-[15px] leading-snug text-[#F1F5F9] [text-shadow:0_1px_8px_rgba(0,0,0,0.95)]">
                   {quoted(now.translation)}
                 </p>
               )}

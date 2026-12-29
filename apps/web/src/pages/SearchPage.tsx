@@ -22,6 +22,13 @@ import dua from '../assets/topics/dua.webp';
 import mosque from '../assets/topics/mosque.webp';
 import nabawi from '../assets/topics/nabawi.webp';
 import quran from '../assets/topics/quran.webp';
+import { QAyah } from '../components/quran-text/QuranWords.tsx';
+
+/** An ayah among the results (its key is q2:255); other Arabic stays as it is. */
+function Verse({ of, text }: { of: string; text: string }) {
+  const at = /^q(\d+):(\d+)$/.exec(of);
+  return at ? <QAyah surah={+at[1]} ayah={+at[2]} text={text} /> : <>{text}</>;
+}
 
 const KINDS: { key: Kind; label: Two; icon: LucideIcon; tone: string; image: string }[] = [
   { key: 'quran', label: ['Quran', 'القرآن'], icon: BookOpen, tone: 'border-[#34D399] bg-[#065F46]', image: quran },
@@ -219,7 +226,7 @@ export function SearchPage({ isAuthenticated }: { isAuthenticated: boolean }) {
           </h3>
           {r.arabic && r.key[0] !== 's' && (
             <p lang="ar" dir="rtl" className="mt-1 line-clamp-3 font-quran text-[21px] leading-[1.9] text-[#F5F1E8]">
-              {r.arabic}
+              <Verse of={r.key} text={r.arabic} />
             </p>
           )}
           {r.text && (
@@ -379,7 +386,7 @@ export function SearchPage({ isAuthenticated }: { isAuthenticated: boolean }) {
             </span>
             {r.arabic && r.key[0] !== 's' && (
               <span lang="ar" dir="rtl" className="mt-0.5 line-clamp-2 font-quran text-[21px] leading-[1.9] text-white">
-                {r.arabic}
+                <Verse of={r.key} text={r.arabic} />
               </span>
             )}
             <span dir="auto" className={`text-start leading-snug text-white ${r.text || r.arabic ? 'block w-fit max-w-full truncate rounded-full border border-[#B8923F]/80 px-3 py-0.5 text-[14px] text-[#FDE68A]' : 'line-clamp-2 text-[17px] font-semibold'} ${r.text ? 'mt-1.5' : 'mt-0.5'}`}>

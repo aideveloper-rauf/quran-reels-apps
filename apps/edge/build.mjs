@@ -62,6 +62,12 @@ await cp(hisnAudio, path.join(site, 'audio/hisn'), { recursive: true });
 // Quranic duas (made by duas/cut.py; also on audio.quranstudio.org).
 await cp(path.join(here, 'media/dua-audio'), path.join(site, 'audio/duas'), { recursive: true });
 
+// The Madinah Mushaf font and its word map (made by scripts/mushaf-font.mjs).
+await access(path.join(here, 'media/qcf/p604.woff2')).catch(() => {
+  throw new Error('apps/edge/media/qcf is missing: run scripts/mushaf-font.mjs first.');
+});
+await cp(path.join(here, 'media/qcf'), path.join(site, 'qcf'), { recursive: true });
+
 // Compact verified-text search index (text copied unchanged from the exported files).
 const index = [];
 for (let n = 1; n <= 114; n++) {

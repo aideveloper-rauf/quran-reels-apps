@@ -7,6 +7,7 @@
  * its own spelling codes (it draws a black disc in كَفَرُوا۟). Do not add a font without that check.
  */
 import type { CSSProperties } from 'react';
+import { glyphNow, setMushafFont } from './mushafFont.ts';
 
 export interface QuranFont {
   id: string;
@@ -17,7 +18,9 @@ export interface QuranFont {
 }
 
 export const QURAN_FONTS: QuranFont[] = [
-  { id: 'amiri-quran', family: 'QS Quran Text', label: 'Amiri Quran', note: ['Classic mushaf style', 'نسخ المصحف الكلاسيكي'] },
+  // Drawn word by word (mushafFont.ts); its family is what stands in for a page that has not arrived yet.
+  { id: 'madinah', family: 'QS Quran Text', label: 'Madinah Mushaf', note: ['As printed in Madinah', 'كما في مصحف المدينة المنورة'] },
+  { id: 'amiri-mushaf', family: 'QS Quran Text', label: 'Amiri Quran', note: ['Classic mushaf style', 'نسخ المصحف الكلاسيكي'] },
   { id: 'scheherazade', family: 'Scheherazade New', label: 'Scheherazade New', note: ['Open and easy to read', 'واضح وسهل القراءة'] },
   { id: 'noto-naskh', family: 'Noto Naskh Arabic', label: 'Noto Naskh', note: ['Clear on small screens', 'واضح على الشاشات الصغيرة'] },
   { id: 'amiri', family: 'Amiri', label: 'Amiri', note: ['Traditional book naskh', 'نسخ الكتب التقليدي'] },
@@ -25,7 +28,7 @@ export const QURAN_FONTS: QuranFont[] = [
   { id: 'harmattan', family: 'QS Harmattan', label: 'Harmattan', note: ['Simple and bold', 'بسيط وعريض'] },
   { id: 'lateef', family: 'QS Lateef', label: 'Lateef', note: ['Compact, light naskh', 'نسخ خفيف متقارب'] },
 ];
-export const DEFAULT_QURAN_FONT = 'amiri-quran';
+export const DEFAULT_QURAN_FONT = 'madinah';
 export const quranFontOf = (id: string | undefined) => QURAN_FONTS.find((f) => f.id === id) ?? QURAN_FONTS[0];
 export const fontStack = (f: QuranFont) => `'${f.family}','Amiri Quran','Amiri',serif`;
 
@@ -35,6 +38,7 @@ export const QURAN_FONT = "var(--quran-font,'QS Quran Text','Amiri Quran','Amiri
 let current = QURAN_FONTS[0];
 export function applyQuranFont(id: string | undefined) {
   current = quranFontOf(id);
+  setMushafFont(current.id === 'madinah');
   document.documentElement.style.setProperty('--quran-font', fontStack(current));
 }
 
@@ -53,8 +57,12 @@ let ctx: CanvasRenderingContext2D | null = null;
  * A line of Arabic is not filled evenly, so a plain background sits off centre and cuts marks and
  * tails; this one is drawn around the ink, whatever the font and size.
  */
-export function litBox(text: string): CSSProperties | undefined {
-  const { family } = current;
+export function litBox(words: string | { id: number; tokenCanonical: string }[]): CSSProperties | undefined {
+  const drawn = typeof words === 'string' ? [] : words.map((w) => glyphNow(w.id));
+  // Words of one ayah are on one page, so they share its font.
+  const page = drawn.length && drawn.every(Boolean) ? drawn[0]! : null;
+  const text = page ? drawn.map((g) => g!.g).join(' ') : typeof words === 'string' ? words : words.map((w) => w.tokenCanonical).join(' ');
+  const family = page ? page.family : current.family;
   const key = `${family}|${text}`;
   const known = seen.get(key);
   if (known) return known;
@@ -71,6 +79,8 @@ export function litBox(text: string): CSSProperties | undefined {
   const down = Math.max(m.actualBoundingBoxDescent / 100, 0.35);
   const em = (n: number) => `${n.toFixed(3)}em`;
   const box = {
+    // The box is measured from the middle of this font's line.
+    ...(page && { fontFamily: `'${family}'` }),
     '--q-top': em(up - base + PAD),
     '--q-h': em(up + down + PAD * 2),
     '--q-l': em(Math.max(0, (m.actualBoundingBoxLeft - m.width) / 100) + PAD),

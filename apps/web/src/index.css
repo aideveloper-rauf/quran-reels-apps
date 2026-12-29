@@ -86,6 +86,35 @@
   box-shadow: var(--q-ring, none);
 }
 
+/* Where ayahs run on in one paragraph, the ayah is shaded too: its shade, then the word's box, then all the words. */
+.q-flow .q-lit::before {
+  z-index: 0;
+}
+.q-flow :is(.q-word, .q-glyph) {
+  position: relative;
+  z-index: 1;
+}
+
+/* A word drawn by the Madinah Mushaf font: the drawing is shown, the real word is there for screen readers and copying. */
+.q-glyph {
+  position: relative;
+  font-weight: 400;
+  font-style: normal;
+}
+.q-glyph::before {
+  content: attr(data-g);
+  content: attr(data-g) / '';
+}
+.q-glyph > span {
+  position: absolute;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .font-quran {
   font-family: 'Amiri', 'Traditional Arabic', serif;
   font-feature-settings: 'liga' 1, 'calt' 1, 'kern' 1;

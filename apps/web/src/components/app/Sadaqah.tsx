@@ -9,6 +9,7 @@ import { api } from '../../services/api.ts';
 import { CONTACT_EMAIL, mailTo } from '../../site/contact.ts';
 import { LANGUAGES, useLang } from '../../site/lang.ts';
 import givePlant from '../../assets/app/give-plant.webp';
+import { QAyah } from '../quran-text/QuranWords.tsx';
 import { CARD, GOLD, GOLD_CARD, Header, Heading, Hero, Screen, SearchLink, useSay, type Two } from './ui.tsx';
 
 const GIVE_URL: string = /^https:\/\//.test(import.meta.env?.VITE_SADAQAH_URL ?? '') ? import.meta.env.VITE_SADAQAH_URL! : '';
@@ -45,7 +46,7 @@ export function SadaqahPage() {
       <Hero src={givePlant} />
       {ayah && (
         <Link to="/quran/2?ayah=274" className={`${GOLD_CARD} mb-3 block px-4 py-4 text-center`}>
-          <p lang="ar" dir="rtl" className="font-quran text-[24px] leading-[2.1] text-white">{ayah.arabic}</p>
+          <p lang="ar" dir="rtl" className="font-quran text-[24px] leading-[2.1] text-white"><QAyah surah={2} ayah={274} text={ayah.arabic} /></p>
           {ayah.translation && <p dir="auto" data-no-translate className="mt-2 text-[15.5px] leading-relaxed text-[#E3ECE9]">{ayah.translation}</p>}
           <p className="mt-2 text-[14px] text-[#E9C46A]">{say(['Al-Baqarah', 'البقرة'])} <bdi>2:274</bdi></p>
         </Link>

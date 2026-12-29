@@ -19,7 +19,8 @@ import type { ListenView } from '../app/ListenScreens.tsx';
 import { formatClock, type ListenPrefs } from '../listen/listenData.ts';
 import { useClockValue, useCurrentAyah, type ListenPlayer } from '../listen/useListenPlayer.ts';
 import kaaba from '../../assets/app/kaaba.webp';
-import corner from '../../assets/dua-corner.webp';
+import { OrnateCorners } from '../site/OrnateCorners.tsx';
+import { AyahEnd } from '../quran-text/QuranWords.tsx';
 
 type Two = [string, string];
 
@@ -183,13 +184,11 @@ export function MobileListen({
             {say(['Ayah', 'الآية'])} {n} <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
-        <div className="relative rounded-xl border border-[#D4AF6A]/80 px-5 py-10 text-center">
-          {['start-0 top-0 rtl:-scale-x-100', 'end-0 top-0 -scale-x-100 rtl:scale-x-100', 'bottom-0 start-0 -scale-y-100 rtl:-scale-x-100', 'bottom-0 end-0 -scale-100 rtl:scale-x-100'].map((c) => (
-            <img key={c} src={corner} alt="" className={`pointer-events-none absolute h-11 w-11 ${c}`} />
-          ))}
+        <div className="relative overflow-hidden rounded-xl border border-[#D4AF6A]/80 px-4 py-14 text-center">
+          <OrnateCorners bottom />
           {ayah ? (
             <p lang="ar" dir="rtl" className="q-text leading-[2.4] text-white" style={{ fontFamily: QURAN_FONT, fontSize: Math.round(size * prefs.fontScale) }}>
-              <RecitedWords ayah={ayah} fallback={ayah.textCanonical} player={player} highlight={prefs.showWordHighlight} />
+              <RecitedWords ayah={ayah} fallback={ayah.textCanonical} player={player} highlight={prefs.showWordHighlight} /><AyahEnd surah={surah} ayah={n} />
             </p>
           ) : (
             <div className="mx-auto h-12 w-2/3 animate-pulse rounded-xl bg-white/5" aria-hidden="true" />

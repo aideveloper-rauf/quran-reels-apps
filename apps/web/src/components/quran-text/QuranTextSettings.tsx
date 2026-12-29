@@ -4,7 +4,8 @@ import { Check, Minus, Plus, Type } from 'lucide-react';
 import { useLang } from '../../site/lang.ts';
 import type { ListenPrefs } from '../listen/listenData.ts';
 import { PickerModal } from './PickerModal.tsx';
-import { fontStack, MAX_SCALE, MIN_SCALE, QURAN_FONT, QURAN_FONTS, stepScale } from './quranFont.ts';
+import { QAyah } from './QuranWords.tsx';
+import { fontStack, MAX_SCALE, MIN_SCALE, QURAN_FONT, QURAN_FONTS, quranFontOf, stepScale } from './quranFont.ts';
 
 type Set = (p: Partial<ListenPrefs>) => void;
 const SAMPLE = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
@@ -40,7 +41,7 @@ export function QuranTextButton({ prefs, setPrefs, className, children }: { pref
         <PickerModal title={title} sub={ar ? 'كل خط يعرض جميع علامات الرسم العثماني' : 'All show the full Uthmani marks'} icon={Type} close={ar ? 'إغلاق' : 'Close'} onClose={() => setOpen(false)}>
           <div className="shrink-0 border-y border-white/10 bg-black/25 px-4 py-3 sm:px-5">
             <p lang="ar" dir="rtl" className="flex h-[112px] items-center justify-center overflow-hidden whitespace-nowrap text-white" style={{ fontFamily: QURAN_FONT, fontSize: Math.min(26 * prefs.fontScale, 46), lineHeight: 2.4 }}>
-              {SAMPLE}
+              <QAyah surah={1} ayah={1} text={SAMPLE} />
             </p>
             <div className="flex items-center justify-between gap-3">
               <span className="text-[14.5px] text-[#D5E2DE]">{ar ? 'حجم النص والترجمة' : 'Size of text and translation'}</span>
@@ -49,11 +50,11 @@ export function QuranTextButton({ prefs, setPrefs, className, children }: { pref
           </div>
           <div role="radiogroup" aria-label={ar ? 'الخط' : 'Font'} className="grid min-h-0 flex-1 gap-2.5 overflow-y-auto overscroll-contain p-4 pb-[max(20px,env(safe-area-inset-bottom))] sm:grid-cols-2 sm:p-5">
             {QURAN_FONTS.map((f) => {
-              const on = f.id === prefs.arabicFont;
+              const on = f.id === quranFontOf(prefs.arabicFont).id;
               return (
                 <button key={f.id} type="button" role="radio" aria-checked={on} onClick={() => setPrefs({ arabicFont: f.id })} className={`rounded-2xl border px-4 pb-3 pt-1 text-start transition ${on ? 'border-[#D4AF6A]/80 bg-[#D4AF6A]/12' : 'border-white/10 bg-white/[0.03] hover:border-[#34D399]/50'}`}>
                   <span lang="ar" dir="rtl" className="block overflow-hidden whitespace-nowrap text-center text-[23px] leading-[2.5] text-white" style={{ fontFamily: fontStack(f) }}>
-                    {SAMPLE}
+                    {f.id === 'madinah' ? <QAyah surah={1} ayah={1} text={SAMPLE} always /> : SAMPLE}
                   </span>
                   <span className="flex items-center gap-2">
                     <span className="min-w-0 flex-1">

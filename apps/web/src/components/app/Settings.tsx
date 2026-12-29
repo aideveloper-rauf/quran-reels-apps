@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AudioLines, Flag, LifeBuoy, MessageSquare, Bell, BookOpen, Check, ChevronRight, CloudDownload, Download, FileDown, FileUp, Globe, GraduationCap, Headphones, Highlighter, Info, Languages, MonitorSmartphone, Palette, ShieldCheck } from 'lucide-react';
 import { LANGUAGES, setLang, useLang, type Lang } from '../../site/lang.ts';
+import { QAyah } from '../quran-text/QuranWords.tsx';
 import { QURAN_FONT } from '../listen/ReaderPanel.tsx';
 import { listenStorage, type ListenPrefs } from '../listen/listenData.ts';
 import { EditionPicker } from '../quran-text/EditionPicker.tsx';
@@ -62,7 +63,7 @@ function TextSize({ prefs, setPrefs }: { prefs: ListenPrefs; setPrefs: Set }) {
         </span>
       </Line>
       <p lang="ar" dir="rtl" className="overflow-hidden whitespace-nowrap border-b border-white/8 py-1 text-center text-white" style={{ fontFamily: QURAN_FONT, fontSize: 27 * prefs.fontScale, lineHeight: [2.1, 2.4, 2.8][prefs.lineSpacing] }}>
-        بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+        <QAyah surah={1} ayah={1} text="بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ" />
       </p>
       <Line label={say(['Line Spacing', 'تباعد الأسطر'])}>
         <span className="flex gap-1.5">

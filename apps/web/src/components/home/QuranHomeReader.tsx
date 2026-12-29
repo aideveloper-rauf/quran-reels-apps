@@ -42,6 +42,7 @@ import { BrandSelect, type SelectOption } from '../BrandSelect.tsx';
 import { MushafView } from './MushafView.tsx';
 import { EditionPicker } from '../quran-text/EditionPicker.tsx';
 import { litBox } from '../quran-text/quranFont.ts';
+import { QWord } from '../quran-text/QuranWords.tsx';
 import { QuranTextButton } from '../quran-text/QuranTextSettings.tsx';
 import { createReelUrl } from '../studio-discover/reelPrefill.ts';
 import { AyahBlock, GOLD_LIT, QURAN_FONT, useBasmalaWords, usePassage } from '../listen/ReaderPanel.tsx';
@@ -590,8 +591,8 @@ export default function QuranHomeReader() {
                     {basmalaWords.length > 0 && (
                       <p className={`mx-auto w-fit rounded-xl px-[0.5em] text-[#F5F1E8] transition ${basmalaActive && prefsState.showWordHighlight ? 'bg-[#D4AF6A]/15 shadow-[0_0_0_1px_#D4AF6A]' : ''}`}>
                         {basmalaWords.map((w) => (
-                          <span key={w.id} data-word={w.id} role="button" tabIndex={0} onClick={() => onWord(1, w.id)} onKeyDown={(e) => e.key === 'Enter' && onWord(1, w.id)} style={w.id === currentWord ? litBox(w.tokenCanonical) : undefined} className={`mx-[0.13em] inline-block cursor-pointer ${shownMode === 'word' && syncOk && prefsState.showWordHighlight && w.id === currentWord ? GOLD_LIT : ''}`}>
-                            {w.tokenCanonical}
+                          <span key={w.id} data-word={w.id} role="button" tabIndex={0} onClick={() => onWord(1, w.id)} onKeyDown={(e) => e.key === 'Enter' && onWord(1, w.id)} style={w.id === currentWord ? litBox([w]) : undefined} className={`mx-[0.13em] inline-block cursor-pointer ${shownMode === 'word' && syncOk && prefsState.showWordHighlight && w.id === currentWord ? GOLD_LIT : ''}`}>
+                            <QWord w={w} />
                           </span>
                         ))}
                       </p>

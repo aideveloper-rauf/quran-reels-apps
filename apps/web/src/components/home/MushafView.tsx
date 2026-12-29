@@ -7,6 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Languages, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import type { QuranAyah, QuranSurah } from '@quran-reels/shared-types';
 import { litBox, QURAN_FONT } from '../quran-text/quranFont.ts';
+import { AyahEnd, QWord, QWords } from '../quran-text/QuranWords.tsx';
 import layout from './mushaf-pages.json';
 
 /** In our verified text, ayah 1 of most surahs starts with the four words of the Bismillah. */
@@ -71,12 +72,12 @@ function Page({ page, ayahs, meta, current, currentWord, highlight, onAyah, side
             </div>
             {splitBasmala(ayahs[0]).basmala.length > 0 && (
               <p className="mt-2 text-center text-[26px] leading-[2.3] text-[#1A1206]" style={{ fontFamily: QURAN_FONT }} dir="rtl" lang="ar">
-                {splitBasmala(ayahs[0]).basmala.map((w) => w.tokenCanonical).join(' ')}
+                <QWords words={splitBasmala(ayahs[0]).basmala} />
               </p>
             )}
           </div>
         )}
-        <p dir="rtl" lang="ar" className="q-text text-justify text-[clamp(19px,min(1.6vw,2.6vh),27px)] leading-[2.3] [text-align-last:center]" style={{ fontFamily: QURAN_FONT }}>
+        <p dir="rtl" lang="ar" className="q-text q-flow text-justify text-[clamp(19px,min(1.6vw,2.6vh),27px)] leading-[2.3] [text-align-last:center]" style={{ fontFamily: QURAN_FONT }}>
           {ayahs.map((a) => {
             const active = highlight && a.ayahNumber === current;
             return (
@@ -84,13 +85,13 @@ function Page({ page, ayahs, meta, current, currentWord, highlight, onAyah, side
                 {a.words?.length
                   ? splitBasmala(a).rest.map((w) => (
                       <Fragment key={w.id}>
-                        <span style={active && w.id === currentWord ? litBox(w.tokenCanonical) : undefined} className={active && w.id === currentWord ? 'q-lit [--q-bg:rgba(233,196,106,0.75)]' : undefined}>
-                          {w.tokenCanonical}
+                        <span style={active && w.id === currentWord ? litBox([w]) : undefined} className={active && w.id === currentWord ? 'q-lit [--q-bg:rgba(233,196,106,0.75)]' : undefined}>
+                          <QWord w={w} />
                         </span>{' '}
                       </Fragment>
                     ))
                   : `${a.textCanonical} `}
-                <span className="mx-0.5 inline-block text-[0.8em] text-[#8A6420]">﴿{AR_DIGITS(a.ayahNumber)}﴾</span>{' '}
+                <AyahEnd surah={a.surahNumber} ayah={a.ayahNumber} className="text-[#8A6420]" />{' '}
               </span>
             );
           })}

@@ -7,6 +7,7 @@ import { GREEN } from '../site/Board.tsx';
 import { centerAyah, languageName, QURAN_FONT, useBasmalaWords, usePassage } from '../listen/ReaderPanel.tsx';
 import { arabicNumber } from '../listen/listenData.ts';
 import { useCurrentAyah, useCurrentWord, useInBismillah, type ListenPlayer } from '../listen/useListenPlayer.ts';
+import { AyahEnd, QWord } from '../quran-text/QuranWords.tsx';
 import type { ManzilSurah } from './manzil.ts';
 
 /** The page's first Arabic size; the other texts are measured against it. */
@@ -38,13 +39,13 @@ function Ayah({ ayah, skip, lit, word, onAyah, children }: { ayah: QuranAyah; sk
                   data-reciting={(lit && w.id === word) || undefined}
                   className={`cursor-pointer transition-colors duration-100 hover:text-[#FDE68A] ${lit && w.id === word ? 'text-[#FACC15] [text-shadow:0_0_18px_rgba(250,204,21,0.55)]' : ''}`}
                 >
-                  {w.tokenCanonical}
+                  <QWord w={w} />
                 </span>{' '}
               </span>
             ))
           : ayah.textCanonical}
-        <button type="button" onClick={() => onAyah(ayah.ayahNumber, 0)} aria-label={`Play from ayah ${ayah.ayahNumber}`} className="mx-1 whitespace-nowrap text-[0.72em] text-[#E9C46A] hover:text-[#FDE68A]">
-          ﴿{arabicNumber(ayah.ayahNumber)}﴾
+        <button type="button" onClick={() => onAyah(ayah.ayahNumber, 0)} aria-label={`Play from ayah ${ayah.ayahNumber}`} className="mx-1 text-[#E9C46A] hover:text-[#FDE68A]">
+          <AyahEnd surah={ayah.surahNumber} ayah={ayah.ayahNumber} className="" />
         </button>{' '}
       </span>
       {children}
@@ -93,7 +94,7 @@ function Text({ m, verses, bismillah, size, inline, full, onAyah, current, word,
           <p className={opensLit && word === null ? 'text-[#FACC15]' : 'text-[#F5E6BE]'}>
             {opening.map((w) => (
               <span key={w.id} data-reciting={w.id === word || undefined} className={w.id === word ? 'text-[#FACC15]' : ''}>
-                {w.tokenCanonical}{' '}
+                <QWord w={w} />{' '}
               </span>
             ))}
           </p>

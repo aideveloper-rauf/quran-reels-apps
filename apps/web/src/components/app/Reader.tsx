@@ -2,7 +2,7 @@
  * The Quran on a phone (app designs, pages 2 and 3): the reading page on paper, word by word, ayah by ayah, translation,
  * tafsir and word meaning. One surah and one player for all of them; which one is shown stands in the address (?view=).
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, BookOpenText, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Headphones, Heart, Languages, Layers, Loader2, MoreVertical, Pause, Play, Quote, Repeat1, Settings, SlidersHorizontal, Type } from 'lucide-react';
 import type { QuranAyah } from '@quran-reels/shared-types';
@@ -10,10 +10,11 @@ import pagesOf from '../home/mushaf-pages.json';
 import { splitBasmala } from '../home/MushafView.tsx';
 import { languageName, QURAN_FONT, TajweedTab, usePassage } from '../listen/ReaderPanel.tsx';
 import { litBox } from '../quran-text/quranFont.ts';
+import { AyahEnd, QWord, QWords } from '../quran-text/QuranWords.tsx';
 import { QuranTextButton } from '../quran-text/QuranTextSettings.tsx';
 import { arabicNumber, juzOf, TRANSLITERATION_EDITION } from '../listen/listenData.ts';
 import { useCurrentAyah, useCurrentWord, useInBismillah, type ListenPlayer } from '../listen/useListenPlayer.ts';
-import corner from '../../assets/dua-corner.webp';
+import { OrnateCorners } from '../site/OrnateCorners.tsx';
 import kaaba from '../../assets/app/kaaba.webp';
 import { AyahMenu, Controls, editionDir, SayButton, SpeedButton, tool, TranslationPick, useAwake, useReading, type ReaderContext, type ReadView } from './readerParts.tsx';
 import { CARD, FIELD, GOLD_CARD, Header, Line, ON, Pills, ROUND, Star, Toggle, useSay, type Two } from './ui.tsx';
@@ -34,9 +35,9 @@ export function pagesFor(surah: number, count: number) {
   return out;
 }
 const PAPER = {
-  cream: { page: 'bg-[linear-gradient(180deg,#FDF6E0,#F3E3B8)] text-[#1B1408]', lit: 'bg-[#B9E7C5]', word: 'text-white [--q-bg:#15803D]', strip: 'bg-[#E4EBD8] text-[#16301F]', line: 'border-[#C9A24D]/50', dark: true },
-  white: { page: 'bg-white text-[#101413]', lit: 'bg-[#D5F3DF]', word: 'text-white [--q-bg:#15803D]', strip: 'bg-[#EEF4F0] text-[#16301F]', line: 'border-[#C9A24D]/50', dark: true },
-  dark: { page: 'bg-[#0A0D0C] text-[#F5F1E8]', lit: 'bg-[#0F3B2C]', word: 'text-[#04140C] [--q-bg:#22C55E]', strip: 'bg-[#13211C] text-[#E3ECE9]', line: 'border-[#C9A24D]/40', dark: false },
+  cream: { page: 'bg-[linear-gradient(180deg,#FDF6E0,#F3E3B8)] text-[#1B1408]', lit: 'bg-[#B9E7C5]', word: 'text-white [--q-bg:#15803D]', strip: 'bg-[#E4EBD8] text-[#16301F]', line: 'border-[#C9A24D]/50', mark: 'text-[#8A6420]' },
+  white: { page: 'bg-white text-[#101413]', lit: 'bg-[#D5F3DF]', word: 'text-white [--q-bg:#15803D]', strip: 'bg-[#EEF4F0] text-[#16301F]', line: 'border-[#C9A24D]/50', mark: 'text-[#8A6420]' },
+  dark: { page: 'bg-[#0A0D0C] text-[#F5F1E8]', lit: 'bg-[#0F3B2C]', word: 'text-[#04140C] [--q-bg:#22C55E]', strip: 'bg-[#13211C] text-[#E3ECE9]', line: 'border-[#C9A24D]/40', mark: 'text-[#E9C46A]' },
 } as const;
 const SPACING = [2.1, 2.4, 2.8];
 const code = (id: string) => id.split('.')[0].toUpperCase();
@@ -84,11 +85,12 @@ function ViewBar({ view, c }: { view: ReadView; c: ReaderContext }) {
 
 /* ------------------------------------------------ the reading page ---- */
 
-export function SurahPlate({ name, className = 'rounded-t-[26px]' }: { name: string; className?: string }) {
+/** The top of a FRAME: the surah's name between two corners. */
+export const FRAME = 'overflow-hidden rounded-[22px] border-2 border-[#C9A24D]';
+export function SurahPlate({ name }: { name: string }) {
   return (
-    <div className={`relative flex h-[68px] items-center justify-center overflow-hidden border-2 border-b-0 border-[#C9A24D] bg-gradient-to-b from-[#06261F] to-[#0B3A2E] ${className}`}>
-      <img src={corner} alt="" className="absolute start-0 top-0 h-16 w-16 rtl:-scale-x-100" />
-      <img src={corner} alt="" className="absolute end-0 top-0 h-16 w-16 -scale-x-100 rtl:scale-x-100" />
+    <div className="relative flex h-[72px] items-center justify-center overflow-hidden border-b-2 border-[#C9A24D] bg-gradient-to-b from-[#06261F] to-[#0B3A2E]">
+      <OrnateCorners className="w-[58px]" />
       <p lang="ar" dir="rtl" className="relative rounded-full border border-[#C9A24D] bg-[#06261F] px-8 text-[24px] leading-[2] text-white" style={{ fontFamily: QURAN_FONT }}>
         سُورَةُ {name}
       </p>
@@ -151,6 +153,8 @@ function PageView(c: ReaderContext & { translated: boolean }) {
   const line = SPACING[prefs.lineSpacing] ?? SPACING[1];
   const small = Math.round(15.5 * prefs.fontScale);
   const btn = 'flex h-11 min-w-[104px] items-center justify-center gap-1.5 rounded-full border border-[#C9A24D]/60 bg-gradient-to-b from-[var(--ap-c1)] to-[var(--ap-c2)] px-3 text-[14.5px] font-semibold text-white active:scale-95 disabled:opacity-40';
+  const lit = (v: QuranAyah) => prefs.showWordHighlight && v.ayahNumber === current && !inBismillah && player.clock.get().time > 0;
+  const concealed = (v: QuranAyah) => prefs.memorize && prefs.memorizeHide && !c.revealed.has(v.ayahNumber);
   const onPage = current !== null && current >= page.from && current <= page.to;
 
   return (
@@ -180,31 +184,51 @@ function PageView(c: ReaderContext & { translated: boolean }) {
         }
       />
       <div className="px-2.5">
+        <div className={FRAME}>
         <SurahPlate name={meta!.nameArabic} />
-        <div className={`-mt-1 rounded-b-[26px] rounded-t-[22px] border-2 border-[#C9A24D] px-3 pb-4 pt-3 ${paper.page}`}>
+        <div className={`px-4 pb-4 pt-3 ${paper.page}`}>
           {bismillah.length > 0 && (
             <p lang="ar" dir="rtl" className={`mb-1 rounded-xl text-center ${inBismillah ? paper.lit : ''}`} style={{ fontFamily: QURAN_FONT, fontSize: px, lineHeight: 2.4 }}>
-              {bismillah.map((w) => w.tokenCanonical).join(' ')}
+              <QWords words={bismillah} />
             </p>
           )}
-          {shown.map((v) => {
-            const on = prefs.showWordHighlight && v.ayahNumber === current && !inBismillah && player.clock.get().time > 0;
+          {/* The Mushaf runs on, each number after the last word of its ayah. */}
+          {!translated && (
+            <p lang="ar" dir="rtl" className={`q-text q-flow ${prefs.fontScale > 1.15 ? 'text-center' : 'text-justify [text-align-last:center]'}`} style={{ fontFamily: QURAN_FONT, fontSize: px, lineHeight: line }}>
+              {shown.map((v) => {
+                const on = lit(v);
+                return (
+                  <Fragment key={v.ayahNumber}>
+                    <span
+                      id={`ayah-${v.ayahNumber}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setMenu(v.ayahNumber)}
+                      onKeyDown={(e) => e.key === 'Enter' && setMenu(v.ayahNumber)}
+                      className={`cursor-pointer rounded-lg [-webkit-box-decoration-break:clone] [box-decoration-break:clone] ${on ? paper.lit : ''}`}
+                    >
+                      <span className={concealed(v) ? 'blur-md' : ''}>{on && player.wordTimings ? <LitWords ayah={v} player={player} lit={paper.word} /> : <QWords words={splitBasmala(v).rest} />}</span>
+                      {prefs.showAyahNumber && <AyahEnd surah={surah} ayah={v.ayahNumber} className={paper.mark} />}
+                    </span>{' '}
+                  </Fragment>
+                );
+              })}
+            </p>
+          )}
+          {translated && shown.map((v) => {
+            const on = lit(v);
             return (
-              <div key={v.ayahNumber} id={`ayah-${v.ayahNumber}`} className={translated ? `mb-3 border-b pb-3 last:mb-0 last:border-0 ${paper.line}` : ''}>
-                <button type="button" lang="ar" dir="rtl" onClick={() => setMenu(v.ayahNumber)} className={`q-text flex w-full items-start gap-2.5 rounded-xl px-1.5 text-right ${on ? paper.lit : ''}`}>
-                  {prefs.showAyahNumber && <Star dark={paper.dark} n={arabicNumber(v.ayahNumber)} style={{ width: px * 1.3, height: px * 1.3, fontSize: px * (v.ayahNumber > 99 ? 0.4 : 0.5), marginTop: (px * (line - 1.3)) / 2 }} />}
-                  <span className={`min-w-0 flex-1 ${prefs.memorize && prefs.memorizeHide && !c.revealed.has(v.ayahNumber) ? 'blur-md' : ''}`} style={{ fontFamily: QURAN_FONT, fontSize: px, lineHeight: line }}>
-                    {on && player.wordTimings ? <LitWords ayah={v} player={player} lit={paper.word} /> : splitBasmala(v).rest.map((w) => w.tokenCanonical).join(' ') || v.textCanonical}
-                  </span>
+              <div key={v.ayahNumber} id={`ayah-${v.ayahNumber}`} className={`mb-3 border-b pb-3 last:mb-0 last:border-0 ${paper.line}`}>
+                <button type="button" lang="ar" dir="rtl" onClick={() => setMenu(v.ayahNumber)} className={`q-text block w-full rounded-xl px-1.5 text-right ${on ? paper.lit : ''}`} style={{ fontFamily: QURAN_FONT, fontSize: px, lineHeight: line }}>
+                  <span className={concealed(v) ? 'blur-md' : ''}>{on && player.wordTimings ? <LitWords ayah={v} player={player} lit={paper.word} /> : <QWords words={splitBasmala(v).rest} />}</span>
+                  {prefs.showAyahNumber && <AyahEnd surah={surah} ayah={v.ayahNumber} className={paper.mark} />}
                 </button>
-                {translated && (
                   <div className={`mt-1.5 flex items-start gap-2.5 rounded-xl px-3 py-2.5 leading-relaxed ${paper.strip}`} style={{ fontSize: small }}>
                     <span className="mt-0.5 rounded-md bg-[#15803D] px-1.5 text-[13px] font-bold text-white">{code(edition)}</span>
                     <p dir={dir} className="min-w-0 flex-1 text-start">
                       {map?.get(v.ayahNumber) ?? '…'}
                     </p>
                   </div>
-                )}
               </div>
             );
           })}
@@ -232,6 +256,7 @@ function PageView(c: ReaderContext & { translated: boolean }) {
           <p className="mt-3 text-center text-[13px] opacity-75">
             {say(['Page', 'صفحة'])} {page.page} • {say(['Juz', 'الجزء'])} {juzOf(surah, page.from)}
           </p>
+        </div>
         </div>
       </div>
       <div className="h-[64px]" />
@@ -265,8 +290,8 @@ function LitWords({ ayah, player, lit }: { ayah: QuranAyah; player: ListenPlayer
       {splitBasmala(ayah).rest.map((w, i) => (
         <span key={w.id}>
           {i > 0 && ' '}
-          <span data-reciting={w.id === current || undefined} style={w.id === current ? litBox(w.tokenCanonical) : undefined} className={w.id === current ? `q-lit ${lit}` : undefined}>
-            {w.tokenCanonical}
+          <span data-reciting={w.id === current || undefined} style={w.id === current ? litBox([w]) : undefined} className={w.id === current ? `q-lit ${lit}` : undefined}>
+            <QWord w={w} />
           </span>
         </span>
       ))}
@@ -316,7 +341,7 @@ export function useSpelling(c: ReaderContext) {
   return t && v && t.length === splitBasmala(v).rest.length ? t : null;
 }
 
-export function WordRow({ c, groups, index, pick, big = true, meanings = true }: { c: ReaderContext; groups: ReturnType<typeof groupsOf>; index: number; pick: (n: number) => void; big?: boolean; meanings?: boolean }) {
+export function WordRow({ c, groups, index, pick, big = true, meanings = true, end = false }: { c: ReaderContext; groups: ReturnType<typeof groupsOf>; index: number; pick: (n: number) => void; big?: boolean; meanings?: boolean; end?: boolean }) {
   const { ar } = useSay();
   const hidden = c.prefs.memorize && c.prefs.memorizeHide && !c.revealed.has(c.here);
   const px = Math.round((big ? (groups.length > 24 ? 25 : 30) : 25) * c.prefs.fontScale);
@@ -337,7 +362,7 @@ export function WordRow({ c, groups, index, pick, big = true, meanings = true }:
             className="flex max-w-full flex-col items-center px-0.5"
           >
             <span lang="ar" data-reciting={(on && c.player.isPlaying) || undefined} className={`rounded-2xl border px-2.5 leading-[2.15] ${on ? ON : 'border-transparent text-white'} ${hidden ? 'blur-md' : ''}`} style={{ fontFamily: QURAN_FONT, fontSize: px }}>
-              {g.words.map((w) => w.tokenCanonical).join(' ')}
+              <QWords words={g.words} />
             </span>
             {meanings && !ar && g.meaning && (
               <span dir="ltr" style={{ fontSize: Math.round(13.5 * c.prefs.fontScale) }} className={`max-w-[11em] leading-snug ${on ? 'text-[#FDE68A]' : 'text-[#D5E2DE]'} ${hidden ? 'blur-md' : ''}`}>
@@ -347,6 +372,11 @@ export function WordRow({ c, groups, index, pick, big = true, meanings = true }:
           </button>
         );
       })}
+      {end && (
+        <span lang="ar" className="self-start leading-[2.15]" style={{ fontFamily: QURAN_FONT, fontSize: px }}>
+          <AyahEnd surah={c.meta!.surahNumber} ayah={c.here} />
+        </span>
+      )}
     </div>
   );
 }
@@ -391,7 +421,7 @@ function WordView(c: ReaderContext) {
               <div className="min-w-0 flex-1">
                 <p dir="rtl" className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <span lang="ar" dir="rtl" className="text-[27px] leading-[2.1] text-white" style={{ fontFamily: QURAN_FONT }}>
-                    {g.words.map((w) => w.tokenCanonical).join(' ')}
+                    <QWords words={g.words} />
                   </span>
                   {!ar && spelling && <span dir="ltr" className="text-[15.5px] text-[#CFDDD8]">({spelling.slice(g.position - 1, g.position - 1 + g.words.length).join(' ')})</span>}
                 </p>
@@ -459,10 +489,10 @@ function AyahView(c: ReaderContext) {
             {groups.map((g, i) => (
               <span key={g.position}>
                 {i > 0 && ' '}
-                <span style={i === index ? litBox(g.words.map((w) => w.tokenCanonical).join(' ')) : undefined} className={player.isPlaying && prefs.showWordHighlight && player.wordTimings && i === index ? 'q-lit text-white [--q-bg:var(--ap-on2)]' : undefined}>{g.words.map((w) => w.tokenCanonical).join(' ')}</span>
+                <span style={i === index ? litBox(g.words) : undefined} className={player.isPlaying && prefs.showWordHighlight && player.wordTimings && i === index ? 'q-lit text-white [--q-bg:var(--ap-on2)]' : undefined}><QWords words={g.words} /></span>
               </span>
-            ))}{' '}
-            <Star n={arabicNumber(c.here)} className="h-[1.3em] w-[1.3em] align-[0.2em] leading-none [&>span]:text-[0.45em]" />
+            ))}
+            <AyahEnd surah={meta!.surahNumber} ayah={c.here} />
           </p>
           <Translated c={c} title={`${say(['Translation', 'الترجمة'])} (${languageName((prefs.translations[0] ?? 'en').split('.')[0])})`} onOpen={() => c.setView('translation', { ayah: String(c.here) })} />
           <section className={`${GOLD_CARD} px-4 py-3`}>
@@ -512,14 +542,12 @@ function AyahView(c: ReaderContext) {
 function AyahFrame({ c, children }: { c: ReaderContext; children?: ReactNode }) {
   const v = c.verses[c.here - 1];
   return (
-    <div className="relative mb-3 overflow-hidden rounded-2xl border-2 border-[#C9A24D]/80 bg-gradient-to-b from-[var(--ap-c1)] to-[var(--ap-c2)] px-5 pb-4 pt-9 text-center">
-      {['start-0 top-0 rtl:-scale-x-100', 'end-0 top-0 -scale-x-100 rtl:scale-x-100'].map((p) => (
-        <img key={p} src={corner} alt="" className={`pointer-events-none absolute h-11 w-11 ${p}`} />
-      ))}
+    <div className="relative mb-3 overflow-hidden rounded-2xl border-2 border-[#C9A24D]/80 bg-gradient-to-b from-[var(--ap-c1)] to-[var(--ap-c2)] px-5 pb-4 pt-12 text-center">
+      <OrnateCorners className="w-[52px]" />
       <div className="relative">
         {children ?? (
           <p lang="ar" dir="rtl" className="text-white" style={{ fontFamily: QURAN_FONT, fontSize: Math.round((v.textCanonical.length > 200 ? 21 : 26) * c.prefs.fontScale), lineHeight: 2.4 }}>
-            {splitBasmala(v).rest.map((w) => w.tokenCanonical).join(' ')} <Star n={arabicNumber(c.here)} className="h-[1.3em] w-[1.3em] align-[0.2em] leading-none [&>span]:text-[0.45em]" />
+            <QWords words={splitBasmala(v).rest} /><AyahEnd surah={c.meta!.surahNumber} ayah={c.here} />
           </p>
         )}
       </div>
@@ -684,7 +712,7 @@ function MeaningView(c: ReaderContext) {
               >
                 <span className="min-w-0 flex-1 text-start text-[16px] text-[#E9F0ED]">{ar ? x.position : (x.meaning ?? '—')}</span>
                 <span lang="ar" dir="rtl" className="text-[24px] leading-[2.1] text-white" style={{ fontFamily: QURAN_FONT }}>
-                  {x.words.map((w) => w.tokenCanonical).join(' ')}
+                  <QWords words={x.words} />
                 </span>
               </button>
             ))}
@@ -697,7 +725,7 @@ function MeaningView(c: ReaderContext) {
                   <BookOpenText className="h-12 w-12 shrink-0 text-[#FACC15]" strokeWidth={1.3} aria-hidden="true" />
                   <div className="min-w-0 flex-1 text-center">
                     <p lang="ar" dir="rtl" className="text-[32px] leading-[2.1] text-white" style={{ fontFamily: QURAN_FONT }}>
-                      {g.words.map((w) => w.tokenCanonical).join(' ')}
+                      <QWords words={g.words} />
                     </p>
                     {!ar && spelling && <p className="text-[16px] text-[#CFDDD8]">{spelling.slice(g.position - 1, g.position - 1 + g.words.length).join(' ')}</p>}
                   </div>

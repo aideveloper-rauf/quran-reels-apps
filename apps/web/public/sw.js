@@ -82,7 +82,7 @@ self.addEventListener('fetch', (event) => {
 
   // Other pictures, icons and fonts keep their names when replaced: show the saved copy at once,
   // fetch a fresh one in the background, so a changed picture is never stuck.
-  if (/^\/(images|icons|fonts|splash)\//.test(url.pathname) || /\.(woff2?|ttf|svg|png|jpe?g|webp)$/.test(url.pathname)) {
+  if (/^\/(images|icons|fonts|splash|qcf)\//.test(url.pathname) || /\.(woff2?|ttf|svg|png|jpe?g|webp)$/.test(url.pathname)) {
     event.respondWith(
       caches.open(STATIC).then(async (cache) => {
         const hit = await cache.match(req);

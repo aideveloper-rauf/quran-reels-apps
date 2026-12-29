@@ -18,6 +18,7 @@ import { QUARTERS, useSurahs } from './Explorer.tsx';
 import { ReciterSelect } from './Mine.tsx';
 import { Ring } from './Progress.tsx';
 import { saveFile, useNames, usePrefs } from './store.ts';
+import { QAyah } from '../quran-text/QuranWords.tsx';
 import { Bar, CARD, FIELD, GOLD, GOLD_CARD, Group, Header, Heading, Hero, Line, Radio, Row, Screen, Sheet, Toggle, useSay, type Two } from './ui.tsx';
 
 /* ------------------------------------------------ reminders ---- */
@@ -376,7 +377,7 @@ export function TodayPage() {
             <StarIcon className="h-5 w-5 fill-current" aria-hidden="true" /> {say(['Daily Ayah', 'آية اليوم'])}
           </h2>
           <p lang="ar" dir="rtl" className="font-quran mt-1 text-center text-[26px] leading-[2] text-white">
-            {ayah.arabic}
+            <QAyah surah={ayah.surah} ayah={ayah.ayah} text={ayah.arabic} />
           </p>
           {ayah.translation && (
             <p dir="auto" className="text-center text-[15.5px] leading-relaxed text-[#D5E2DE]">

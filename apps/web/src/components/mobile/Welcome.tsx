@@ -15,6 +15,7 @@ import windowArt from '../../assets/app/window.webp';
 import iQuran from '../../assets/app/i-quran.webp';
 import iHadith from '../../assets/app/i-hadith.webp';
 import iStudio from '../../assets/app/i-studio.webp';
+import { QAyah } from '../quran-text/QuranWords.tsx';
 import AYAH from '../../assets/app/ayah.json';
 
 const KEY = 'qs.welcome.v1';
@@ -113,7 +114,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
             </h1>
             <p className="mt-2 text-[17px] text-[#E8EDF7]">{say(['The Holy Quran in Your Daily Life', 'القرآن الكريم في حياتك اليومية'])}</p>
             <p lang="ar" dir="rtl" className="mt-3 font-quran text-[min(6.9vw,29px)] leading-[1.9] [text-shadow:0_2px_14px_rgba(0,0,0,0.8)]">
-              {AYAH.arabic}
+              <QAyah surah={76} ayah={23} text={AYAH.arabic} />
             </p>
             {!ar && <p className="mt-1 max-w-[340px] text-[16px] leading-snug text-[#F1F5F9] [text-shadow:0_1px_10px_rgba(0,0,0,0.9)]">“Indeed, it is We who have sent down to you, [O Muhammad], the Qur&apos;an progressively.”</p>}
             <span className="mt-3 rounded-full border border-[#FACC15]/80 bg-[#061233]/80 px-5 py-1 text-[15px] text-[#FFE27A]">{say(['Surah Al-Insan (76:23)', 'سورة الإنسان (76:23)'])}</span>

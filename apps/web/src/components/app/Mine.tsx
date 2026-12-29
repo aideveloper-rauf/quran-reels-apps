@@ -12,6 +12,7 @@ import { useActivity, useFavouriteReciters, useNotes, type Session } from './act
 import { useSurahs } from './Explorer.tsx';
 import { megabytes, removeSaved, saveSurah, useSaved } from './offline.ts';
 import { editionName, many, shareLink, useBookmarks, useEditions, useNames, usePlaylists, usePrefs, useReciters } from './store.ts';
+import { QAyah } from '../quran-text/QuranWords.tsx';
 import { Bar, CARD, Empty, FIELD, GOLD, GOLD_CARD, Header, Heading, Hero, Pills, PlayDot, ROUND, Row, Screen, Sheet, Tiles, useSay, type Two } from './ui.tsx';
 
 export function Library() {
@@ -142,7 +143,7 @@ export function Snippet({ surah, ayah }: { surah: number; ayah: number }) {
   }, [surah, ayah]);
   return (
     <span lang="ar" dir="rtl" className="font-quran block h-[46px] truncate text-[19px] leading-[46px] text-white">
-      {text}
+      <QAyah surah={surah} ayah={ayah} text={text} />
     </span>
   );
 }

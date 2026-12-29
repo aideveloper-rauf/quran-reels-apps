@@ -1,0 +1,59 @@
+/** Words of the Quran in the reader's typeface: as text, or as the drawings of the Madinah Mushaf (mushafFont.ts). */
+import { Fragment, memo, type CSSProperties, type ReactNode } from 'react';
+import type { QuranAyah } from '@quran-reels/shared-types';
+import { useAyahGlyphs, useWordGlyph, type Glyph } from './mushafFont.ts';
+
+type Word = QuranAyah['words'][number];
+
+/** The drawing is a picture of the word; the word itself stays in the page for screen readers and copying. */
+function Drawn({ glyph, children }: { glyph: Glyph; children: ReactNode }) {
+  return (
+    <span className="q-glyph" data-g={glyph.g} style={{ fontFamily: `'${glyph.family}'` } as CSSProperties}>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+export const QWord = memo(function QWord({ w }: { w: Word }) {
+  const { ref, glyph } = useWordGlyph(w.id);
+  return glyph ? <Drawn glyph={glyph}>{w.tokenCanonical}</Drawn> : <span ref={ref} className="q-word">{w.tokenCanonical}</span>;
+});
+
+export function QWords({ words }: { words: Word[] }) {
+  return (
+    <>
+      {words.map((w, i) => (
+        <Fragment key={w.id}>
+          {i > 0 && ' '}
+          <QWord w={w} />
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/** A whole ayah that is only shown: `text` is our verified text of it, without the opening Bismillah. */
+export function QAyah({ surah, ayah, text, always }: { surah: number; ayah: number; text: string; always?: boolean }) {
+  const { ref, glyph } = useAyahGlyphs(surah, ayah, 'words', always);
+  return glyph && text ? <Drawn glyph={glyph}>{text}</Drawn> : <span ref={ref}>{text}</span>;
+}
+
+const arabic = (n: number) => n.toLocaleString('ar-EG', { useGrouping: false });
+
+/** The ayah's number, straight after its last word (no space before it in the caller): it never stands alone on a line. */
+export function AyahEnd({ surah, ayah, className = 'text-[#E9C46A]' }: { surah: number; ayah: number; className?: string }) {
+  const { ref, glyph } = useAyahGlyphs(surah, ayah, 'end');
+  return (
+    <span className={`whitespace-nowrap ${className}`}>
+      {'\u00A0'}
+      {glyph ? (
+        <Drawn glyph={glyph}>{arabic(ayah)}</Drawn>
+      ) : (
+        <span ref={ref} style={{ fontFamily: "'QS Quran Text'" }}>
+          {'\u06DD'}
+          {arabic(ayah)}
+        </span>
+      )}
+    </span>
+  );
+}

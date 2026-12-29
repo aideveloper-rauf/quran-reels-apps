@@ -13,25 +13,12 @@ import { TRANSLITERATION_EDITION, type ListenPrefs } from './listenData.ts';
 import { EditionPicker } from '../quran-text/EditionPicker.tsx';
 import { litBox, QURAN_FONT } from '../quran-text/quranFont.ts';
 import { QuranTextButton, SizeStepper } from '../quran-text/QuranTextSettings.tsx';
+import { AyahEnd, QWord } from '../quran-text/QuranWords.tsx';
 import { useCurrentAyah, useCurrentWord, useInBismillah, type ListenPlayer } from './useListenPlayer.ts';
 
 export { QURAN_FONT };
 
 /* ------------------------------------------------------------------------------------------ */
-
-/** Ornamental ayah-end marker (8-point star), like the printed Mushaf. Measured in em: it grows with the text. */
-const AyahMarker = ({ n, active }: { n: number; active: boolean }) => (
-  <span className="relative mx-[0.2em] inline-flex h-[1.3em] w-[1.3em] shrink-0 items-center justify-center align-[0.2em] leading-none" aria-label={`Ayah ${n}`}>
-    <svg viewBox="0 0 40 40" className={`absolute inset-0 h-full w-full ${active ? 'drop-shadow-[0_0_8px_rgba(212,175,106,0.8)]' : ''}`} aria-hidden="true">
-      <g fill={active ? 'rgba(212,175,106,0.22)' : 'none'} stroke="#D4AF6A" strokeWidth="1.6">
-        <rect x="8" y="8" width="24" height="24" rx="2" />
-        <rect x="8" y="8" width="24" height="24" rx="2" transform="rotate(45 20 20)" />
-      </g>
-      <circle cx="20" cy="20" r="9.5" fill="#081321" stroke="#D4AF6A" strokeWidth="1.2" />
-    </svg>
-    <span className={`relative font-sans font-bold ${n > 99 ? 'text-[0.32em]' : 'text-[0.4em]'} ${active ? 'text-[#FDE68A]' : 'text-[#D4AF6A]'}`}>{n}</span>
-  </span>
-);
 
 /** Gold box and ring of the recited word. */
 export const GOLD_LIT = 'q-lit text-[#FDE68A] [--q-bg:rgba(212,175,106,0.24)] [--q-ring:0_0_0_2px_#D4AF6A,0_0_18px_rgba(212,175,106,0.5)]';
@@ -72,19 +59,19 @@ export const AyahBlock = memo(function AyahBlock({ ayah, active, activeWordId, m
                 tabIndex={timed ? 0 : undefined}
                 onClick={() => onWord(ayah.ayahNumber, w.id)}
                 onKeyDown={(e) => e.key === 'Enter' && onWord(ayah.ayahNumber, w.id)}
-                style={on ? litBox(w.tokenCanonical) : undefined}
+                style={on ? litBox([w]) : undefined}
                 className={`mx-[0.13em] inline-block cursor-pointer transition-colors duration-150 ${
                   on ? GOLD_LIT : active && mode === 'word' ? 'text-[#F5F1E8]' : 'hover:text-[#FDE68A]'
                 }`}
               >
-                {w.tokenCanonical}
+                <QWord w={w} />
               </span>
             );
           })
         : ayah.textCanonical}
       {showNumber && (
         <button type="button" onClick={() => onAyah(ayah.ayahNumber)} className="inline" aria-label={`Play from ayah ${ayah.ayahNumber}`}>
-          <AyahMarker n={ayah.ayahNumber} active={active} />
+          <AyahEnd surah={ayah.surahNumber} ayah={ayah.ayahNumber} className={active ? 'text-[#FDE68A]' : 'text-[#D4AF6A]'} />
         </button>
       )}{' '}
     </span>
@@ -206,8 +193,8 @@ export function ReaderPanel(props: ReaderProps) {
   return (
     <section className={`${card} relative flex min-h-0 flex-col overflow-hidden`}>
       {/* Ornamental corners */}
-      <span className="pointer-events-none absolute left-0 top-0 h-16 w-16 rounded-tl-2xl border-s-2 border-t-2 border-[#D4AF6A]/50" />
-      <span className="pointer-events-none absolute right-0 top-0 h-16 w-16 rounded-tr-2xl border-e-2 border-t-2 border-[#D4AF6A]/50" />
+      <span className="pointer-events-none absolute left-0 top-0 h-16 w-16 rounded-tl-2xl border-l-2 border-t-2 border-[#D4AF6A]/50" />
+      <span className="pointer-events-none absolute right-0 top-0 h-16 w-16 rounded-tr-2xl border-r-2 border-t-2 border-[#D4AF6A]/50" />
       {/* Title cartouche */}
       <div className="relative items-center justify-between gap-2 px-3 pt-3 sm:px-6 flex">
         <button type="button" aria-label="Previous surah" onClick={props.onPrevSurah} disabled={surahNumber <= 1} className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-600 text-[#CBD5E1] hover:border-[#D4AF6A] hover:text-white disabled:opacity-30">
@@ -276,17 +263,17 @@ export function ReaderPanel(props: ReaderProps) {
                       tabIndex={0}
                       onClick={() => onWord(1, w.id)}
                       onKeyDown={(e) => e.key === 'Enter' && onWord(1, w.id)}
-                      style={w.id === currentWord ? litBox(w.tokenCanonical) : undefined}
+                      style={w.id === currentWord ? litBox([w]) : undefined}
                       className={`mx-[0.13em] inline-block cursor-pointer ${prefs.mode === 'word' && prefs.showWordHighlight && w.id === currentWord ? GOLD_LIT : ''}`}
                     >
-                      {w.tokenCanonical}
+                      <QWord w={w} />
                     </span>
                   ))}
                 </p>
                 <div className="mx-auto mt-2 h-px w-2/3 bg-gradient-to-r from-transparent via-[#D4AF6A]/70 to-transparent" />
               </div>
             )}
-            <div dir="rtl" lang="ar" className="q-text text-center leading-[2.65] text-[#E8E2D4]" style={{ fontFamily: QURAN_FONT, fontSize: fontPx }}>
+            <div dir="rtl" lang="ar" className="q-text q-flow text-center leading-[2.65] text-[#E8E2D4]" style={{ fontFamily: QURAN_FONT, fontSize: fontPx }}>
               {verses.map((a) => {
                 const active = a.ayahNumber === currentAyah;
                 return (
@@ -593,7 +580,7 @@ function WordsTab({ surah, ayah, verse, player }: { surah: number; ayah: number;
               className={`flex min-w-[64px] flex-col items-center gap-1 rounded-xl border px-3 pb-2 pt-1 text-center transition ${on ? 'border-[#D4AF6A] bg-[#D4AF6A]/15' : 'border-slate-700 hover:border-[#D4AF6A]/50'}`}
             >
               <span className="block text-2xl leading-[2.2] text-[#F5F1E8]" style={{ fontFamily: QURAN_FONT }} lang="ar" dir="rtl">
-                {w.tokenCanonical}
+                <QWord w={w} />
               </span>
               <span className="block whitespace-nowrap border-t border-slate-700/70 pt-1 text-[10px] leading-none text-[#8FA0B5]" dir="ltr">
                 Word {w.wordPosition}

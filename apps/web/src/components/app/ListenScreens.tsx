@@ -11,7 +11,8 @@ import { useClockValue, useCurrentAyah } from '../listen/useListenPlayer.ts';
 import night from '../../assets/app/night.webp';
 import kaaba from '../../assets/app/kaaba.webp';
 import { Seek } from './Seek.tsx';
-import { SurahPlate, useChosen, useSpelling, WordRow } from './Reader.tsx';
+import { AyahEnd, QWords } from '../quran-text/QuranWords.tsx';
+import { FRAME, SurahPlate, useChosen, useSpelling, WordRow } from './Reader.tsx';
 import { Controls, editionDir, SayButton, SpeedButton, TimerSheet, tool, TranslationPick, useAwake, type ReaderContext } from './readerParts.tsx';
 import { CARD, FIELD, GOLD, GOLD_CARD, Group, Header, Pills, PlayDot, Radio, ROUND, Star, Toggle, useSay } from './ui.tsx';
 import { useWordInfo } from './words.ts';
@@ -234,7 +235,7 @@ function AyahList(c: ListenContext) {
                 <Star n={v.ayahNumber} className={`h-11 w-11 ${v.ayahNumber > 99 ? 'text-[12px]' : 'text-[14px]'}`} />
                 <span className="min-w-0 flex-1">
                   <span lang="ar" dir="rtl" className={`leading-[2.2] text-white ${tab === 'ayah' ? 'line-clamp-2' : 'line-clamp-1'}`} style={{ fontFamily: QURAN_FONT, fontSize: Math.round(21 * prefs.fontScale) }}>
-                    {splitBasmala(v).rest.map((w) => w.tokenCanonical).join(' ') || v.textCanonical}
+                    <QWords words={splitBasmala(v).rest} /><AyahEnd surah={meta!.surahNumber} ayah={v.ayahNumber} />
                   </span>
                   <span dir={dir} style={{ fontSize: Math.round(14.5 * prefs.fontScale) }} className={`leading-snug text-[#D5E2DE] ${tab === 'ayah' ? 'line-clamp-2' : on ? 'block' : 'line-clamp-4'}`}>
                     {map?.get(v.ayahNumber) ?? ''}
@@ -302,10 +303,11 @@ function WordAudio(c: ListenContext) {
         }
       />
       <div className="px-4">
-        <SurahPlate name={meta!.nameArabic} className="rounded-t-2xl" />
-        <div className="rounded-b-2xl border-2 border-[#C9A24D] bg-gradient-to-b from-[var(--ap-c1)] to-[var(--ap-c2)] px-3 pb-3 pt-2 text-center">
-          <WordRow c={c} groups={groups} index={index} pick={pick} meanings={false} />
-          <Star n={arabicNumber(c.here)} className="mt-1 h-10 w-10 text-[15px]" />
+        <div className={FRAME}>
+        <SurahPlate name={meta!.nameArabic} />
+        <div className="bg-gradient-to-b from-[var(--ap-c1)] to-[var(--ap-c2)] px-3 pb-3 pt-2 text-center">
+          <WordRow c={c} groups={groups} index={index} pick={pick} meanings={false} end />
+        </div>
         </div>
         <section className={`${GOLD_CARD} my-3 flex items-start gap-3 px-3.5 py-3 text-[16px] leading-relaxed text-[#E9F0ED]`}>
           <span className="mt-0.5 rounded-md bg-[var(--ap-on2)] px-2 text-[14px] font-bold text-white">{(prefs.translations[0] ?? 'en').split('.')[0].toUpperCase()}</span>
@@ -322,7 +324,7 @@ function WordAudio(c: ListenContext) {
           <section className="flex items-stretch gap-3 rounded-2xl border border-[color:var(--ap-line)] bg-gradient-to-r from-[var(--ap-on2)] to-[var(--ap-c2)] px-3.5 py-3">
             <div className="flex min-w-[92px] flex-col items-center justify-center">
               <span lang="ar" dir="rtl" className="text-[26px] leading-[2.1] text-white" style={{ fontFamily: QURAN_FONT }}>
-                {g.words.map((w) => w.tokenCanonical).join(' ')}
+                <QWords words={g.words} />
               </span>
               {!ar && spelling && <span className="text-[14.5px] text-[#E3ECE9]">{spelling.slice(g.position - 1, g.position - 1 + g.words.length).join(' ')}</span>}
             </div>

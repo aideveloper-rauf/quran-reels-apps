@@ -15,7 +15,7 @@
     "html_handling": "drop-trailing-slash",
     "not_found_handling": "none",
     // Pages pass the Worker (https, Arabic versions, real 404s, the admin host); pictures and built files do not.
-    "run_worker_first": ["/*", "!/assets/*", "!/images/*", "!/icons/*", "!/splash/*", "!/brand/*", "!/templates/*", "!/reciters/*.webp", "!/hadith/*.json", "!/hadith/*.webp", "!/qiraat/*.webp", "!/_data/*", "!/sw.js", "!/boot.js", "!/version.json", "!/favicon.ico", "!/og-image.jpg", "!/manifest.webmanifest"]
+    "run_worker_first": ["/*", "!/assets/*", "!/images/*", "!/icons/*", "!/splash/*", "!/brand/*", "!/templates/*", "!/reciters/*.webp", "!/hadith/*.json", "!/hadith/*.webp", "!/qiraat/*.webp", "!/_data/*", "!/qcf/*", "!/sw.js", "!/boot.js", "!/version.json", "!/favicon.ico", "!/og-image.jpg", "!/manifest.webmanifest"]
   },
   // The site's own domain (Cloudflare creates the DNS record and HTTPS certificate).
   "routes": [

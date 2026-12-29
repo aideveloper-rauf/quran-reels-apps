@@ -44,6 +44,7 @@ import { ReciterAvatar } from './ListenChrome.tsx';
 import { languageName, usePassage } from './ReaderPanel.tsx';
 import { EditionPicker } from '../quran-text/EditionPicker.tsx';
 import { litBox, QURAN_FONT } from '../quran-text/quranFont.ts';
+import { AyahEnd, QWord } from '../quran-text/QuranWords.tsx';
 import { QuranTextButton, SizeStepper } from '../quran-text/QuranTextSettings.tsx';
 import { splitBasmala } from '../home/MushafView.tsx';
 import { useClockValue, useCurrentAyah, useCurrentWord, type ListenPlayer } from './useListenPlayer.ts';
@@ -85,10 +86,10 @@ export function RecitedWords({ ayah, fallback, player, highlight }: { ayah: Qura
             {i > 0 && ' '}
             <span
               data-reciting={on || undefined}
-              style={on ? litBox(w.tokenCanonical) : undefined}
+              style={on ? litBox([w]) : undefined}
               className={`transition-colors duration-150 ${on ? 'q-lit text-[#6EE7B7] [--q-bg:rgba(16,185,129,0.28)] [text-shadow:0_0_18px_rgba(52,211,153,0.75)]' : ''}`}
             >
-              {w.tokenCanonical}
+              <QWord w={w} />
             </span>
           </Fragment>
         );
@@ -111,17 +112,6 @@ export function ListenBanner({ title, subtitle }: { title: string; subtitle: str
         </div>
       </div>
     </section>
-  );
-}
-
-/** Small gold ayah medallion (eight-point star) with the ayah number. */
-function AyahMark({ n }: { n: number }) {
-  return (
-    <span className="relative inline-flex h-[1.25em] w-[1.25em] shrink-0 items-center justify-center align-[0.2em] font-sans font-bold leading-none text-[#F5D27A]" aria-label={`Ayah ${n}`}>
-      <span className="absolute inset-[14%] rotate-45 rounded-[4px] border-2 border-[#D4AF6A]" aria-hidden="true" />
-      <span className="absolute inset-[14%] rounded-[4px] border-2 border-[#D4AF6A]" aria-hidden="true" />
-      <span className={`relative ${n > 99 ? 'text-[0.32em]' : 'text-[0.4em]'}`}>{n}</span>
-    </span>
   );
 }
 
@@ -402,7 +392,7 @@ export function ListenStage({
                 onClick={hideText ? () => setRevealed(`${surah}:${shownAyah}`) : undefined}
                 data-no-translate
               >
-                <RecitedWords ayah={ayah} fallback={ayahText} player={player} highlight={prefs.mode === 'word' && prefs.showWordHighlight} /> <AyahMark n={shownAyah} />
+                <RecitedWords ayah={ayah} fallback={ayahText} player={player} highlight={prefs.mode === 'word' && prefs.showWordHighlight} /><AyahEnd surah={surah} ayah={shownAyah} />
               </p>
               {hideText && (
                 <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-[#9FB0C2]">
