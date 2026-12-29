@@ -2,11 +2,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BookOpenText, Bookmark, Gauge, Headphones, Languages, Layers, Loader2, NotebookPen, Pause, Play, Repeat, Share2, SkipBack, SkipForward, Sparkles, Volume2 } from 'lucide-react';
 import type { DiscoverEdition, DiscoverReciter, QuranAyah, QuranSurah } from '@quran-reels/shared-types';
-import { languageName } from '../listen/ReaderPanel.tsx';
+import { EditionPicker } from '../quran-text/EditionPicker.tsx';
 import type { ListenPrefs } from '../listen/listenData.ts';
 import type { ListenPlayer } from '../listen/useListenPlayer.ts';
 import { track, useNotes } from './activity.ts';
-import { editionName } from './store.ts';
 import { FIELD, GOLD, ON, ROUND, Row, Sheet, useSay } from './ui.tsx';
 import { Seek } from './Seek.tsx';
 import { sayWord } from './words.ts';
@@ -197,30 +196,12 @@ export function Controls(c: ReaderContext) {
 export const tool = (on = false) =>
   `flex h-[74px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-center text-[13px] font-medium leading-tight text-white active:scale-[0.97] ${on ? ON : 'border-[#8B7B3A]/60 bg-gradient-to-b from-[var(--ap-c1)] to-[var(--ap-c2)]'}`;
 
-/** A button that opens the phone's own list of translations. */
-export function TranslationPick({ children, className = ROUND, prefs, setPrefs, translationEditions }: ReaderContext & { children: ReactNode; className?: string }) {
-  const { say } = useSay();
-  return (
-    <label className={`relative ${className}`}>
-      {children}
-      <select aria-label={say(['Translation', 'الترجمة'])} value={prefs.translations[0]} onChange={(e) => setPrefs({ translations: [e.target.value], showTranslation: true })} className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
-        <TranslationOptions editions={translationEditions} />
-      </select>
-    </label>
-  );
-}
-export const TranslationOptions = ({ editions }: { editions: DiscoverEdition[] }) => (
-  <>
-    {[...editions]
-      .sort((a, b) => languageName(a.language).localeCompare(languageName(b.language)) || a.englishName.localeCompare(b.englishName))
-      .map((e) => (
-        <option key={e.identifier} value={e.identifier}>
-          {languageName(e.language)} — {editionName(e)}
-        </option>
-      ))}
-  </>
+/** A button that opens the list of translations. */
+export const TranslationPick = ({ children, className = ROUND, prefs, setPrefs, translationEditions }: ReaderContext & { children: ReactNode; className?: string }) => (
+  <EditionPicker value={prefs.translations[0]} editions={translationEditions} onPick={(v) => setPrefs({ translations: [v], showTranslation: true })} className={className}>
+    {children}
+  </EditionPicker>
 );
-
 export function SayButton({ url }: { url: string }) {
   const { say } = useSay();
   return (

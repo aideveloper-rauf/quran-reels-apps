@@ -29,6 +29,7 @@ import {
   Share2,
   SkipBack,
   SkipForward,
+  Type,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -39,8 +40,11 @@ import { ReciterAvatar } from '../listen/ListenChrome.tsx';
 import { ReciterPickerModal } from '../quran-explorer/ReciterPicker.tsx';
 import { BrandSelect, type SelectOption } from '../BrandSelect.tsx';
 import { MushafView } from './MushafView.tsx';
+import { EditionPicker } from '../quran-text/EditionPicker.tsx';
+import { litBox } from '../quran-text/quranFont.ts';
+import { QuranTextButton } from '../quran-text/QuranTextSettings.tsx';
 import { createReelUrl } from '../studio-discover/reelPrefill.ts';
-import { AyahBlock, QURAN_FONT, useBasmalaWords, usePassage } from '../listen/ReaderPanel.tsx';
+import { AyahBlock, GOLD_LIT, QURAN_FONT, useBasmalaWords, usePassage } from '../listen/ReaderPanel.tsx';
 import { DEFAULT_RECITER, formatClock, LIBRARY_AVAILABLE, listenStorage, type ListenMode, type ListenPrefs } from '../listen/listenData.ts';
 import { LIBRARY_RECITER, useClockValue, useCurrentAyah, useCurrentWord, useInBismillah, useListenPlayer, type ListenPlayer } from '../listen/useListenPlayer.ts';
 import { PLAY_QURAN_EVENT } from './HomeHero.tsx';
@@ -50,7 +54,7 @@ type SyncMode = Exclude<ListenMode, 'audio'>;
 const BLOCKED = 'Press play to start listening.';
 
 /** Line height of the Arabic text, in em. The viewport is exactly three of these lines tall. */
-const LINE_EM = 2.4;
+const LINE_EM = 2.5;
 const VISIBLE_LINES = 3;
 
 /** Gold filigree for the corners of the Mushaf frame. */
@@ -104,14 +108,6 @@ function keepWordVisible(box: HTMLElement | null, wordId: number | null) {
   const r = el.getBoundingClientRect();
   if (r.top >= b.top - 2 && r.bottom <= b.bottom + 2) return;
   scrollToLine(box, r.top - b.top + box.scrollTop - lineHeightOf(box));
-}
-
-function languageLabel(code: string): string {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
-  } catch {
-    return code;
-  }
 }
 
 export default function QuranHomeReader() {
@@ -428,7 +424,6 @@ export default function QuranHomeReader() {
   const reciterName = prefsState.reciter === LIBRARY_RECITER ? 'Recitation Library' : (reciter?.englishName ?? 'Mishary Alafasy');
   const progressPct = duration > 0 && ours ? Math.min(100, (time / duration) * 100) : 0;
   const volume = muted ? 0 : prefsState.volume;
-  const sortedEditions = useMemo(() => [...editions].sort((a, b) => a.language.localeCompare(b.language) || a.englishName.localeCompare(b.englishName)), [editions]);
   const surahOptions = useMemo<SelectOption[]>(
     () =>
       (surahs.length ? surahs : Array.from({ length: 114 }, (_, i) => ({ surahNumber: i + 1 }) as QuranSurah)).map((s) => ({
@@ -451,11 +446,6 @@ export default function QuranHomeReader() {
     return list;
   }, [reciters, reciter, prefsState.reciter, reciterName]);
   const edition = editions.find((e) => e.identifier === translationId);
-  const translationOptions = useMemo<SelectOption[]>(() => {
-    const list: SelectOption[] = sortedEditions.map((x) => ({ value: x.identifier, label: `${languageLabel(x.language)} — ${x.englishName}` }));
-    if (!edition) list.push({ value: translationId, label: translationId });
-    return list;
-  }, [sortedEditions, edition, translationId]);
   const juz = ayahs.find((a) => a.ayahNumber === hereAyah)?.juzNumber ?? ayahs[0]?.juzNumber ?? null;
   // Highlight only with verified timing: words need word timing, otherwise fall back to whole ayahs.
   const shownMode: SyncMode = mode === 'word' && !player.wordTimings ? 'ayah' : mode;
@@ -586,7 +576,7 @@ export default function QuranHomeReader() {
                 dir="rtl"
                 lang="ar"
                 aria-label={`Surah ${meta?.nameTransliteration ?? surahNumber}, verses`}
-                className="relative overflow-y-auto overflow-x-hidden text-center text-[#F1EBDD] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className="q-text relative overflow-y-auto overflow-x-hidden text-center text-[#F1EBDD] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 style={{ fontFamily: QURAN_FONT, fontSize: 'var(--qfs)', lineHeight: LINE_EM, height: `calc(var(--qfs) * ${LINE_EM * VISIBLE_LINES})` }}
               >
                 {versesError ? (
@@ -598,9 +588,9 @@ export default function QuranHomeReader() {
                 ) : (
                   <>
                     {basmalaWords.length > 0 && (
-                      <p className={`mx-auto w-fit rounded-xl px-3 text-[#F5F1E8] transition ${basmalaActive && prefsState.showWordHighlight ? 'bg-[#D4AF6A]/15 shadow-[0_0_0_1px_#D4AF6A]' : ''}`}>
+                      <p className={`mx-auto w-fit rounded-xl px-[0.5em] text-[#F5F1E8] transition ${basmalaActive && prefsState.showWordHighlight ? 'bg-[#D4AF6A]/15 shadow-[0_0_0_1px_#D4AF6A]' : ''}`}>
                         {basmalaWords.map((w) => (
-                          <span key={w.id} data-word={w.id} role="button" tabIndex={0} onClick={() => onWord(1, w.id)} onKeyDown={(e) => e.key === 'Enter' && onWord(1, w.id)} className="cursor-pointer px-1">
+                          <span key={w.id} data-word={w.id} role="button" tabIndex={0} onClick={() => onWord(1, w.id)} onKeyDown={(e) => e.key === 'Enter' && onWord(1, w.id)} style={w.id === currentWord ? litBox(w.tokenCanonical) : undefined} className={`mx-[0.13em] inline-block cursor-pointer ${shownMode === 'word' && syncOk && prefsState.showWordHighlight && w.id === currentWord ? GOLD_LIT : ''}`}>
                             {w.tokenCanonical}
                           </span>
                         ))}
@@ -644,7 +634,7 @@ export default function QuranHomeReader() {
               {syncNote ? (
                 <span className="text-[#F5D27A]">{syncNote}</span>
               ) : prefsState.showTranslation ? (
-                <p className="line-clamp-2 text-[13px] leading-snug text-[#D5DCE6]" dir={edition?.direction === 'rtl' ? 'rtl' : 'ltr'}>
+                <p className="line-clamp-3 leading-snug text-[#D5DCE6]" style={{ fontSize: Math.round(14 * prefsState.fontScale) }} dir={edition?.direction === 'rtl' ? 'rtl' : 'ltr'}>
                   <span className="font-semibold text-[#E9C46A]">{surahNumber}:{hereAyah}</span> {translation ? translation.get(hereAyah) || '—' : 'Loading translation…'}
                 </p>
               ) : null}
@@ -657,17 +647,13 @@ export default function QuranHomeReader() {
               <button type="button" aria-pressed={prefsState.showTranslation} onClick={() => updatePrefs({ showTranslation: !prefsState.showTranslation })} className="flex min-w-0 flex-1 items-center gap-2.5 text-start">
                 <Languages className="h-5 w-5 shrink-0 text-[#E3E8EE]" aria-hidden="true" /> Translation
               </button>
-              <BrandSelect
-                ariaLabel="Translation"
-                placeholder="Search language or translator…"
-                value={translationId}
-                onChange={(v) => updatePrefs({ translations: [v], showTranslation: true })}
-                options={translationOptions}
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-white/15 px-1.5 py-0.5 text-[11px] font-semibold text-[#E3E8EE] hover:border-[#D4AF6A]/60"
-              >
+              <EditionPicker value={translationId} editions={editions} onPick={(v) => updatePrefs({ translations: [v], showTranslation: true })} className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-white/15 px-1.5 py-0.5 text-[11px] font-semibold text-[#E3E8EE] hover:border-[#D4AF6A]/60">
                 {(edition?.language ?? 'en').toUpperCase()} <ChevronDown className="h-3 w-3" aria-hidden="true" />
-              </BrandSelect>
+              </EditionPicker>
             </div>
+            <QuranTextButton prefs={prefsState} setPrefs={updatePrefs} className={toolCls}>
+              <Type className="h-5 w-5 shrink-0 text-[#E3E8EE]" aria-hidden="true" /> Font &amp; size
+            </QuranTextButton>
             <Link to={tafsirHref} className={toolCls}>
               <BookOpenText className="h-5 w-5 shrink-0 text-[#E3E8EE]" aria-hidden="true" /> Tafsir
             </Link>

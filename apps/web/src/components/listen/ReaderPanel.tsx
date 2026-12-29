@@ -4,22 +4,24 @@
  * Word-by-Word / Tajweed panel for the ayah being recited or selected.
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpenText, ChevronDown, Eye, EyeOff, Info, Languages, List, Loader2, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpenText, ChevronDown, Eye, EyeOff, Info, Languages, List, Loader2, Sparkles, Type } from 'lucide-react';
 import type { DiscoverEdition, DiscoverReciter, DiscoverTajweedWord, QuranAyah, QuranSurah } from '@quran-reels/shared-types';
-import { BrandSelect } from '../BrandSelect.tsx';
 import { api, ApiError } from '../../services/api.ts';
 import { TajweedText } from '../studio-discover/discoverShared.tsx';
 import { card, ReciterAvatar } from './ListenChrome.tsx';
 import { TRANSLITERATION_EDITION, type ListenPrefs } from './listenData.ts';
+import { EditionPicker } from '../quran-text/EditionPicker.tsx';
+import { litBox, QURAN_FONT } from '../quran-text/quranFont.ts';
+import { QuranTextButton, SizeStepper } from '../quran-text/QuranTextSettings.tsx';
 import { useCurrentAyah, useCurrentWord, useInBismillah, type ListenPlayer } from './useListenPlayer.ts';
 
-export const QURAN_FONT = "'Amiri Quran','Amiri',serif";
+export { QURAN_FONT };
 
 /* ------------------------------------------------------------------------------------------ */
 
-/** Ornamental ayah-end marker (8-point star), like the printed Mushaf. */
+/** Ornamental ayah-end marker (8-point star), like the printed Mushaf. Measured in em: it grows with the text. */
 const AyahMarker = ({ n, active }: { n: number; active: boolean }) => (
-  <span className="relative mx-1.5 inline-flex h-10 w-10 shrink-0 translate-y-1.5 items-center justify-center align-middle" aria-label={`Ayah ${n}`}>
+  <span className="relative mx-[0.2em] inline-flex h-[1.3em] w-[1.3em] shrink-0 items-center justify-center align-[0.2em] leading-none" aria-label={`Ayah ${n}`}>
     <svg viewBox="0 0 40 40" className={`absolute inset-0 h-full w-full ${active ? 'drop-shadow-[0_0_8px_rgba(212,175,106,0.8)]' : ''}`} aria-hidden="true">
       <g fill={active ? 'rgba(212,175,106,0.22)' : 'none'} stroke="#D4AF6A" strokeWidth="1.6">
         <rect x="8" y="8" width="24" height="24" rx="2" />
@@ -27,9 +29,12 @@ const AyahMarker = ({ n, active }: { n: number; active: boolean }) => (
       </g>
       <circle cx="20" cy="20" r="9.5" fill="#081321" stroke="#D4AF6A" strokeWidth="1.2" />
     </svg>
-    <span className={`relative font-sans text-[12px] font-bold ${active ? 'text-[#FDE68A]' : 'text-[#D4AF6A]'}`}>{n}</span>
+    <span className={`relative font-sans font-bold ${n > 99 ? 'text-[0.32em]' : 'text-[0.4em]'} ${active ? 'text-[#FDE68A]' : 'text-[#D4AF6A]'}`}>{n}</span>
   </span>
 );
+
+/** Gold box and ring of the recited word. */
+export const GOLD_LIT = 'q-lit text-[#FDE68A] [--q-bg:rgba(212,175,106,0.24)] [--q-ring:0_0_0_2px_#D4AF6A,0_0_18px_rgba(212,175,106,0.5)]';
 
 interface AyahProps {
   ayah: QuranAyah;
@@ -52,7 +57,7 @@ export const AyahBlock = memo(function AyahBlock({ ayah, active, activeWordId, m
     <span
       id={`listen-ayah-${ayah.ayahNumber}`}
       data-ayah={ayah.ayahNumber}
-      className={`rounded-xl px-1.5 pb-[0.28em] pt-0 transition-colors duration-300 [-webkit-box-decoration-break:clone] [box-decoration-break:clone] ${ayahHighlight ? 'bg-[#0D806A]/25 shadow-[0_0_0_1px_rgba(16,185,129,0.35)]' : ''} ${
+      className={`rounded-xl px-[0.2em] py-[0.12em] transition-colors duration-300 [-webkit-box-decoration-break:clone] [box-decoration-break:clone] ${ayahHighlight ? 'bg-[#0D806A]/25 shadow-[0_0_0_1px_rgba(16,185,129,0.35)]' : ''} ${
         hidden ? 'blur-md hover:blur-sm' : ''
       }`}
     >
@@ -67,8 +72,9 @@ export const AyahBlock = memo(function AyahBlock({ ayah, active, activeWordId, m
                 tabIndex={timed ? 0 : undefined}
                 onClick={() => onWord(ayah.ayahNumber, w.id)}
                 onKeyDown={(e) => e.key === 'Enter' && onWord(ayah.ayahNumber, w.id)}
-                className={`inline-block cursor-pointer rounded-lg px-1 pb-[0.3em] pt-[0.05em] leading-[1.75] transition-all duration-150 ${
-                  on ? 'bg-[#D4AF6A]/25 text-[#FDE68A] shadow-[0_0_0_2px_#D4AF6A,0_0_18px_rgba(212,175,106,0.55)]' : active && mode === 'word' ? 'text-[#F5F1E8]' : 'hover:text-[#FDE68A]'
+                style={on ? litBox(w.tokenCanonical) : undefined}
+                className={`mx-[0.13em] inline-block cursor-pointer transition-colors duration-150 ${
+                  on ? GOLD_LIT : active && mode === 'word' ? 'text-[#F5F1E8]' : 'hover:text-[#FDE68A]'
                 }`}
               >
                 {w.tokenCanonical}
@@ -116,7 +122,11 @@ export function centerAyah(box: HTMLElement | null, ayah: number) {
   const margin = 24;
   const target = height + margin * 2 > box.clientHeight ? top - margin : top - (box.clientHeight - height) / 2;
   const max = box.scrollHeight - box.clientHeight;
-  const next = Math.max(0, Math.min(max, target));
+  // Stop between two lines, so the marks of the first visible line are never cut off.
+  const lineH = parseFloat(getComputedStyle(el).lineHeight);
+  const lineTop = top - (lineH - rects[0].height) / 2;
+  const snapped = lineH > 0 ? lineTop - Math.round((lineTop - target) / lineH) * lineH : target;
+  const next = Math.max(0, Math.min(max, snapped));
   if (Math.abs(next - box.scrollTop) > 4) box.scrollTo({ top: next, behavior: 'smooth' });
 }
 
@@ -204,7 +214,7 @@ export function ReaderPanel(props: ReaderProps) {
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div className="relative -mt-1 min-w-0 flex-1 rounded-[28px] sm:flex-none border-2 border-[#D4AF6A]/80 bg-gradient-to-b from-[#0E1D30] to-[#081321] px-6 py-2 text-center shadow-[0_0_24px_rgba(212,175,106,0.2)] sm:px-12">
-          <p className="pb-1 text-2xl leading-[1.9] text-[#F5F1E8] sm:text-3xl" dir="rtl" lang="ar" style={{ fontFamily: QURAN_FONT }}>
+          <p className="text-2xl leading-[2.1] text-[#F5F1E8] sm:text-3xl" dir="rtl" lang="ar" style={{ fontFamily: QURAN_FONT }}>
             سُورَةُ {meta?.nameArabic ?? ''}
           </p>
           <p className="truncate text-xs text-[#CBD5E1] sm:text-sm">
@@ -237,7 +247,7 @@ export function ReaderPanel(props: ReaderProps) {
         ref={scrollRef}
         onWheel={() => (userScrolledAt.current = Date.now())}
         onTouchMove={() => (userScrolledAt.current = Date.now())}
-        className="relative flex-1 overflow-y-auto min-h-[260px] px-4 pb-4 pt-2 sm:px-8"
+        className="relative flex-1 overflow-y-auto min-h-[260px] px-4 pb-8 pt-3 [mask-image:linear-gradient(to_bottom,black_calc(100%-32px),transparent)] sm:px-8"
       >
         {prefs.mode === 'audio' ? (
           <AudioOnlyCard meta={meta} player={player} reciter={props.reciter} reciterLabel={props.reciterLabel} currentAyah={currentAyah} />
@@ -252,12 +262,12 @@ export function ReaderPanel(props: ReaderProps) {
         ) : (
           <>
             {basmalaWords.length > 0 && (
-              <div className="mb-2 text-center">
+              <div className="mb-3 text-center">
                 <p
                   dir="rtl"
                   lang="ar"
-                  className={`inline-block rounded-xl px-4 py-1 text-[#F5F1E8] transition ${basmalaActive && prefs.showWordHighlight ? 'bg-[#D4AF6A]/15 shadow-[0_0_0_1px_#D4AF6A]' : ''}`}
-                  style={{ fontFamily: QURAN_FONT, fontSize: fontPx * 1.05 }}
+                  className={`q-text inline-block rounded-xl px-[0.6em] leading-[2.4] text-[#F5F1E8] transition ${basmalaActive && prefs.showWordHighlight ? 'bg-[#D4AF6A]/15 shadow-[0_0_0_1px_#D4AF6A]' : ''}`}
+                  style={{ fontFamily: QURAN_FONT, fontSize: fontPx }}
                 >
                   {basmalaWords.map((w) => (
                     <span
@@ -266,16 +276,17 @@ export function ReaderPanel(props: ReaderProps) {
                       tabIndex={0}
                       onClick={() => onWord(1, w.id)}
                       onKeyDown={(e) => e.key === 'Enter' && onWord(1, w.id)}
-                      className={`inline-block cursor-pointer rounded-lg px-1 ${prefs.mode === 'word' && prefs.showWordHighlight && w.id === currentWord ? 'text-[#FDE68A] shadow-[0_0_0_2px_#D4AF6A]' : ''}`}
+                      style={w.id === currentWord ? litBox(w.tokenCanonical) : undefined}
+                      className={`mx-[0.13em] inline-block cursor-pointer ${prefs.mode === 'word' && prefs.showWordHighlight && w.id === currentWord ? GOLD_LIT : ''}`}
                     >
                       {w.tokenCanonical}
                     </span>
                   ))}
                 </p>
-                <div className="mx-auto mt-1 h-px w-2/3 bg-gradient-to-r from-transparent via-[#D4AF6A]/70 to-transparent" />
+                <div className="mx-auto mt-2 h-px w-2/3 bg-gradient-to-r from-transparent via-[#D4AF6A]/70 to-transparent" />
               </div>
             )}
-            <div dir="rtl" lang="ar" className="text-center leading-[2.8] text-[#E8E2D4]" style={{ fontFamily: QURAN_FONT, fontSize: fontPx }}>
+            <div dir="rtl" lang="ar" className="q-text text-center leading-[2.65] text-[#E8E2D4]" style={{ fontFamily: QURAN_FONT, fontSize: fontPx }}>
               {verses.map((a) => {
                 const active = a.ayahNumber === currentAyah;
                 return (
@@ -477,13 +488,10 @@ function StudyTabs({
         {tabBtn('words', 'Word by Word', BookOpenText)}
         {tabBtn('tajweed', 'Tajweed', Sparkles)}
         <div className="ms-auto flex items-center gap-1.5 text-sm text-[#CBD5E1]">
-          <span className="hidden sm:inline">Font</span>
-          <button type="button" aria-label="Smaller text" onClick={() => onPrefs({ fontScale: Math.max(0.7, +(prefs.fontScale - 0.1).toFixed(2)) })} className="h-8 w-8 rounded-lg border border-slate-700 text-sm hover:text-white">
-            A
-          </button>
-          <button type="button" aria-label="Larger text" onClick={() => onPrefs({ fontScale: Math.min(1.8, +(prefs.fontScale + 0.1).toFixed(2)) })} className="h-8 w-8 rounded-lg border border-slate-700 text-base font-bold hover:text-white">
-            A+
-          </button>
+          <SizeStepper prefs={prefs} setPrefs={onPrefs} />
+          <QuranTextButton prefs={prefs} setPrefs={onPrefs} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#D4AF6A]/50 px-3 text-[13px] font-semibold text-[#F5D27A] transition hover:bg-[#D4AF6A]/10">
+            <Type className="h-4 w-4" aria-hidden="true" /> Font
+          </QuranTextButton>
         </div>
       </div>
       <div className="mt-2.5 max-h-[220px] overflow-y-auto">
@@ -509,11 +517,6 @@ export function languageName(code: string) {
   }
 }
 
-function editionLabel(editions: DiscoverEdition[], id: string) {
-  const e = editions.find((x) => x.identifier === id);
-  return e ? `${e.englishName} (${e.language})` : id;
-}
-
 function TranslationTab({ surah, ayah, prefs, editions, onPrefs, revealed, onToggleReveal }: { surah: number; ayah: number; prefs: ListenPrefs; editions: DiscoverEdition[]; onPrefs: (p: Partial<ListenPrefs>) => void; revealed: boolean; onToggleReveal: () => void }) {
   const edition = prefs.translations[0] ?? 'en.sahih';
   const { map, error } = usePassage(surah, prefs.showTranslation ? edition : null);
@@ -525,28 +528,18 @@ function TranslationTab({ surah, ayah, prefs, editions, onPrefs, revealed, onTog
     <div className="rounded-xl bg-[#0A1624] p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <AyahBadge n={ayah} />
-        <span className="min-w-0 max-w-[240px] sm:max-w-[320px]">
-          <BrandSelect
-            value={edition}
-            onChange={(v) => onPrefs({ translations: [v] })}
-            ariaLabel="Translation"
-            placeholder="Search language or translator…"
-            options={[
-              ...[...editions]
-                .sort((a, b) => a.language.localeCompare(b.language) || a.englishName.localeCompare(b.englishName))
-                .map((x) => ({ value: x.identifier, label: `${languageName(x.language)} — ${x.englishName}` })),
-              ...(e ? [] : [{ value: edition, label: edition }]),
-            ]}
-            className={MINI_SELECT}
-          />
-        </span>
+        <EditionPicker value={edition} editions={editions} onPick={(v) => onPrefs({ translations: [v] })} className={PICK}>
+          <Languages className="h-4 w-4 shrink-0 text-[#F5D27A]" aria-hidden="true" />
+          <span className="min-w-0 truncate">{e ? `${languageName(e.language)} — ${e.englishName}` : edition}</span>
+          <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </EditionPicker>
         {prefs.memorize && prefs.memorizeHide && (
           <button type="button" onClick={onToggleReveal} className="inline-flex items-center gap-1 rounded-lg border border-[#D4AF6A]/40 px-2 py-1 text-xs text-[#F5E6BE]">
             {revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />} {revealed ? 'Hide' : 'Reveal'} ayah {ayah}
           </button>
         )}
       </div>
-      <p className="text-base leading-relaxed text-[#F5F1E8] sm:text-lg" dir={e?.direction === 'rtl' ? 'rtl' : 'ltr'}>
+      <p className="leading-relaxed text-[#F5F1E8]" style={{ fontSize: Math.round(17 * prefs.fontScale) }} dir={e?.direction === 'rtl' ? 'rtl' : 'ltr'}>
         {error ? <span className="text-xs text-rose-300">{error}</span> : map ? map.get(ayah) || '—' : <span className="text-xs text-[#8FA0B5]">Loading…</span>}
       </p>
       <p className="mt-2 text-[10px] text-[#7E8EA1]">Translation by Qurani.ai. The Arabic above is our verified text.</p>
@@ -561,28 +554,18 @@ function TafsirTab({ surah, ayah, prefs, editions, onPrefs }: { surah: number; a
     <div className="rounded-xl bg-[#0A1624] p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <AyahBadge n={ayah} />
-        <span className="min-w-0 max-w-[260px] sm:max-w-[340px]">
-          <BrandSelect
-            value={prefs.tafsir}
-            onChange={(v) => onPrefs({ tafsir: v })}
-            ariaLabel="Tafsir"
-            placeholder="Search tafsir…"
-            options={[
-              ...[...editions]
-                .sort((a, b) => a.language.localeCompare(b.language) || a.englishName.localeCompare(b.englishName))
-                .map((x) => ({ value: x.identifier, label: `${x.language.toUpperCase()} — ${x.englishName}` })),
-              ...(e ? [] : [{ value: prefs.tafsir, label: editionLabel(editions, prefs.tafsir) }]),
-            ]}
-            className={MINI_SELECT}
-          />
-        </span>
+        <EditionPicker kind="tafsir" value={prefs.tafsir} editions={editions} onPick={(v) => onPrefs({ tafsir: v })} className={PICK}>
+          <BookOpenText className="h-4 w-4 shrink-0 text-[#F5D27A]" aria-hidden="true" />
+          <span className="min-w-0 truncate">{e ? `${languageName(e.language)} — ${e.englishName}` : prefs.tafsir}</span>
+          <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </EditionPicker>
       </div>
       {error ? (
         <p className="text-xs text-rose-300">{error}</p>
       ) : !map ? (
         <p className="text-xs text-[#8FA0B5]">Loading tafsir…</p>
       ) : (
-        <p className="whitespace-pre-line text-sm leading-relaxed text-[#CBD5E1]" dir={e?.direction === 'rtl' ? 'rtl' : 'ltr'}>
+        <p className="whitespace-pre-line leading-relaxed text-[#CBD5E1]" style={{ fontSize: Math.round(15 * prefs.fontScale) }} dir={e?.direction === 'rtl' ? 'rtl' : 'ltr'}>
           {map.get(ayah) || 'This edition explains this ayah together with the ayahs around it — see the neighbouring ayahs.'}
         </p>
       )}
@@ -609,7 +592,7 @@ function WordsTab({ surah, ayah, verse, player }: { surah: number; ayah: number;
               onClick={() => (t ? player.seekToWord(w.id) : player.seekToAyah(ayah, true))}
               className={`flex min-w-[64px] flex-col items-center gap-1 rounded-xl border px-3 pb-2 pt-1 text-center transition ${on ? 'border-[#D4AF6A] bg-[#D4AF6A]/15' : 'border-slate-700 hover:border-[#D4AF6A]/50'}`}
             >
-              <span className="block pb-1 text-2xl leading-[2] text-[#F5F1E8]" style={{ fontFamily: QURAN_FONT }} lang="ar" dir="rtl">
+              <span className="block text-2xl leading-[2.2] text-[#F5F1E8]" style={{ fontFamily: QURAN_FONT }} lang="ar" dir="rtl">
                 {w.tokenCanonical}
               </span>
               <span className="block whitespace-nowrap border-t border-slate-700/70 pt-1 text-[10px] leading-none text-[#8FA0B5]" dir="ltr">
@@ -631,8 +614,9 @@ function WordsTab({ surah, ayah, verse, player }: { surah: number; ayah: number;
   );
 }
 
-const MINI_SELECT =
-  'flex w-full min-w-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#07111F] py-1 ps-2 pe-2 text-start text-xs text-[#CBD5E1] transition hover:border-[#D4AF6A]/60 focus:outline-none focus-visible:border-[#D4AF6A]';
+/** Opens the list of translations or tafsirs. */
+const PICK =
+  'inline-flex min-w-0 max-w-full items-center gap-2 rounded-full border border-[#D4AF6A]/45 bg-[#D4AF6A]/8 px-3.5 py-2 text-start text-[13.5px] font-medium text-[#F5F1E8] transition hover:border-[#D4AF6A] hover:bg-[#D4AF6A]/15';
 
 export function TajweedTab({ surah, ayah }: { surah: number; ayah: number }) {
   const ref = `${surah}:${ayah}`;

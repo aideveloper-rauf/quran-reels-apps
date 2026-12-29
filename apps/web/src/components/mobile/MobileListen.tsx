@@ -10,6 +10,8 @@ import { useLang } from '../../site/lang.ts';
 import { ReciterAvatar } from '../listen/ListenChrome.tsx';
 import { coverFor, RecitedWords } from '../listen/ListenStage.tsx';
 import { usePassage } from '../listen/ReaderPanel.tsx';
+import { QURAN_FONT } from '../quran-text/quranFont.ts';
+import { QuranTextButton } from '../quran-text/QuranTextSettings.tsx';
 import { TimerSheet } from '../app/readerParts.tsx';
 import { Seek } from '../app/Seek.tsx';
 import { Pills } from '../app/ui.tsx';
@@ -69,7 +71,7 @@ export function MobileListen({
   const ayah = verses.find((v) => v.ayahNumber === n);
   const translation = usePassage(surah, prefs.showTranslation ? (prefs.translations[0] ?? 'en.sahih') : null);
   const meaning = prefs.showTranslation ? translation.map?.get(n) : undefined;
-  const size = (ayah?.textCanonical.length ?? 0) > 260 ? 'text-[21px]' : (ayah?.textCanonical.length ?? 0) > 90 ? 'text-[25px]' : 'text-[31px]';
+  const size = (ayah?.textCanonical.length ?? 0) > 260 ? 21 : (ayah?.textCanonical.length ?? 0) > 90 ? 25 : 31;
   const RepeatIcon = prefs.repeat === 'ayah' ? Repeat1 : Repeat;
   const round = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#0C2723] text-white active:scale-95';
   const ctl = 'flex h-12 w-12 items-center justify-center rounded-full text-[#E3ECE9] active:bg-white/10';
@@ -175,24 +177,25 @@ export function MobileListen({
 
       <section className="mt-3 rounded-2xl border border-[#8B7B3A]/60 bg-gradient-to-b from-[#0B2D27] to-[#061A17] p-2.5">
         <div className="mb-2 flex items-center justify-between px-1">
-          <h2 className="text-[17px] font-semibold text-white">{say(['Now Reciting', 'يُتلى الآن'])}</h2>
+          <h2 className="flex-1 text-[17px] font-semibold text-white">{say(['Now Reciting', 'يُتلى الآن'])}</h2>
+          <QuranTextButton prefs={prefs} setPrefs={setPrefs} className="me-2 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white" />
           <Link to={`/quran/${surah}?ayah=${n}`} className="inline-flex items-center gap-1 rounded-full bg-gradient-to-b from-[#22C55E] to-[#15803D] px-3.5 py-1 text-[14px] font-semibold text-white">
             {say(['Ayah', 'الآية'])} {n} <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
-        <div className="relative rounded-xl border border-[#D4AF6A]/80 px-6 py-6 text-center">
+        <div className="relative rounded-xl border border-[#D4AF6A]/80 px-5 py-10 text-center">
           {['start-0 top-0 rtl:-scale-x-100', 'end-0 top-0 -scale-x-100 rtl:scale-x-100', 'bottom-0 start-0 -scale-y-100 rtl:-scale-x-100', 'bottom-0 end-0 -scale-100 rtl:scale-x-100'].map((c) => (
             <img key={c} src={corner} alt="" className={`pointer-events-none absolute h-11 w-11 ${c}`} />
           ))}
           {ayah ? (
-            <p lang="ar" dir="rtl" className={`font-quran leading-[2] text-white ${size}`}>
+            <p lang="ar" dir="rtl" className="q-text leading-[2.4] text-white" style={{ fontFamily: QURAN_FONT, fontSize: Math.round(size * prefs.fontScale) }}>
               <RecitedWords ayah={ayah} fallback={ayah.textCanonical} player={player} highlight={prefs.showWordHighlight} />
             </p>
           ) : (
             <div className="mx-auto h-12 w-2/3 animate-pulse rounded-xl bg-white/5" aria-hidden="true" />
           )}
           {meaning && (
-            <p dir="auto" className="mt-2 text-[16px] leading-relaxed text-[#E3ECE9]">
+            <p dir="auto" className="mt-3 leading-relaxed text-[#E3ECE9]" style={{ fontSize: Math.round(16 * prefs.fontScale) }}>
               {meaning}
             </p>
           )}

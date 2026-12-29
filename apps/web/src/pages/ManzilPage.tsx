@@ -352,7 +352,7 @@ export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
             <Switch icon={Languages} label="Show Translation" on={options.translation} onChange={(v) => set({ translation: v })} />
             <Switch icon={Layers} label="Show Tafsir" on={options.tafsir} onChange={(v) => set({ tafsir: v })} />
             <div className="flex items-center gap-3 pt-4 text-[15px] text-[#E9EEF3]">
-              <AArrowUp className="h-5 w-5" aria-hidden="true" /> <span className="flex-1">Arabic Font Size</span>
+              <AArrowUp className="h-5 w-5" aria-hidden="true" /> <span className="flex-1">Text size</span>
               <button type="button" aria-label="Smaller text" disabled={options.size <= 18} onClick={() => set({ size: options.size - 2 })} className={SMALL}>
                 <Minus className="h-4 w-4" />
               </button>
@@ -433,6 +433,7 @@ export function ManzilPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               )}
             </div>
             <ManzilMeaning
+              size={options.size}
               player={shown} surah={m.surah} ayah={chosen?.surah === m.surah ? chosen.ayah : first}
               showTranslation={options.translation && view !== 'translation'} showTafsir={options.tafsir}
               translation={translation} tafsir={tafsir} translations={translations} tafsirs={tafsirs}

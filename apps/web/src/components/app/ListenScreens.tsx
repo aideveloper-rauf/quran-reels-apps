@@ -233,10 +233,10 @@ function AyahList(c: ListenContext) {
               <button key={v.ayahNumber} type="button" data-n={v.ayahNumber} onClick={() => c.goTo(meta!.surahNumber, v.ayahNumber, { autoplay: true })} className={`mb-2 flex w-full items-center gap-3 rounded-2xl border px-3 py-2 text-start [content-visibility:auto] [contain-intrinsic-size:auto_86px] ${on ? 'border-[color:var(--ap-on)] bg-gradient-to-b from-[var(--ap-on2)] to-[var(--ap-c1)]' : 'border-[color:var(--ap-line)] bg-gradient-to-b from-[var(--ap-c1)] to-[var(--ap-c2)]'}`}>
                 <Star n={v.ayahNumber} className={`h-11 w-11 ${v.ayahNumber > 99 ? 'text-[12px]' : 'text-[14px]'}`} />
                 <span className="min-w-0 flex-1">
-                  <span lang="ar" dir="rtl" className={`text-[21px] leading-[1.9] text-white ${tab === 'ayah' ? 'line-clamp-2 pb-1' : 'line-clamp-1'}`} style={{ fontFamily: QURAN_FONT }}>
+                  <span lang="ar" dir="rtl" className={`leading-[2.2] text-white ${tab === 'ayah' ? 'line-clamp-2' : 'line-clamp-1'}`} style={{ fontFamily: QURAN_FONT, fontSize: Math.round(21 * prefs.fontScale) }}>
                     {splitBasmala(v).rest.map((w) => w.tokenCanonical).join(' ') || v.textCanonical}
                   </span>
-                  <span dir={dir} className={`text-[14.5px] leading-snug text-[#D5E2DE] ${tab === 'ayah' ? 'line-clamp-2' : on ? 'block' : 'line-clamp-4'}`}>
+                  <span dir={dir} style={{ fontSize: Math.round(14.5 * prefs.fontScale) }} className={`leading-snug text-[#D5E2DE] ${tab === 'ayah' ? 'line-clamp-2' : on ? 'block' : 'line-clamp-4'}`}>
                     {map?.get(v.ayahNumber) ?? ''}
                   </span>
                 </span>
@@ -321,7 +321,7 @@ function WordAudio(c: ListenContext) {
         {tab === 'word' && g && (
           <section className="flex items-stretch gap-3 rounded-2xl border border-[color:var(--ap-line)] bg-gradient-to-r from-[var(--ap-on2)] to-[var(--ap-c2)] px-3.5 py-3">
             <div className="flex min-w-[92px] flex-col items-center justify-center">
-              <span lang="ar" dir="rtl" className="text-[26px] leading-[1.8] text-white" style={{ fontFamily: QURAN_FONT }}>
+              <span lang="ar" dir="rtl" className="text-[26px] leading-[2.1] text-white" style={{ fontFamily: QURAN_FONT }}>
                 {g.words.map((w) => w.tokenCanonical).join(' ')}
               </span>
               {!ar && spelling && <span className="text-[14.5px] text-[#E3ECE9]">{spelling.slice(g.position - 1, g.position - 1 + g.words.length).join(' ')}</span>}

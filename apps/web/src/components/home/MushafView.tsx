@@ -3,9 +3,10 @@
  * verified edition's page numbers, two-page spreads on wide screens, right page first), with the
  * player kept at the bottom. The page turns with the recitation; highlighting only with verified timing.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Languages, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import type { QuranAyah, QuranSurah } from '@quran-reels/shared-types';
+import { litBox, QURAN_FONT } from '../quran-text/quranFont.ts';
 import layout from './mushaf-pages.json';
 
 /** In our verified text, ayah 1 of most surahs starts with the four words of the Bismillah. */
@@ -57,7 +58,7 @@ function Page({ page, ayahs, meta, current, currentWord, highlight, onAyah, side
   return (
     <div className={`relative flex min-h-0 flex-1 flex-col bg-[#FBF5E6] px-4 py-3 text-[#1A1206] sm:px-7 ${shadow}`}>
       <div className="pointer-events-none absolute inset-2 rounded-sm border-[3px] border-double border-[#B8893E]/80" />
-      <div className="relative flex items-center justify-between px-2 text-[13px] text-[#7A5A22]" dir="rtl">
+      <div className="relative flex items-center justify-between px-2 pt-2 text-[13px] text-[#7A5A22]" dir="rtl">
         <span className="font-quran">سُورَةُ {meta?.nameArabic}</span>
         {juz ? <span className="font-quran">الجُزْءُ {AR_DIGITS(juz)}</span> : <span />}
       </div>
@@ -65,26 +66,28 @@ function Page({ page, ayahs, meta, current, currentWord, highlight, onAyah, side
         {ayahs.length === 0 && <p className="py-20 text-center text-sm text-[#7A5A22]">—</p>}
         {starts && (
           <div className="my-2">
-            <div className="mx-auto flex max-w-md items-center justify-center rounded-md border-2 border-[#B8893E] bg-gradient-to-r from-[#E9D7A6] via-[#F7EBC8] to-[#E9D7A6] py-1.5 font-quran text-2xl text-[#3B2A0C] shadow-inner" dir="rtl">
+            <div className="mx-auto flex max-w-md items-center justify-center rounded-md border-2 border-[#B8893E] bg-gradient-to-r from-[#E9D7A6] via-[#F7EBC8] to-[#E9D7A6] pb-2 pt-3.5 font-quran text-2xl leading-[1.6] text-[#3B2A0C] shadow-inner" dir="rtl">
               سُورَةُ {meta?.nameArabic}
             </div>
             {splitBasmala(ayahs[0]).basmala.length > 0 && (
-              <p className="mt-2 text-center font-quran text-[26px] leading-loose text-[#1A1206]" dir="rtl" lang="ar">
+              <p className="mt-2 text-center text-[26px] leading-[2.3] text-[#1A1206]" style={{ fontFamily: QURAN_FONT }} dir="rtl" lang="ar">
                 {splitBasmala(ayahs[0]).basmala.map((w) => w.tokenCanonical).join(' ')}
               </p>
             )}
           </div>
         )}
-        <p dir="rtl" lang="ar" className="text-justify font-quran text-[clamp(19px,min(1.6vw,2.6vh),27px)] leading-[2.05] [text-align-last:center]">
+        <p dir="rtl" lang="ar" className="q-text text-justify text-[clamp(19px,min(1.6vw,2.6vh),27px)] leading-[2.3] [text-align-last:center]" style={{ fontFamily: QURAN_FONT }}>
           {ayahs.map((a) => {
             const active = highlight && a.ayahNumber === current;
             return (
               <span key={a.ayahNumber} id={`mushaf-ayah-${a.ayahNumber}`} onClick={() => onAyah(a.ayahNumber)} className={`cursor-pointer rounded-md transition-colors ${active ? 'bg-[#10B981]/20' : 'hover:bg-[#B8893E]/10'}`}>
                 {a.words?.length
                   ? splitBasmala(a).rest.map((w) => (
-                      <span key={w.id} className={active && w.id === currentWord ? 'rounded bg-[#E9C46A]/70' : undefined}>
-                        {w.tokenCanonical}{' '}
-                      </span>
+                      <Fragment key={w.id}>
+                        <span style={active && w.id === currentWord ? litBox(w.tokenCanonical) : undefined} className={active && w.id === currentWord ? 'q-lit [--q-bg:rgba(233,196,106,0.75)]' : undefined}>
+                          {w.tokenCanonical}
+                        </span>{' '}
+                      </Fragment>
                     ))
                   : `${a.textCanonical} `}
                 <span className="mx-0.5 inline-block text-[0.8em] text-[#8A6420]">﴿{AR_DIGITS(a.ayahNumber)}﴾</span>{' '}

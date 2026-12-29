@@ -4,6 +4,7 @@
  */
 import { getLang } from '../../site/lang.ts';
 import { isMachineTafsir } from '../../services/api.ts';
+import { applyQuranFont, DEFAULT_QURAN_FONT } from '../quran-text/quranFont.ts';
 
 /** First ayah of each Juz' (Hafs), [surah, ayah]. Verified against Qurani.ai juz passages. */
 export const JUZ_STARTS: Array<[number, number]> = [
@@ -55,7 +56,10 @@ export interface ListenPrefs {
   showTranslation: boolean;
   showAyahNumber: boolean;
   showWordHighlight: boolean;
+  /** Size of the Arabic and of the translation with it. */
   fontScale: number;
+  /** Typeface of the Quran text (quranFont.ts). */
+  arabicFont: string;
   speed: number;
   volume: number;
   repeat: RepeatMode;
@@ -86,6 +90,7 @@ export const DEFAULT_PREFS: ListenPrefs = {
   showAyahNumber: true,
   showWordHighlight: true,
   fontScale: 1,
+  arabicFont: DEFAULT_QURAN_FONT,
   speed: 1,
   volume: 0.85,
   repeat: 'none',
@@ -161,7 +166,10 @@ export const listenStorage = {
     // Earlier versions allowed several translations; only the first one is shown now.
     return { ...p, translations: (Array.isArray(p.translations) && p.translations.length ? p.translations : DEFAULT_TRANSLATIONS).slice(0, 1) };
   },
-  savePrefs: (p: ListenPrefs) => write(KEYS.prefs, p),
+  savePrefs: (p: ListenPrefs) => {
+    write(KEYS.prefs, p);
+    applyQuranFont(p.arabicFont);
+  },
   bookmarks: (): Bookmark[] => read<Bookmark[]>(KEYS.bookmarks, []),
   saveBookmarks: (b: Bookmark[]) => write(KEYS.bookmarks, b),
   playlists: (): Playlist[] => read<Playlist[]>(KEYS.playlists, []),

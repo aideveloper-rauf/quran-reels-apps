@@ -4,6 +4,8 @@ import App from './App.tsx';
 import { MfaPromptHost } from './components/MfaPromptHost.tsx';
 import { reloadForNewBuild } from './components/app/resilience.tsx';
 import { applyTone } from './components/app/tone.ts';
+import { listenStorage } from './components/listen/listenData.ts';
+import { applyQuranFont } from './components/quran-text/quranFont.ts';
 import { initInstallCapture } from './components/InstallApp.tsx';
 // Self-hosted fonts: the exact files the render worker uses, so editor text == rendered text.
 import '@quran-reels/scene/fonts.css';
@@ -32,6 +34,7 @@ void startAutoTranslate().finally(() => {
 });
 
 applyTone();
+applyQuranFont(listenStorage.prefs().arabicFont);
 
 // Fade out the loading screen (index.html) once the app has painted its first frame.
 requestAnimationFrame(() =>

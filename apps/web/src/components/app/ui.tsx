@@ -1,6 +1,6 @@
 /** Shared parts of the phone app screens: header, picture, pills, cards, rows, sheet, gold button. */
 import { SectionFaq } from '../site/SectionFaq.tsx';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronRight, Play, Search, X, type LucideIcon } from 'lucide-react';
 import { BrandLogo } from '../BrandLogo.tsx';
@@ -197,8 +197,8 @@ export const PlayDot = ({ on }: { on?: boolean }) => (
 );
 
 /** A number in an eight-pointed golden star, as at the end of an ayah. */
-export const Star = ({ n, className = 'h-12 w-12 text-[15px]', dark = false }: { n: ReactNode; className?: string; dark?: boolean }) => (
-  <span className={`relative inline-flex shrink-0 items-center justify-center font-sans font-bold ${className} ${dark ? 'text-[#7A5310]' : 'text-white'}`}>
+export const Star = ({ n, className = 'h-12 w-12 text-[15px]', dark = false, style }: { n: ReactNode; className?: string; dark?: boolean; style?: CSSProperties }) => (
+  <span style={style} className={`relative inline-flex shrink-0 items-center justify-center font-sans font-bold ${className} ${dark ? 'text-[#7A5310]' : 'text-white'}`}>
     <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full" aria-hidden="true">
       <g fill="none" stroke={dark ? '#B07A1E' : '#EAB93C'} strokeWidth="1.7">
         <rect x="7.5" y="7.5" width="25" height="25" rx="2" />

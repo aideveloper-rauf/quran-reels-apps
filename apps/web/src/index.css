@@ -39,6 +39,53 @@
   font-family: 'Playfair Display', Georgia, serif;
 }
 
+/* Reading fonts for the Quran (components/quran-text/quranFont.ts; licences beside the files). The
+   first is Amiri Quran with corrected line metrics: the original stands 0.28em too low in its line. */
+@font-face {
+  font-family: 'QS Quran Text';
+  src: url('./assets/fonts/qs-quran-text.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'QS Noto Sans Arabic';
+  src: url('./assets/fonts/noto-sans-arabic.woff2') format('woff2');
+  font-display: swap;
+}
+/* These two draw small letters: brought to the size of the others. */
+@font-face {
+  font-family: 'QS Harmattan';
+  src: url('../../../node_modules/@fontsource/harmattan/files/harmattan-arabic-400-normal.woff2') format('woff2');
+  font-display: swap;
+  size-adjust: 130%;
+}
+@font-face {
+  font-family: 'QS Lateef';
+  src: url('../../../node_modules/@fontsource/lateef/files/lateef-arabic-400-normal.woff2') format('woff2');
+  font-display: swap;
+  size-adjust: 130%;
+}
+
+/* The recited word: a box drawn around its real letters and marks (litBox gives the measures). It lies
+   behind the text of .q-text, so it never covers the marks of the words beside it. */
+.q-text {
+  isolation: isolate;
+}
+.q-lit {
+  position: relative;
+}
+.q-lit::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: calc(50% - var(--q-top, 1.05em));
+  height: var(--q-h, 1.95em);
+  left: calc(-1 * var(--q-l, 0.12em));
+  right: calc(-1 * var(--q-r, 0.12em));
+  border-radius: 0.28em;
+  background: var(--q-bg, rgba(212, 175, 106, 0.25));
+  box-shadow: var(--q-ring, none);
+}
+
 .font-quran {
   font-family: 'Amiri', 'Traditional Arabic', serif;
   font-feature-settings: 'liga' 1, 'calt' 1, 'kern' 1;

@@ -2,13 +2,15 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { BookOpenText, ChevronDown, Languages, Layers, type LucideIcon } from 'lucide-react';
 import type { DiscoverEdition, QuranAyah } from '@quran-reels/shared-types';
-import { BrandSelect } from '../BrandSelect.tsx';
+import { EditionPicker } from '../quran-text/EditionPicker.tsx';
 import { GREEN } from '../site/Board.tsx';
-import { centerAyah, languageName, useBasmalaWords, usePassage } from '../listen/ReaderPanel.tsx';
+import { centerAyah, languageName, QURAN_FONT, useBasmalaWords, usePassage } from '../listen/ReaderPanel.tsx';
 import { arabicNumber } from '../listen/listenData.ts';
 import { useCurrentAyah, useCurrentWord, useInBismillah, type ListenPlayer } from '../listen/useListenPlayer.ts';
 import type { ManzilSurah } from './manzil.ts';
 
+/** The page's first Arabic size; the other texts are measured against it. */
+const BASE_SIZE = 28;
 const isRtl = (edition: string) => /^(ar|ur|fa|ps|sd|ug|dv|ku|he)\./.test(edition);
 
 interface TextProps {
@@ -86,7 +88,7 @@ function Text({ m, verses, bismillah, size, inline, full, onAyah, current, word,
         full ? 'min-h-[40vh] flex-1' : 'max-h-[52vh] min-h-[240px] md:h-[330px] md:max-h-none md:flex-auto'
       }`}
     >
-      <div lang="ar" dir="rtl" className="my-auto text-center font-quran leading-[2.15] text-[#F5F1E8]" style={{ fontSize: size }}>
+      <div lang="ar" dir="rtl" className="my-auto text-center leading-[2.35] text-[#F5F1E8]" style={{ fontFamily: QURAN_FONT, fontSize: size }}>
         {opening.length > 0 && (
           <p className={opensLit && word === null ? 'text-[#FACC15]' : 'text-[#F5E6BE]'}>
             {opening.map((w) => (
@@ -104,7 +106,7 @@ function Text({ m, verses, bismillah, size, inline, full, onAyah, current, word,
               .map((v) => (
                 <Ayah key={v.ayahNumber} ayah={v} skip={v.ayahNumber === 1 ? opening.length : 0} lit={v.ayahNumber === current && !opensLit} word={word} onAyah={onAyah}>
                   {inline && map?.get(v.ayahNumber) && (
-                    <span dir={isRtl(inline) ? 'rtl' : 'ltr'} lang={inline.slice(0, 2)} data-no-translate className={`mb-3 block text-center leading-relaxed text-[#C8D2DC] ${isRtl(inline) ? 'text-[17px]' : 'font-sans text-[15px]'}`}>
+                    <span dir={isRtl(inline) ? 'rtl' : 'ltr'} lang={inline.slice(0, 2)} data-no-translate className={`mb-3 block text-center leading-relaxed text-[#C8D2DC] ${isRtl(inline) ? '' : 'font-sans'}`} style={{ fontSize: Math.round(((isRtl(inline) ? 17 : 15) * size) / BASE_SIZE) }}>
                       {map.get(v.ayahNumber)}
                     </span>
                   )}
@@ -128,6 +130,8 @@ export function ManzilText({ player, ...p }: TextProps & { player: ListenPlayer 
 interface MeaningProps {
   surah: number;
   ayah: number;
+  /** The Arabic size chosen on the page; the translation and tafsir grow with it. */
+  size: number;
   showTranslation: boolean;
   showTafsir: boolean;
   translation: string;
@@ -141,27 +145,24 @@ interface MeaningProps {
   bare: boolean;
 }
 
-function Picker({ icon: Icon, label, value, editions, onChange }: { icon: LucideIcon; label: string; value: string; editions: DiscoverEdition[]; onChange: (id: string) => void }) {
-  const options = [...editions]
-    .sort((a, b) => a.language.localeCompare(b.language) || a.englishName.localeCompare(b.englishName))
-    .map((e) => ({ value: e.identifier, label: `${languageName(e.language)} – ${e.englishName}` }));
-  if (!options.some((o) => o.value === value)) options.push({ value, label: value });
+function Picker({ kind, icon: Icon, label, value, editions, onChange }: { kind: 'translation' | 'tafsir'; icon: LucideIcon; label: string; value: string; editions: DiscoverEdition[]; onChange: (id: string) => void }) {
+  const now = editions.find((e) => e.identifier === value);
   return (
     <div className="min-w-0 flex-1 basis-[240px]">
-      <BrandSelect
-        value={value} options={options} onChange={onChange} ariaLabel={label} placeholder="Search language or translator…"
+      <EditionPicker
+        kind={kind} value={value} editions={editions} onPick={onChange}
         className="flex h-10 w-full min-w-0 items-center gap-2 rounded-xl border border-white/15 bg-[#0B1A26] px-3 text-sm text-white transition hover:border-[#D4AF6A]/60 focus:outline-none focus-visible:border-[#D4AF6A]"
       >
         <Icon className="h-5 w-5 shrink-0 text-[#FACC15]" aria-hidden="true" />
         <span className="shrink-0 text-[#C8D2DC]">{label}</span>
-        <span data-no-translate className="min-w-0 flex-1 truncate text-start">{options.find((o) => o.value === value)?.label}</span>
+        <span data-no-translate className="min-w-0 flex-1 truncate text-start">{now ? `${languageName(now.language)} – ${now.englishName}` : value}</span>
         <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
-      </BrandSelect>
+      </EditionPicker>
     </div>
   );
 }
 
-function Meaning({ surah, ayah, showTranslation, showTafsir, translation, tafsir, translations, tafsirs, onTranslation, onTafsir, onShowTafsir, bare }: MeaningProps) {
+function Meaning({ surah, ayah, size, showTranslation, showTafsir, translation, tafsir, translations, tafsirs, onTranslation, onTafsir, onShowTafsir, bare }: MeaningProps) {
   const t = usePassage(surah, showTranslation ? translation : null);
   const x = usePassage(surah, showTafsir ? tafsir : null);
   const ref = <bdi data-no-translate className="tabular-nums">{surah}:{ayah}</bdi>;
@@ -175,7 +176,7 @@ function Meaning({ surah, ayah, showTranslation, showTafsir, translation, tafsir
           {t.error ? (
             <p className="text-sm text-rose-200">{t.error}</p>
           ) : (
-            <p data-no-translate dir={isRtl(translation) ? 'rtl' : 'ltr'} lang={translation.slice(0, 2)} className="max-h-[7.5em] min-w-0 flex-1 overflow-y-auto pt-0.5 text-base leading-relaxed text-[#F1F5F9]">
+            <p data-no-translate dir={isRtl(translation) ? 'rtl' : 'ltr'} lang={translation.slice(0, 2)} className="max-h-[7.5em] min-w-0 flex-1 overflow-y-auto pt-0.5 leading-relaxed text-[#F1F5F9]" style={{ fontSize: Math.round((16 * size) / BASE_SIZE) }}>
               {t.map ? t.map.get(ayah) || '—' : '…'}
             </p>
           )}
@@ -191,7 +192,7 @@ function Meaning({ surah, ayah, showTranslation, showTafsir, translation, tafsir
           ) : !x.map ? (
             <p className="text-sm text-[#9FB0C2]">Loading tafsir…</p>
           ) : x.map.get(ayah) ? (
-            <p data-no-translate dir={isRtl(tafsir) ? 'rtl' : 'ltr'} lang={tafsir.slice(0, 2)} className="max-h-[260px] overflow-y-auto whitespace-pre-line text-[15px] leading-relaxed text-[#D5DCE6]">
+            <p data-no-translate dir={isRtl(tafsir) ? 'rtl' : 'ltr'} lang={tafsir.slice(0, 2)} className="max-h-[260px] overflow-y-auto whitespace-pre-line leading-relaxed text-[#D5DCE6]" style={{ fontSize: Math.round((15 * size) / BASE_SIZE) }}>
               {x.map.get(ayah)}
             </p>
           ) : (
@@ -201,8 +202,8 @@ function Meaning({ surah, ayah, showTranslation, showTafsir, translation, tafsir
       )}
       {!bare && (
         <div className="flex flex-wrap gap-3">
-          <Picker icon={BookOpenText} label="Translation:" value={translation} editions={translations} onChange={onTranslation} />
-          <Picker icon={Layers} label="Tafsir:" value={tafsir} editions={tafsirs} onChange={onTafsir} />
+          <Picker kind="translation" icon={BookOpenText} label="Translation:" value={translation} editions={translations} onChange={onTranslation} />
+          <Picker kind="tafsir" icon={Layers} label="Tafsir:" value={tafsir} editions={tafsirs} onChange={onTafsir} />
           <button
             type="button" onClick={onShowTafsir} aria-expanded={showTafsir}
             className={`flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold text-white max-sm:w-full ${showTafsir ? 'border-[#E0B44C]/80 bg-[#E0B44C]/20' : GREEN}`}

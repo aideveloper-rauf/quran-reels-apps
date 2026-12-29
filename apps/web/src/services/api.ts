@@ -267,6 +267,31 @@ export function clearStaticCache(): void {
   staticCache.clear();
 }
 
+/** The source gives many translated tafsirs only their Arabic title. */
+const TAFSIR_NAMES: Record<string, string> = {
+  mukhtasar: 'Al-Mukhtasar',
+  ahsanulbayaan: 'Ahsanul Bayaan',
+  abubakrzakaria: 'Abu Bakr Zakaria',
+  ibnkathir: 'Ibn Kathir',
+  fathulmajid: 'Fathul Majid',
+  tazkirulquran: 'Tazkirul Quran',
+  maarifulquran: 'Maariful Quran',
+  saddi: 'As-Saadi',
+  rebar: 'Rebar',
+  bayanulquran: 'Bayanul Quran',
+  zilal: 'Fi Zilal al-Quran',
+};
+const withLatinName = (e: DiscoverEdition): DiscoverEdition => {
+  const name = e.language !== 'ar' && /[ء-ي]/.test(e.englishName) ? TAFSIR_NAMES[e.identifier.split('.')[1]] : undefined;
+  return name ? { ...e, englishName: name } : e;
+};
+
+/** Some tafsir texts carry "<br/>" as plain characters: show the line break, not the code. */
+const withLineBreaks = <A extends { text: string }, T extends { ayahs: A[] }>(r: T & { ayahs: A[] }): T => ({
+  ...r,
+  ayahs: r.ayahs.map((a) => (/<br/i.test(a.text) ? { ...a, text: a.text.replace(/\s*<br\s*\/?>\s*/gi, '\n') } : a)),
+});
+
 export const api = {
   getHealth: () => request<HealthCheckResponse>('/health'),
 
@@ -397,7 +422,7 @@ export const api = {
       const path = `/discover/editions?${qs}`;
       return cachedStatic(path, async () => {
         const r = await request<{ editions: DiscoverEdition[]; source: DiscoverSource }>(path);
-        return { ...r, editions: r.editions.filter((e) => !isMachineTafsir(e.identifier)) };
+        return { ...r, editions: r.editions.filter((e) => !isMachineTafsir(e.identifier)).map(withLatinName) };
       });
     },
     /**
@@ -411,7 +436,7 @@ export const api = {
       }),
     ayah: (reference: string, editions: string[]) => {
       const path = `/discover/ayah/${encodeURIComponent(reference)}?editions=${editions.map(encodeURIComponent).join(',')}`;
-      return cachedStatic(path, () => request<DiscoverAyahResult>(path));
+      return cachedStatic(path, async () => withLineBreaks(await request<DiscoverAyahResult>(path)));
     },
     randomAyah: (editions: string[]) =>
       request<DiscoverAyahResult>(`/discover/ayah/random?editions=${editions.map(encodeURIComponent).join(',')}`),
@@ -420,7 +445,7 @@ export const api = {
         kind === 'sajdas'
           ? `/discover/sajdas?edition=${encodeURIComponent(edition)}`
           : `/discover/${kind}/${number}?edition=${encodeURIComponent(edition)}`;
-      return cachedStatic(path, () => request<DiscoverPassage>(path));
+      return cachedStatic(path, async () => withLineBreaks(await request<DiscoverPassage>(path)));
     },
     search: (params: { q: string; language?: string; edition?: string; surah?: number; exact: boolean; limit: number; offset: number }) => {
       const qs = new URLSearchParams({ q: params.q, exact: String(params.exact), limit: String(params.limit), offset: String(params.offset) });

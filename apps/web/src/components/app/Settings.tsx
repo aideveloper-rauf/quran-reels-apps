@@ -4,10 +4,12 @@ import { useNavigate } from 'react-router-dom';
 import { AudioLines, Flag, LifeBuoy, MessageSquare, Bell, BookOpen, Check, ChevronRight, CloudDownload, Download, FileDown, FileUp, Globe, GraduationCap, Headphones, Highlighter, Info, Languages, MonitorSmartphone, Palette, ShieldCheck } from 'lucide-react';
 import { LANGUAGES, setLang, useLang, type Lang } from '../../site/lang.ts';
 import { QURAN_FONT } from '../listen/ReaderPanel.tsx';
-import type { ListenPrefs } from '../listen/listenData.ts';
+import { listenStorage, type ListenPrefs } from '../listen/listenData.ts';
+import { EditionPicker } from '../quran-text/EditionPicker.tsx';
+import { applyQuranFont, MAX_SCALE, MIN_SCALE, quranFontOf } from '../quran-text/quranFont.ts';
+import { QuranTextButton } from '../quran-text/QuranTextSettings.tsx';
 import night from '../../assets/app/night.webp';
 import { ReciterSelect } from './Mine.tsx';
-import { TranslationOptions } from './readerParts.tsx';
 import { editionName, exportBackup, importBackup, saveFile, useEditions, useNames, usePrefs, useReciters } from './store.ts';
 import { applyTone, currentTone, TONE_KEY, TONES, type Tone } from './tone.ts';
 import { CARD, FIELD, Free, GOLD, GOLD_CARD, Group, Header, Hero, Line, Row, Screen, Sheet, Toggle, useSay, type Two } from './ui.tsx';
@@ -47,14 +49,19 @@ function TextSize({ prefs, setPrefs }: { prefs: ListenPrefs; setPrefs: Set }) {
   const { say } = useSay();
   return (
     <>
-      <Line label={say(['Arabic Font Size', 'حجم الخط العربي'])}>
+      <Line label={say(['Arabic Font', 'الخط العربي'])}>
+        <QuranTextButton prefs={prefs} setPrefs={setPrefs} className="flex min-w-0 items-center gap-1.5 rounded-full border border-[#D4AF6A]/50 px-3.5 py-2 text-[15px] text-[#FDE68A]">
+          <span className="truncate">{quranFontOf(prefs.arabicFont).label}</span> <ChevronRight className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+        </QuranTextButton>
+      </Line>
+      <Line label={say(['Text Size', 'حجم النص'])}>
         <span dir="ltr" className="flex w-[58%] items-center gap-2 text-white">
           <span className="text-[13px]">A</span>
-          <input type="range" min={0.8} max={1.6} step={0.05} value={prefs.fontScale} onChange={(e) => setPrefs({ fontScale: Number(e.target.value) })} aria-label={say(['Arabic font size', 'حجم الخط العربي'])} className="h-8 min-w-0 flex-1 accent-[var(--ap-on1)]" />
+          <input type="range" min={MIN_SCALE} max={MAX_SCALE} step={0.05} value={prefs.fontScale} onChange={(e) => setPrefs({ fontScale: Number(e.target.value) })} aria-label={say(['Arabic font size', 'حجم الخط العربي'])} className="h-8 min-w-0 flex-1 accent-[var(--ap-on1)]" />
           <span className="text-[21px]">A</span>
         </span>
       </Line>
-      <p lang="ar" dir="rtl" className="overflow-hidden border-b border-white/8 py-1 text-center text-white" style={{ fontFamily: QURAN_FONT, fontSize: 27 * prefs.fontScale, lineHeight: [1.95, 2.25, 2.7][prefs.lineSpacing] }}>
+      <p lang="ar" dir="rtl" className="overflow-hidden whitespace-nowrap border-b border-white/8 py-1 text-center text-white" style={{ fontFamily: QURAN_FONT, fontSize: 27 * prefs.fontScale, lineHeight: [2.1, 2.4, 2.8][prefs.lineSpacing] }}>
         بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
       </p>
       <Line label={say(['Line Spacing', 'تباعد الأسطر'])}>
@@ -79,9 +86,6 @@ export function QuranSettings() {
     <Screen tab="quran" header={<Header back="/quran" title={say(['Quran Settings', 'إعدادات القرآن'])} />}>
       <Hero src={night} className="h-[112px]" />
       <Group icon={BookOpen} title={say(['Reading & Display', 'القراءة والعرض'])}>
-        <Line label={say(['Arabic Font', 'الخط العربي'])}>
-          <span className="text-[15px] text-[#D5E2DE]">{say(['Uthmani (Madinah)', 'عثماني (المدينة)'])}</span>
-        </Line>
         <TextSize prefs={prefs} setPrefs={setPrefs} />
         <p className="pt-2 text-[16px] text-white">{say(['Page Style', 'نمط الصفحة'])}</p>
         <PageStyles prefs={prefs} setPrefs={setPrefs} />
@@ -108,28 +112,20 @@ export function QuranSettings() {
         </Line>
       </Group>
       <Group icon={Languages} title={say(['Translation & Tafsir', 'الترجمة والتفسير'])}>
-        <label className="block py-2 text-[16px] text-white">
+        <div className="py-2 text-[16px] text-white">
           {say(['Translation', 'الترجمة'])}
-          <select value={prefs.translations[0]} onChange={(e) => setPrefs({ translations: [e.target.value] })} className={`${FIELD} mt-1.5`}>
-            <TranslationOptions editions={translations} />
-          </select>
-        </label>
-        <label className="block py-2 text-[16px] text-white">
+          <EditionPicker value={prefs.translations[0]} editions={translations} onPick={(v) => setPrefs({ translations: [v] })} className={`${FIELD} mt-1.5 flex items-center gap-2 text-start`}>
+            <span className="min-w-0 flex-1 truncate">{editionName(translations.find((e) => e.identifier === prefs.translations[0]), ar) || prefs.translations[0]}</span>
+            <ChevronRight className="h-5 w-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
+          </EditionPicker>
+        </div>
+        <div className="py-2 text-[16px] text-white">
           {say(['Tafsir Source', 'مصدر التفسير'])}
-          <select value={prefs.tafsir} onChange={(e) => setPrefs({ tafsir: e.target.value })} className={`${FIELD} mt-1.5`}>
-            {ar && tafsirs.length > 0 ? (
-              [...tafsirs]
-                .sort((a, b) => Number(b.language === 'ar') - Number(a.language === 'ar'))
-                .map((e) => (
-                  <option key={e.identifier} value={e.identifier}>
-                    {e.language === 'ar' ? e.name : `${e.language.toUpperCase()} — ${editionName(e)}`}
-                  </option>
-                ))
-            ) : (
-              <TranslationOptions editions={tafsirs} />
-            )}
-          </select>
-        </label>
+          <EditionPicker kind="tafsir" value={prefs.tafsir} editions={tafsirs} onPick={(v) => setPrefs({ tafsir: v })} className={`${FIELD} mt-1.5 flex items-center gap-2 text-start`}>
+            <span className="min-w-0 flex-1 truncate">{editionName(tafsirs.find((e) => e.identifier === prefs.tafsir), ar) || prefs.tafsir}</span>
+            <ChevronRight className="h-5 w-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
+          </EditionPicker>
+        </div>
       </Group>
     </Screen>
   );
@@ -244,6 +240,7 @@ export function AppSettings() {
               void f.text().then((t) => {
                 if (importBackup(t)) {
                   applyTone();
+                  applyQuranFont(listenStorage.prefs().arabicFont);
                   setSheet(false);
                   navigate('/my/library');
                 } else setBad(true);

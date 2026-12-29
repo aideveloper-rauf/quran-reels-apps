@@ -90,6 +90,8 @@ export const PHRASES: Record<string, string> = {
  "#Travel": "#السفر",
  "Listen to this dua": "استمع إلى هذا الدعاء",
  "Text size": "حجم الخط",
+ "Quran Font & Size": "خط القرآن وحجمه",
+ "Font & size": "الخط والحجم",
  "Until stopped": "حتى الإيقاف",
  "Play all in turn": "تشغيل الكل بالتتابع",
  "Player": "المشغّل",

@@ -36,13 +36,15 @@ import {
   SkipBack,
   SkipForward,
   Timer,
-  Type,
   Volume2,
 } from 'lucide-react';
 import type { DiscoverEdition, DiscoverReciter, QuranAyah, QuranSurah } from '@quran-reels/shared-types';
 import { surahAudioDownloadUrl } from '../../services/api.ts';
 import { ReciterAvatar } from './ListenChrome.tsx';
-import { usePassage } from './ReaderPanel.tsx';
+import { languageName, usePassage } from './ReaderPanel.tsx';
+import { EditionPicker } from '../quran-text/EditionPicker.tsx';
+import { litBox, QURAN_FONT } from '../quran-text/quranFont.ts';
+import { QuranTextButton, SizeStepper } from '../quran-text/QuranTextSettings.tsx';
 import { splitBasmala } from '../home/MushafView.tsx';
 import { useClockValue, useCurrentAyah, useCurrentWord, type ListenPlayer } from './useListenPlayer.ts';
 import type { ListenPrefs } from './listenData.ts';
@@ -83,7 +85,8 @@ export function RecitedWords({ ayah, fallback, player, highlight }: { ayah: Qura
             {i > 0 && ' '}
             <span
               data-reciting={on || undefined}
-              className={`rounded-lg transition-colors duration-150 ${on ? 'bg-[#10B981]/30 text-[#6EE7B7] [text-shadow:0_0_18px_rgba(52,211,153,0.75)]' : ''}`}
+              style={on ? litBox(w.tokenCanonical) : undefined}
+              className={`transition-colors duration-150 ${on ? 'q-lit text-[#6EE7B7] [--q-bg:rgba(16,185,129,0.28)] [text-shadow:0_0_18px_rgba(52,211,153,0.75)]' : ''}`}
             >
               {w.tokenCanonical}
             </span>
@@ -114,10 +117,10 @@ export function ListenBanner({ title, subtitle }: { title: string; subtitle: str
 /** Small gold ayah medallion (eight-point star) with the ayah number. */
 function AyahMark({ n }: { n: number }) {
   return (
-    <span className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center text-sm font-bold text-[#F5D27A]" aria-label={`Ayah ${n}`}>
-      <span className="absolute inset-1 rotate-45 rounded-[4px] border-2 border-[#D4AF6A]" aria-hidden="true" />
-      <span className="absolute inset-1 rounded-[4px] border-2 border-[#D4AF6A]" aria-hidden="true" />
-      <span className="relative">{n}</span>
+    <span className="relative inline-flex h-[1.25em] w-[1.25em] shrink-0 items-center justify-center align-[0.2em] font-sans font-bold leading-none text-[#F5D27A]" aria-label={`Ayah ${n}`}>
+      <span className="absolute inset-[14%] rotate-45 rounded-[4px] border-2 border-[#D4AF6A]" aria-hidden="true" />
+      <span className="absolute inset-[14%] rounded-[4px] border-2 border-[#D4AF6A]" aria-hidden="true" />
+      <span className={`relative ${n > 99 ? 'text-[0.32em]' : 'text-[0.4em]'}`}>{n}</span>
     </span>
   );
 }
@@ -182,7 +185,6 @@ export function ListenStage({
   const translation = usePassage(surah, prefs.showTranslation ? edition : null);
   const translit = usePassage(surah, 'en.transliteration');
   const [favs, setFavs] = useLocalState<string[]>(FAV_KEY, []);
-  const [size, setSize] = useLocalState<number>('qs.listen.size', 1);
   const shownAyah = current ?? 1;
   const ayah = verses.find((v) => v.ayahNumber === shownAyah);
   const ayahText = ayah ? (ayah.words?.length ? splitBasmala(ayah).rest.map((w) => w.tokenCanonical).join(' ') : ayah.textCanonical) : '';
@@ -204,19 +206,11 @@ export function ListenStage({
     return out;
   }, [meta, player.ayahTimings]);
 
-  // English first, then the visitor's language, then the rest by language.
-  const sortedEditions = useMemo(() => {
-    const rank = (e: DiscoverEdition) => (e.language === 'en' ? 0 : e.language === lang ? 1 : 2);
-    return [...translationEditions].sort((a, b) => rank(a) - rank(b) || a.language.localeCompare(b.language) || a.englishName.localeCompare(b.englishName));
-  }, [translationEditions, lang]);
+  const shownEdition = translationEditions.find((e) => e.identifier === edition);
   const RepeatIcon = prefs.repeat === 'ayah' ? Repeat1 : Repeat;
   // Long ayahs get a smaller size so the card keeps its shape.
   const len = ayahText.length;
-  const arSize = [
-    ['text-[26px] sm:text-[30px]', 'text-[32px] sm:text-[40px]', 'text-[38px] sm:text-[48px]'],
-    ['text-[22px] sm:text-[26px]', 'text-[26px] sm:text-[32px]', 'text-[30px] sm:text-[38px]'],
-    ['text-[20px] sm:text-[22px]', 'text-[22px] sm:text-[26px]', 'text-[26px] sm:text-[30px]'],
-  ][len > 260 ? 2 : len > 90 ? 1 : 0][size] ?? 'text-[32px]';
+  const arSize = `calc(${prefs.fontScale} * ${len > 260 ? 'clamp(22px,1.8vw,26px)' : len > 90 ? 'clamp(26px,2.2vw,32px)' : 'clamp(32px,2.8vw,40px)'})`;
   const goAyah = (n: number) => player.seekToAyah(n, true);
   const playChunk = (from: number) => {
     if (timed) return player.seekToAyah(from, true);
@@ -378,10 +372,8 @@ export function ListenStage({
               <span data-no-translate>· {ar ? `الآية ${num(shownAyah)}` : `Ayah ${shownAyah}`}</span>
             </span>
             <div className="flex gap-1.5">
-              <button type="button" aria-label="Arabic text size" title="Arabic text size" onClick={() => setSize((size + 1) % 3)} className="flex h-9 items-center gap-0.5 rounded-full border border-white/15 px-3 text-sm text-[#E5ECEA] hover:border-[#D4AF6A]/60">
-                <Type className="h-4 w-4" aria-hidden="true" />
-                <span className="text-xs tabular-nums">{size + 1}</span>
-              </button>
+              <SizeStepper prefs={prefs} setPrefs={setPrefs} className="max-sm:hidden" />
+              <QuranTextButton prefs={prefs} setPrefs={setPrefs} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-[#E5ECEA] hover:border-[#D4AF6A]/60" />
               <button
                 type="button"
                 aria-label={prefs.showTranslation ? 'Hide translation' : 'Show translation'}
@@ -405,7 +397,8 @@ export function ListenStage({
               <p
                 lang="ar"
                 dir="rtl"
-                className={`font-quran leading-[1.9] text-[#F5F1E8] transition ${arSize} ${hideText ? 'cursor-pointer select-none blur-md' : ''}`}
+                style={{ fontFamily: QURAN_FONT, fontSize: arSize }}
+                className={`q-text leading-[2.4] text-[#F5F1E8] transition ${hideText ? 'cursor-pointer select-none blur-md' : ''}`}
                 onClick={hideText ? () => setRevealed(`${surah}:${shownAyah}`) : undefined}
                 data-no-translate
               >
@@ -417,7 +410,7 @@ export function ListenStage({
                 </p>
               )}
               {!hideText && translit.map?.get(shownAyah) && (
-                <p className="mt-1 text-[15px] italic text-[#E5ECEA]" dir="ltr" data-no-translate>
+                <p className="mt-2 italic text-[#C8D8D2]" style={{ fontSize: Math.round(15 * prefs.fontScale) }} dir="ltr" data-no-translate>
                   {translit.map.get(shownAyah)}
                 </p>
               )}
@@ -434,30 +427,18 @@ export function ListenStage({
           </div>
 
           {prefs.showTranslation && translation.map?.get(shownAyah) && (
-            <p className="relative mx-auto mt-3 flex max-w-3xl items-start gap-3 rounded-full border border-white/10 bg-black/25 px-4 py-2 text-[15px] leading-relaxed text-[#F5D27A]">
-              <label className="relative mt-0.5 inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border border-[#D4AF6A]/70 py-0 pe-1 ps-2 text-xs font-bold uppercase text-[#F5D27A] hover:bg-[#D4AF6A]/15">
-                <span className="sr-only">Translation</span>
-                <span aria-hidden="true">{edition.split('.')[0]}</span>
-                <ChevronDown className="h-3 w-3" aria-hidden="true" />
-                <select
-                  value={edition}
-                  onChange={(e) => setPrefs({ translations: [e.target.value] })}
-                  title="Choose the translation"
-                  className="absolute inset-0 w-full cursor-pointer opacity-0"
-                  data-no-translate
-                >
-                  {!translationEditions.some((e) => e.identifier === edition) && <option value={edition}>{edition.split('.')[0]}</option>}
-                  {sortedEditions.map((e) => (
-                    <option key={e.identifier} value={e.identifier} className="bg-[#06140F] normal-case text-white">
-                      {e.language.toUpperCase()} — {e.englishName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <span className="min-w-0" dir="auto" data-no-translate>
+            <div className="relative mx-auto mt-4 max-w-3xl rounded-2xl border border-white/10 bg-black/25 px-4 pb-3.5 pt-2.5 text-center">
+              <EditionPicker value={edition} editions={translationEditions} onPick={(v) => setPrefs({ translations: [v] })} className="inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-semibold text-[#E9C46A] transition hover:bg-[#D4AF6A]/15">
+                <Languages className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate" data-no-translate>
+                  {shownEdition ? `${languageName(shownEdition.language)} · ${shownEdition.englishName}` : edition}
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </EditionPicker>
+              <p className="mt-1 leading-relaxed text-[#F1EBDD]" style={{ fontSize: Math.round(16.5 * prefs.fontScale) }} dir="auto" data-no-translate>
                 {translation.map.get(shownAyah)}
-              </span>
-            </p>
+              </p>
+            </div>
           )}
           {!timed && player.ayahSync !== 'loading' && (
             <p className="relative mt-2 text-center text-xs text-[#F5D27A]/90">

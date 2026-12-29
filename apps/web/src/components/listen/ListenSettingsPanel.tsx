@@ -23,6 +23,10 @@ import {
 import type { DiscoverEdition, DiscoverReciter } from '@quran-reels/shared-types';
 import { card, ReciterAvatar } from './ListenChrome.tsx';
 import { BrandSelect, type SelectOption } from '../BrandSelect.tsx';
+import { languageName } from './ReaderPanel.tsx';
+import { EditionPicker } from '../quran-text/EditionPicker.tsx';
+import { QURAN_FONT, quranFontOf } from '../quran-text/quranFont.ts';
+import { QuranTextButton, SizeStepper } from '../quran-text/QuranTextSettings.tsx';
 import type { ListenMode, ListenPrefs, RepeatMode } from './listenData.ts';
 import type { ListenPlayer } from './useListenPlayer.ts';
 
@@ -88,11 +92,9 @@ function Select({ value, onChange, options, label }: { value: string; onChange: 
   );
 }
 
-const byLanguage = (a: DiscoverEdition, b: DiscoverEdition) => a.language.localeCompare(b.language) || a.englishName.localeCompare(b.englishName);
-
 export function ListenSettingsPanel({ prefs, player, reciter, reciterLabel, translationEditions, surahAyahCount, onPrefs, onPickReciter }: Props) {
   const primary = prefs.translations[0];
-  const sorted = [...translationEditions].sort(byLanguage);
+  const edition = translationEditions.find((e) => e.identifier === primary);
   const range = player.range;
   return (
     <aside className={`${card} flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4`}>
@@ -149,18 +151,30 @@ export function ListenSettingsPanel({ prefs, player, reciter, reciterLabel, tran
         </div>
       </Section>
 
-      <Section title="Translation" icon={Languages}>
-        <div className="flex items-center gap-2">
-          <Select
-            value={primary}
-            label="Translation"
-            onChange={(v) => onPrefs({ translations: [v], showTranslation: true })}
-            options={[
-              ...sorted.map((e) => ({ value: e.identifier, label: `${e.language.toUpperCase()} – ${e.englishName}` })),
-              ...(sorted.some((e) => e.identifier === primary) ? [] : [{ value: primary, label: primary }]),
-            ]}
-          />
+      <Section title="Quran Font & Size" icon={Type}>
+        <QuranTextButton prefs={prefs} setPrefs={onPrefs} className={selectCls}>
+          <span className="min-w-0 flex-1 truncate" data-no-translate>
+            {quranFontOf(prefs.arabicFont).label}
+          </span>
+          <span lang="ar" dir="rtl" className="h-7 overflow-hidden text-lg leading-7 text-[#F5D27A]" style={{ fontFamily: QURAN_FONT }} aria-hidden="true">
+            ٱللَّهِ
+          </span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-[#CBD5E1]" aria-hidden="true" />
+        </QuranTextButton>
+        <div className="mt-2.5 flex items-center justify-between gap-3 text-sm text-[#CBD5E1]">
+          <span>Text size</span>
+          <SizeStepper prefs={prefs} setPrefs={onPrefs} />
         </div>
+      </Section>
+
+      <Section title="Translation" icon={Languages}>
+        <EditionPicker value={primary} editions={translationEditions} onPick={(v) => onPrefs({ translations: [v], showTranslation: true })} className={selectCls}>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate">{edition?.englishName ?? primary}</span>
+            {edition && <span className="block truncate text-xs text-[#AAB5C3]">{languageName(edition.language)}</span>}
+          </span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-[#CBD5E1]" aria-hidden="true" />
+        </EditionPicker>
       </Section>
 
       <Section title="Display Options" icon={Settings2}>
