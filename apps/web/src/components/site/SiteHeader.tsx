@@ -5,12 +5,13 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Check, ChevronDown, Clapperboard, Globe, GraduationCap, House, Menu, Search, UserRound, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Clapperboard, Globe, GraduationCap, House, Menu, Search, UserRound, X } from 'lucide-react';
 import { InstallAppButton } from '../InstallApp.tsx';
 import { SadakaNowButton } from '../SadakaNow.tsx';
 import { BrandLogo } from '../BrandLogo.tsx';
 import { FEATURES, LEARN_MENU, PRIMARY_NAV, isLive, type FeatureKey } from '../../features.ts';
 import { LANGUAGES, setLang, useLang, type Lang } from '../../site/lang.ts';
+import { useBack } from '../../site/back.ts';
 
 function useClickOutside(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -164,13 +165,13 @@ function LanguageMenu() {
 function Brand() {
   const { t } = useLang();
   return (
-    <Link to="/" aria-label="Quran Studio home" className="flex shrink-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]">
-      <BrandLogo variant="mark" className="h-11 w-11 sm:h-12 sm:w-12" />
+    <Link to="/" aria-label="Quran Studio home" className="flex shrink-0 items-center gap-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A] sm:gap-2.5">
+      <BrandLogo variant="mark" className="h-10 w-10 max-[380px]:hidden sm:h-12 sm:w-12" />
       <span className="flex flex-col leading-none">
-        <span data-no-translate dir="ltr" className="whitespace-nowrap text-[21px] font-bold tracking-tight text-white sm:text-[23px]">
+        <span data-no-translate dir="ltr" className="whitespace-nowrap text-[18px] font-bold tracking-tight text-white sm:text-[23px]">
           Quran <span className="text-[#E9C46A]">Studio</span>
         </span>
-        <span className="mt-1 whitespace-nowrap text-[10.5px] font-medium tracking-wide text-[#C8D2DC] sm:text-[11px]">{t('tagline')}</span>
+        <span className="mt-1 whitespace-nowrap max-[430px]:hidden text-[10.5px] font-medium tracking-wide text-[#C8D2DC] sm:text-[11px]">{t('tagline')}</span>
       </span>
     </Link>
   );
@@ -180,12 +181,18 @@ export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
   const [drawer, setDrawer] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => setDrawer(false), [pathname]);
+  const goBack = useBack('/');
   const accountTo = isAuthenticated ? '/app/studio' : '/login';
   const { t, lang } = useLang();
 
   return (
     <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top)] border-b border-[#D4AF6A]/15 bg-[#06101C]/92 backdrop-blur-md">
       <div className="mx-auto flex h-[72px] max-w-[1680px] items-center gap-3 px-3 sm:px-5 xl:gap-1.5 xl:px-3 min-[85rem]:gap-3 min-[85rem]:px-5">
+        {pathname !== '/' && (
+          <button type="button" onClick={goBack} aria-label={lang === 'ar' ? 'رجوع' : 'Back'} className="-me-2 -ms-1 flex h-11 w-9 shrink-0 items-center justify-center rounded-full text-white active:bg-white/10 md:hidden">
+            <ArrowLeft className="h-6 w-6" aria-hidden="true" />
+          </button>
+        )}
         <Brand />
 
         <nav aria-label="Main" className="mx-2 hidden flex-1 items-center justify-evenly xl:flex 2xl:mx-4">

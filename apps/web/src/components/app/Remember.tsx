@@ -115,11 +115,11 @@ export function DuaDetail({ dua, player, list, onStep, onPick, onBack, related =
               <span className="absolute -bottom-0.5 text-[11px] font-bold">{player.repeat === 0 ? '∞' : player.repeat === -1 ? say(['all', 'الكل']) : player.repeat}</span>
             </button>
             <button type="button" aria-label={say(['Previous', 'السابق'])} disabled={list.length < 2} onClick={() => onStep(-1)} className={ctl}>
-              <SkipBack className="h-7 w-7 fill-current rtl:-scale-x-100" aria-hidden="true" />
+              <SkipBack className="h-7 w-7 fill-current" aria-hidden="true" />
             </button>
             <PlayButton dua={dua} player={player} size="lg" />
             <button type="button" aria-label={say(['Next', 'التالي'])} disabled={list.length < 2} onClick={() => onStep(1)} className={ctl}>
-              <SkipForward className="h-7 w-7 fill-current rtl:-scale-x-100" aria-hidden="true" />
+              <SkipForward className="h-7 w-7 fill-current" aria-hidden="true" />
             </button>
             <button type="button" aria-label={say(['The list', 'القائمة'])} onClick={() => setSheet(true)} className={ctl}>
               <List className="h-6 w-6" aria-hidden="true" />
@@ -658,10 +658,10 @@ export function ManzilPhone(p: ManzilPhoneProps) {
           </button>
         </span>
         <button type="button" aria-label={say(['Previous', 'السابق'])} onClick={() => p.onStep(-1)} className={ctl}>
-          <SkipBack className="h-6 w-6 fill-current rtl:-scale-x-100" aria-hidden="true" />
+          <SkipBack className="h-6 w-6 fill-current" aria-hidden="true" />
         </button>
         <button type="button" aria-label={say(['Next', 'التالي'])} onClick={() => p.onStep(1)} className={ctl}>
-          <SkipForward className="h-6 w-6 fill-current rtl:-scale-x-100" aria-hidden="true" />
+          <SkipForward className="h-6 w-6 fill-current" aria-hidden="true" />
         </button>
       </div>
       <div dir="ltr" className="flex items-center gap-2.5 text-[13.5px] tabular-nums text-[#D5E2DE]">

@@ -322,7 +322,7 @@ export function ListenStage({
             <Shuffle className="h-5 w-5" />
           </button>
           <button type="button" aria-label="Previous surah" onClick={onPrev} className="flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/5">
-            <SkipBack className="h-6 w-6 rtl:-scale-x-100" />
+            <SkipBack className="h-6 w-6" />
           </button>
           <button
             type="button"
@@ -333,7 +333,7 @@ export function ListenStage({
             {player.isPlaying ? <Pause className="h-7 w-7" /> : <Play className="ms-1 h-7 w-7" />}
           </button>
           <button type="button" aria-label="Next surah" onClick={onNext} className="flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/5">
-            <SkipForward className="h-6 w-6 rtl:-scale-x-100" />
+            <SkipForward className="h-6 w-6" />
           </button>
           <button
             type="button"
@@ -381,7 +381,7 @@ export function ListenStage({
 
           <div className="relative mt-3 flex items-center gap-2">
             <button type="button" aria-label="Previous ayah" disabled={!timed || shownAyah <= 1} onClick={() => goAyah(shownAyah - 1)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/20 text-white hover:border-[#D4AF6A]/60 disabled:opacity-30">
-              <ChevronLeft className="h-5 w-5 rtl:-scale-x-100" />
+              <ChevronLeft className="h-5 w-5" />
             </button>
             <div className="min-w-0 flex-1 text-center">
               <p
@@ -412,7 +412,7 @@ export function ListenStage({
               onClick={() => goAyah(shownAyah + 1)}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/20 text-white hover:border-[#D4AF6A]/60 disabled:opacity-30"
             >
-              <ChevronRight className="h-5 w-5 rtl:-scale-x-100" />
+              <ChevronRight className="h-5 w-5" />
             </button>
           </div>
 

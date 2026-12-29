@@ -1,7 +1,7 @@
 /** Finding a place in the Quran on a phone (app designs, pages 2 and 4): all surahs, juz, pages, hizb and quarters. */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BarChart3, Bookmark, GraduationCap, LayoutGrid, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bookmark, GraduationCap, LayoutGrid, Search, SlidersHorizontal } from 'lucide-react';
 import type { QuranSurah } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
 import { setPageSeo } from '../../seo.ts';
@@ -12,6 +12,7 @@ import { norm } from '../search/search.ts';
 import night from '../../assets/app/night.webp';
 import { CARD, GOLD_CARD, Header, Hero, ON, Pills, PlayDot, ROUND, Radio, Screen, Sheet, Star, useSay } from './ui.tsx';
 import quarters from './quarters.json';
+import { TOP_BAR, TOP_BAR_ON, useBack, useScrolled } from '../../site/back.ts';
 
 export const QUARTERS = quarters.quarters as number[][];
 const PAGES = (pagesOf.pages as number[][]).filter(([s]) => s < 115);
@@ -69,14 +70,19 @@ export function Explorer() {
     const s = norm(q.trim());
     return starts.map((st, i) => ({ n: i + 1, st, label: spanLabel(starts, i, surahs, ar) })).filter((p) => !s || String(p.n) === q.trim() || norm(p.label).includes(s));
   }, [starts, surahs, q, ar]);
+  const goBack = useBack('/');
+  const scrolled = useScrolled();
   const word = { juz: say(['Juz', 'الجزء']), page: say(['Page', 'صفحة']), hizb: say(['Hizb', 'الحزب']), surah: '' }[by];
 
   return (
     <Screen
       tab="quran"
       header={
-        <header className="flex items-center gap-2.5 px-4 pb-2 pt-[max(10px,env(safe-area-inset-top))] md:hidden">
-          <BrandLogo variant="mark" className="h-11 w-11" />
+        <header className={`flex items-center gap-2 px-4 pb-2 pt-[max(10px,env(safe-area-inset-top))] md:hidden ${TOP_BAR} ${scrolled ? TOP_BAR_ON : ''}`}>
+          <button type="button" onClick={goBack} aria-label={say(['Back', 'رجوع'])} className="-ms-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white active:bg-white/10">
+            <ArrowLeft className="h-6 w-6" aria-hidden="true" />
+          </button>
+          <BrandLogo variant="mark" className="h-10 w-10" />
           <p className="min-w-0 flex-1 truncate text-[19px] font-bold text-white">Quran Studio</p>
           <Link to="/my/bookmarks" aria-label={say(['My bookmarks', 'إشاراتي المرجعية'])} className={ROUND}>
             <Bookmark className="h-5 w-5" aria-hidden="true" />

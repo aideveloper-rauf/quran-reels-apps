@@ -171,8 +171,16 @@ html[lang='ar'] .en-only {
 html[dir='rtl'] :is(.lucide-skip-forward, .lucide-skip-back, .lucide-chevron-right, .lucide-chevron-left, .lucide-arrow-right, .lucide-arrow-left, .lucide-chevrons-right, .lucide-chevrons-left, .lucide-step-forward, .lucide-step-back, .lucide-fast-forward, .lucide-rewind, .lucide-undo-2, .lucide-redo-2):not([dir='ltr'] *) {
   transform: scaleX(-1);
 }
+/* Hidden on both html and body makes body a scroller of its own, and no bar can stay at the top of the phone's screen. */
+@media (max-width: 767px) {
+  body {
+    overflow-x: clip;
+  }
+}
 /* The page width never changes when a page with or without a scrollbar opens. */
 html {
+  /* What is scrolled to stops below the bar that stays at the top. */
+  scroll-padding-top: calc(76px + env(safe-area-inset-top));
   scrollbar-gutter: stable;
 }
 

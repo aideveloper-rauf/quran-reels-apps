@@ -15,6 +15,7 @@ import envelope from '../../assets/app/envelope.webp';
 import shieldKey from '../../assets/app/shield-key.webp';
 import doneCheck from '../../assets/app/done-check.webp';
 import guestBook from '../../assets/app/guest-book.webp';
+import { useBack } from '../../site/back.ts';
 
 const GREEN = 'flex h-[54px] w-full items-center justify-center gap-2.5 rounded-full border border-[#86EFAC]/70 bg-gradient-to-b from-[#22C55E] to-[#15803D] text-[18px] font-bold text-white shadow-[0_0_22px_rgba(34,197,94,0.45)] active:scale-[0.99] disabled:opacity-50';
 const OUTLINE = 'flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-[#FACC15]/70 bg-black/20 text-[16px] font-semibold text-white active:brightness-125';
@@ -26,14 +27,13 @@ type Mode = 'signup' | 'login' | 'sent' | 'forgot' | 'forgot-sent' | 'reset' | '
 /** Page frame: our logo, an arch of light, the picture, then the content. */
 function Frame({ pic, title, sub, children, back }: { pic?: string; title: ReactNode; sub?: ReactNode; children: ReactNode; back?: string | (() => void) }) {
   const { say } = useSay();
-  const navigate = useNavigate();
-  const goBack = () => (typeof back === 'function' ? back() : (window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate(back ?? '/'));
+  const goBack = useBack(typeof back === 'string' ? back : '/', typeof back === 'function' ? back : undefined);
   return (
     <div data-no-translate className="min-h-[100dvh] bg-[#04140F] text-white [background-image:radial-gradient(520px_360px_at_50%_0%,rgba(250,204,21,0.16),transparent_70%),linear-gradient(#0A2E22,#04140F_70%)]">
       <main className="mx-auto w-full max-w-[480px] px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
-        <div className="flex h-11 items-center">
-          <button type="button" onClick={goBack} aria-label={say(['Back', 'رجوع'])} className="-ms-2 flex h-11 w-11 items-center justify-center rounded-full active:bg-white/10">
-            <ArrowLeft className="h-6 w-6 rtl:-scale-x-100" aria-hidden="true" />
+        <div className="pointer-events-none sticky top-[max(10px,env(safe-area-inset-top))] z-30 flex h-11 items-center">
+          <button type="button" onClick={goBack} aria-label={say(['Back', 'رجوع'])} className="pointer-events-auto -ms-2 flex h-11 w-11 items-center justify-center rounded-full bg-[#0A2E22]/90 active:bg-white/10">
+            <ArrowLeft className="h-6 w-6" aria-hidden="true" />
           </button>
         </div>
         <div className="-mt-6 flex flex-col items-center text-center">
@@ -184,7 +184,7 @@ export function AccountPhone({ mode: first, onAuthenticated, returnTo = '/profil
             </span>
           </label>
           <button type="submit" disabled={busy || !agree || pw.length < 8} className={GREEN}>
-            {busy ? say(['Creating…', 'جارٍ الإنشاء…']) : say(['Sign Up', 'إنشاء الحساب'])} <ArrowRight className="h-5 w-5 rtl:-scale-x-100" aria-hidden="true" />
+            {busy ? say(['Creating…', 'جارٍ الإنشاء…']) : say(['Sign Up', 'إنشاء الحساب'])} <ArrowRight className="h-5 w-5" aria-hidden="true" />
           </button>
         </form>
         <Or>{say(['or', 'أو'])}</Or>
@@ -212,7 +212,7 @@ export function AccountPhone({ mode: first, onAuthenticated, returnTo = '/profil
           <Field icon={LockKeyhole} type="password" eye label={say(['Password', 'كلمة المرور'])} value={pw} onChange={setPw} auto="current-password" />
           <p className="-mt-1 mb-4 text-end"><button type="button" onClick={() => go('forgot')} className={`${LINK} p-1 text-[15.5px]`}>{say(['Forgot Password?', 'نسيت كلمة المرور؟'])}</button></p>
           <button type="submit" disabled={busy} className={GREEN}>
-            {busy ? say(['Logging in…', 'جارٍ الدخول…']) : say(['Log In', 'تسجيل الدخول'])} <ArrowRight className="h-5 w-5 rtl:-scale-x-100" aria-hidden="true" />
+            {busy ? say(['Logging in…', 'جارٍ الدخول…']) : say(['Log In', 'تسجيل الدخول'])} <ArrowRight className="h-5 w-5" aria-hidden="true" />
           </button>
         </form>
         <Or>{say(['or', 'أو'])}</Or>
@@ -307,14 +307,14 @@ export function AccountPhone({ mode: first, onAuthenticated, returnTo = '/profil
       {([['Read & listen to the Holy Quran', 'اقرأ القرآن الكريم واستمع إليه'], ['Duas, adhkar and hadith', 'الأدعية والأذكار والحديث'], ['Learning, kids and prayer tools', 'التعلّم والأطفال وأدوات الصلاة'], ['No account required: progress stays on this device', 'دون حساب: يبقى التقدّم على هذا الجهاز']] as Two[]).map((t) => (
         <p key={t[0]} className="flex items-center gap-3 py-1 text-[16px]"><Check className="h-5 w-5 shrink-0 rounded-full bg-[#22C55E] p-0.5 text-white" strokeWidth={3} aria-hidden="true" /> {say(t)}</p>
       ))}
-      <Link to="/" className={`${GREEN} mt-4`}><Play className="h-5 w-5 rtl:-scale-x-100" aria-hidden="true" /> {say(['Continue as Guest', 'تابع كضيف'])} <ArrowRight className="h-5 w-5 rtl:-scale-x-100" aria-hidden="true" /></Link>
+      <Link to="/" className={`${GREEN} mt-4`}><Play className="h-5 w-5 rtl:-scale-x-100" aria-hidden="true" /> {say(['Continue as Guest', 'تابع كضيف'])} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
       <Or>{say(['or create a free account to', 'أو أنشئ حسابًا مجانيًا لـ'])}</Or>
       <div className="mb-4 grid grid-cols-3 text-center text-[14px] leading-tight">
         {([[CloudUpload, ['Make Quran videos', 'صنع مقاطع القرآن']], [Sparkles, ['Write in the community', 'الكتابة في المجتمع']], [Bookmark, ['Keep your projects', 'حفظ مشاريعك']]] as [typeof User, Two][]).map(([Icon, t]) => (
           <span key={t[0]} className="flex flex-col items-center gap-1.5 border-e border-white/15 px-1 last:border-0"><Icon className="h-7 w-7 text-[#FACC15]" aria-hidden="true" /> {say(t)}</span>
         ))}
       </div>
-      <Link to="/register" className={GREEN}><UserPlus className="h-5 w-5" aria-hidden="true" /> {say(['Create Free Account', 'أنشئ حسابًا مجانيًا'])} <ArrowRight className="h-5 w-5 rtl:-scale-x-100" aria-hidden="true" /></Link>
+      <Link to="/register" className={GREEN}><UserPlus className="h-5 w-5" aria-hidden="true" /> {say(['Create Free Account', 'أنشئ حسابًا مجانيًا'])} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
     </Frame>
   );
 }

@@ -38,7 +38,7 @@ function Title({ icon: Icon, children, more }: { icon: LucideIcon; children: Rea
       <h2 className="min-w-0 flex-1 truncate text-[18px] font-bold text-white">{children}</h2>
       {more && (
         <Link to={more.to} className="flex shrink-0 items-center gap-1 text-[14px] text-[#E3E8EE] hover:text-[#F5D27A]">
-          {more.label} <ArrowRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
+          {more.label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       )}
     </div>
@@ -54,7 +54,7 @@ function SettingRow({ icon: Icon, label, sub, value, to }: { icon: LucideIcon; l
         {sub && <span className="block text-xs text-[#9FB0C2]">{sub}</span>}
       </span>
       {value && <span className="shrink-0 text-[13.5px] text-[#C8D2DC]">{value}</span>}
-      <ChevronRight className="h-4 w-4 shrink-0 text-[#9FB0C2] rtl:-scale-x-100" aria-hidden="true" />
+      <ChevronRight className="h-4 w-4 shrink-0 text-[#9FB0C2]" aria-hidden="true" />
     </Link>
   );
 }
@@ -317,7 +317,7 @@ export function ProfileDesktop({ isAuthenticated, onPhoto, onAccount }: { isAuth
                           <span className="block truncate text-[15px] text-white" dir="auto">{r.title}</span>
                           <span className="block text-[13px] text-[#9FB0C2]">{when(r.at, ar)}</span>
                         </span>
-                        {r.done ? <CircleCheck className="h-6 w-6 shrink-0 fill-[#22C55E] text-[#0C1C28]" aria-hidden="true" /> : <ChevronRight className="h-5 w-5 shrink-0 text-[#C8D2DC] rtl:-scale-x-100" aria-hidden="true" />}
+                        {r.done ? <CircleCheck className="h-6 w-6 shrink-0 fill-[#22C55E] text-[#0C1C28]" aria-hidden="true" /> : <ChevronRight className="h-5 w-5 shrink-0 text-[#C8D2DC]" aria-hidden="true" />}
                       </Link>
                     </li>
                   ))}
@@ -392,7 +392,7 @@ export function ProfileDesktop({ isAuthenticated, onPhoto, onAccount }: { isAuth
                 <button type="button" onClick={onAccount} className="flex min-h-[46px] w-full items-center gap-3 border-b border-white/8 py-1.5 text-start text-[15px] text-[#E9EEF3] hover:text-white">
                   <KeyRound className="h-5 w-5 shrink-0" aria-hidden="true" />
                   <span className="flex-1">{say(['Account, Email & Password', 'الحساب والبريد وكلمة المرور'])}</span>
-                  <ChevronRight className="h-4 w-4 text-[#9FB0C2] rtl:-scale-x-100" aria-hidden="true" />
+                  <ChevronRight className="h-4 w-4 text-[#9FB0C2]" aria-hidden="true" />
                 </button>
                 <SettingRow icon={ShieldCheck} label={say(['Privacy & Data', 'الخصوصية والبيانات'])} sub={say(['Export or delete what this device keeps', 'صدّر أو احذف ما يحفظه هذا الجهاز'])} to="/my/privacy" />
               </>

@@ -174,13 +174,13 @@ function TubePlayer({ kind, item, list, data, saved, toggle, share, note, go, cl
           <Shuffle className="h-5 w-5" aria-hidden="true" />
         </button>
         <button type="button" aria-label={say(['Previous', 'السابق'])} onClick={() => (info.at > 5 ? order('seekTo', 0, true) : step(-1))} className={`${ROUND} !h-[52px] !w-[52px]`}>
-          <SkipBack className="h-6 w-6 rtl:-scale-x-100" aria-hidden="true" />
+          <SkipBack className="h-6 w-6" aria-hidden="true" />
         </button>
         <button type="button" aria-label={playing ? say(['Pause', 'إيقاف مؤقت']) : say(['Play', 'تشغيل'])} onClick={() => order(playing ? 'pauseVideo' : 'playVideo')} className="flex h-[70px] w-[70px] items-center justify-center rounded-full bg-gradient-to-b from-[#FFE27A] to-[#E5A11A] text-[#1A1405] shadow-[0_0_26px_rgba(250,204,21,0.45)] active:scale-95">
           {playing ? <Pause className="h-8 w-8 fill-current" aria-hidden="true" /> : <Play className="ms-1 h-8 w-8 fill-current rtl:-scale-x-100" aria-hidden="true" />}
         </button>
         <button type="button" aria-label={say(['Next', 'التالي'])} onClick={() => step(1)} className={`${ROUND} !h-[52px] !w-[52px]`}>
-          <SkipForward className="h-6 w-6 rtl:-scale-x-100" aria-hidden="true" />
+          <SkipForward className="h-6 w-6" aria-hidden="true" />
         </button>
         <button type="button" aria-pressed={repeat} aria-label={say(['Repeat this one', 'كرّر هذا المقطع'])} onClick={() => setRepeat(!repeat)} className={`${ROUND} ${repeat ? ON : ''}`}>
           {repeat ? <Repeat1 className="h-5 w-5" aria-hidden="true" /> : <Repeat className="h-5 w-5" aria-hidden="true" />}

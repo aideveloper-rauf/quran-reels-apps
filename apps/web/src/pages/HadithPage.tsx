@@ -690,7 +690,7 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
 
             <div className="flex items-center justify-between gap-3">
               <button type="button" disabled={place <= 0} onClick={() => step(-1)} className={`flex h-12 items-center justify-center gap-2.5 rounded-xl border px-4 text-base font-medium disabled:opacity-40 sm:min-w-[200px] ${OFF}`}>
-                <ArrowLeft className="h-5 w-5 rtl:-scale-x-100" aria-hidden="true" /> {say(['Previous', 'السابق'])}
+                <ArrowLeft className="h-5 w-5" aria-hidden="true" /> {say(['Previous', 'السابق'])}
                 {!ar && <span className="-ms-1 max-sm:hidden">Hadith</span>}
               </button>
               {total > 1 ? (
@@ -718,7 +718,7 @@ export function HadithPage({ isAuthenticated }: { isAuthenticated: boolean }) {
               )}
               <button type="button" disabled={place >= total - 1} onClick={() => step(1)} className={`flex h-12 items-center justify-center gap-2.5 rounded-xl border px-4 text-base font-semibold disabled:opacity-40 sm:min-w-[200px] ${GREEN}`}>
                 {say(['Next', 'التالي'])}
-                {!ar && <span className="-ms-1 max-sm:hidden">Hadith</span>} <ArrowRight className="h-5 w-5 rtl:-scale-x-100" aria-hidden="true" />
+                {!ar && <span className="-ms-1 max-sm:hidden">Hadith</span>} <ArrowRight className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
             {hit && (

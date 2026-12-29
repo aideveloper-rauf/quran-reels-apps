@@ -21,6 +21,7 @@ import { useClockValue, useCurrentAyah, type ListenPlayer } from '../listen/useL
 import kaaba from '../../assets/app/kaaba.webp';
 import { OrnateCorners } from '../site/OrnateCorners.tsx';
 import { AyahEnd } from '../quran-text/QuranWords.tsx';
+import { TOP_BAR, TOP_BAR_ON, useBack, useScrolled } from '../../site/back.ts';
 
 type Two = [string, string];
 
@@ -67,6 +68,8 @@ export function MobileListen({
   const navigate = useNavigate();
   const [timer, setTimer] = useState(false);
   const duration = useClockValue(player, (s) => Math.floor(s.duration));
+  const goBack = useBack('/');
+  const scrolled = useScrolled();
   const surah = meta?.surahNumber ?? 1;
   const n = useCurrentAyah(player) ?? 1;
   const ayah = verses.find((v) => v.ayahNumber === n);
@@ -80,9 +83,9 @@ export function MobileListen({
   const cover = surah === 2 ? kaaba : coverFor(surah);
 
   return (
-    <div data-no-translate className="px-4 pt-[max(10px,env(safe-area-inset-top))]">
-      <header className="flex items-center gap-2">
-        <button type="button" onClick={() => navigate('/')} aria-label={say(['Back to home', 'العودة إلى الرئيسية'])} className={round}>
+    <div data-no-translate className="px-4">
+      <header className={`-mx-4 flex items-center gap-2 px-4 pb-2 pt-[max(10px,env(safe-area-inset-top))] ${TOP_BAR} ${scrolled ? TOP_BAR_ON : ''}`}>
+        <button type="button" onClick={goBack} aria-label={say(['Back', 'رجوع'])} className={round}>
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
         <h1 className="min-w-0 flex-1 truncate text-center text-[20px] font-bold text-white">{say(['Quran Listening', 'الاستماع للقرآن'])}</h1>
@@ -91,7 +94,7 @@ export function MobileListen({
         </button>
       </header>
 
-      <div className="relative mt-3 overflow-hidden rounded-2xl">
+      <div className="relative mt-1 overflow-hidden rounded-2xl">
         <button type="button" onClick={() => onView('player')} aria-label={say(['Full screen player', 'المشغّل بملء الشاشة'])} className="absolute start-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white">
           <Maximize2 className="h-[18px] w-[18px]" aria-hidden="true" />
         </button>

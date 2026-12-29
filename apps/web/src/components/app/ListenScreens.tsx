@@ -16,6 +16,7 @@ import { FRAME, SurahPlate, useChosen, useSpelling, WordRow } from './Reader.tsx
 import { Controls, editionDir, SayButton, SpeedButton, TimerSheet, tool, TranslationPick, useAwake, type ReaderContext } from './readerParts.tsx';
 import { CARD, FIELD, GOLD, GOLD_CARD, Group, Header, Pills, PlayDot, Radio, ROUND, Star, Toggle, useSay } from './ui.tsx';
 import { useWordInfo } from './words.ts';
+import { TOP_BAR, TOP_BAR_ON, useBack, useScrolled } from '../../site/back.ts';
 
 export type ListenView = 'player' | 'audio' | 'ayahs' | 'words' | 'range';
 export const LISTEN_VIEWS: ListenView[] = ['player', 'audio', 'ayahs', 'words', 'range'];
@@ -56,6 +57,8 @@ function Player(c: ListenContext & { audioOnly: boolean }) {
   const { say, ar } = useSay();
   const { player, prefs, setPrefs, meta, audioOnly } = c;
   const [timer, setTimer] = useState(false);
+  const closePlayer = useBack(`/listen/${meta!.surahNumber}`);
+  const scrolled = useScrolled();
   const next = c.surahs[meta!.surahNumber];
   const RepeatIcon = prefs.repeat === 'ayah' ? Repeat1 : Repeat;
   const ctl = 'flex h-12 w-12 items-center justify-center rounded-full text-[#E3ECE9] active:bg-white/10';
@@ -77,8 +80,8 @@ function Player(c: ListenContext & { audioOnly: boolean }) {
             }
           />
         ) : (
-          <header className="flex items-center gap-2 px-4 pb-2 pt-[max(10px,env(safe-area-inset-top))]">
-            <button type="button" onClick={() => c.openView(null)} aria-label={say(['Close the full screen player', 'أغلق المشغّل'])} className={`${ROUND} !bg-black/40`}>
+          <header className={`flex items-center gap-2 px-4 pb-2 pt-[max(10px,env(safe-area-inset-top))] ${TOP_BAR} ${scrolled ? TOP_BAR_ON : ''}`}>
+            <button type="button" onClick={closePlayer} aria-label={say(['Close the full screen player', 'أغلق المشغّل'])} className={`${ROUND} !bg-black/40`}>
               <ChevronDown className="h-6 w-6" aria-hidden="true" />
             </button>
             <span className="flex-1" />

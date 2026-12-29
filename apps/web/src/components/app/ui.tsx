@@ -8,6 +8,7 @@ import { SiteHeader } from '../site/SiteHeader.tsx';
 import { MobileTabBar, useIsMobile, type MobileTab } from '../mobile/MobileTabBar.tsx';
 import { useSession } from '../../site/session.ts';
 import { useLang } from '../../site/lang.ts';
+import { TOP_BAR, TOP_BAR_ON, useBack, useScrolled } from '../../site/back.ts';
 
 export type Two = [en: string, ar: string];
 export function useSay() {
@@ -25,10 +26,10 @@ export const FIELD = 'h-12 w-full rounded-xl border border-white/15 bg-black/25 
 
 export function Header({ title, sub, right, onBack, back, logo }: { /** Our logo above the title. */ logo?: boolean; title: string; sub?: ReactNode; right?: ReactNode; onBack?: () => void; /** Where the arrow goes when this screen was opened by its address. */ back?: string }) {
   const { say } = useSay();
-  const navigate = useNavigate();
-  const go = () => (onBack ? onBack() : (window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate(back ?? '/'));
+  const go = useBack(back, onBack);
+  const scrolled = useScrolled();
   return (
-    <header className="flex items-center gap-2 px-4 pb-2.5 pt-[max(10px,env(safe-area-inset-top))]">
+    <header className={`flex items-center gap-2 px-4 pb-2.5 pt-[max(10px,env(safe-area-inset-top))] ${TOP_BAR} ${scrolled ? TOP_BAR_ON : ''}`}>
       <button type="button" onClick={go} aria-label={say(['Back', 'رجوع'])} className="-ms-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white active:bg-white/10">
         <ArrowLeft className="h-6 w-6" aria-hidden="true" />
       </button>

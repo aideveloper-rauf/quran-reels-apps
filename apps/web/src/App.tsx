@@ -123,6 +123,7 @@ import { setSession } from './site/session.ts';
 import { api, apiRequest, restoreSession, setAuthSessionHandlers } from './services/api.ts';
 import { AppErrorBoundary, lazyPage } from './components/app/resilience.tsx';
 import { UpdateNotice } from './components/app/UpdateNotice.tsx';
+import { BackSteps } from './site/back.ts';
 
 /**
  * Downloads every studio step's code in the background once a user is signed in, so moving from
@@ -412,6 +413,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <BackSteps />
       <PageHit />
       <UpdateNotice />
       <RoutedErrorBoundary>

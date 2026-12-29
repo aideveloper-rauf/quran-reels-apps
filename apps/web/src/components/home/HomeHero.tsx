@@ -709,13 +709,13 @@ function BannerHero() {
               to="/quran"
               className={`inline-flex items-center gap-[0.7cqw] whitespace-nowrap rounded-full border-[0.15cqw] border-[#3BE37F] bg-gradient-to-b from-[#15A34A] to-[#0A6B3B] px-[1.7cqw] py-[0.85cqw] text-[1.15cqw] font-bold text-white shadow-[0_0_1.6cqw_rgba(34,197,94,0.55)] transition hover:brightness-110 ${ar ? "font-['Tajawal']" : ''}`}
             >
-              <BookOpen className="h-[1.6cqw] w-[1.6cqw]" aria-hidden="true" /> {t('heroReadNow')} <ArrowRight className="h-[1.2cqw] w-[1.2cqw] rtl:-scale-x-100" aria-hidden="true" />
+              <BookOpen className="h-[1.6cqw] w-[1.6cqw]" aria-hidden="true" /> {t('heroReadNow')} <ArrowRight className="h-[1.2cqw] w-[1.2cqw]" aria-hidden="true" />
             </Link>
             <Link
               to="/app/studio/new?method=quran"
               className={`inline-flex items-center gap-[0.7cqw] whitespace-nowrap rounded-full bg-gradient-to-b from-[#FFE16B] via-[#F7C531] to-[#D89A12] px-[1.7cqw] py-[0.85cqw] text-[1.15cqw] font-bold text-[#0B0F14] shadow-[0_0_1.6cqw_rgba(247,197,49,0.5)] transition hover:brightness-110 ${ar ? "font-['Tajawal']" : ''}`}
             >
-              <Clapperboard className="h-[1.6cqw] w-[1.6cqw]" aria-hidden="true" /> {t('heroOpenStudio')} <ArrowRight className="h-[1.2cqw] w-[1.2cqw] rtl:-scale-x-100" aria-hidden="true" />
+              <Clapperboard className="h-[1.6cqw] w-[1.6cqw]" aria-hidden="true" /> {t('heroOpenStudio')} <ArrowRight className="h-[1.2cqw] w-[1.2cqw]" aria-hidden="true" />
             </Link>
           </div>
         </div>

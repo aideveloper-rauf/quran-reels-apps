@@ -228,7 +228,7 @@ export function ProfilePage(_: { isAuthenticated: boolean }) {
       <section className={`${GOLD_CARD} mb-2 px-4 pb-4 pt-3`}>
         <h2 className="mb-3 flex items-center gap-3.5 text-[16.5px] font-semibold text-white">
           <Trophy className="h-7 w-7 text-[#FACC15]" strokeWidth={1.7} aria-hidden="true" />
-          <Link to="/my/achievements" className="flex-1 underline-offset-4 active:underline">{say(['My Achievements', 'إنجازاتي'])} <ChevronRight className="inline h-4 w-4 rtl:-scale-x-100" aria-hidden="true" /></Link>
+          <Link to="/my/achievements" className="flex-1 underline-offset-4 active:underline">{say(['My Achievements', 'إنجازاتي'])} <ChevronRight className="inline h-4 w-4" aria-hidden="true" /></Link>
           <span className="text-[14px] font-normal text-[#C3D4CE]">{say([`${earned} of ${badges.length} earned`, `${earned} من ${badges.length}`])}</span>
         </h2>
         <ul className="grid grid-cols-3 gap-x-2 gap-y-4">

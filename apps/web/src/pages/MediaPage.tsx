@@ -472,10 +472,10 @@ function MediaPage({ kind, isAuthenticated }: { kind: MediaKind; isAuthenticated
                   </h2>
                   <div className="flex items-center gap-2">
                     <IconBtn label={say(['Previous', 'السابق'])} onClick={() => step(-1)}>
-                      <SkipBack className="h-4.5 w-4.5 rtl:-scale-x-100" aria-hidden="true" />
+                      <SkipBack className="h-4.5 w-4.5" aria-hidden="true" />
                     </IconBtn>
                     <IconBtn label={say(['Next', 'التالي'])} onClick={() => step(1)}>
-                      <SkipForward className="h-4.5 w-4.5 rtl:-scale-x-100" aria-hidden="true" />
+                      <SkipForward className="h-4.5 w-4.5" aria-hidden="true" />
                     </IconBtn>
                     {actions}
                   </div>
@@ -529,7 +529,7 @@ function MediaPage({ kind, isAuthenticated }: { kind: MediaKind; isAuthenticated
                   <div className="mt-2">{facts}</div>
                   <div className="mt-4 flex flex-wrap items-center gap-3">
                     <button type="button" aria-label={say(['Previous', 'السابق'])} onClick={() => step(-1)} className={prevNext}>
-                      <SkipBack className="h-6 w-6 rtl:-scale-x-100" fill="currentColor" aria-hidden="true" />
+                      <SkipBack className="h-6 w-6" fill="currentColor" aria-hidden="true" />
                     </button>
                     {playing !== current.id && (
                       <button type="button" aria-label={say(['Play', 'تشغيل'])} onClick={() => play(current.id, ids)} className={`flex h-12 w-12 items-center justify-center rounded-full border ${GREEN}`}>
@@ -537,7 +537,7 @@ function MediaPage({ kind, isAuthenticated }: { kind: MediaKind; isAuthenticated
                       </button>
                     )}
                     <button type="button" aria-label={say(['Next', 'التالي'])} onClick={() => step(1)} className={prevNext}>
-                      <SkipForward className="h-6 w-6 rtl:-scale-x-100" fill="currentColor" aria-hidden="true" />
+                      <SkipForward className="h-6 w-6" fill="currentColor" aria-hidden="true" />
                     </button>
                     <span className="ms-auto flex items-center gap-2">{actions}</span>
                   </div>

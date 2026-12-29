@@ -278,7 +278,7 @@ export function ChapterPicker({ chapters, value, onChange, lang }: { chapters: H
     <div ref={box} className="relative mb-4" data-no-translate>
       <div className="flex items-stretch gap-2">
         <button type="button" onClick={() => step(-1)} disabled={pos <= 0} aria-label={ar ? 'الباب السابق' : 'Previous chapter'} title={ar ? 'الباب السابق' : 'Previous chapter'} className="flex w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition hover:border-[#D4AF6A]/60 disabled:opacity-30">
-          <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -297,7 +297,7 @@ export function ChapterPicker({ chapters, value, onChange, lang }: { chapters: H
           <ChevronDown className={`h-4 w-4 shrink-0 text-[#F5D27A] transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
         <button type="button" onClick={() => step(1)} disabled={pos < 0 || pos >= order.length - 1} aria-label={ar ? 'الباب التالي' : 'Next chapter'} title={ar ? 'الباب التالي' : 'Next chapter'} className="flex w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition hover:border-[#D4AF6A]/60 disabled:opacity-30">
-          <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 

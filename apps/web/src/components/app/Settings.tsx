@@ -52,7 +52,7 @@ function TextSize({ prefs, setPrefs }: { prefs: ListenPrefs; setPrefs: Set }) {
     <>
       <Line label={say(['Arabic Font', 'الخط العربي'])}>
         <QuranTextButton prefs={prefs} setPrefs={setPrefs} className="flex min-w-0 items-center gap-1.5 rounded-full border border-[#D4AF6A]/50 px-3.5 py-2 text-[15px] text-[#FDE68A]">
-          <span className="truncate">{quranFontOf(prefs.arabicFont).label}</span> <ChevronRight className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+          <span className="truncate">{quranFontOf(prefs.arabicFont).label}</span> <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
         </QuranTextButton>
       </Line>
       <Line label={say(['Text Size', 'حجم النص'])}>
@@ -117,14 +117,14 @@ export function QuranSettings() {
           {say(['Translation', 'الترجمة'])}
           <EditionPicker value={prefs.translations[0]} editions={translations} onPick={(v) => setPrefs({ translations: [v] })} className={`${FIELD} mt-1.5 flex items-center gap-2 text-start`}>
             <span className="min-w-0 flex-1 truncate">{editionName(translations.find((e) => e.identifier === prefs.translations[0]), ar) || prefs.translations[0]}</span>
-            <ChevronRight className="h-5 w-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
+            <ChevronRight className="h-5 w-5 shrink-0" aria-hidden="true" />
           </EditionPicker>
         </div>
         <div className="py-2 text-[16px] text-white">
           {say(['Tafsir Source', 'مصدر التفسير'])}
           <EditionPicker kind="tafsir" value={prefs.tafsir} editions={tafsirs} onPick={(v) => setPrefs({ tafsir: v })} className={`${FIELD} mt-1.5 flex items-center gap-2 text-start`}>
             <span className="min-w-0 flex-1 truncate">{editionName(tafsirs.find((e) => e.identifier === prefs.tafsir), ar) || prefs.tafsir}</span>
-            <ChevronRight className="h-5 w-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
+            <ChevronRight className="h-5 w-5 shrink-0" aria-hidden="true" />
           </EditionPicker>
         </div>
       </Group>
