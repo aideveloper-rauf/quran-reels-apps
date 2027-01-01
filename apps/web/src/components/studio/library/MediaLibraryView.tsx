@@ -30,7 +30,7 @@ import { CategoryTiles, Chip, DetailRow, FilterSelect, LibraryHeader, Pager, Vie
 
 /** Upload types accepted by the API (see UploadIntentRequestSchema). */
 const ACCEPT = 'image/jpeg,image/png,video/mp4,video/quicktime,audio/mpeg,audio/wav,audio/mp4';
-const MAX_BYTES = 250 * 1024 * 1024;
+const MAX_BYTES = 75 * 1024 * 1024;
 const PAGE_SIZES = [12, 24, 48];
 
 /** A row in the library: an uploaded asset or one of the built-in backgrounds. */
@@ -206,7 +206,7 @@ export function MediaLibraryView({ accessToken }: { accessToken: string }) {
         continue;
       }
       if (file.size > MAX_BYTES) {
-        setUploads((u) => [...u, { name: file.name, pct: 0, error: 'File is larger than 250 MB.' }]);
+        setUploads((u) => [...u, { name: file.name, pct: 0, error: 'File is larger than 75 MB.' }]);
         continue;
       }
       setUploads((u) => [...u, { name: file.name, pct: 0 }]);
@@ -357,7 +357,7 @@ export function MediaLibraryView({ accessToken }: { accessToken: string }) {
             ) : filtered.length === 0 ? (
               <button type="button" onClick={() => fileRef.current?.click()} className="flex w-full flex-col items-center gap-2 rounded-2xl border border-dashed border-[#D4AF6A]/30 p-10 text-sm text-[#AAB5C3] hover:border-[#D4AF6A]">
                 <CloudUpload className="h-8 w-8 text-[#D4AF6A]" />
-                Nothing here yet. Click or drop files to upload (JPG, PNG, MP4, MOV, MP3, WAV, M4A · up to 250 MB).
+                Nothing here yet. Click or drop files to upload (JPG, PNG, MP4, MOV, MP3, WAV, M4A · up to 75 MB).
               </button>
             ) : view === 'grid' ? (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

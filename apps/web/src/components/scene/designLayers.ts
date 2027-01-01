@@ -45,7 +45,7 @@ export function fullLayerOrder(design: ProjectDesignConfig, clipIds: string[] = 
   const elements = [...(design.elements ?? [])]
     .map((e, idx) => ({ id: e.id, z: e.z ?? idx }))
     .sort((a, b) => a.z - b.z);
-  const defaults = [...elements.map((e) => `el:${e.id}`), 'ayahBadge', 'translation', 'arabic', ...clipIds.map((c) => `clip:${c}`)];
+  const defaults = [...elements.map((e) => `el:${e.id}`), 'ayahBadge', 'translation', 'arabic', ...(design.captions ? ['captions'] : []), ...clipIds.map((c) => `clip:${c}`)];
   const known = new Set(defaults);
   const stored = (design.layout?.layerOrder ?? []).filter((id) => known.has(id));
   const storedSet = new Set(stored);
@@ -154,10 +154,13 @@ export interface GestureStart {
   scale?: number;
   stretchX?: number;
   stretchY?: number;
+  /** Size of the translation when it stands in one card with the Quran text. */
+  otherSize?: number;
 }
 
 export function gestureStartFor(scene: Scene, id: string): GestureStart {
-  if (id === 'arabic') return { fontSize: scene.arabic.style.fontSize };
+  if (id === 'arabic') return { fontSize: scene.arabic.style.fontSize, otherSize: scene.translation.style.fontSize };
+  if (id === 'captions') return { fontSize: scene.captions?.style.fontSize };
   if (id === 'translation') return { fontSize: scene.translation.style.fontSize };
   if (id === 'ayahBadge') return { scale: scene.ayahBadge.scale };
   if (id.startsWith('el:')) {
@@ -197,6 +200,16 @@ export function applyDesignTransform(
       layout: layout as unknown as Layout,
       typography: typo as unknown as ProjectDesignConfig['typography'],
     };
+  }
+  if (id === 'captions') {
+    if (!design.captions) return {};
+    const style = { ...design.captions.style };
+    if (patch.scaleFactor !== undefined) style.fontSize = Math.round(rel(start.fontSize ?? 17, patch.scaleFactor, 6, 90) * 2) / 2;
+    if (patch.rotation !== undefined) style.rotation = patch.rotation;
+    if (patch.widthPct !== undefined) style.widthPct = patch.widthPct;
+    if (patch.x !== undefined) layout.captionsX = pos(patch.x);
+    if (patch.y !== undefined) layout.captionsY = pos(patch.y);
+    return { layout: layout as unknown as Layout, captions: { ...design.captions, style } };
   }
   if (id.startsWith('el:')) {
     const elId = id.slice(3);

@@ -20,6 +20,7 @@ import {
   TRANSITION_PRESETS,
   type TransitionId,
 } from './catalog.js';
+import { buildStage, FX_PRESETS, gradeOf, type FxPreset, type Stage } from './media.js';
 
 export const REFERENCE_UNITS = 288;
 
@@ -137,11 +138,36 @@ export interface SceneElement {
   locked: boolean;
   /** type 'text' */
   text?: { content: string; style: TextStyle };
-  /** type 'timer' */
+  /** type 'timer' and 'link' */
   variant?: string;
   startMs: number | null;
   endMs: number | null;
   animIn: AnimationId;
+  animOut: AnimationId;
+  /** type 'media', 'doodle' and 'link' */
+  media?: { kind: 'image' | 'video'; src: string | null; url?: string; mediaId?: string; shape: 'none' | 'rounded' | 'circle'; outline: string | null; trimMs: number };
+  aspect: number;
+  baseWidth: number;
+  strokes?: Array<{ d: string; c: string; w: number; k: string }>;
+  qr?: { path: string; size: number };
+}
+
+export interface SceneCaptions {
+  x: number;
+  y: number;
+  style: TextStyle;
+  cues: Array<{ id: string; startMs: number; endMs: number; words: string[] }>;
+  activeColor: string | null;
+  upper: boolean;
+  anim: AnimationId;
+}
+
+/** A few words of an ayah shown together, and when (a phrase said again shows again). */
+export interface ScenePhrase {
+  ayahNumber: number;
+  words: SceneWord[];
+  /** The ayah ends with it: its number stands here. */
+  last: boolean;
 }
 
 export interface SceneCustomText {
@@ -178,6 +204,20 @@ export interface Scene {
   /** Every layer id, bottom → top. Drives z-index so the Layers panel order is what renders. */
   layerStack: string[];
   frameBorder: string;
+  textMode: 'ayah' | 'phrase' | 'page';
+  phrases: ScenePhrase[];
+  phraseWindows: Array<{ phrase: number; start: number; end: number }>;
+  /** The ayah number at the end of the ayah's text. */
+  inlineNumber: boolean;
+  textBlock: 'apart' | 'card';
+  showReference: boolean;
+  pointer: boolean;
+  captions: SceneCaptions | null;
+  /** Background clips; null = one background for the whole video. */
+  stage: Stage | null;
+  fx: (FxPreset & { strength: number }) | null;
+  /** Videos laid over the background: the tint and dark edges are then drawn below them, apart from the texts. */
+  videoOverlays: SceneElement[];
   particles: boolean;
   accent: string;
   vignette: number; // 0..100
@@ -220,6 +260,8 @@ export interface SceneInput {
   visibility?: { arabic?: boolean; translation?: boolean; ayahBadge?: boolean; elements?: boolean };
   durationMs: number;
   meta?: { surahName?: string; surahNumber?: number; reciterName?: string };
+  /** Addresses of uploaded files (by media id) and, where they differ, of site files (by address). */
+  mediaUrls?: Record<string, string>;
   /** Text shown before Ayah 1 (the Isti'adha). Not an Ayah: no badge, no word highlight. */
   intro?: { text: string } | null;
 }
@@ -235,6 +277,22 @@ const THEME_ACCENTS: Record<string, string> = {
   ruby: '#E11D48',
   amethyst: '#8B5CF6',
 };
+
+const OWN_PICTURE = /^\/(?:images|templates|studio)\/(?!.*\.\.)[\w./-]+$/;
+function mediaOf(e: Record<string, unknown>, urls: Record<string, string>): NonNullable<SceneElement['media']> {
+  const mediaId = typeof e.mediaId === 'string' ? e.mediaId : undefined;
+  const url = !mediaId && typeof e.url === 'string' && (OWN_PICTURE.test(e.url) || /^https:\/\/audio\.quranstudio\.org\/backgrounds\/[a-z0-9-]+\.mp4$/.test(e.url)) ? e.url : undefined;
+  return {
+    kind: e.mediaKind === 'video' ? 'video' : 'image',
+    // Only addresses handed in by our own code, or files of our own site.
+    src: mediaId ? (urls[mediaId] ?? null) : url ? (urls[url] ?? url) : null,
+    url,
+    mediaId,
+    shape: e.shape === 'rounded' || e.shape === 'circle' ? e.shape : 'none',
+    outline: typeof e.outline === 'string' ? safeColor(e.outline, '#FFFFFF') : null,
+    trimMs: num(e.trimMs, 0, 0, 3_600_000),
+  };
+}
 
 const ANIMS: AnimationId[] = ['none', 'fade', 'slide-up', 'slide-down', 'slide-left', 'slide-right', 'zoom-in', 'zoom-out', 'pop', 'blur', 'rise-glow'];
 function anim(value: unknown, fallback: AnimationId): AnimationId {
@@ -283,6 +341,38 @@ function buildTextStyle(src: Record<string, unknown>, d: Partial<TextStyle>): Te
     widthPct: num(src.widthPct, d.widthPct ?? 88, 10, 100),
     align: src.align === 'left' || src.align === 'right' ? src.align : (d.align ?? 'center'),
   };
+}
+
+const PAUSE_MARK = /[\u06D6-\u06DB]/;
+/** Letters only, without signs, so that the same word is known in every script edition. */
+const letters = (t: string) => t.normalize('NFD').replace(/[^\u0621-\u064A\u0671]/g, '').replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627').replace(/\u0640/g, '');
+/** The Basmala before the first ayah of a Surah (4 words, and the ayah goes on after it). */
+const startsWithBasmala = (w: SceneWord[]) => w.length > 4 && letters(w[0].token) === 'بسم' && letters(w[1].token) === 'الله' && /^الرحم/.test(letters(w[2].token)) && letters(w[3].token) === 'الرحيم';
+/** Cuts an ayah into phrases: where the reciter pauses or the text has a pause sign, else by length. */
+function splitPhrases(words: SceneWord[], max: number): SceneWord[][] {
+  const out: SceneWord[][] = [];
+  let cur: SceneWord[] = [];
+  const basmala = startsWithBasmala(words);
+  words.forEach((w, i) => {
+    cur.push(w);
+    const next = words[i + 1];
+    if (!next) return;
+    if (basmala && i === 3) {
+      out.push(cur);
+      cur = [];
+      return;
+    }
+    const gap = next.startMs - w.endMs;
+    const stop = cur.length >= Math.min(2, max) && (gap >= 350 || PAUSE_MARK.test(w.token));
+    // One word alone at the end of an ayah joins the phrase before it.
+    const lonely = i === words.length - 2 && gap < 350 && max > 2;
+    if (stop || (cur.length >= max && !lonely)) {
+      out.push(cur);
+      cur = [];
+    }
+  });
+  if (cur.length) out.push(cur);
+  return out;
 }
 
 /** Normalizes stored project data (old and new fields) into a complete, safe scene. */
@@ -409,6 +499,27 @@ export function buildScene(input: SceneInput): Scene {
       startMs: e.startMs === undefined || e.startMs === null ? null : num(e.startMs, 0, 0, 1e8),
       endMs: e.endMs === undefined || e.endMs === null ? null : num(e.endMs, 0, 0, 1e8),
       animIn: anim(e.animIn, 'none'),
+      animOut: anim(e.animOut, 'none'),
+      aspect: num(e.aspect, 1, 0.02, 50),
+      baseWidth: num(e.baseWidth, 110, 1, 600),
+      ...(e.type === 'surah_header' && e.variant === 'title' ? { variant: 'title' } : {}),
+      ...(e.type === 'media' ? { media: mediaOf(e, input.mediaUrls ?? {}) } : {}),
+      ...(e.type === 'doodle'
+        ? {
+            strokes: (Array.isArray(e.strokes) ? e.strokes : [])
+              .slice(0, 120)
+              .map((x) => obj(x))
+              .filter((x) => typeof x.d === 'string' && /^[MLQ0-9 .,-]+$/.test(x.d))
+              .map((x) => ({ d: String(x.d), c: safeColor(x.c, '#FFFFFF'), w: num(x.w, 1.5, 0.1, 60), k: String(x.k ?? 'pen') })),
+          }
+        : {}),
+      ...(e.type === 'link'
+        ? {
+            variant: typeof e.variant === 'string' ? e.variant : 'pill',
+            text: { content: typeof e.text === 'string' ? e.text.slice(0, 200) : '', style: buildTextStyle({}, { fontFamily: 'Inter', fontSize: 11 }) },
+            ...(typeof e.qrPath === 'string' && /^[Mhvz0-9 .,-]+$/.test(e.qrPath) ? { qr: { path: e.qrPath, size: num(e.qrSize, 25, 10, 200) } } : {}),
+          }
+        : {}),
     }))
     .sort((a, b) => a.z - b.z);
 
@@ -434,12 +545,58 @@ export function buildScene(input: SceneInput): Scene {
       animOut: anim(p.animOut, 'fade'),
     }));
 
+  const inlineNumber = design.ayahNumberStyle !== 'badge';
+  const textMode = design.textMode === 'phrase' || design.textMode === 'page' ? design.textMode : 'ayah';
+  const phrases: ScenePhrase[] = [];
+  const phraseWindows: Scene['phraseWindows'] = [];
+  if (textMode === 'phrase') {
+    const at = new Map<number, number>();
+    for (const ayah of ayahOrder) {
+      const parts = splitPhrases(words.filter((w) => w.ayahNumber === ayah), Math.round(num(design.phraseWords, 4, 1, 12)));
+      parts.forEach((list, i) => {
+        for (const w of list) at.set(w.wordId, phrases.length);
+        phrases.push({ ayahNumber: ayah, words: list, last: i === parts.length - 1 });
+      });
+    }
+    const said = [...words, ...repeats].filter((w) => w.endMs - w.startMs > UNSAID_MS).sort((a, b) => a.startMs - b.startMs);
+    for (const w of said) {
+      const phrase = at.get(w.wordId);
+      const prev = phraseWindows[phraseWindows.length - 1];
+      if (phrase === undefined || prev?.phrase === phrase) continue;
+      if (prev) prev.end = w.startMs;
+      phraseWindows.push({ phrase, start: phraseWindows.length ? w.startMs : 0, end: input.durationMs });
+    }
+  }
+
+  const cap = obj(design.captions);
+  const cues = (Array.isArray(cap.cues) ? cap.cues : [])
+    .map((c) => obj(c))
+    .map((c) => ({ id: String(c.id ?? ''), startMs: num(c.startMs, 0, 0, 1e8), endMs: num(c.endMs, 0, 0, 1e8), words: String(c.text ?? '').slice(0, 300).split(/\s+/).filter(Boolean) }))
+    .filter((c) => c.words.length && c.endMs > c.startMs)
+    .sort((a, b) => a.startMs - b.startMs);
+  const captions: SceneCaptions | null =
+    cues.length && cap.enabled !== false
+      ? {
+          x: num(layout.captionsX, 50, -20, 120),
+          y: num(layout.captionsY, 74, -20, 120),
+          style: buildTextStyle(obj(cap.style), { fontFamily: 'Montserrat', fontSize: 17, fontWeight: 700, color: '#FFFFFF', lineHeight: 1.25, widthPct: 84, shadow: true }),
+          cues,
+          activeColor: typeof cap.activeColor === 'string' ? safeColor(cap.activeColor, '#FACC15') : null,
+          upper: cap.upper === true,
+          anim: anim(cap.anim, 'fade'),
+        }
+      : null;
+  const elementsShown = vis.elements !== false;
+  const videoOverlays = elementsShown ? elements.filter((e) => e.media?.kind === 'video') : [];
+  const fxPreset = FX_PRESETS.find((f) => f.id === obj(design.fx).id);
+
   // Layer stack: stored order first, then any layer not in it yet (new layers land on top).
   const defaultStack = [
     ...elements.map((e) => `el:${e.id}`),
     'ayahBadge',
     'translation',
     'arabic',
+    ...(captions ? ['captions'] : []),
     ...customTexts.map((c) => `clip:${c.id}`),
   ];
   const known = new Set(defaultStack);
@@ -481,12 +638,23 @@ export function buildScene(input: SceneInput): Scene {
       textColor: safeColor(typo.ayahBadgeTextColor, safeColor(typo.ayahBadgeColor, safeColor(typo.highlightColor, accent))),
     },
     elements,
-    elementsVisible: vis.elements !== false,
+    elementsVisible: elementsShown,
     customTexts,
     autoFitText: layout.autoFitText !== false,
     layerStack,
     lockedLayers: Array.isArray(layout.lockedLayers) ? layout.lockedLayers.filter((x): x is string => typeof x === 'string').slice(0, 200) : [],
-    frameBorder: typeof layout.frameBorder === 'string' ? layout.frameBorder : 'gold-thin',
+    frameBorder: typeof layout.frameBorder === 'string' ? layout.frameBorder : 'none',
+    textMode,
+    phrases,
+    phraseWindows,
+    inlineNumber,
+    textBlock: layout.textBlock === 'card' ? 'card' : 'apart',
+    showReference: design.showReference === true,
+    pointer: design.pointer === true,
+    captions,
+    stage: buildStage(design.clips, input.durationMs),
+    fx: fxPreset ? { ...fxPreset, strength: num(obj(design.fx).strength, 0.7, 0, 1) } : null,
+    videoOverlays,
     particles: design.particlesEnabled === true,
     accent,
     vignette: num(layout.vignetteIntensity, 45, 0, 100),
@@ -497,7 +665,7 @@ export function buildScene(input: SceneInput): Scene {
       outAnim: anim(design.textAnimOut, transitionPreset.out),
       durationMs: num(design.transitionMs, 450, 0, 3000),
     },
-    filter: FILTER_PRESETS.find((f) => f.id === design.filter) ?? FILTER_PRESETS[0],
+    filter: gradeOf(FILTER_PRESETS.find((f) => f.id === design.filter) ?? FILTER_PRESETS[0], design.adjust),
     backgroundBlur: num(layout.backgroundBlur, 0, 0, 40),
     branding: {
       watermarkText: typeof branding.watermarkText === 'string' ? branding.watermarkText.slice(0, 64) : '',
@@ -621,6 +789,13 @@ export function activeAyahAt(scene: Scene, t: number): { ayah: number; start: nu
   return { ayah, start, end };
 }
 
+/** The phrase on screen at time t (only when the text is shown phrase by phrase). */
+export function activePhraseAt(scene: Scene, t: number): { phrase: ScenePhrase; start: number; end: number } | null {
+  let w: Scene['phraseWindows'][number] | null = null;
+  for (const x of scene.phraseWindows) if (x.start <= t) w = x;
+  return w ? { phrase: scene.phrases[w.phrase], start: w.start, end: w.end } : null;
+}
+
 /** Words this short are in the text but not in the voice (a Bismillah the reciter leaves out). */
 const UNSAID_MS = 20;
 
@@ -637,6 +812,19 @@ function activeWordId(scene: Scene, ayah: number, t: number): number | null {
     }
   }
   return id;
+}
+
+const CUE_ANIM_MS = 180;
+/** When each word of a caption lights up: its time is shared out by the length of the words. */
+function cueWordStarts(c: SceneCaptions['cues'][number]): number[] {
+  const size = c.words.map((w) => w.length + 2);
+  const all = size.reduce((a, b) => a + b, 0);
+  let at = c.startMs;
+  return size.map((n) => {
+    const from = at;
+    at += ((c.endMs - c.startMs) * n) / all;
+    return Math.round(from);
+  });
 }
 
 /**
@@ -667,6 +855,23 @@ export function sceneKeyTimes(scene: Scene, fps: number, maxFrames = 6000): numb
       add(scene.intro.end);
       if (tDur > 0 && scene.transition.outAnim !== 'none') sample(Math.max(0, scene.intro.end - Math.min(tDur, scene.intro.end / 2)), scene.intro.end, step);
     }
+    for (const w of scene.phraseWindows) {
+      add(w.start);
+      const d = Math.min(tDur, (w.end - w.start) / 2);
+      if (d <= 0) continue;
+      if (w.start > 0 && scene.transition.inAnim !== 'none') sample(w.start, w.start + d, step);
+      if (scene.transition.outAnim !== 'none') sample(w.end - d, w.end, step);
+    }
+    for (const c of scene.captions?.cues ?? []) {
+      add(c.startMs);
+      add(c.endMs);
+      if (scene.captions!.activeColor) for (const at of cueWordStarts(c)) add(at);
+      const d = Math.min(CUE_ANIM_MS, (c.endMs - c.startMs) / 3);
+      if (scene.captions!.anim !== 'none') {
+        sample(c.startMs, c.startMs + d, step);
+        sample(c.endMs - d, c.endMs, step);
+      }
+    }
     for (const ayah of scene.ayahOrder) {
       const win = activeAyahAt(scene, scene.ayahStartMs.get(ayah) ?? 0);
       if (!win) continue;
@@ -690,6 +895,7 @@ export function sceneKeyTimes(scene: Scene, fps: number, maxFrames = 6000): numb
       add(s);
       if (e.endMs !== null) add(e.endMs);
       if (e.animIn !== 'none') sample(s, s + 400, step);
+      if (e.animOut !== 'none') sample((e.endMs ?? scene.durationMs) - 400, e.endMs ?? scene.durationMs, step);
       if (e.type === 'progress_bar' || (e.type === 'timer' && (e.variant === 'bar' || e.variant === 'ring'))) sample(0, scene.durationMs, Math.max(step, 250));
       else if (e.type === 'timer') sample(0, scene.durationMs, 1000);
     }
@@ -877,9 +1083,36 @@ function elementInner(scene: Scene, e: SceneElement, u: number, t: number, canva
     }
     case 'library':
       return svgMarkup(e.assetKey ?? '', e.color, w(getLibraryElement(e.assetKey)?.baseWidth ?? 60), e.flipX);
+    case 'media': {
+      if (!e.media) return '';
+      const mw = w(e.baseWidth);
+      const round = e.media.shape === 'circle' ? '50%' : e.media.shape === 'rounded' ? `${(mw * 0.06).toFixed(2)}px` : '0';
+      const line = e.media.outline ? `;box-shadow:0 0 0 ${(1.6 * u).toFixed(2)}px ${e.media.outline}` : '';
+      const box = `width:${mw.toFixed(2)}px;height:${(mw * e.aspect).toFixed(2)}px;border-radius:${round};overflow:hidden${line}`;
+      // A video is drawn below this layer (by the editor and by FFmpeg); this box only marks its place.
+      if (e.media.kind === 'video') return `<div data-video-box="1" style="${box}"></div>`;
+      if (!e.media.src) return `<div style="${box};background:rgba(255,255,255,0.12)"></div>`;
+      return `<div style="${box}"><img src="${escapeHtml(e.media.src)}" alt="" draggable="false" style="display:block;width:100%;height:100%;object-fit:${e.media.shape === 'none' ? 'contain' : 'cover'}${e.flipX ? ';transform:scaleX(-1)' : ''}" /></div>`;
+    }
+    case 'doodle': {
+      const dw = w(e.baseWidth);
+      const lines = (e.strokes ?? [])
+        .map((x) => {
+          const line = (c: string, width: number, extra = '') => `<path d="${x.d}" fill="none" stroke="${c}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${extra}/>`;
+          if (x.k === 'neon') return line(x.c, x.w * 3.2, ' stroke-opacity="0.25"') + line(x.c, x.w * 1.9, ' stroke-opacity="0.55"') + line('#FFFFFF', x.w * 0.8);
+          if (x.k === 'highlighter') return line(x.c, x.w, ' stroke-opacity="0.42"');
+          return line(x.c, x.w);
+        })
+        .join('');
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 ${(100 * e.aspect).toFixed(2)}" width="${dw.toFixed(2)}" height="${(dw * e.aspect).toFixed(2)}" style="display:block;overflow:visible${e.flipX ? ';transform:scaleX(-1)' : ''}">${lines}</svg>`;
+    }
+    case 'link':
+      return linkMarkup(e, u, w);
     case 'bismillah_banner':
       return `<div dir="rtl" lang="ar" style="font-family:'Amiri Quran','Amiri',serif;font-size:${w(13).toFixed(2)}px;color:${e.color};white-space:nowrap;text-shadow:0 ${(1 * u).toFixed(2)}px ${(4 * u).toFixed(2)}px rgba(0,0,0,0.8)">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>`;
     case 'surah_header': {
+      // 'title': the name alone, as large plain writing.
+      if (e.variant === 'title') return `<div style="font-family:'Playfair Display',serif;font-weight:700;font-size:${w(19).toFixed(2)}px;line-height:1.2;color:${e.color};white-space:nowrap;text-shadow:0 ${(1 * u).toFixed(2)}px ${(5 * u).toFixed(2)}px rgba(0,0,0,0.6)">${escapeHtml(`Surah ${scene.meta.surahName || ''}`.trim())}</div>`;
       const label = escapeHtml(`${scene.meta.surahName || 'Surah'} • ${scene.meta.surahNumber || ''}`.trim());
       return `<div style="font-family:'Inter',sans-serif;font-weight:700;font-size:${w(8.5).toFixed(2)}px;color:${e.color};white-space:nowrap;border:${(0.8 * u).toFixed(2)}px solid ${hexToRgba(e.color, 0.45)};background:rgba(7,17,31,0.7);border-radius:999px;padding:${w(2.5).toFixed(2)}px ${w(9).toFixed(2)}px">${label}</div>`;
     }
@@ -906,6 +1139,80 @@ function elementInner(scene: Scene, e: SceneElement, u: number, t: number, canva
     default:
       return '';
   }
+}
+
+/** A link, a phone number or a @name as a sticker, with a QR code when it has one. */
+function linkMarkup(e: SceneElement, u: number, w: (n: number) => number): string {
+  const text = e.text?.content.trim() ?? '';
+  if (!text) return '';
+  if (e.variant === 'qr' && e.qr) {
+    const side = w(64).toFixed(2);
+    return (
+      `<div style="background:#FFFFFF;border-radius:${w(7).toFixed(2)}px;padding:${w(5).toFixed(2)}px;text-align:center;box-shadow:0 ${(2 * u).toFixed(2)}px ${(8 * u).toFixed(2)}px rgba(0,0,0,0.35)">` +
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${e.qr.size} ${e.qr.size}" width="${side}" height="${side}" shape-rendering="crispEdges" style="display:block"><path d="${e.qr.path}" fill="#07111F"/></svg>` +
+      `<div style="max-width:${side}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 ${w(6).toFixed(2)}px 'Inter',sans-serif;color:#07111F;margin-top:${w(3).toFixed(2)}px">${escapeHtml(text)}</div></div>`
+    );
+  }
+  const s = w(11);
+  const icon = text.startsWith('@')
+    ? '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>'
+    : /^[+\d][\d\s()-]{5,}$/.test(text)
+      ? '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>'
+      : '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>';
+  const look =
+    e.variant === 'glass'
+      ? `background:rgba(7,17,31,0.55);color:${e.color};border:${(0.8 * u).toFixed(2)}px solid ${hexToRgba(e.color, 0.55)}`
+      : e.variant === 'plain'
+        ? `color:${e.color};text-shadow:0 ${(1 * u).toFixed(2)}px ${(4 * u).toFixed(2)}px rgba(0,0,0,0.8)`
+        : `background:${e.color};color:${isLight(e.color) ? '#07111F' : '#FFFFFF'};box-shadow:0 ${(1.5 * u).toFixed(2)}px ${(6 * u).toFixed(2)}px rgba(0,0,0,0.35)`;
+  return (
+    `<div style="display:flex;align-items:center;gap:${(s * 0.4).toFixed(2)}px;white-space:nowrap;border-radius:${w(6).toFixed(2)}px;padding:${w(4).toFixed(2)}px ${w(8).toFixed(2)}px;font:700 ${s.toFixed(2)}px 'Inter',sans-serif;${look}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${s.toFixed(2)}" height="${s.toFixed(2)}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${icon}</svg>${escapeHtml(text)}</div>`
+  );
+}
+function isLight(color: string): boolean {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
+  if (!m) return true;
+  return parseInt(m[1], 16) * 0.3 + parseInt(m[2], 16) * 0.59 + parseInt(m[3], 16) * 0.11 > 150;
+}
+
+/** The hand that points at a word (stands below it). */
+const HAND =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 92" style="display:block;width:100%;overflow:visible"><path d="M24 90 C18 78 9 68 6 58 c-2-6 4-10 8-5 l7 9 V13 c0-10 13-10 13 0 v25 c1-7 12-7 12 1 v4 c1-6 11-5 11 2 v5 c2-5 9-3 9 3 v16 c0 9-5 14-7 21 z" fill="#F6CFA8" stroke="#7A4A25" stroke-width="2.4" stroke-linejoin="round"/><path d="M24 12 c0-5 7-5 7 0 v5 h-7 z" fill="#FDEBDD"/><path d="M34 40v14M46 44v11M57 48v9" stroke="#B9825A" stroke-width="2" stroke-linecap="round" fill="none"/></svg>';
+
+const arabicDigits = (n: number) => String(n).replace(/\d/g, (d) => String.fromCharCode(0x0660 + Number(d)));
+/** The sign at the end of an ayah with its number, as large as the text around it. */
+function ayahSign(scene: Scene, ayah: number, s: TextStyle, u: number): string {
+  const px = s.fontSize * u * 1.12;
+  const c = scene.ayahBadge.color;
+  const n = arabicDigits(ayah);
+  return (
+    `<span data-ayah-sign="${ayah}" style="position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;width:${px.toFixed(2)}px;height:${px.toFixed(2)}px;margin:0 0.12em;-webkit-text-stroke:0;letter-spacing:0">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${px.toFixed(2)}" height="${px.toFixed(2)}" style="position:absolute;inset:0;overflow:visible;color:${c}"><g fill="none" stroke="currentColor"><rect x="19" y="19" width="62" height="62" rx="5" stroke-width="4.5"/><rect x="19" y="19" width="62" height="62" rx="5" stroke-width="4.5" transform="rotate(45 50 50)"/><circle cx="50" cy="50" r="29" stroke-width="2.5"/></g></svg>` +
+    `<span style="position:relative;font-family:'Amiri',serif;font-weight:700;line-height:1;font-size:${(px * (n.length > 2 ? 0.3 : 0.4)).toFixed(2)}px;color:${scene.ayahBadge.textColor};-webkit-text-fill-color:${scene.ayahBadge.textColor};text-shadow:none">${n}</span></span>`
+  );
+}
+
+interface TextRun {
+  words: SceneWord[];
+  /** Number shown after the last word. */
+  sign: number | null;
+}
+/** The Quran words of one block: canonical tokens verbatim, one span per word. */
+function arabicWords(scene: Scene, run: TextRun, s: TextStyle, u: number, hlId: number | null): string {
+  const effect = scene.arabic.highlightEffect;
+  const spans = run.words.map((w) => {
+    const isActive = w.wordId === hlId;
+    let st = `display:inline-block;padding:0.06em 0.22em;${gradientCss(s)}`;
+    if (isActive && scene.arabic.autoWordHighlight) st += `;${highlightCss(effect, scene.arabic.highlightColor, u)}`;
+    else if (effect === 'fade' && hlId !== null && scene.arabic.autoWordHighlight) st += ';opacity:0.45';
+    const word = `<span style="${st}">${escapeHtml(w.token)}</span>`;
+    // The hand stands beside the word in the layout, so it takes no room and never moves the text.
+    return isActive && scene.pointer ? `<span style="position:relative;display:inline-block;z-index:3">${word}<span data-hand="1" style="position:absolute;left:50%;top:78%;width:0.95em;transform:translateX(-36%);-webkit-text-stroke:0;filter:drop-shadow(0 ${(1.5 * u).toFixed(2)}px ${(2 * u).toFixed(2)}px rgba(0,0,0,0.45))">${HAND}</span></span>` : word;
+  });
+  // The number never stands alone on a line: it is tied to the last word.
+  if (run.sign !== null && spans.length) spans[spans.length - 1] = `<span style="display:inline-flex;align-items:center;white-space:nowrap">${spans[spans.length - 1]}${ayahSign(scene, run.sign, s, u)}</span>`;
+  return `<div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0.1em 0.05em">${spans.join(' ')}</div>`;
 }
 
 function highlightCss(effect: string, color: string, u: number): string {
@@ -989,13 +1296,15 @@ function fitScale(words: string[], s: TextStyle, cyPx: number, boxPx: number, u:
   return Math.max(0.45, scale);
 }
 
-function fitTextLayers(scene: Scene, ayah: number, size: RenderSize, u: number): { arabic: TextStyle; translation: TextStyle } {
+/** What is measured for the number at the end of an ayah. */
+const SIGN_ROOM = 'ممم';
+function fitTextLayers(scene: Scene, ayah: number, run: TextRun, size: RenderSize, u: number): { arabic: TextStyle; translation: TextStyle } {
   const ar = scene.arabic.style;
   const tr = scene.translation.style;
   if (!scene.autoFitText) return { arabic: ar, translation: tr };
   const H = size.height;
   const W = size.width;
-  const arWords = scene.words.filter((w) => w.ayahNumber === ayah).map((w) => w.token);
+  const arWords = [...run.words.map((w) => w.token), ...(run.sign !== null ? [SIGN_ROOM] : [])];
   const trText = scene.translations.get(ayah) ?? '';
   const trWords = trText.split(/\s+/).filter(Boolean);
   const arCy = (scene.arabic.y / 100) * H;
@@ -1004,7 +1313,7 @@ function fitTextLayers(scene: Scene, ayah: number, size: RenderSize, u: number):
   const trBox = (tr.widthPct / 100) * W;
 
   const badge: Extent[] = [];
-  if (scene.ayahBadge.visible) {
+  if (scene.ayahBadge.visible && !scene.inlineNumber) {
     const half = (34 * scene.ayahBadge.scale * u) / 2;
     const by = (scene.ayahBadge.y / 100) * H;
     badge.push({ top: by - half, bottom: by + half });
@@ -1030,20 +1339,56 @@ function fitTextLayers(scene: Scene, ayah: number, size: RenderSize, u: number):
   return { arabic, translation };
 }
 
+interface CardBlock extends TextRun {
+  translation: string;
+}
+/** Arabic and translation together in one card; on a page, every ayah below the other. */
+function cardMarkup(scene: Scene, blocks: CardBlock[], a: AnimState, hlId: number | null, size: RenderSize, u: number): string {
+  const ar = scene.arabic.style;
+  const tr = scene.translation.style;
+  const panel = ar.panel;
+  const pad = panel ? panel.padding * u : 0;
+  const box = (ar.widthPct / 100) * size.width;
+  const inner = box - pad * 2.8;
+  const gap = 7 * u;
+  const tall = (k: number) =>
+    blocks.reduce((sum, b) => {
+      const arH = scene.arabic.visible ? estimateTextHeight([...b.words.map((w) => w.token), ...(b.sign !== null ? [SIGN_ROOM] : [])], { ...ar, panel: null, fontSize: ar.fontSize * k }, inner, u, true) : 0;
+      const trH = b.translation ? estimateTextHeight(b.translation.split(/\s+/), { ...tr, panel: null, fontSize: tr.fontSize * k }, inner, u, false) + gap : 0;
+      return sum + arH + trH;
+    }, pad * 2 + (blocks.length - 1) * gap * 2.6);
+  const cy = (scene.arabic.y / 100) * size.height;
+  const room = Math.max(size.height * 0.2, 2 * Math.min(cy, size.height - cy) - size.height * 0.06);
+  let k = 1;
+  if (scene.autoFitText) while (k > 0.3 && tall(k) > room) k *= 0.95;
+  const arS = { ...ar, panel: null, fontSize: ar.fontSize * k };
+  const trS = { ...tr, panel: null, fontSize: tr.fontSize * k };
+  const body = blocks
+    .map((b) => {
+      const text = scene.arabic.visible ? `<div dir="rtl" lang="ar" style="${textCss(arS, u, IDENTITY)}">${arabicWords(scene, b, arS, u, hlId)}</div>` : '';
+      const low = b.translation ? `<div dir="auto" style="${textCss(trS, u, IDENTITY)};margin-top:${(gap * k).toFixed(2)}px"><span style="${gradientCss(trS)}">${escapeHtml(b.translation)}</span></div>` : '';
+      return text + low;
+    })
+    .join(`<div style="height:${(0.8 * u).toFixed(2)}px;width:42%;margin:${(gap * 1.3 * k).toFixed(2)}px auto;background:${hexToRgba(scene.ayahBadge.color, 0.5)}"></div>`);
+  const skin = panel ? `background:${hexToRgba(panel.color, panel.opacity)};border-radius:${(panel.radius * u).toFixed(2)}px;padding:${pad.toFixed(2)}px ${(pad * 1.4).toFixed(2)}px;` : '';
+  return (
+    `<div data-layer="arabic"${lockAttr(scene, 'arabic')} style="${placeCss(scene.arabic.x, scene.arabic.y, ar.rotation, a, u, zOf(scene, 'arabic', 70))};width:${ar.widthPct}%;${skin}opacity:${a.opacity.toFixed(3)}${a.blur > 0 ? `;filter:blur(${(a.blur * u).toFixed(2)}px)` : ''}">${body}</div>`
+  );
+}
+
 /** Ids used in `data-layer` attributes (the editor uses them for selection and transforms). */
-export const LAYER_IDS = { arabic: 'arabic', translation: 'translation', ayahBadge: 'ayahBadge' } as const;
+export const LAYER_IDS = { arabic: 'arabic', translation: 'translation', ayahBadge: 'ayahBadge', captions: 'captions' } as const;
 
 /**
- * Renders the overlay (everything except the background media) for time `t`.
- * Returns a self-contained HTML fragment sized `width x height`.
+ * Tint, dark edges and light points over the background. With videos laid over the background they
+ * are drawn apart, below those videos (`renderSceneFrame` then leaves them out).
  */
-export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): string {
-  const u = unitPx(size.width, size.height);
-  const out: string[] = [];
-  out.push(
-    `<div class="qr-scene" style="position:relative;width:${size.width}px;height:${size.height}px;overflow:hidden;pointer-events:none">`,
-  );
+export function renderSceneShade(scene: Scene, size: RenderSize): string {
+  return `<div style="position:relative;width:${size.width}px;height:${size.height}px;overflow:hidden;pointer-events:none">${shadeMarkup(scene, unitPx(size.width, size.height))}</div>`;
+}
 
+function shadeMarkup(scene: Scene, u: number): string {
+  const out: string[] = [];
   // Colour tint over the background (under everything else)
   if (scene.overlay) {
     out.push(`<div style="position:absolute;inset:0;z-index:0;background:${hexToRgba(scene.overlay.color, scene.overlay.opacity)}"></div>`);
@@ -1064,6 +1409,30 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
       `<div style="position:absolute;inset:0;z-index:0;opacity:0.45;background-image:radial-gradient(circle at 20% 25%,rgba(212,175,106,0.45) ${(0.6 * u).toFixed(2)}px,transparent ${(0.6 * u).toFixed(2)}px),radial-gradient(circle at 75% 40%,rgba(255,255,255,0.4) ${(0.6 * u).toFixed(2)}px,transparent ${(0.6 * u).toFixed(2)}px);background-size:${cell}px ${cell}px"></div>`,
     );
   }
+  return out.join('');
+}
+
+/** Where a laid-over element stands at time t, or null when it is not on screen. For the videos below the texts. */
+export function elementBoxAt(e: SceneElement, t: number, durationMs: number): { x: number; y: number; width: number; height: number; rotation: number; opacity: number } | null {
+  const start = e.startMs ?? 0;
+  const end = e.endMs ?? durationMs;
+  if (t < start || t > end) return null;
+  const w = e.baseWidth * e.scale;
+  return { x: e.x, y: e.y, width: w * e.stretchX, height: w * e.aspect * e.stretchY, rotation: e.rotation, opacity: e.opacity };
+}
+
+/**
+ * Renders the overlay (everything except the background media) for time `t`.
+ * Returns a self-contained HTML fragment sized `width x height`.
+ */
+export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): string {
+  const u = unitPx(size.width, size.height);
+  const out: string[] = [];
+  out.push(
+    `<div class="qr-scene" style="position:relative;width:${size.width}px;height:${size.height}px;overflow:hidden;pointer-events:none">`,
+  );
+
+  if (!scene.videoOverlays.length) out.push(shadeMarkup(scene, u));
 
   const border = frameBorderCss(scene.frameBorder, u, scene.frame);
   if (border) out.push(`<div style="${border}"></div>`);
@@ -1074,7 +1443,7 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
       const start = e.startMs ?? 0;
       const end = e.endMs ?? scene.durationMs;
       if (t < start || t > end) continue;
-      const a = e.animIn !== 'none' && start > 0 ? windowAnim(t, start, end, e.animIn, 'none', 400) : IDENTITY;
+      const a = e.media?.kind === 'video' ? IDENTITY : windowAnim(t, start, end, start > 0 ? e.animIn : 'none', e.animOut, 400);
       const inner = elementInner(scene, e, u, t, size.width);
       if (!inner) continue;
       out.push(
@@ -1095,13 +1464,26 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
   }
 
   const active = activeAyahAt(scene, t);
-  if (active) {
-    const tr = scene.transition;
+  const tr = scene.transition;
+  const number = (ayah: number) => (scene.ayahBadge.visible && scene.inlineNumber ? ayah : null);
+  const translationOf = (ayah: number) => {
+    const text = scene.translation.visible ? (scene.translations.get(ayah) ?? '') : '';
+    return text && scene.showReference && scene.meta.surahNumber ? `${text} (${scene.meta.surahNumber}:${ayah})` : text;
+  };
+  const wordsOf = (ayah: number) => scene.words.filter((w) => w.ayahNumber === ayah);
+  const spoken = active && (scene.arabic.autoWordHighlight || scene.pointer) ? activeWordId(scene, active.ayah, t + scene.highlightOffsetMs) : null;
+
+  if (scene.textMode === 'page' && scene.ayahOrder.length && !(scene.intro && t < scene.intro.end)) {
+    out.push(cardMarkup(scene, scene.ayahOrder.map((ayah) => ({ words: wordsOf(ayah), sign: number(ayah), translation: translationOf(ayah) })), IDENTITY, spoken, size, u));
+  } else if (active) {
     // Content on screen at t=0 is fully visible on frame 0 (it is the reel's thumbnail).
     const a = windowAnim(t, active.start, active.end, active.start === 0 ? 'none' : tr.inAnim, tr.outAnim, tr.durationMs);
+    const ph = scene.textMode === 'phrase' ? activePhraseAt(scene, t) : null;
+    const pa = ph ? windowAnim(t, ph.start, ph.end, ph.start === 0 ? 'none' : tr.inAnim, tr.outAnim, tr.durationMs) : a;
+    const run: TextRun = ph ? { words: ph.phrase.words, sign: ph.phrase.last ? number(ph.phrase.ayahNumber) : null } : { words: wordsOf(active.ayah), sign: number(active.ayah) };
 
-    // Ayah number medallion
-    if (scene.ayahBadge.visible) {
+    // Ayah number medallion, where it is wanted as a sign of its own
+    if (scene.ayahBadge.visible && !scene.inlineNumber) {
       const b = scene.ayahBadge;
       const sz = 34 * b.scale * u;
       out.push(
@@ -1111,37 +1493,44 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
       );
     }
 
-    const fitted = fitTextLayers(scene, active.ayah, size, u);
-
-    // Arabic Quran text: canonical tokens verbatim, one span per word
-    if (scene.arabic.visible) {
-      const s = fitted.arabic;
-      const hlId = scene.arabic.autoWordHighlight ? activeWordId(scene, active.ayah, t + scene.highlightOffsetMs) : null;
-      const effect = scene.arabic.highlightEffect;
-      const words = scene.words
-        .filter((w) => w.ayahNumber === active.ayah)
-        .map((w) => {
-          const isActive = w.wordId === hlId;
-          let st = `display:inline-block;padding:0.06em 0.22em;${gradientCss(s)}`;
-          if (isActive) st += `;${highlightCss(effect, scene.arabic.highlightColor, u)}`;
-          else if (effect === 'fade' && hlId !== null) st += ';opacity:0.45';
-          return `<span style="${st}">${escapeHtml(w.token)}</span>`;
-        })
-        .join(' ');
-      out.push(
-        `<div data-layer="arabic"${lockAttr(scene, 'arabic')} dir="rtl" lang="ar" style="${placeCss(scene.arabic.x, scene.arabic.y, s.rotation, a, u, zOf(scene, 'arabic', 70))};width:${s.widthPct}%;${textCss(s, u, a)}">` +
-          `<div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0.1em 0.05em">${words}</div></div>`,
-      );
+    if (scene.textBlock === 'card' && (scene.arabic.visible || scene.translation.visible)) {
+      out.push(cardMarkup(scene, [{ ...run, translation: translationOf(active.ayah) }], ph ? pa : a, spoken, size, u));
+    } else {
+      const fitted = fitTextLayers(scene, active.ayah, run, size, u);
+      if (scene.arabic.visible) {
+        const s = fitted.arabic;
+        out.push(
+          `<div data-layer="arabic"${lockAttr(scene, 'arabic')} dir="rtl" lang="ar" style="${placeCss(scene.arabic.x, scene.arabic.y, s.rotation, pa, u, zOf(scene, 'arabic', 70))};width:${s.widthPct}%;${textCss(s, u, pa)}">${arabicWords(scene, run, s, u, spoken)}</div>`,
+        );
+      }
+      const trText = translationOf(active.ayah);
+      if (trText) {
+        const s = fitted.translation;
+        out.push(
+          `<div data-layer="translation"${lockAttr(scene, 'translation')} dir="auto" style="${placeCss(scene.translation.x, scene.translation.y, s.rotation, a, u, zOf(scene, 'translation', 65))};width:${s.widthPct}%;${textCss(s, u, a)}"><span style="${gradientCss(s)}">${escapeHtml(trText)}</span></div>`,
+        );
+      }
     }
+  }
 
-    // Translation
-    const trText = scene.translations.get(active.ayah);
-    if (scene.translation.visible && trText) {
-      const s = fitted.translation;
-      out.push(
-        `<div data-layer="translation"${lockAttr(scene, 'translation')} dir="auto" style="${placeCss(scene.translation.x, scene.translation.y, s.rotation, a, u, zOf(scene, 'translation', 65))};width:${s.widthPct}%;${textCss(s, u, a)}"><span style="${gradientCss(s)}">${escapeHtml(trText)}</span></div>`,
-      );
-    }
+  // Captions
+  const cap = scene.captions;
+  const cue = cap?.cues.find((c) => t >= c.startMs && t < c.endMs);
+  if (cap && cue) {
+    const s = cap.style;
+    const a = windowAnim(t, cue.startMs, cue.endMs, cue.startMs === 0 ? 'none' : cap.anim, cap.anim, Math.min(CUE_ANIM_MS, (cue.endMs - cue.startMs) / 3));
+    const starts = cap.activeColor ? cueWordStarts(cue) : [];
+    let on = -1;
+    starts.forEach((x, i) => x <= t && (on = i));
+    const text = cue.words
+      .map((w, i) => {
+        const word = escapeHtml(cap.upper ? w.toUpperCase() : w);
+        return i === on ? `<span style="color:${cap.activeColor};-webkit-text-fill-color:${cap.activeColor}">${word}</span>` : word;
+      })
+      .join(' ');
+    out.push(
+      `<div data-layer="captions"${lockAttr(scene, 'captions')} dir="auto" style="${placeCss(cap.x, cap.y, s.rotation, a, u, zOf(scene, 'captions', 75))};width:${s.widthPct}%;${textCss({ ...s, panel: null }, u, a)}"><span style="${s.panel ? `display:inline-block;background:${hexToRgba(s.panel.color, s.panel.opacity)};border-radius:${(s.panel.radius * u).toFixed(2)}px;padding:${(s.panel.padding * u).toFixed(2)}px ${(s.panel.padding * 1.4 * u).toFixed(2)}px;` : ''}${gradientCss(s)}">${text}</span></div>`,
+    );
   }
 
   // Custom text clips

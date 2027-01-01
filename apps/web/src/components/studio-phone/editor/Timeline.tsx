@@ -2,6 +2,7 @@
  * The timeline: the white line stays in the middle and the video moves under it. Drag to go through
  * the video, two fingers to zoom, drag the yellow ends of a text, element or word to change its time.
  */
+import { Plus } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import type { WordTimingEntry } from '@quran-reels/shared-types';
 import { clock } from '../kit.tsx';
@@ -12,10 +13,21 @@ import type { Editor } from './useEditor.ts';
 export interface Bar {
   id: string;
   label: string;
-  kind: 'text' | 'element';
+  kind: 'text' | 'element' | 'caption' | 'sound';
   startMs: number;
   endMs: number;
 }
+/** One picture or video of the background. */
+export interface ClipBar {
+  id: string;
+  label: string;
+  thumb: string | null;
+  startMs: number;
+  endMs: number;
+  /** The last one ends with the video. */
+  last: boolean;
+}
+const COLOUR: Record<Bar['kind'], string> = { text: 'bg-[#8F4A9E]', element: 'bg-[#3D6BB0]', caption: 'bg-[#A16207]', sound: 'bg-[#B4236E]' };
 
 const MIN_BAR = 300;
 const MIN_WORD = 40;
@@ -73,6 +85,9 @@ interface Props {
   ed: Editor;
   player: Player;
   bars: Bar[];
+  clips: ClipBar[];
+  onClipLength: (id: string, ms: number) => void;
+  onAddClip: () => void;
   selected: string | null;
   onSelect: (id: string | null) => void;
   onBar: (id: string, startMs: number, endMs: number) => void;
@@ -86,9 +101,10 @@ type Drag =
   | { kind: 'scrub'; x: number; y: number; t0: number; top0: number; moved: boolean; item: string | null; lastX: number; lastAt: number; v: number }
   | { kind: 'zoom'; d0: number; pps0: number }
   | { kind: 'bar'; id: string; edge: 'start' | 'end' | 'move'; x: number; s0: number; e0: number }
+  | { kind: 'clip'; id: string; x: number; ms0: number }
   | { kind: 'word'; i: number; edge: 'start' | 'end'; x: number; ms0: number };
 
-export function Timeline({ ed, player, bars, selected, onSelect, onBar, wordMode, word, onWord }: Props) {
+export function Timeline({ ed, player, bars, clips, onClipLength, onAddClip, selected, onSelect, onBar, wordMode, word, onWord }: Props) {
   const local = useLocal();
   const root = useRef<HTMLDivElement | null>(null);
   const [pps, setPps] = useState(38);
@@ -115,14 +131,23 @@ export function Timeline({ ed, player, bars, selected, onSelect, onBar, wordMode
 
   const lanes = useMemo(() => {
     const ends: number[] = [];
+    const kinds: Bar['kind'][] = [];
     return bars.map((b) => {
-      let lane = ends.findIndex((e) => e <= b.startMs);
+      // Each kind has its own lines, so that sounds and texts do not mix.
+      let lane = ends.findIndex((e, i) => e <= b.startMs && kinds[i] === b.kind);
       if (lane < 0) lane = ends.length;
       ends[lane] = b.endMs;
+      kinds[lane] = b.kind;
       return lane;
     });
   }, [bars]);
   const laneCount = bars.length ? Math.max(...lanes) + 1 : 0;
+  // What is chosen is always in sight.
+  const chosen = bars.findIndex((b) => b.id === selected);
+  const lane = chosen < 0 ? -1 : lanes[chosen];
+  useEffect(() => {
+    if (lane >= 0) setTop((t) => Math.max(lane * 24 - 14, Math.min(t, lane * 24)));
+  }, [lane, selected]);
 
   const down = (e: RPointerEvent<HTMLDivElement>) => {
     cancelAnimationFrame(fling.current);
@@ -140,7 +165,9 @@ export function Timeline({ ed, player, bars, selected, onSelect, onBar, wordMode
     const item = target.closest<HTMLElement>('[data-item]')?.dataset.item ?? null;
     if (edge && item) {
       player.pause();
-      if (item.startsWith('w')) {
+      const clip = clips.find((x) => x.id === item);
+      if (clip) drag.current = { kind: 'clip', id: item, x: p.x, ms0: clip.endMs - clip.startMs };
+      else if (/^w\d/.test(item)) {
         const i = Number(item.slice(1));
         drag.current = { kind: 'word', i, edge, x: p.x, ms0: edge === 'start' ? ed.words[i].startMs : ed.words[i].endMs };
       } else {
@@ -176,8 +203,9 @@ export function Timeline({ ed, player, bars, selected, onSelect, onBar, wordMode
       d.lastX = p.x;
       d.lastAt = e.timeStamp;
       player.seek(d.t0 - ms(p.x - d.x));
-      setTop(Math.max(0, Math.min(Math.max(0, (laneCount - 2) * 24), d.top0 - (p.y - d.y))));
-    } else if (d.kind === 'bar') {
+      setTop(Math.max(0, Math.min(Math.max(0, (laneCount - 1) * 24), d.top0 - (p.y - d.y))));
+    } else if (d.kind === 'clip') onClipLength(d.id, d.ms0 + ms(p.x - d.x));
+    else if (d.kind === 'bar') {
       const dx = ms(p.x - d.x);
       if (d.edge === 'start') onBar(d.id, Math.max(0, Math.min(d.e0 - MIN_BAR, d.s0 + dx)), d.e0);
       else if (d.edge === 'end') onBar(d.id, d.s0, Math.min(total, Math.max(d.s0 + MIN_BAR, d.e0 + dx)));
@@ -193,11 +221,12 @@ export function Timeline({ ed, player, bars, selected, onSelect, onBar, wordMode
     drag.current = null;
     if (!d || e.type === 'pointercancel') return;
     if (d.kind === 'scrub' && !d.moved) {
-      if (d.item?.startsWith('w')) {
+      if (d.item === '+') onAddClip();
+      else if (d.item && /^w\d/.test(d.item)) {
         const i = Number(d.item.slice(1));
         onWord(i);
         player.seek(ed.words[i].startMs);
-      } else if (d.item?.startsWith('a')) {
+      } else if (d.item && /^a\d/.test(d.item)) {
         player.seek(Number(d.item.slice(1)) + 1);
       } else onSelect(d.item);
     } else if (d.kind === 'scrub' && Math.abs(d.v) > 0.25 && e.timeStamp - d.lastAt < 60) {
@@ -235,7 +264,7 @@ export function Timeline({ ed, player, bars, selected, onSelect, onBar, wordMode
       style={{ touchAction: 'none' }}
     >
       <Moving player={player} pps={pps} width={width}>
-        <Content ed={ed} bars={bars} lanes={lanes} pps={pps} top={top} selected={selected} wordMode={wordMode} word={word} peaks={peaks} />
+        <Content ed={ed} bars={bars} clips={clips} lanes={lanes} pps={pps} top={top} selected={selected} wordMode={wordMode} word={word} peaks={peaks} />
       </Moving>
       <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 bg-white shadow-[0_0_6px_rgba(0,0,0,0.9)]" />
     </div>
@@ -262,7 +291,7 @@ const Ends = ({ wide }: { wide?: boolean }) => (
   </>
 );
 
-const Content = memo(function Content({ ed, bars, lanes, pps, top, selected, wordMode, word, peaks }: { ed: Editor; bars: Bar[]; lanes: number[]; pps: number; top: number; selected: string | null; wordMode: boolean; word: number | null; peaks: number[] | null }) {
+const Content = memo(function Content({ ed, bars, clips, lanes, pps, top, selected, wordMode, word, peaks }: { ed: Editor; bars: Bar[]; clips: ClipBar[]; lanes: number[]; pps: number; top: number; selected: string | null; wordMode: boolean; word: number | null; peaks: number[] | null }) {
   const x = (ms: number) => (ms / 1000) * pps;
   const total = ed.durationMs;
   const step = [1, 2, 5, 10, 15, 30, 60].find((s) => s * pps >= 56) ?? 60;
@@ -283,8 +312,27 @@ const Content = memo(function Content({ ed, bars, lanes, pps, top, selected, wor
           </span>
         ))}
       </div>
+      {/* The pictures and videos behind the texts */}
+      <div className="absolute inset-x-0 top-[18px] h-7">
+        {clips.map((k) => {
+          const on = k.id === selected;
+          return (
+            <div key={k.id} data-item={k.id} className={`absolute inset-y-0 rounded-md border border-[#0A1613] bg-[#33413D] ${on ? 'z-10 ring-2 ring-[#F2C94C]' : ''}`} style={{ left: x(k.startMs), width: Math.max(6, x(k.endMs - k.startMs)), backgroundImage: k.thumb ? `url("${k.thumb}")` : undefined, backgroundSize: 'auto 100%', backgroundRepeat: 'repeat-x' }}>
+              <span className="pointer-events-none sticky left-1 inline-block max-w-full truncate rounded bg-black/55 px-1 text-[10px] leading-4">{k.label}</span>
+              {on && !k.last && (
+                <span data-edge="end" className="absolute inset-y-0 right-0 -mr-4 flex w-6 items-center justify-start">
+                  <span className="pointer-events-none h-full w-2 rounded-e-md bg-[#F2C94C]" />
+                </span>
+              )}
+            </div>
+          );
+        })}
+        <span data-item="+" role="button" aria-label="Add a clip" className="absolute inset-y-0 flex w-9 items-center justify-center rounded-md bg-white text-[#0A1613]" style={{ left: x(total) + 6 }}>
+          <Plus className="pointer-events-none h-5 w-5" strokeWidth={2.6} aria-hidden="true" />
+        </span>
+      </div>
       {/* Ayahs, or every word while the sync is corrected */}
-      <div className="absolute inset-x-0 top-[19px] h-8" dir="ltr">
+      <div className="absolute inset-x-0 top-[48px] h-6" dir="ltr">
         {wordMode && ed.words.length
           ? ed.words.map((w, i) => (
               <div key={`${w.wordId}-${i}`} data-item={`w${i}`} className={`absolute inset-y-0 flex items-center justify-center rounded-md border ${i === word ? 'z-10 border-[#F2C94C] bg-[#8A6D1F]' : i % 2 ? 'border-[#0A1613] bg-[#14614D]' : 'border-[#0A1613] bg-[#1A7A61]'}`} style={{ left: x(w.startMs), width: Math.max(3, x(w.endMs - w.startMs)) }}>
@@ -308,11 +356,11 @@ const Content = memo(function Content({ ed, bars, lanes, pps, top, selected, wor
             })}
       </div>
       {/* Texts and elements */}
-      <div className="absolute inset-x-0 bottom-[26px] top-[55px]" style={{ clipPath: 'inset(0 -2000px)' }}>
+      <div className="absolute inset-x-0 bottom-[22px] top-[75px]" style={{ clipPath: 'inset(0 -2000px)' }}>
         {bars.map((b, i) => {
           const on = b.id === selected;
           return (
-            <div key={b.id} data-item={b.id} className={`absolute flex h-[22px] items-center rounded-md px-2 ${b.kind === 'text' ? 'bg-[#8F4A9E]' : 'bg-[#3D6BB0]'} ${on ? 'z-10 ring-2 ring-[#F2C94C]' : ''}`} style={{ left: x(b.startMs), width: Math.max(8, x(b.endMs - b.startMs)), top: lanes[i] * 24 - top }}>
+            <div key={b.id} data-item={b.id} className={`absolute flex h-[22px] items-center rounded-md px-2 ${COLOUR[b.kind]} ${on ? 'z-10 ring-2 ring-[#F2C94C]' : ''}`} style={{ left: x(b.startMs), width: Math.max(8, x(b.endMs - b.startMs)), top: lanes[i] * 24 - top }}>
               <span className="pointer-events-none sticky left-2 truncate text-[11.5px] font-medium">{b.label}</span>
               {on && <Ends />}
             </div>
@@ -320,7 +368,7 @@ const Content = memo(function Content({ ed, bars, lanes, pps, top, selected, wor
         })}
       </div>
       {/* The recitation */}
-      <div className="absolute inset-x-0 bottom-0 h-6 overflow-hidden rounded-md bg-[#123A55]">
+      <div className="absolute inset-x-0 bottom-0 h-5 overflow-hidden rounded-md bg-[#123A55]">
         {wave && (
           <svg viewBox={`0 0 ${peaks!.length} 100`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full text-[#6CC5F2]" aria-hidden="true">
             <path d={wave} fill="currentColor" />

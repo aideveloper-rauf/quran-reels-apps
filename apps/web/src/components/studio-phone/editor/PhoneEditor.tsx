@@ -4,49 +4,75 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, AudioLines, BookOpen, ChevronDown, Crop, Highlighter, Image as ImageIcon, LayoutTemplate, Loader2, Maximize2, Mic, Minimize2, Pause, Play, Redo2, Shapes, Sparkles, Type, TypeOutline, Undo2, Upload } from 'lucide-react';
-import { filterCss, unitPx } from '@quran-reels/scene';
+import { ArrowLeft, AudioLines, BookOpen, Captions, ChevronDown, ClipboardPaste, Crop, Frame, Highlighter, Image as ImageIcon, Layers, LayoutTemplate, Link2, Loader2, Maximize2, Mic, MicVocal, Minimize2, Music, Palette, Pause, Pencil, Play, Redo2, Scissors, SlidersHorizontal, Smile, Sparkles, Type, TypeOutline, Undo2, Upload, Volume2 } from 'lucide-react';
 import { api } from '../../../services/api.ts';
-import { BackgroundMedia } from '../../scene/BackgroundMedia.tsx';
-import { applyDesignTransform, gestureStartFor, type GestureStart } from '../../scene/designLayers.ts';
-import { SceneCanvas, type GesturePhase, type LayerTransformPatch } from '../../scene/SceneCanvas.tsx';
 import { videoPoster } from '../../studio-design/backgroundVideos.ts';
-import { templateBackground, templateImage } from '../../studio-design/templateDefaults.ts';
+import { templateImage } from '../../studio-design/templateDefaults.ts';
 import { clock, errText } from '../kit.tsx';
-import { addText, BackgroundPanel, EffectsPanel, ElementsPanel, FormatPanel, HighlightPanel, layoutOf, LayerPanel, QuranPanel, SyncPanel, TemplatePanel, TextPanel, typoOf, type TextTab } from './Panels.tsx';
+import { addText, BackgroundPanel, ElementsPanel, FormatPanel, FramePanel, HighlightPanel, LayerPanel, QuranPanel, SyncPanel, TemplatePanel, TextPanel, type TextTab } from './Panels.tsx';
+import { cueKey, translationCues } from './captions.ts';
+import { clipThumb, setClipLength, setTrack, startClips, tracksOf } from './clips.ts';
+import { CutoutSheet } from './Cutout.tsx';
+import { DoodleCanvas, doodleElement, type Pen, type Stroke } from './Doodle.tsx';
+import { uploadMedia } from './media.ts';
+import type { MixTrack } from './mixer.ts';
+import { lastKey } from './styles.ts';
+import { addMedia, AdjustPanel, CaptionsPanel, ClipPanel, CutoutPanel, DoodlePanel, EffectsPanel, FiltersPanel, LinkPanel, OverlayPanel, SoundsPanel, TrackPanel, type CutJob } from './ToolPanels.tsx';
+import { clipSpans } from '@quran-reels/scene';
+import { clipSrc } from '../../scene/StageMedia.tsx';
 import { ReciterPicker, type Range, type ReciterPick } from './Pickers.tsx';
 import { ExportSheet } from './ExportSheet.tsx';
 import { usePlayer, useTime, type Player } from './player.ts';
-import { TypeSheet, useRotated } from './stage.tsx';
-import { Timeline, type Bar } from './Timeline.tsx';
+import { TypeSheet } from './stage.tsx';
+import { VideoStage } from './VideoStage.tsx';
+import { Timeline, type Bar, type ClipBar } from './Timeline.tsx';
 import { catalogId, rangeOf, setReciter, useEditor, versesOf, type Editor } from './useEditor.ts';
 
-export type Tool = 'quran' | 'reciter' | 'template' | 'background' | 'text' | 'highlight' | 'elements' | 'effects' | 'sync' | 'format';
-const TOOLS: Array<[Tool | 'addtext', string, typeof Type]> = [
-  ['template', 'Template', LayoutTemplate],
-  ['background', 'Background', ImageIcon],
-  ['text', 'Text', Type],
-  ['highlight', 'Highlight', Highlighter],
-  ['elements', 'Elements', Shapes],
-  ['addtext', 'Add text', TypeOutline],
+export type Tool = 'quran' | 'reciter' | 'template' | 'background' | 'text' | 'highlight' | 'elements' | 'effects' | 'sync' | 'format' | 'captions' | 'audio' | 'voice' | 'sfx' | 'overlay' | 'cutout' | 'doodle' | 'links' | 'filters' | 'adjust' | 'frame';
+const TOOLS: Array<[Tool | 'addtext' | 'paste', string, typeof Type]> = [
+  ['template', 'Styles', LayoutTemplate],
+  ['background', 'Clips', ImageIcon],
+  ['addtext', 'Text', TypeOutline],
+  ['captions', 'Captions', Captions],
+  ['audio', 'Audio', Music],
+  ['voice', 'Voice', MicVocal],
+  ['sfx', 'Sound FX', Volume2],
+  ['elements', 'Stickers', Smile],
+  ['overlay', 'Overlay', Layers],
+  ['cutout', 'Cutout', Scissors],
+  ['doodle', 'Doodle', Pencil],
+  ['links', 'Links', Link2],
+  ['filters', 'Filters', Palette],
+  ['adjust', 'Adjust', SlidersHorizontal],
   ['effects', 'Effects', Sparkles],
-  ['quran', 'Quran', BookOpen],
+  ['paste', 'Paste', ClipboardPaste],
+  ['quran', 'Ayahs', BookOpen],
   ['reciter', 'Reciter', Mic],
+  ['text', 'Quran text', Type],
+  ['highlight', 'Highlight', Highlighter],
   ['sync', 'Sync', AudioLines],
+  ['frame', 'Border', Frame],
   ['format', 'Format', Crop],
 ];
 
 export function PhoneEditor({ accessToken, projectId, openTool, openExport }: { accessToken: string; projectId: string; openTool: Tool | null; openExport: boolean }) {
   const navigate = useNavigate();
   const ed = useEditor(accessToken, projectId);
-  const player = usePlayer(ed.streamUrl, ed.durationMs);
+  const design = ed.snap?.design;
+  const tracks = useMemo<MixTrack[]>(() => (design?.audio?.tracks ?? []).map((t) => ({ ...t, src: clipSrc(t, ed.mediaUrls) })), [design?.audio?.tracks, ed.mediaUrls]);
+  const player = usePlayer(ed.streamUrl, ed.durationMs, tracks, design?.audio?.recitationVolume ?? 1);
+  const [pane, setPane] = useState(0);
+  const [replace, setReplace] = useState<string | null>(null);
+  const [pen, setPen] = useState<Pen>({ c: '#F7E3A3', w: 1.4, k: 'pen' });
+  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const [cut, setCut] = useState<CutJob | null>(null);
   const [tool, setTool] = useState<Tool>(openTool ?? 'template');
   const [textTab, setTextTab] = useState<TextTab>('arabic');
   const [selected, setSelected] = useState<string | null>(null);
   const [word, setWord] = useState<number | null>(null);
   const [exporting, setExporting] = useState(openExport);
   const [full, setFull] = useState(false);
-  const [typing, setTyping] = useState<'text' | 'title' | null>(null);
+  const [typing, setTyping] = useState<'text' | 'title' | 'paste' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reciterId, setReciterId] = useState<string | null>(null);
@@ -141,17 +167,90 @@ export function PhoneEditor({ accessToken, projectId, openTool, openExport }: { 
       setTool('text');
       setTextTab(id);
     }
+    if (id === 'captions' || id?.startsWith('cue:')) setTool('captions');
   }, []);
+
+  // Captions made from the translation follow a new reciter, other ayahs or another language.
+  const key = ed.scene && design?.captions?.source === 'translation' ? cueKey(ed.scene) : null;
+  useEffect(() => {
+    if (!key || !ed.scene || !ed.words.length) return;
+    const was = lastKey.current;
+    lastKey.current = key;
+    if (was === null || was === key) return;
+    const size = Math.max(1, ...(ed.snap?.design.captions?.cues ?? []).map((c) => c.text.split(/\s+/).length));
+    const cues = translationCues(ed.scene, Math.min(12, size));
+    if (cues.length) ed.design((d) => (d.captions ? { captions: { ...d.captions, cues } } : {}));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  useEffect(() => () => void (lastKey.current = null), []);
+
+  async function paste() {
+    player.pause();
+    setError(null);
+    try {
+      const items = navigator.clipboard?.read ? await navigator.clipboard.read() : null;
+      if (!items) return setTyping('paste');
+      for (const it of items) {
+        const pic = it.types.find((t) => t.startsWith('image/'));
+        if (pic) {
+          setBusy('paste');
+          const blob = await it.getType(pic);
+          const u = await uploadMedia(accessToken, new File([blob], 'Pasted picture', { type: pic }), () => undefined);
+          setSelected(addMedia(ed, u));
+          return;
+        }
+      }
+      for (const it of items)
+        if (it.types.includes('text/plain')) {
+          const text = (await (await it.getType('text/plain')).text()).trim().slice(0, 300);
+          if (text) return putText(text);
+        }
+      setError('There is no text or picture to paste. Copy something first.');
+    } catch (err) {
+      // Not allowed or not possible here: the phone's own Paste works in a text field.
+      if (err instanceof DOMException) setTyping('paste');
+      else setError(errText(err, err instanceof Error ? err.message : 'This could not be pasted.'));
+    } finally {
+      setBusy(null);
+    }
+  }
+  function putText(text: string) {
+    const id = addText(ed, text, player);
+    if (!id) return;
+    setSelected(id);
+    // Past its fade-in, so the new text is seen at once.
+    player.seek(player.time() + 700);
+  }
 
   const bars = useMemo<Bar[]>(() => {
     const out: Bar[] = ed.textClips.map((c) => ({ id: `clip:${c.id}`, label: String(c.properties.customText), kind: 'text', startMs: c.startMs, endMs: Math.min(c.endMs, ed.durationMs) }));
     for (const e of ed.snap?.design.elements ?? []) if (e.enabled !== false) out.push({ id: `el:${e.id}`, label: e.label, kind: 'element', startMs: e.startMs ?? 0, endMs: Math.min(e.endMs ?? ed.durationMs, ed.durationMs) });
-    return out;
-  }, [ed.textClips, ed.snap?.design.elements, ed.durationMs]);
+    if (design?.captions && design.captions.enabled !== false) for (const q of design.captions.cues) out.push({ id: `cue:${q.id}`, label: q.text, kind: 'caption', startMs: q.startMs, endMs: Math.min(q.endMs, ed.durationMs) });
+    for (const a of design?.audio?.tracks ?? []) out.push({ id: `snd:${a.id}`, label: a.label, kind: 'sound', startMs: a.startMs, endMs: Math.min(a.endMs, ed.durationMs) });
+    return out.filter((x) => x.startMs < ed.durationMs);
+  }, [ed.textClips, ed.snap?.design.elements, design?.captions, design?.audio?.tracks, ed.durationMs]);
+  const stage = ed.scene?.stage ?? null;
+  const clipBars = useMemo<ClipBar[]>(() => {
+    if (!stage) {
+      const url = design?.presetBackgroundUrl;
+      const t = ed.templates.find((x) => x.id === ed.snap?.templateId) ?? null;
+      return [{ id: 'bg', label: 'Background', thumb: ed.snap?.backgroundMediaId ? null : (videoPoster(url) ?? (url?.startsWith('/') ? url : templateImage(t))), startMs: 0, endMs: ed.durationMs, last: true }];
+    }
+    const spans = clipSpans(stage, pane, ed.durationMs);
+    return spans.map((x, i) => ({ id: `bg:${x.clip.id}`, label: x.clip.label ?? 'Clip', thumb: clipThumb(x.clip as Parameters<typeof clipThumb>[0], ed.mediaUrls), startMs: x.startMs, endMs: x.endMs, last: i === spans.length - 1 }));
+  }, [stage, pane, design?.presetBackgroundUrl, ed.templates, ed.snap?.templateId, ed.snap?.backgroundMediaId, ed.durationMs, ed.mediaUrls]);
   const setBar = (id: string, a: number, b: number) => {
     const startMs = Math.round(a);
     const endMs = Math.round(b);
-    if (id.startsWith('clip:')) ed.change((s) => ({ clips: s.clips.map((c) => (`clip:${c.id}` === id ? { ...c, startMs, endMs, sourceStartMs: 0, sourceEndMs: endMs - startMs } : c)) }), `bar${id}`);
+    if (id.startsWith('snd:')) {
+      const t = tracksOf(ed).find((x) => `snd:${x.id}` === id);
+      if (!t) return;
+      // Moving its beginning leaves out the first part of the sound; it cannot be longer than its file.
+      const trimMs = t.loop ? (t.trimMs ?? 0) : endMs === t.endMs ? Math.max(0, (t.trimMs ?? 0) + startMs - t.startMs) : (t.trimMs ?? 0);
+      const most = t.loop || !t.fileMs ? Infinity : startMs + t.fileMs - trimMs;
+      setTrack(ed, t.id, { startMs, endMs: Math.round(Math.min(endMs, most)), trimMs: Math.round(trimMs) }, `bar${id}`);
+    } else if (id.startsWith('cue:')) ed.design((d) => (d.captions ? { captions: { ...d.captions, source: 'typed', cues: d.captions.cues.map((q) => (`cue:${q.id}` === id ? { ...q, startMs, endMs } : q)) } } : {}), `bar${id}`);
+    else if (id.startsWith('clip:')) ed.change((s) => ({ clips: s.clips.map((c) => (`clip:${c.id}` === id ? { ...c, startMs, endMs, sourceStartMs: 0, sourceEndMs: endMs - startMs } : c)) }), `bar${id}`);
     else ed.design((d) => ({ elements: (d.elements ?? []).map((e) => (`el:${e.id}` === id ? { ...e, startMs, endMs } : e)) }), `bar${id}`);
   };
 
@@ -176,8 +275,14 @@ export function PhoneEditor({ accessToken, projectId, openTool, openExport }: { 
     );
 
   const ratio = ed.project.settings.aspectRatio;
-  const layerOpen = selected !== null && (selected.startsWith('el:') || selected.startsWith('clip:'));
-  const label = busy ? (busy === 'sync' ? 'Matching the words to the voice…' : 'Preparing the recitation…') : null;
+  const layerOpen = selected !== null && /^(el|clip|snd|bg):/.test(selected);
+  const openTools = (t: Tool) => {
+    setSelected(null);
+    setReplace(null);
+    setTool(t);
+  };
+  const label = busy ? (busy === 'sync' ? 'Matching the words to the voice…' : busy === 'paste' ? 'Pasting the picture…' : 'Preparing the recitation…') : null;
+  const drawing = tool === 'doodle' && !layerOpen;
   const ico = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:bg-white/10 disabled:opacity-30';
 
   return (
@@ -217,7 +322,7 @@ export function PhoneEditor({ accessToken, projectId, openTool, openExport }: { 
       <div className="flex min-h-0 flex-1">
         {!full && (
           <>
-            <nav aria-label="Tools" className="w-[66px] shrink-0 overflow-y-auto overscroll-contain border-e border-white/10 pb-2 [scrollbar-width:none]">
+            <nav aria-label="Tools" className="grid w-[122px] shrink-0 auto-rows-[50px] grid-cols-2 overflow-y-auto overscroll-contain border-e border-white/10 pb-2 [scrollbar-width:none]">
               {TOOLS.map(([k, name, Icon]) => {
                 const on = k === tool && !layerOpen;
                 return (
@@ -231,15 +336,19 @@ export function PhoneEditor({ accessToken, projectId, openTool, openExport }: { 
                         setTyping('text');
                         return;
                       }
-                      setSelected(null);
-                      setTool(k);
+                      if (k === 'paste') {
+                        void paste();
+                        return;
+                      }
+                      openTools(k);
+                      if (k === 'doodle') player.pause();
                       // Sync starts with the word at the white line.
                       if (k === 'sync') {
                         const i = ed.words.findIndex((w) => w.endMs > player.time() && w.endMs - w.startMs > 20);
                         setWord(i < 0 ? null : i);
                       }
                     }}
-                    className={`flex h-[50px] w-full flex-col items-center justify-center gap-0.5 text-[10.5px] ${on ? 'bg-[#F2C94C]/15 text-[#F2C94C]' : 'text-white/85 active:bg-white/10'}`}
+                    className={`flex h-[50px] w-full flex-col items-center justify-center gap-0.5 text-[10px] ${on ? 'bg-[#F2C94C]/15 text-[#F2C94C]' : 'text-white/85 active:bg-white/10'}`}
                   >
                     <Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
                     {name}
@@ -255,7 +364,33 @@ export function PhoneEditor({ accessToken, projectId, openTool, openExport }: { 
                   </button>
                 )}
                 {layerOpen ? (
-                  <LayerPanel key={selected} ed={ed} id={selected!} onSelect={select} />
+                  selected!.startsWith('snd:') ? (
+                    <TrackPanel key={selected} ed={ed} id={selected!} onSelect={select} />
+                  ) : selected!.startsWith('bg:') ? (
+                    <ClipPanel
+                      key={selected}
+                      ed={ed}
+                      id={selected!}
+                      onSelect={select}
+                      onReplace={() => {
+                        const id = selected!.slice(3);
+                        openTools('background');
+                        setReplace(id);
+                      }}
+                    />
+                  ) : (
+                    <LayerPanel
+                      key={selected}
+                      ed={ed}
+                      id={selected!}
+                      onSelect={select}
+                      onCut={(element) => {
+                        const e = ed.snap!.design.elements?.find((x) => x.id === element);
+                        const url = e?.mediaId && ed.mediaUrls[e.mediaId];
+                        if (url) setCut({ url, name: e.label, element });
+                      }}
+                    />
+                  )
                 ) : tool === 'quran' ? (
                   <QuranPanel key={`${range?.surah}-${range?.from}-${range?.to}`} range={range} busy={busy === 'quran'} onApply={(r) => void pickAyahs(r)} />
                 ) : tool === 'reciter' ? (
@@ -267,13 +402,45 @@ export function PhoneEditor({ accessToken, projectId, openTool, openExport }: { 
                 ) : tool === 'template' ? (
                   <TemplatePanel ed={ed} />
                 ) : tool === 'background' ? (
-                  <BackgroundPanel ed={ed} />
+                  <BackgroundPanel ed={ed} pane={pane} setPane={setPane} replace={replace} onReplaced={() => (setSelected(`bg:${replace}`), setReplace(null))} />
                 ) : tool === 'text' ? (
                   <TextPanel ed={ed} tab={textTab} setTab={setTextTab} />
                 ) : tool === 'highlight' ? (
                   <HighlightPanel ed={ed} />
                 ) : tool === 'elements' ? (
                   <ElementsPanel ed={ed} onSelect={select} />
+                ) : tool === 'captions' ? (
+                  <CaptionsPanel ed={ed} player={player} selected={selected} onSelect={select} />
+                ) : tool === 'audio' || tool === 'voice' || tool === 'sfx' ? (
+                  <SoundsPanel ed={ed} player={player} start={tool} onSelect={select} />
+                ) : tool === 'overlay' ? (
+                  <OverlayPanel ed={ed} onSelect={select} />
+                ) : tool === 'cutout' ? (
+                  <CutoutPanel ed={ed} onCut={setCut} />
+                ) : tool === 'doodle' ? (
+                  <DoodlePanel
+                    pen={pen}
+                    setPen={setPen}
+                    strokes={strokes}
+                    setStrokes={setStrokes}
+                    onDone={() => {
+                      const [a, b] = ratio.split(':').map(Number);
+                      const el = doodleElement(strokes, a / b);
+                      setStrokes([]);
+                      if (!el) return;
+                      ed.design((d) => ({ elements: [...(d.elements ?? []), el] }));
+                      setTool('elements');
+                      setSelected(`el:${el.id}`);
+                    }}
+                  />
+                ) : tool === 'links' ? (
+                  <LinkPanel ed={ed} onSelect={select} />
+                ) : tool === 'filters' ? (
+                  <FiltersPanel ed={ed} />
+                ) : tool === 'adjust' ? (
+                  <AdjustPanel ed={ed} />
+                ) : tool === 'frame' ? (
+                  <FramePanel ed={ed} />
                 ) : tool === 'effects' ? (
                   <EffectsPanel ed={ed} />
                 ) : tool === 'sync' ? (
@@ -291,15 +458,18 @@ export function PhoneEditor({ accessToken, projectId, openTool, openExport }: { 
                   </span>
                 )}
               </div>
-              <div className="h-[106px] shrink-0">
-                <Timeline ed={ed} player={player} bars={bars} selected={selected} onSelect={select} onBar={setBar} wordMode={tool === 'sync' && !layerOpen} word={word} onWord={setWord} />
+              <div className="h-[136px] shrink-0">
+                <Timeline ed={ed} player={player} bars={bars} clips={clipBars} onClipLength={(id, ms) => id.startsWith('bg:') && setClipLength(ed, id.slice(3), ms, `bar${id}`)} onAddClip={() => {
+                    openTools('background');
+                    if (!ed.snap!.design.clips) void startClips(ed);
+                  }} selected={selected} onSelect={(id) => (id === 'bg' ? openTools('background') : select(id))} onBar={setBar} wordMode={tool === 'sync' && !layerOpen} word={word} onWord={setWord} />
               </div>
             </main>
           </>
         )}
         <aside aria-label="Video" className={`relative shrink-0 ${full ? 'flex-1' : 'border-s border-white/10'} bg-black`} style={full ? undefined : { width: ratio === '9:16' ? '27%' : ratio === '1:1' ? '36%' : '42%' }}>
-          <Stage ed={ed} player={player} selected={selected} onSelect={select} plain={full} />
-          <button type="button" aria-label={full ? 'Back to editing' : 'Full screen'} onClick={() => (setSelected(null), setFull((f) => !f))} className="absolute bottom-1 right-1 flex h-11 w-11 items-center justify-center rounded-full bg-black/55">
+          <VideoStage ed={ed} player={player} selected={selected} onSelect={select} plain={full} over={drawing ? (z) => <DoodleCanvas {...z} pen={pen} strokes={strokes} onStroke={(x) => setStrokes((l) => [...l, x].slice(0, 120))} /> : undefined} />
+          <button type="button" aria-label={full ? 'Back to editing' : 'Full screen'} onClick={() => (drawing || setSelected(null), setFull((f) => !f))} className="absolute bottom-1 right-1 flex h-11 w-11 items-center justify-center rounded-full bg-black/55">
             {full ? <Minimize2 className="h-5 w-5" aria-hidden="true" /> : <Maximize2 className="h-4 w-4" aria-hidden="true" />}
           </button>
           {full && (
@@ -312,11 +482,39 @@ export function PhoneEditor({ accessToken, projectId, openTool, openExport }: { 
       {exporting && (
         <ExportSheet
           ed={ed}
+          player={player}
           onClose={() => setExporting(false)}
           onFix={(t) => {
             setExporting(false);
             setSelected(null);
             setTool(t);
+          }}
+        />
+      )}
+      {cut && (
+        <CutoutSheet
+          token={accessToken}
+          src={cut.url}
+          name={cut.name}
+          onClose={() => setCut(null)}
+          onDone={(u) => {
+            setCut(null);
+            if (cut.element) ed.design((d) => ({ elements: (d.elements ?? []).map((e) => (e.id === cut.element ? { ...e, mediaId: u.mediaId, aspect: u.aspect, shape: 'none', outline: null } : e)) }));
+            else setSelected(addMedia(ed, u));
+          }}
+        />
+      )}
+      {typing === 'paste' && (
+        <TypeSheet
+          title="Paste your text here"
+          value=""
+          multiline
+          maxLength={300}
+          placeholder="Hold your finger here and choose Paste"
+          onClose={() => setTyping(null)}
+          onDone={(v) => {
+            setTyping(null);
+            if (v.trim()) putText(v.trim());
           }}
         />
       )}
@@ -330,11 +528,7 @@ export function PhoneEditor({ accessToken, projectId, openTool, openExport }: { 
           onClose={() => setTyping(null)}
           onDone={(v) => {
             setTyping(null);
-            const id = v.trim() ? addText(ed, v.trim(), player) : null;
-            if (!id) return;
-            setSelected(id);
-            // Past its fade-in, so the new text is seen at once.
-            player.seek(player.time() + 700);
+            if (v.trim()) putText(v.trim());
           }}
         />
       )}
@@ -370,109 +564,5 @@ function TimeText({ player, total }: { player: Player; total: number }) {
     <span className="shrink-0 text-[12.5px] tabular-nums text-white/85">
       {clock(Math.floor(t / 1000) * 1000)} / {clock(total)}
     </span>
-  );
-}
-
-/** The video itself: touch a text to choose it, move it with one finger, resize and turn with two. */
-function Stage({ ed, player, selected, onSelect, plain }: { ed: Editor; player: Player; selected: string | null; onSelect: (id: string | null) => void; plain: boolean }) {
-  const t = useTime(player);
-  const rotated = useRotated();
-  const root = useRef<HTMLDivElement | null>(null);
-  const [room, setRoom] = useState({ w: 0, h: 0 });
-  const [bg, setBg] = useState<{ url: string; video: boolean } | null>(null);
-  const start = useRef<GestureStart>({});
-  const gesture = useRef(0);
-  const scene = ed.scene!;
-  const snap = ed.snap!;
-  useEffect(() => {
-    const el = root.current!;
-    const set = () => setRoom({ w: el.offsetWidth, h: el.offsetHeight });
-    set();
-    const ro = new ResizeObserver(set);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const mediaId = snap.backgroundMediaId;
-  useEffect(() => {
-    setBg(null);
-    if (!mediaId) return;
-    let alive = true;
-    Promise.all([api.getMediaStreamUrl(ed.token, mediaId), api.listMedia(ed.token)])
-      .then(([u, list]) => alive && setBg({ url: u.streamUrl, video: list.media.find((m) => m.id === mediaId)?.assetType === 'video' }))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [mediaId, ed.token]);
-
-  const [a, b] = ed.project!.settings.aspectRatio.split(':').map(Number);
-  const pad = plain ? 0 : 8;
-  const scale = Math.max(0, Math.min((room.w - pad) / a, (room.h - pad) / b));
-  const w = Math.floor(a * scale);
-  const h = Math.floor(b * scale);
-
-  const transform = (id: string, patch: LayerTransformPatch, phase: GesturePhase) => {
-    if (phase === 'start') {
-      player.pause();
-      start.current = gestureStartFor(scene, id);
-      gesture.current += 1;
-      return;
-    }
-    if (phase === 'end') return;
-    const key = `g${gesture.current}`;
-    if (id.startsWith('clip:')) {
-      const cid = id.slice(5);
-      ed.change(
-        (s) => ({
-          clips: s.clips.map((c) =>
-            c.id !== cid
-              ? c
-              : {
-                  ...c,
-                  properties: {
-                    ...c.properties,
-                    ...(patch.x !== undefined ? { xPct: patch.x } : {}),
-                    ...(patch.y !== undefined ? { yPct: patch.y } : {}),
-                    ...(patch.scaleFactor !== undefined ? { fontSize: Math.max(6, Math.min(120, Math.round((start.current.fontSize ?? 16) * patch.scaleFactor * 2) / 2)) } : {}),
-                    ...(patch.rotation !== undefined ? { rotation: patch.rotation } : {}),
-                    ...(patch.widthPct !== undefined ? { widthPct: patch.widthPct } : {}),
-                  },
-                },
-          ),
-        }),
-        key,
-      );
-    } else ed.design((d) => applyDesignTransform({ ...d, layout: layoutOf(d), typography: typoOf(d) }, id, patch, start.current), key);
-  };
-
-  const template = ed.templates.find((x) => x.id === snap.templateId) ?? null;
-  const preset = snap.design.presetBackgroundUrl;
-  const filter = filterCss(scene.filter, scene.backgroundBlur * unitPx(w, h));
-  const background = useMemo(() => {
-    const cls = 'absolute inset-0 h-full w-full object-cover';
-    if (mediaId) return bg ? bg.video ? <video src={bg.url} autoPlay loop muted playsInline className={cls} style={{ filter }} /> : <img src={bg.url} alt="" className={cls} style={{ filter }} /> : null;
-    if (preset?.includes('gradient(')) return <div className={cls} style={{ background: preset, filter }} />;
-    return <BackgroundMedia src={preset || templateBackground(template)} poster={videoPoster(preset) ?? templateImage(template)} fallback={templateImage(template)} className={cls} style={{ filter }} />;
-  }, [mediaId, bg, preset, template, filter]);
-
-  return (
-    <div ref={root} className="absolute inset-0 flex items-center justify-center">
-      {w > 0 && (
-        <SceneCanvas
-          scene={scene}
-          timeMs={t}
-          width={w}
-          height={h}
-          background={background}
-          interactive={!plain}
-          selectedId={plain ? null : selected}
-          onSelect={onSelect}
-          onTransform={transform}
-          showSafeZone={!plain && layoutOf(snap.design).safeZoneGuides}
-          rotated={rotated}
-          touch
-        />
-      )}
-    </div>
   );
 }

@@ -1,5 +1,6 @@
 /** The editor's clock: the recitation's own time, read for every picture so the words light up on time. */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Mixer, type MixTrack } from './mixer.ts';
 
 export interface Player {
   time: () => number;
@@ -11,12 +12,14 @@ export interface Player {
   ready: boolean;
 }
 
-export function usePlayer(src: string | null, durationMs: number): Player {
+export function usePlayer(src: string | null, durationMs: number, tracks: MixTrack[], volume: number): Player {
   const [playing, setPlaying] = useState(false);
   const [ready, setReady] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);
   const t = useRef(0);
   const subs = useRef(new Set<() => void>());
+  const mixer = useRef<Mixer | null>(null);
+  mixer.current ??= new Mixer();
   const length = useRef(durationMs);
   length.current = durationMs;
 
@@ -48,11 +51,30 @@ export function usePlayer(src: string | null, durationMs: number): Player {
   }, [src]);
 
   useEffect(() => {
-    if (!playing) return;
+    const m = mixer.current!;
+    m.load(tracks);
+    if (audio.current && !audio.current.paused) m.start(t.current);
+  }, [tracks]);
+  useEffect(() => {
+    const a = audio.current;
+    if (!a) return;
+    a.muted = volume === 0;
+    // An iPhone ignores this; the finished video has the right volume everywhere.
+    a.volume = Math.max(0, Math.min(1, volume));
+  }, [volume, src]);
+  useEffect(() => () => mixer.current?.stop(), []);
+
+  useEffect(() => {
+    if (!playing) {
+      mixer.current?.stop();
+      return;
+    }
+    mixer.current?.start(t.current);
     let raf = requestAnimationFrame(function tick() {
       const a = audio.current;
       if (a) {
         t.current = Math.min(length.current, a.currentTime * 1000);
+        mixer.current?.follow(t.current);
         for (const fn of subs.current) fn();
       }
       raf = requestAnimationFrame(tick);
@@ -79,6 +101,7 @@ export function usePlayer(src: string | null, durationMs: number): Player {
           t.current = 0;
           a.currentTime = 0;
         }
+        mixer.current?.wake();
         void a.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
       },
       pause: () => audio.current?.pause(),

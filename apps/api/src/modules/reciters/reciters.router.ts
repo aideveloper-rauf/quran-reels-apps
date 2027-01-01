@@ -13,8 +13,8 @@ import { getMysqlPool } from '../../database/mysql.js';
 import { resolveAyahRange } from '../../lib/ayah-range.js';
 import { requireAuth, requirePermission } from '../../middleware/auth.js';
 import {
-  createPresignedDownloadUrl,
-  createPresignedUploadUrl,
+  createFileUrl,
+  createUploadUrl,
   deleteStoredObject,
   generateSafeObjectKey,
   isLocalStorageDriver,
@@ -225,7 +225,7 @@ recitersRouter.post('/recitations/upload-intent', requireAuth, requirePermission
 
     const recitationId = crypto.randomUUID();
     const objectKey = generateSafeObjectKey('audio', parsed.data.fileName);
-    const { url, expiresAt } = await createPresignedUploadUrl({
+    const { url, expiresAt } = createUploadUrl({
       objectKey,
       mimeType: parsed.data.mimeType,
       expiresInSeconds: 600,
@@ -352,7 +352,7 @@ recitersRouter.get('/recitations/:recitationId/stream-url', requireAuth, async (
     }
 
     if (r.object_key) {
-      const { url, expiresAt } = await createPresignedDownloadUrl({
+      const { url, expiresAt } = createFileUrl({
         objectKey: String(r.object_key),
         expiresInSeconds: 300,
       });

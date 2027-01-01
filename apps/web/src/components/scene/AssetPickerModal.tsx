@@ -357,7 +357,7 @@ export function AssetPickerModal({ open, initialTab, accent, onClose, onAdd, bac
                   <p className="text-[11px] text-[#AAB5C3]">
                     {tab === 'image'
                       ? 'Pick a background image or gradient, or upload your own (JPG / PNG).'
-                      : 'Pick one of your videos as a moving background, or upload one (MP4 / MOV, up to 250 MB).'}
+                      : 'Pick one of your videos as a moving background, or upload one (MP4 / MOV, up to 75 MB).'}
                   </p>
                   {onUploadBackground && (
                     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#0D806A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0f9179]">

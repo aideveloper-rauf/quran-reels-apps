@@ -1,6 +1,7 @@
 import { newsletterRouter } from './modules/newsletter/newsletter.router.js';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { filesRouter } from './modules/media/files.router.js';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { ZodError } from 'zod';
@@ -113,6 +114,8 @@ export function createApp() {
   });
 
   // Page views have their own limit, so counting never uses up a visitor's normal API allowance.
+  // Before the request limit: a video is read in many small parts. Every link is signed.
+  app.use('/api/v1/files', filesRouter);
   app.use('/api/v1/stats', statsRouter);
   app.use(REFRESH, refreshLimiter);
   app.use('/api/v1', apiLimiter);

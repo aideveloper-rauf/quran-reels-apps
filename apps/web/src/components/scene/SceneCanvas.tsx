@@ -65,6 +65,7 @@ const TEXT_GEOM = { stretchable: false, sx: 1, sy: 1 };
 export function layerGeom(scene: Scene, id: string): LayerGeom | null {
   if (id === 'arabic') return { x: scene.arabic.x, y: scene.arabic.y, rotation: scene.arabic.style.rotation, hasWidth: true, removable: false, widthPct: scene.arabic.style.widthPct, ...TEXT_GEOM };
   if (id === 'translation') return { x: scene.translation.x, y: scene.translation.y, rotation: scene.translation.style.rotation, hasWidth: true, removable: false, widthPct: scene.translation.style.widthPct, ...TEXT_GEOM };
+  if (id === 'captions') return scene.captions ? { x: scene.captions.x, y: scene.captions.y, rotation: scene.captions.style.rotation, hasWidth: true, removable: false, widthPct: scene.captions.style.widthPct, ...TEXT_GEOM } : null;
   if (id === 'ayahBadge') return { x: scene.ayahBadge.x, y: scene.ayahBadge.y, rotation: 0, hasWidth: false, removable: false, widthPct: 0, ...TEXT_GEOM };
   if (id.startsWith('el:')) {
     const e = scene.elements.find((el) => el.id === id.slice(3));

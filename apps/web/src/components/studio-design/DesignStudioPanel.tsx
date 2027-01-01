@@ -346,6 +346,7 @@ export function DesignStudioPanel({
                 <Toggle label="Auto-fit long Ayahs" desc="Never overlaps badge / translation" checked={layout.autoFitText !== false} onChange={(v) => updateLayout({ autoFitText: v })} />
                 <Toggle label="Ken Burns zoom" desc="Slow zoom on still backgrounds" checked={layout.kenBurnsZoom !== false} onChange={(v) => updateLayout({ kenBurnsZoom: v })} />
                 <Toggle label="Show Ayah number" checked={design.showAyahNumber !== false} onChange={(v) => onChangeDesign({ showAyahNumber: v })} />
+                {design.showAyahNumber !== false && <Toggle label="Ayah number alone, as a large sign" checked={design.ayahNumberStyle === 'badge'} onChange={(v) => onChangeDesign({ ayahNumberStyle: v ? 'badge' : 'inline' })} />}
               </div>
             </>
           )}

@@ -34,13 +34,19 @@ export const UploadIntentRequestSchema = z.object({
   mimeType: z.enum([
     'video/mp4',
     'video/quicktime',
+    'video/webm',
     'image/jpeg',
     'image/png',
+    'image/webp',
     'audio/mpeg',
     'audio/wav',
     'audio/mp4',
+    'audio/x-m4a',
+    'audio/aac',
+    'audio/webm',
+    'audio/ogg',
   ]),
-  sizeBytes: z.number().int().positive().max(250 * 1024 * 1024),
+  sizeBytes: z.number().int().positive().max(75 * 1024 * 1024),
   assetType: z.enum(['video', 'image', 'audio']),
 });
 export type UploadIntentRequest = z.infer<typeof UploadIntentRequestSchema>;
@@ -179,6 +185,18 @@ export const DesignLayerSchema = z.object({
   visible: z.boolean(),
 });
 
+/** Pictures and videos of our own site, by address. Anything else a video uses is an uploaded file (mediaId). */
+export const OWN_MEDIA_URL = /^(?:\/(?:images|templates|studio)\/(?!.*\.\.)[\w./-]+|https:\/\/audio\.quranstudio\.org\/backgrounds\/[a-z0-9-]+\.mp4)$/;
+const ownUrl = z.string().max(255).regex(OWN_MEDIA_URL);
+
+/** One line of a drawing: `d` is an SVG path in a space 100 wide. */
+const DoodleStrokeSchema = z.object({
+  d: z.string().max(12000).regex(/^[MLQ0-9 .,-]+$/),
+  c: z.string().max(32),
+  w: z.number().min(0.1).max(60),
+  k: z.enum(['pen', 'marker', 'highlighter', 'neon']).default('pen'),
+});
+
 export const DesignElementSchema = z.object({
   id: z.string().min(1).max(64),
   type: z.enum([
@@ -193,6 +211,9 @@ export const DesignElementSchema = z.object({
     'library',
     'text',
     'timer',
+    'media',
+    'doodle',
+    'link',
   ]),
   label: z.string().min(1).max(80),
   enabled: z.boolean().default(true),
@@ -217,8 +238,25 @@ export const DesignElementSchema = z.object({
   /** type 'text': the text (custom text, Du'a, caption) and its style (TextStyle fields). */
   text: z.string().max(500).optional(),
   textStyle: z.record(z.string(), z.unknown()).optional(),
-  /** type 'timer': elapsed | remaining | ring | ayah-counter | bar */
+  /** type 'timer': elapsed | remaining | ring | ayah-counter | bar; type 'link': pill | glass | plain | qr */
   variant: z.string().max(32).optional(),
+  animOut: z.string().max(32).optional(),
+  /** type 'media': an uploaded file or a picture of our site, laid over the video. */
+  mediaId: z.string().max(64).optional(),
+  url: ownUrl.optional(),
+  mediaKind: z.enum(['image', 'video']).optional(),
+  /** Height / width of the picture, video or drawing. */
+  aspect: z.number().min(0.02).max(50).optional(),
+  /** Width at scale 1, in design units (the short side of the video is 288). */
+  baseWidth: z.number().min(1).max(600).optional(),
+  shape: z.enum(['none', 'rounded', 'circle']).optional(),
+  outline: z.string().max(32).nullable().optional(),
+  trimMs: z.number().min(0).max(3_600_000).optional(),
+  /** type 'doodle' */
+  strokes: z.array(DoodleStrokeSchema).max(120).optional(),
+  /** type 'link', variant 'qr': the squares of the QR code, `qrSize` squares wide. */
+  qrPath: z.string().max(20000).regex(/^[Mhvz0-9 .,-]*$/).optional(),
+  qrSize: z.number().min(10).max(200).optional(),
 });
 export type DesignElementItem = z.infer<typeof DesignElementSchema>;
 
@@ -248,6 +286,10 @@ export const DesignLayoutSchema = z.object({
   vignetteIntensity: z.number().min(0).max(100).default(45),
   backgroundBlur: z.number().min(0).max(40).default(0),
   kenBurnsZoom: z.boolean().default(true),
+  /** Arabic and translation apart (each in its own place) or together in one card. */
+  textBlock: z.enum(['apart', 'card']).optional(),
+  captionsX: z.number().min(-20).max(120).optional(),
+  captionsY: z.number().min(-20).max(120).optional(),
   frameBorder: z
     .enum([
       'none',
@@ -273,7 +315,7 @@ export const DesignLayoutSchema = z.object({
       'dotted-gold',
       'dashed-safe',
     ])
-    .default('gold-thin'),
+    .default('none'),
 });
 
 const TextPanelSchema = z.object({
@@ -327,6 +369,59 @@ export const DesignTypographySchema = z.object({
   ayahBadgeTextColor: z.string().max(32).optional(),
 });
 
+/** One picture or video of the background. The last one stays until the video ends. */
+export const BackgroundClipSchema = z.object({
+  id: z.string().min(1).max(64),
+  /** Which window of a split picture it plays in (0 = first). */
+  pane: z.number().int().min(0).max(2).default(0),
+  url: ownUrl.optional(),
+  mediaId: z.string().max(64).optional(),
+  kind: z.enum(['image', 'video']),
+  label: z.string().max(80).optional(),
+  durationMs: z.number().min(300).max(3_600_000),
+  /** Where in the file it starts. */
+  trimMs: z.number().min(0).max(3_600_000).optional(),
+  speed: z.number().min(0.25).max(3).optional(),
+  move: z.enum(['none', 'zoom-in', 'zoom-out', 'left', 'right']).optional(),
+});
+export type BackgroundClip = z.infer<typeof BackgroundClipSchema>;
+
+export const BackgroundStageSchema = z.object({
+  layout: z.enum(['full', 'two', 'three', 'two-top']).default('full'),
+  transition: z.enum(['cut', 'fade', 'black', 'white', 'slide']).default('fade'),
+  transitionMs: z.number().min(0).max(3000).default(700),
+  /** Lengths are shared out evenly until one is changed by hand. */
+  even: z.boolean().optional(),
+  items: z.array(BackgroundClipSchema).max(36),
+});
+export type BackgroundStage = z.infer<typeof BackgroundStageSchema>;
+
+export const AudioTrackSchema = z.object({
+  id: z.string().min(1).max(64),
+  kind: z.enum(['audio', 'voice', 'sfx']),
+  label: z.string().max(80),
+  mediaId: z.string().max(64).optional(),
+  url: ownUrl.optional(),
+  startMs: z.number().min(0).max(3_600_000),
+  endMs: z.number().min(0).max(3_600_000),
+  trimMs: z.number().min(0).max(3_600_000).optional(),
+  /** Length of the file, so it cannot be stretched past its end (unless it repeats). */
+  fileMs: z.number().min(0).max(36_000_000).optional(),
+  loop: z.boolean().optional(),
+  volume: z.number().min(0).max(2).default(1),
+  fadeInMs: z.number().min(0).max(10000).optional(),
+  fadeOutMs: z.number().min(0).max(10000).optional(),
+});
+export type AudioTrackItem = z.infer<typeof AudioTrackSchema>;
+
+export const CaptionCueSchema = z.object({
+  id: z.string().min(1).max(64),
+  startMs: z.number().min(0).max(3_600_000),
+  endMs: z.number().min(0).max(3_600_000),
+  text: z.string().max(300),
+});
+export type CaptionCue = z.infer<typeof CaptionCueSchema>;
+
 export const ProjectDesignConfigSchema = z.object({
   themeColor: z.enum(['gold', 'emerald', 'teal', 'sapphire', 'ruby', 'amethyst']).default('gold'),
   quranTextStyle: z
@@ -358,6 +453,43 @@ export const ProjectDesignConfigSchema = z.object({
   layout: DesignLayoutSchema.optional(),
   typography: DesignTypographySchema.optional(),
   presetBackgroundUrl: z.string().max(255).nullable().optional(),
+  /** A whole ayah at a time, a few words at a time, or every ayah on one page. */
+  textMode: z.enum(['ayah', 'phrase', 'page']).optional(),
+  phraseWords: z.number().int().min(1).max(12).optional(),
+  /** The ayah number inside the text, at the end of the ayah (default), or as a sign of its own. */
+  ayahNumberStyle: z.enum(['inline', 'badge']).optional(),
+  /** "(1:7)" after the translation. */
+  showReference: z.boolean().optional(),
+  /** A hand that points at the word being recited. */
+  pointer: z.boolean().optional(),
+  clips: BackgroundStageSchema.nullable().optional(),
+  audio: z.object({ recitationVolume: z.number().min(0).max(2).default(1), tracks: z.array(AudioTrackSchema).max(40).default([]) }).optional(),
+  captions: z
+    .object({
+      enabled: z.boolean().default(true),
+      cues: z.array(CaptionCueSchema).max(600).default([]),
+      /** Made from the translation (follows the reciter and ayahs) or written by hand. */
+      source: z.enum(['translation', 'typed']).optional(),
+      style: z.record(z.string(), z.unknown()).default({}),
+      /** Colour of the word being said; null = no word highlight. */
+      activeColor: z.string().max(32).nullable().optional(),
+      upper: z.boolean().optional(),
+      anim: z.string().max(32).optional(),
+    })
+    .optional(),
+  /** Fine colour changes on top of the filter; 0 = unchanged, -100…100. */
+  adjust: z
+    .object({
+      brightness: z.number().min(-100).max(100).optional(),
+      contrast: z.number().min(-100).max(100).optional(),
+      saturation: z.number().min(-100).max(100).optional(),
+      warmth: z.number().min(0).max(100).optional(),
+      hue: z.number().min(-180).max(180).optional(),
+    })
+    .optional(),
+  /** A moving effect over the background (scene FX_PRESETS id). */
+  fx: z.object({ id: z.string().max(32), strength: z.number().min(0).max(1).default(0.7) }).nullable().optional(),
+  stylePreset: z.string().max(32).optional(),
   particlesEnabled: z.boolean().optional(),
   audioVisualizerEnabled: z.boolean().optional(),
   branding: z

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildScene, ISTIADHA_TEXT, type Scene } from '@quran-reels/scene';
 import type { EditorClip, EditorTrack, ProjectDesignConfig, ProjectSetupSettings, StudioReciterOption, SyncCanonicalAyah, TemplateItem, WordTimingEntry } from '@quran-reels/shared-types';
 import { api } from '../../../services/api.ts';
+import { designMediaIds, useMediaUrls } from '../../scene/StageMedia.tsx';
 import { previewWords } from '../../studio-design/DesignLivePreviewPanel.tsx';
 import { templateDesign } from '../../studio-design/templateDefaults.ts';
 import { DEFAULT_DESIGN, errText, type ProjectState } from '../kit.tsx';
@@ -227,6 +228,13 @@ export function useEditor(token: string, projectId: string) {
   const sceneWords = useMemo(() => previewWords(ayahs, words, durationMs), [ayahs, words, durationMs]);
   const textClips = useMemo(() => (snap?.clips ?? []).filter((c) => typeof c.properties?.customText === 'string'), [snap?.clips]);
 
+  /** Whether an uploaded file is a picture or a video. */
+  const mediaKind = useCallback(async (id: string) => {
+    const t = (await api.listMedia(token).catch(() => null))?.media.find((m) => m.id === id)?.assetType;
+    return t === 'video' || t === 'image' ? t : null;
+  }, [token]);
+  const mediaUrls = useMediaUrls(token, designMediaIds(snap?.design));
+
   /** The same scene the finished video is made from. */
   const scene = useMemo<Scene | null>(() => {
     if (!snap || !project) return null;
@@ -236,6 +244,7 @@ export function useEditor(token: string, projectId: string) {
     const translations: Record<number, string> = {};
     for (const a of ayahs) if (a.translationText) translations[a.ayahNumber] = a.translationText;
     return buildScene({
+      mediaUrls,
       intro: project.settings.istiadhaIntro === true ? { text: ISTIADHA_TEXT } : null,
       design: snap.design as unknown as Record<string, unknown>,
       words: sceneWords,
@@ -246,7 +255,7 @@ export function useEditor(token: string, projectId: string) {
       durationMs,
       meta: { surahName: ayahs[0]?.surahNameTransliteration ?? '', surahNumber: ayahs[0]?.surahNumber ?? 0, reciterName: reciterName ?? '' },
     });
-  }, [snap, project, tracks, ayahs, sceneWords, repeats, words.length, textClips, durationMs, reciterName]);
+  }, [snap, project, tracks, ayahs, sceneWords, repeats, words.length, textClips, durationMs, reciterName, mediaUrls]);
 
   return {
     token,
@@ -265,6 +274,8 @@ export function useEditor(token: string, projectId: string) {
     tracks,
     snap,
     scene,
+    mediaUrls,
+    mediaKind,
     textClips,
     error,
     saving,

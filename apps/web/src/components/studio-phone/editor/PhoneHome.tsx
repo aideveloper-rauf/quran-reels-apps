@@ -10,7 +10,7 @@ import { templateDesign, templateThumb } from '../../studio-design/templateDefau
 import { bytes, catName, clock, DEFAULT_DESIGN, errText, STATUS_LABEL } from '../kit.tsx';
 import { Tabs } from './controls.tsx';
 import { AyahPicker, BTN, MAIN_BTN, ON_BTN, ReciterPicker, SearchButton, useSurahList, type Range, type ReciterPick } from './Pickers.tsx';
-import { loadVideoFile, saveVideo, shareVideo } from './saveVideo.ts';
+import { loadVideoFile, saveVideo, shareVideo, type VideoFile } from './saveVideo.ts';
 import { setReciter, versesOf } from './useEditor.ts';
 
 type Section = 'home' | 'exports' | 'templates';
@@ -197,7 +197,7 @@ function Exports({ token }: { token: string }) {
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // The file is loaded with the first tap; the phone's share menu then opens with the second.
-  const [ready, setReady] = useState<{ id: string; v: { url: string; file: File | null } } | null>(null);
+  const [ready, setReady] = useState<{ id: string; v: VideoFile; use: 'save' | 'share' } | null>(null);
   const load = useCallback(() => api.listRenderHistory(token).then((r) => setItems(r.renders)).catch((err) => setError(errText(err, 'Your finished videos could not be loaded.'))), [token]);
   useEffect(() => {
     void load();
@@ -242,22 +242,31 @@ function Exports({ token }: { token: string }) {
                   </p>
                   {id ? (
                     <div className="mt-2 grid grid-cols-2 gap-1.5">
-                      <button type="button" disabled={busy === r.jobId} onClick={() => void act(r.jobId, () => saveVideo(token, id, r.projectTitle))} className={`${BTN} h-10 text-[13px] font-semibold`}>
-                        <Download className="h-4 w-4" aria-hidden="true" /> Download
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy === r.jobId}
-                        onClick={() =>
-                          void act(r.jobId, async () => {
-                            if (ready?.id === id) setNote(await shareVideo(ready.v, r.projectTitle));
-                            else setReady({ id, v: await loadVideoFile(token, id, r.projectTitle) });
-                          })
-                        }
-                        className={`${ready?.id === id ? ON_BTN : BTN} h-10 text-[13px] font-semibold`}
-                      >
-                        {busy === r.jobId ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Share2 className="h-4 w-4" aria-hidden="true" />} {ready?.id === id ? 'Share now' : 'Share'}
-                      </button>
+                      {(
+                        [
+                          ['save', 'Download', 'Save now', Download],
+                          ['share', 'Share', 'Share now', Share2],
+                        ] as const
+                      ).map(([use, label, now, Icon]) => {
+                        const on = ready?.id === id && ready.use === use;
+                        return (
+                          <button
+                            key={use}
+                            type="button"
+                            disabled={busy !== null}
+                            onClick={() =>
+                              void act(`${id}${use}`, async () => {
+                                const v = ready?.id === id ? ready.v : null;
+                                if (v) setNote(await (use === 'save' ? saveVideo(v) : shareVideo(v)));
+                                else setReady({ id, use, v: await loadVideoFile(token, id, r.projectTitle) });
+                              })
+                            }
+                            className={`${on ? ON_BTN : BTN} h-10 text-[13px] font-semibold`}
+                          >
+                            {busy === `${id}${use}` ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Icon className="h-4 w-4" aria-hidden="true" />} {on ? now : label}
+                          </button>
+                        );
+                      })}
                     </div>
                   ) : r.status === 'failed' ? (
                     <>

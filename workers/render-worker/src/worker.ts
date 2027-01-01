@@ -9,7 +9,8 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 import { generateQuranAssScript, type AssOverlayItem } from './ass-generator.js';
-import { buildScene, filterFfmpeg, ISTIADHA_TEXT, outputSize, unitPx } from '@quran-reels/scene';
+import { buildScene, gradeCube, isPlain, ISTIADHA_TEXT, outputSize, unitPx, type Scene } from '@quran-reels/scene';
+import { fileMs, filterPath, Graph, layOver, mixAudio, renderPanes, type SoundTrack, type SourceFile } from './background.js';
 import { renderSceneOverlayWithBrowser } from './overlay-renderer.js';
 
 /** alignment_jobs.repeats_json: [[wordId, startMs, endMs], ...], phrases the reciter says again. */
@@ -145,8 +146,9 @@ async function resolveAssetToLocalFile(
         // ignore
       }
     } else if (externalUrl.startsWith('/')) {
-      const publicPath = path.resolve(REPO_ROOT, 'apps/web/public', externalUrl.replace(/^\/+/, ''));
+      const publicPath = publicFile(externalUrl);
       try {
+        if (!publicPath) return false;
         await fs.copyFile(publicPath, destPath);
         return true;
       } catch {
@@ -155,6 +157,35 @@ async function resolveAssetToLocalFile(
     }
   }
   return false;
+}
+
+const PUBLIC_DIR = path.resolve(REPO_ROOT, 'apps/web/public');
+/** A file of our own site, by its address ("/studio/…"); never anything outside the site's folder. */
+function publicFile(url: string): string | null {
+  const file = path.resolve(PUBLIC_DIR, url.replace(/^\/+/, ''));
+  return url.startsWith('/') && file.startsWith(PUBLIC_DIR + path.sep) ? file : null;
+}
+
+/** The colour table of a look, kept by its content (the same look is used again and again). */
+async function cubeFile(scene: Scene): Promise<string | null> {
+  if (isPlain(scene.filter)) return null;
+  const text = gradeCube(scene.filter);
+  const file = path.join(BG_CACHE_DIR, `grade-${crypto.createHash('sha1').update(text).digest('hex').slice(0, 16)}.cube`);
+  await fs.mkdir(BG_CACHE_DIR, { recursive: true });
+  await fs.access(file).catch(async () => {
+    const part = `${file}.${process.pid}.${crypto.randomUUID()}`;
+    await fs.writeFile(part, text);
+    await fs.rename(part, file);
+  });
+  return file;
+}
+
+type MediaRow = { objectKey: string; type: string; mime: string };
+/** The uploaded files a video uses. Only files of the video's owner are ever read. */
+async function ownMedia(pool: mysql.Pool, userId: string, ids: string[]): Promise<Map<string, MediaRow>> {
+  if (!ids.length) return new Map();
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(`SELECT id, object_key, asset_type, mime_type FROM media_assets WHERE user_id = ? AND status = 'ready' AND id IN (?)`, [userId, [...new Set(ids)]]);
+  return new Map(rows.map((r) => [String(r.id), { objectKey: String(r.object_key), type: String(r.asset_type), mime: String(r.mime_type) }]));
 }
 
 const BG_LOCAL_DIR = process.env.RENDER_BG_LOCAL_DIR || '/srv/recitations/backgrounds';
@@ -219,7 +250,10 @@ function getDimensions(
   return outputSize(aspectRatio ?? '9:16', resolution ?? '1080p');
 }
 
+/** Found once; asking again for every video can fail on a busy machine. */
+let knownFfmpeg: string | null = null;
 async function resolveFfmpegBin(): Promise<string | null> {
+  if (knownFfmpeg) return knownFfmpeg;
   const candidates = [
     process.env.FFMPEG_PATH,
     'ffmpeg',
@@ -238,6 +272,7 @@ async function resolveFfmpegBin(): Promise<string | null> {
   for (const bin of candidates) {
     try {
       await execFileAsync(bin, ['-version']);
+      knownFfmpeg = bin;
       return bin;
     } catch {
       // Try next candidate
@@ -249,7 +284,7 @@ async function resolveFfmpegBin(): Promise<string | null> {
 async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
   const [jobs] = await pool.query<mysql.RowDataPacket[]>(
     `SELECT rj.id, rj.project_id, p.edition_id, p.template_id, p.translation_id, p.target_duration_sec,
-            p.background_media_id, p.recitation_id, p.settings_json,
+            p.user_id, p.background_media_id, p.recitation_id, p.settings_json,
             tpl.category AS template_category, tpl.spec_json AS template_spec,
             r.object_key AS recitation_object_key, r.external_stream_url AS recitation_external_url,
             r.duration_ms AS recitation_duration_ms,
@@ -539,7 +574,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         arabicYPct: layoutCfg.arabicY ?? 46,
         arabicBold: design.quranTextStyle === 'uthmani-bold',
         karaokeMode: 'word-by-word',
-        frameBorder: layoutCfg.frameBorder ?? 'gold-thin',
+        frameBorder: layoutCfg.frameBorder ?? 'none',
         frameColorAss: hexToAssColor(typo.highlightColor, '&H006AAFD4'),
         ayahBadge: ayahBadgeVisible
           ? {
@@ -592,7 +627,9 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     const bgLocalPath = path.join(workDir, `bg${bgIsVideo ? '.mp4' : '.jpg'}`);
 
     let hasBgFile = false;
-    if (bgVisible) {
+    // With clips of its own the video needs no other background.
+    const hasClips = Boolean((design as { clips?: { items?: unknown[] } | null }).clips?.items?.length);
+    if (bgVisible && !hasClips) {
       hasBgFile = await resolveAssetToLocalFile(
         isVisualBgAsset && job.bg_object_key ? String(job.bg_object_key) : null,
         presetOrTemplateImg,
@@ -679,7 +716,18 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       `SELECT rc.name FROM recitations r LEFT JOIN reciters rc ON rc.id = r.reciter_id WHERE r.id = ?`,
       [job.recitation_id ?? ''],
     );
+    // Uploaded files used in the video, and the pictures on it under short addresses.
+    const designJson = design as unknown as { elements?: Array<Record<string, unknown>>; clips?: { items?: Array<Record<string, unknown>> }; audio?: { recitationVolume?: number; tracks?: Array<Record<string, unknown>> } };
+    const idOf = (x: Record<string, unknown>) => (typeof x.mediaId === 'string' ? [x.mediaId] : []);
+    const media = await ownMedia(pool, String(job.user_id), [...(designJson.elements ?? []), ...(designJson.clips?.items ?? []), ...(designJson.audio?.tracks ?? [])].flatMap(idOf));
+    const mediaUrls: Record<string, string> = {};
+    for (const e of designJson.elements ?? []) {
+      if (e.type !== 'media' || e.enabled === false) continue;
+      const key = typeof e.mediaId === 'string' ? e.mediaId : typeof e.url === 'string' ? e.url : '';
+      if (key) mediaUrls[key] = `https://qs-media.invalid/${crypto.createHash('sha1').update(key).digest('hex').slice(0, 20)}`;
+    }
     const scene = buildScene({
+      mediaUrls,
       intro: settings.istiadhaIntro === true ? { text: ISTIADHA_TEXT } : null,
       design: design as Record<string, unknown>,
       words: wordRows.map((w) => ({
@@ -719,7 +767,59 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         reciterName: reciterMetaRows[0]?.name ? String(reciterMetaRows[0].name) : '',
       },
     });
-    const colourParts = filterFfmpeg(scene.filter);
+    const cube = await cubeFile(scene);
+    const colourParts = cube ? [`lut3d=file='${filterPath(cube)}':interp=tetrahedral`] : [];
+
+    const files = new Map<string, SourceFile>();
+    /** Fetches a file once, by media id or by an address of our site. */
+    const fetchFile = async (x: { mediaId?: string; url?: string }): Promise<SourceFile | null> => {
+      const key = x.mediaId ?? x.url ?? '';
+      const known = files.get(key);
+      if (known) return known;
+      const row = x.mediaId ? media.get(x.mediaId) : undefined;
+      if (x.mediaId ? !row : !x.url || (/^https?:/.test(x.url) && !isOwnBackgroundVideo(x.url))) return null;
+      const name = row ? row.objectKey : x.url!;
+      const dest = path.join(workDir, `m${files.size}-${crypto.randomUUID().slice(0, 8)}${/\.[a-z0-9]{2,5}$/i.exec(name)?.[0] ?? '.bin'}`);
+      if (!(await resolveAssetToLocalFile(row ? row.objectKey : null, row ? null : x.url!, dest))) return null;
+      const video = row ? row.type === 'video' : /\.mp4$/i.test(name);
+      const f: SourceFile = { path: dest, video, ms: video ? await fileMs(ffmpegBin, dest) : 0 };
+      files.set(key, f);
+      return f;
+    };
+    for (const c of scene.stage?.items ?? []) {
+      // A clip whose file is gone shows the template's picture instead of a hole.
+      const f = (await fetchFile(c)) ?? (await fetchFile({ url: templateThumb ?? fallbackTemplateImg }));
+      if (f) files.set(c.mediaId ?? c.url ?? '', f);
+    }
+    const images: Record<string, string> = {};
+    for (const e of scene.elements) {
+      if (!e.media) continue;
+      const f = await fetchFile(e.media);
+      if (!f) continue;
+      if (e.media.kind === 'image' && e.media.src) {
+        let file = f.path;
+        const svg = /\.svg$/i.test(file);
+        if (!svg && (await fs.stat(file)).size > 1_500_000) {
+          const small = `${file}.png`;
+          await execFileAsync(ffmpegBin, ['-y', '-i', file, '-vf', "scale='min(iw,1440)':-2", '-frames:v', '1', small]).then(() => (file = small), () => undefined);
+        }
+        const mime = svg ? 'image/svg+xml' : /\.png$/i.test(file) ? 'image/png' : /\.webp$/i.test(file) ? 'image/webp' : 'image/jpeg';
+        images[e.media.src] = `data:${mime};base64,${(await fs.readFile(file)).toString('base64')}`;
+      }
+    }
+    // What could not be read is left out, never shown as an empty box.
+    scene.elements = scene.elements.filter((e) => !e.media || files.has(e.media.mediaId ?? e.media.url ?? ''));
+    scene.videoOverlays = scene.videoOverlays.filter((e) => scene.elements.includes(e));
+    const fxFile = scene.fx ? publicFile(scene.fx.url) : null;
+    const sounds: SoundTrack[] = [];
+    for (const t of designJson.audio?.tracks ?? []) {
+      const f = await fetchFile({ mediaId: typeof t.mediaId === 'string' ? t.mediaId : undefined, url: typeof t.url === 'string' ? t.url : undefined });
+      const n = (v: unknown, or: number) => (typeof v === 'number' && Number.isFinite(v) ? v : or);
+      if (f) sounds.push({ file: f.path, startMs: n(t.startMs, 0), endMs: n(t.endMs, durationMs), trimMs: n(t.trimMs, 0), volume: Math.max(0, Math.min(2, n(t.volume, 1))), fadeInMs: n(t.fadeInMs, 0), fadeOutMs: n(t.fadeOutMs, 0), loop: t.loop === true });
+    }
+    const voiceVolume = typeof designJson.audio?.recitationVolume === 'number' ? Math.max(0, Math.min(2, designJson.audio.recitationVolume)) : 1;
+    /** Something moves between the background and the texts: the texts are then drawn on glass. */
+    const layered = Boolean(scene.stage) || Boolean(fxFile) || scene.videoOverlays.length > 0;
     baseVfParts.push(...colourParts);
     // Moving backgrounds are filtered on every frame: crop to the video's shape first, colour the
     // smaller picture, then scale (bicubic). About a third faster than scale-then-filter on 1080x1920.
@@ -739,14 +839,16 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     // prepared ONCE with the same scale/crop/blur/grade, then drawn inside the frame page: frames
     // come out finished (fast JPEG capture) and FFmpeg only encodes. Video backgrounds change every
     // frame, so they keep the transparent overlay blended by FFmpeg.
-    const isVideoBg = hasBgFile && bgIsVideo;
+    const isVideoBg = !scene.stage && hasBgFile && bgIsVideo;
     let preparedBgDataUrl: string | null = null;
-    if (!isVideoBg) {
+    let preparedStill: string | null = null;
+    if (!isVideoBg && !scene.stage) {
       const preparedPath = path.join(workDir, 'bg-prepared.jpg');
       const bgInput = hasBgFile ? ['-i', bgLocalPath] : ['-f', 'lavfi', '-i', `color=c=0x091624:s=${width}x${height}`];
       try {
         await execFileAsync(ffmpegBin, ['-y', ...bgInput, '-vf', baseVfParts.join(','), '-frames:v', '1', '-q:v', '2', preparedPath]);
-        preparedBgDataUrl = `data:image/jpeg;base64,${(await fs.readFile(preparedPath)).toString('base64')}`;
+        preparedStill = preparedPath;
+        if (!layered) preparedBgDataUrl = `data:image/jpeg;base64,${(await fs.readFile(preparedPath)).toString('base64')}`;
       } catch (prepErr) {
         console.warn('Background preparation failed; blending per frame instead:', prepErr);
       }
@@ -754,6 +856,11 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     // Our own moving backgrounds: grade one loop (cached) while the text frames are drawn.
     const ownVideoBg = isVideoBg && !usesAsset && isOwnBackgroundVideo(presetOrTemplateImg);
     const videoBgPrep = ownVideoBg ? prepareOwnVideoBackground(ffmpegBin, presetOrTemplateImg, bgLocalPath, videoVfParts, fps) : Promise.resolve(null);
+    const panesReady = scene.stage
+      ? renderPanes({ bin: ffmpegBin, dir: workDir, stage: scene.stage, files, width, height, fps, durationMs: durationSec * 1000, look: [...colourParts, ...(blurPx > 0 ? [`gblur=sigma=${(blurPx * sceneUnit).toFixed(2)}`] : [])] })
+      : null;
+    // A failure is reported where the result is awaited, not as a crash while the texts are drawn.
+    panesReady?.catch(() => undefined);
     mark('prepare');
     await setProgress(20);
 
@@ -764,7 +871,8 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         width,
         height,
         fps,
-        backgroundDataUrl: preparedBgDataUrl,
+        backgroundDataUrl: sounds.length || voiceVolume !== 1 ? null : preparedBgDataUrl,
+        images,
         onProgress: (done, total) => void setProgress(20 + Math.round((done / total) * 50)),
       });
     } catch (browserErr) {
@@ -780,7 +888,36 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     await setProgress(70);
 
     const ffmpegArgs: string[] = ['-y'];
-    if (sceneOverlay?.opaque) {
+    let layeredCall = false;
+    if (sceneOverlay && !sceneOverlay.opaque && (layered || sounds.length || voiceVolume !== 1)) {
+      // The full picture: background (or clips), effect, videos on top, texts, and all sounds.
+      const g = new Graph();
+      let v: string;
+      const panes = await panesReady;
+      if (panes) {
+        mark(`clips(${scene.stage!.items.length})`);
+        await setProgress(76);
+        const ids = panes.map((p) => g.input('-reinit_filter', '0', '-i', p.path));
+        if (panes.length === 1) v = g.add([`${ids[0]}:v`], 'setsar=1');
+        else {
+          v = g.input('-f', 'lavfi', '-i', `color=c=black:s=${width}x${height}:r=${fps}:d=${durationSec}`) + ':v';
+          panes.forEach((p, i) => (v = g.add([v, `${ids[i]}:v`], `overlay=${p.x}:${p.y}:format=yuv420`)));
+        }
+      } else if (isVideoBg) {
+        const i = g.input('-stream_loop', '-1', '-i', preparedVideoBg ?? bgLocalPath);
+        v = g.add([`${i}:v`], `${(preparedVideoBg ? ['setsar=1'] : videoVfParts).join(',')},fps=${fps},format=yuv420p`);
+      } else {
+        const i = preparedStill ? g.input('-i', preparedStill) : g.input('-f', 'lavfi', '-i', `color=c=0x091624:s=${width}x${height}:r=${fps}:d=1`);
+        v = g.add([`${i}:v`], `format=yuv420p,setsar=1,loop=loop=-1:size=1:start=0,fps=${fps},setpts=N/${fps}/TB`);
+      }
+      v = await layOver(g, v, { bin: ffmpegBin, dir: workDir, scene, width, height, fps, durationMs, fxFile, shadeFile: sceneOverlay.shadePath, files });
+      const text = g.input('-f', 'concat', '-safe', '0', '-i', sceneOverlay.concatPath);
+      v = g.add([v, g.add([`${text}:v`], 'format=yuva420p')], 'overlay=0:0:format=yuv420:eof_action=repeat');
+      const voice = hasAudioFile ? g.input('-i', audioLocalPath) : g.input('-f', 'lavfi', '-i', `anullsrc=r=48000:cl=stereo:d=${durationSec}`);
+      const a = mixAudio(g, `${voice}:a`, voiceVolume, sounds, durationMs);
+      ffmpegArgs.push(...g.inputs, '-filter_complex', g.steps.join(';'), '-map', `[${v}]`, '-map', `[${a}]`);
+      layeredCall = true;
+    } else if (sceneOverlay?.opaque) {
       // Finished frames: just encode them.
       ffmpegArgs.push('-f', 'concat', '-safe', '0', '-i', sceneOverlay.concatPath);
     } else if (isVideoBg) {
@@ -792,14 +929,18 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       ffmpegArgs.push('-f', 'lavfi', '-i', `color=c=0x091624:s=${width}x${height}:r=${fps}:d=${durationSec}`);
     }
 
-    if (hasAudioFile) {
+    if (layeredCall) {
+      // All inputs are in the call already.
+    } else if (hasAudioFile) {
       ffmpegArgs.push('-i', audioLocalPath);
     } else {
       ffmpegArgs.push('-f', 'lavfi', '-i', `anullsrc=r=44100:cl=stereo:d=${durationSec}`);
     }
 
     const stillLoop = !isVideoBg && hasBgFile ? `,loop=loop=-1:size=1:start=0,fps=${fps}` : '';
-    if (sceneOverlay?.opaque) {
+    if (layeredCall) {
+      // The filters are in the call already.
+    } else if (sceneOverlay?.opaque) {
       // Each distinct picture is encoded once and held until the next one (variable frame rate,
       // like phone recordings): about 3x faster than repeating it 30 times a second, same quality.
       ffmpegArgs.push('-vf', 'format=yuv420p', '-fps_mode', 'vfr', '-g', '50', '-map', '0:v:0', '-map', '1:a:0');
@@ -841,9 +982,9 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       '-preset',
       // A moving background is encoded at every frame (395 for 13 s, against ~100 distinct pictures
       // over a still): superfast is ~37% quicker there and looks the same (SSIM 0.996), crf 21 keeps the size down.
-      isVideoBg ? process.env.RENDER_X264_PRESET_VIDEO || 'superfast' : process.env.RENDER_X264_PRESET || 'veryfast',
+      isVideoBg || layeredCall ? process.env.RENDER_X264_PRESET_VIDEO || 'superfast' : process.env.RENDER_X264_PRESET || 'veryfast',
       '-crf',
-      isVideoBg ? '21' : width * height > 1920 * 1080 ? '18' : '20',
+      isVideoBg || layeredCall ? '21' : width * height > 1920 * 1080 ? '18' : '20',
       '-profile:v',
       'high',
       '-pix_fmt',
@@ -854,7 +995,8 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       'aac',
       '-b:a',
       '192k',
-      '-shortest',
+      // Repeating backgrounds and sounds have no end of their own: -t ends the video.
+      ...(layeredCall ? [] : ['-shortest']),
       outputPath,
     );
 

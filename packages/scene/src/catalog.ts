@@ -134,6 +134,7 @@ export interface FilterPreset {
   saturation: number;
   hue: number; // degrees
   warmth: number; // 0..1 (sepia amount)
+  tone?: number; // degrees, after warmth: turns the sepia into another single colour
 }
 
 export const FILTER_PRESETS: FilterPreset[] = [
@@ -145,39 +146,30 @@ export const FILTER_PRESETS: FilterPreset[] = [
   { id: 'vintage', label: 'Vintage', brightness: 0.98, contrast: 0.92, saturation: 0.75, hue: 0, warmth: 0.4 },
   { id: 'vivid', label: 'Vivid', brightness: 1.02, contrast: 1.12, saturation: 1.35, hue: 0, warmth: 0 },
   { id: 'soft', label: 'Soft Matte', brightness: 1.05, contrast: 0.85, saturation: 0.9, hue: 0, warmth: 0.05 },
+  { id: 'teal', label: 'Teal Night', brightness: 0.78, contrast: 1.12, saturation: 1, hue: 0, warmth: 0.85, tone: 145 },
+  { id: 'blue-hour', label: 'Blue Hour', brightness: 0.82, contrast: 1.1, saturation: 1, hue: 0, warmth: 0.8, tone: 180 },
+  { id: 'emerald', label: 'Emerald', brightness: 0.8, contrast: 1.1, saturation: 1, hue: 0, warmth: 0.75, tone: 95 },
+  { id: 'rose', label: 'Rose Dusk', brightness: 0.95, contrast: 1.05, saturation: 1.1, hue: 0, warmth: 0.45, tone: -30 },
+  { id: 'sepia', label: 'Sepia', brightness: 0.92, contrast: 1.05, saturation: 1, hue: 0, warmth: 1 },
+  { id: 'noir', label: 'Noir', brightness: 0.75, contrast: 1.4, saturation: 0, hue: 0, warmth: 0 },
+  { id: 'deep', label: 'Deep & Dark', brightness: 0.55, contrast: 1.15, saturation: 0.85, hue: 0, warmth: 0 },
+  { id: 'faded', label: 'Faded Film', brightness: 1.08, contrast: 0.78, saturation: 0.7, hue: 0, warmth: 0.18 },
+  { id: 'warm-film', label: 'Warm Film', brightness: 0.95, contrast: 1.1, saturation: 1.05, hue: 0, warmth: 0.35 },
 ];
 
+/** The grade as a CSS filter. `gradeCube` is the same thing for the finished video. */
 export function filterCss(f: FilterPreset | undefined, blurPx = 0): string | undefined {
   const parts: string[] = [];
-  if (f && f.id !== 'none') {
-    parts.push(
-      `brightness(${f.brightness})`,
-      `contrast(${f.contrast})`,
-      `saturate(${f.saturation})`,
-    );
+  if (f) {
+    if (f.brightness !== 1) parts.push(`brightness(${f.brightness})`);
+    if (f.contrast !== 1) parts.push(`contrast(${f.contrast})`);
+    if (f.saturation !== 1) parts.push(`saturate(${f.saturation})`);
     if (f.hue) parts.push(`hue-rotate(${f.hue}deg)`);
     if (f.warmth) parts.push(`sepia(${f.warmth})`);
+    if (f.tone) parts.push(`hue-rotate(${f.tone}deg)`);
   }
   if (blurPx > 0) parts.push(`blur(${blurPx}px)`);
   return parts.length ? parts.join(' ') : undefined;
-}
-
-/** Equivalent FFmpeg filters for video/image backgrounds composited by the render worker. */
-export function filterFfmpeg(f: FilterPreset | undefined): string[] {
-  if (!f || f.id === 'none') return [];
-  const out = [
-    `eq=brightness=${(f.brightness - 1).toFixed(3)}:contrast=${f.contrast.toFixed(3)}:saturation=${f.saturation.toFixed(3)}`,
-  ];
-  if (f.hue) out.push(`hue=h=${f.hue}`);
-  if (f.warmth) {
-    const w = f.warmth;
-    out.push(
-      `colorchannelmixer=rr=${(1 - 0.607 * w).toFixed(3)}:rg=${(0.769 * w).toFixed(3)}:rb=${(0.189 * w).toFixed(3)}:` +
-        `gr=${(0.349 * w).toFixed(3)}:gg=${(1 - 0.314 * w).toFixed(3)}:gb=${(0.168 * w).toFixed(3)}:` +
-        `br=${(0.272 * w).toFixed(3)}:bg=${(0.534 * w).toFixed(3)}:bb=${(1 - 0.869 * w).toFixed(3)}`,
-    );
-  }
-  return out;
 }
 
 /**

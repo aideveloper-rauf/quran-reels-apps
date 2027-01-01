@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildScene, filterCss, ISTIADHA_TEXT, unitPx } from '@quran-reels/scene';
+import { designMediaIds, StageMedia, useMediaUrls } from '../scene/StageMedia.tsx';
 import { SceneCanvas, type GesturePhase, type LayerAction, type LayerTransformPatch } from '../scene/SceneCanvas.tsx';
 import { applyDesignTransform, gestureStartFor, type GestureStart } from '../scene/designLayers.ts';
 import type { Scene } from '@quran-reels/scene';
@@ -16,6 +17,7 @@ import { BackgroundMedia } from '../scene/BackgroundMedia.tsx';
 import { getFrameBorderClass } from './frameBorders.ts';
 
 interface DesignLivePreviewPanelProps {
+  accessToken: string;
   aspectRatio: '9:16' | '1:1' | '16:9';
   template: TemplateItem | null;
   backgroundMediaUrl: string | null;
@@ -76,6 +78,7 @@ function formatClock(ms: number): string {
 }
 
 export function DesignLivePreviewPanel({
+  accessToken,
   aspectRatio,
   template,
   backgroundMediaUrl,
@@ -117,7 +120,7 @@ export function DesignLivePreviewPanel({
     vignetteIntensity: 45,
     backgroundBlur: 0,
     kenBurnsZoom: true,
-    frameBorder: 'gold-thin' as const,
+    frameBorder: 'none' as const,
   };
   const typo = design.typography ?? {
     arabicFontFamily: 'Amiri' as const,
@@ -196,6 +199,7 @@ export function DesignLivePreviewPanel({
   const accentHex = THEME_ACCENTS[design.themeColor] ?? '#D4AF6A';
 
   // Same scene engine as the Editor and the MP4 renderer => the preview is the export.
+  const mediaUrls = useMediaUrls(accessToken, designMediaIds(design));
   const scene = useMemo(() => {
     const translations: Record<number, string> = {};
     for (const a of ayahs) if (a.translationText) translations[a.ayahNumber] = a.translationText;
@@ -203,6 +207,7 @@ export function DesignLivePreviewPanel({
       ? design
       : { ...design, layout: { ...(design.layout ?? layout), vignetteIntensity: 0 } };
     return buildScene({
+      mediaUrls,
       intro: istiadhaIntro ? { text: ISTIADHA_TEXT } : null,
       design: visualDesign as unknown as Record<string, unknown>,
       words: previewWords(ayahs, timings, Math.max(1000, audioDurationMs || durationMs)),
@@ -218,7 +223,7 @@ export function DesignLivePreviewPanel({
       meta: { surahName: ayahs[0]?.surahNameTransliteration ?? '', surahNumber: ayahs[0]?.surahNumber ?? 0 },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [design, ayahs, timings, repeats, showTranslation, layerMap, audioDurationMs, durationMs, istiadhaIntro]);
+  }, [design, ayahs, timings, repeats, showTranslation, layerMap, audioDurationMs, durationMs, istiadhaIntro, mediaUrls]);
 
   const screenRef = useRef<HTMLDivElement | null>(null);
   const [screen, setScreen] = useState({ w: 288, h: 512 });
@@ -356,6 +361,7 @@ export function DesignLivePreviewPanel({
           style={{ backgroundColor: specBg }}
           ref={screenRef}
         >
+          <StageMedia scene={scene} urls={mediaUrls} timeMs={currentTimeMs} playing={playing} width={screen.w} height={screen.h}>
           {/* Background Media Layer */}
           {isLayerVisible('background') && backgroundMediaUrl && (
             backgroundMimeType?.startsWith('video/') ? (
@@ -402,6 +408,8 @@ export function DesignLivePreviewPanel({
               />
             )
           )}
+
+          </StageMedia>
 
           {/* Scene overlay: vignette, frame, particles, branding, elements, badge, Arabic & translation */}
           <div className="absolute inset-0 z-10">

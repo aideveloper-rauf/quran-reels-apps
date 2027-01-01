@@ -1,6 +1,6 @@
 /** The tools of the phone editor. Every change shows at once in the video and can be undone. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDownToLine, ArrowUpToLine, Check, Copy, Film, Loader2, Pencil, Plus, RefreshCw, SkipBack, SkipForward, Sparkles, Trash2, Upload } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpToLine, Check, Copy, Film, Loader2, Pencil, Plus, RefreshCw, Scissors, SkipBack, SkipForward, Sparkles, Trash2 } from 'lucide-react';
 import { ANIMATION_PRESETS, ARABIC_FONTS, ELEMENT_LIBRARY, FILTER_PRESETS, FONT_CATALOG, HIGHLIGHT_EFFECTS, LOOK_PRESETS, TEXT_STYLE_PRESETS, TRANSITION_PRESETS, TRANSLATION_FONTS, type LookPreset } from '@quran-reels/scene';
 import type { DesignElementItem, EditorClip, MediaAssetItem, ProjectDesignConfig, ProjectSetupSettings, TranslationItem } from '@quran-reels/shared-types';
 import { api } from '../../../services/api.ts';
@@ -15,13 +15,15 @@ import { Chips, Colours, Slider, Switch, Tabs } from './controls.tsx';
 import { AyahPicker, BTN, MAIN_BTN, ON_BTN, type Range } from './Pickers.tsx';
 import { TypeSheet } from './stage.tsx';
 import type { Player } from './player.ts';
+import { addClip, endClips, setStage, startClips } from './clips.ts';
+import { layoutOf, setLayout, setTypo, typoOf, type Layout } from './design.ts';
+import { newId, type Uploaded } from './media.ts';
+import { STICKERS } from './stickers.ts';
+import { applyStyle, coverOf, STYLES, stylePatch } from './styles.ts';
+import { LINK_LOOKS, MediaGrid, qrFields, StagePanel } from './ToolPanels.tsx';
 import { moveWordEdge } from './Timeline.tsx';
 import type { Editor } from './useEditor.ts';
 
-type Layout = NonNullable<ProjectDesignConfig['layout']>;
-type Typo = NonNullable<ProjectDesignConfig['typography']>;
-const LAYOUT: Layout = { arabicX: 50, arabicY: 46, translationX: 50, translationY: 70, ayahBadgeX: 50, ayahBadgeY: 20, safeZoneGuides: false, vignetteIntensity: 45, backgroundBlur: 0, kenBurnsZoom: true, frameBorder: 'gold-thin' };
-const TYPO: Typo = { arabicFontFamily: 'Amiri', arabicFontSize: 28, arabicLineHeight: 1.85, arabicLetterSpacing: 0, arabicColor: '#F5F1E8', arabicStrokeWidth: 0, arabicShadow: true, translationFontSize: 13, translationColor: '#D5DCE6', highlightColor: '#D4AF6A' };
 const FRAMES: Array<[Layout['frameBorder'], string]> = [
   ['none', 'None'],
   ['gold-thin', 'Gold Thin'],
@@ -45,11 +47,6 @@ const FRAMES: Array<[Layout['frameBorder'], string]> = [
   ['amethyst-royal', 'Amethyst'],
   ['dotted-gold', 'Dotted Gold'],
 ];
-
-export const layoutOf = (d: ProjectDesignConfig): Layout => ({ ...LAYOUT, ...(d.layout ?? {}) });
-export const typoOf = (d: ProjectDesignConfig): Typo => ({ ...TYPO, ...(d.typography ?? {}) });
-const setLayout = (ed: Editor, patch: Partial<Layout>, key = '') => ed.design((d) => ({ layout: { ...layoutOf(d), ...patch } }), key);
-const setTypo = (ed: Editor, patch: Partial<Typo>, key = '') => ed.design((d) => ({ typography: { ...typoOf(d), ...patch } }), key);
 
 const Body = ({ children }: { children: ReactNode }) => <div className="h-full overflow-y-auto overscroll-contain pe-1">{children}</div>;
 const Note = ({ children }: { children: ReactNode }) => <p className="px-1 py-1 text-[12.5px] leading-snug text-white/70">{children}</p>;
@@ -86,31 +83,14 @@ function lookPatch(d: ProjectDesignConfig, look: LookPreset): Partial<ProjectDes
     typography: { ...typoOf(d), arabicFontFamily: look.arabicFont, translationFontFamily: look.translationFont, highlightColor: look.highlightColor, ...stylePatch('arabic', style?.id ?? 'classic') },
   };
 }
-/** A text style sets its own colour, outline and glow (they would otherwise hide the style). */
-function stylePatch(who: 'arabic' | 'translation', id: string): Partial<Typo> {
-  const s = TEXT_STYLE_PRESETS.find((p) => p.id === id);
-  if (!s) return {};
-  return {
-    [`${who}StylePreset`]: s.id,
-    ...(s.color ? { [`${who}Color`]: s.color } : {}),
-    [`${who}StrokeWidth`]: s.strokeWidth ?? 0,
-    [`${who}StrokeColor`]: s.strokeColor,
-    [`${who}Shadow`]: s.shadow ?? true,
-    [`${who}Glow`]: s.glow ?? 0,
-    [`${who}GlowColor`]: s.glowColor,
-    [`${who}Gradient`]: s.gradient ?? null,
-    [`${who}Panel`]: s.panel ?? null,
-  } as Partial<Typo>;
-}
-
 export function TemplatePanel({ ed }: { ed: Editor }) {
-  const [cat, setCat] = useState('All');
+  const [cat, setCat] = useState('Styles');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const ratio = ed.project?.settings.aspectRatio;
   const list = ed.templates.filter((t) => t.aspectRatio === ratio);
   const all = list.length ? list : ed.templates;
-  const cats = ['All', 'Looks', ...new Set(all.map((t) => t.category))];
+  const cats = ['Styles', 'All', 'Looks', ...new Set(all.map((t) => t.category))];
   async function suggest() {
     setBusy(true);
     setNote(null);
@@ -147,7 +127,34 @@ export function TemplatePanel({ ed }: { ed: Editor }) {
       />
       {note && <Note>{note}</Note>}
       <Body>
-        {cat === 'Looks' ? (
+        {cat === 'Styles' ? (
+          <div className="grid grid-cols-4 gap-1.5">
+            {STYLES.map((st) => {
+              const on = ed.snap!.design.stylePreset === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${st.label}: ${st.text}`}
+                  onClick={() => setNote(applyStyle(ed, st).needsTranslation ? 'This style shows the translation as captions. Choose a translation first, under Quran text.' : null)}
+                  className={`relative h-[118px] overflow-hidden rounded-xl border-2 ${on ? 'border-[#F2C94C]' : 'border-white/10'}`}
+                >
+                  <span className="absolute inset-0 flex flex-col">
+                    {st.covers.map((c) => (
+                      <img key={c} src={coverOf(c)} alt="" loading="lazy" className="min-h-0 w-full flex-1 object-cover" />
+                    ))}
+                  </span>
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-1.5 pb-1.5 pt-8 text-start">
+                    <span className="block truncate text-[12px] font-bold">{st.label}</span>
+                    <span className="line-clamp-2 text-[10px] leading-tight text-white/85">{st.text}</span>
+                  </span>
+                  {on && <Check className="absolute right-1 top-1 h-5 w-5 rounded-full bg-[#F2C94C] p-0.5 text-[#1A1405]" strokeWidth={3} aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+        ) : cat === 'Looks' ? (
           <div className="grid grid-cols-3 gap-1.5">
             {LOOK_PRESETS.map((l) => (
               <button key={l.id} type="button" aria-pressed={ed.snap!.design.lookPreset === l.id} onClick={() => ed.design((d) => lookPatch(d, l))} className={`${ed.snap!.design.lookPreset === l.id ? ON_BTN : BTN} h-14 flex-col !gap-0 px-1`}>
@@ -169,7 +176,7 @@ export function TemplatePanel({ ed }: { ed: Editor }) {
                     key={t.id}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => ed.change((s) => ({ templateId: t.id, backgroundMediaId: null, design: { ...s.design, lookPreset: undefined, ...templateDesign(t), presetBackgroundUrl: null } }))}
+                    onClick={() => ed.change((s) => ({ templateId: t.id, backgroundMediaId: null, design: { ...s.design, lookPreset: undefined, stylePreset: undefined, clips: null, ...templateDesign(t), presetBackgroundUrl: null } }))}
                     className={`relative h-[92px] overflow-hidden rounded-xl border-2 ${on ? 'border-[#F2C94C]' : 'border-white/10'}`}
                   >
                     <img src={templateThumb(t)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
@@ -188,126 +195,93 @@ export function TemplatePanel({ ed }: { ed: Editor }) {
 
 /* ── Background ── */
 
-export function BackgroundPanel({ ed }: { ed: Editor }) {
-  const [kind, setKind] = useState<'videos' | 'images' | 'colours' | 'mine' | 'adjust'>('videos');
-  const [media, setMedia] = useState<MediaAssetItem[] | null>(null);
-  const [thumbs, setThumbs] = useState<Record<string, string>>({});
-  const [uploading, setUploading] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const file = useRef<HTMLInputElement | null>(null);
+export function BackgroundPanel({ ed, pane, setPane, replace, onReplaced }: { ed: Editor; pane: number; setPane: (n: number) => void; /** The clip whose picture is being changed. */ replace: string | null; onReplaced: () => void }) {
+  const [kind, setKind] = useState<'videos' | 'images' | 'colours' | 'mine' | 'windows'>('videos');
+  const [busy, setBusy] = useState(false);
   const s = ed.snap!;
-  const current = s.backgroundMediaId ? null : s.design.presetBackgroundUrl;
-  const pick = (url: string) => ed.change((x) => ({ backgroundMediaId: null, design: { ...x.design, presetBackgroundUrl: url } }));
-  const load = () =>
-    api
-      .listMedia(ed.token)
-      .then((r) => {
-        const list = r.media.filter((m) => m.assetType !== 'audio' && m.status !== 'deleted');
-        setMedia(list);
-        for (const m of list.filter((x) => x.assetType === 'image').slice(0, 24))
-          api
-            .getMediaStreamUrl(ed.token, m.id)
-            .then((u) => setThumbs((t) => ({ ...t, [m.id]: u.streamUrl })))
-            .catch(() => undefined);
-      })
-      .catch(() => setMedia([]));
-  useEffect(() => {
-    if (kind === 'mine' && media === null) void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind]);
-  async function upload(f: File) {
-    setUploading(1);
-    setError(null);
-    try {
-      const video = f.type.startsWith('video/');
-      const intent = await api.requestMediaUploadIntent(ed.token, { fileName: f.name, mimeType: f.type || (video ? 'video/mp4' : 'image/jpeg'), sizeBytes: f.size, assetType: video ? 'video' : 'image' });
-      await api.uploadFileDirectToR2(intent.presignedPutUrl, f, (p) => setUploading(Math.min(95, p)));
-      await api.completeMediaUpload(ed.token, intent.mediaId);
-      ed.change(() => ({ backgroundMediaId: intent.mediaId }));
-      await load();
-    } catch (err) {
-      setError(errText(err, 'The file could not be uploaded.'));
-    } finally {
-      setUploading(null);
-    }
-  }
+  const clips = s.design.clips ?? null;
+  const current = clips || s.backgroundMediaId ? null : s.design.presetBackgroundUrl;
+  const used = new Map<string, number>();
+  for (const c of clips?.items ?? []) used.set(c.mediaId ?? c.url ?? '', (used.get(c.mediaId ?? c.url ?? '') ?? 0) + 1);
+  const put = (x: { url?: string; mediaId?: string; kind: 'image' | 'video'; label: string }) => {
+    if (replace) {
+      setStage(ed, (st) => ({ items: st.items.map((c) => (c.id === replace ? { ...c, url: undefined, mediaId: undefined, trimMs: 0, ...x } : c)) }));
+      onReplaced();
+    } else if (clips) addClip(ed, { ...x, pane });
+    else ed.change((y) => ({ backgroundMediaId: x.mediaId ?? null, design: { ...y.design, ...(x.url ? { presetBackgroundUrl: x.url } : {}) } }));
+  };
+  const putMine = (u: Uploaded) => u.kind !== 'audio' && put({ mediaId: u.mediaId, kind: u.kind, label: u.name });
+  const mark = (key: string) => (clips ? used.has(key) : current === key);
   const tile = (on: boolean) => `relative h-[82px] overflow-hidden rounded-xl border-2 ${on ? 'border-[#F2C94C]' : 'border-white/10'}`;
   const name = 'absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/90 to-transparent px-1.5 pb-1 pt-4 text-start text-[11px] font-semibold';
-  const layout = layoutOf(s.design);
+  const count = (key: string) => (used.get(key) ? <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F2C94C] px-1 text-[11px] font-bold text-[#1A1405]">{used.get(key)}</span> : null);
   const chosen = BACKGROUND_VIDEOS.find((v) => v.videoUrl === current);
+  const tab = kind === 'windows' && !clips ? 'videos' : kind === 'colours' && clips ? 'videos' : kind;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Tabs
-        value={kind}
+        value={tab}
         onChange={setKind}
         items={[
           ['videos', 'Videos'],
           ['images', 'Pictures'],
-          ['colours', 'Colours'],
-          ['mine', 'My media'],
-          ['adjust', 'Adjust'],
+          ['mine', 'From phone'],
+          ...(clips ? ([['windows', 'Windows & change']] as const) : ([['colours', 'Colours']] as const)),
         ]}
       />
+      {replace ? (
+        <Note>Choose what should be there instead.</Note>
+      ) : (
+        <div className="shrink-0">
+          <Switch
+            label={clips ? `Several clips: tap to add (${clips.items.length} now)` : 'Several clips, one after another'}
+            on={Boolean(clips)}
+            onChange={(v) => {
+              if (!v) return endClips(ed);
+              setBusy(true);
+              void startClips(ed).finally(() => setBusy(false));
+            }}
+          />
+        </div>
+      )}
       <Body>
-        {kind === 'videos' && (
+        {busy && <Loader2 className="mx-auto h-5 w-5 animate-spin" aria-hidden="true" />}
+        {tab === 'videos' && (
           <>
             {chosen && <VideoCredit url={chosen.videoUrl} credit={chosen.credit} />}
             <div className="grid grid-cols-4 gap-1.5">
               {BACKGROUND_VIDEOS.map((v) => (
-                <button key={v.id} type="button" aria-pressed={current === v.videoUrl} onClick={() => pick(v.videoUrl)} className={tile(current === v.videoUrl)}>
+                <button key={v.id} type="button" aria-pressed={mark(v.videoUrl)} onClick={() => put({ url: v.videoUrl, kind: 'video', label: v.name })} className={tile(mark(v.videoUrl))}>
                   <img src={v.poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                  {count(v.videoUrl)}
                   <span className={name}>{v.name}</span>
                 </button>
               ))}
             </div>
           </>
         )}
-        {kind === 'images' && (
+        {tab === 'images' && (
           <div className="grid grid-cols-4 gap-1.5">
-            {[...CURATED_BACKGROUNDS.filter((b) => b.imageUrl), ...VIDEO_STILLS].map((b) => (
-              <button key={b.id} type="button" aria-pressed={current === b.imageUrl} onClick={() => pick(b.imageUrl!)} className={tile(current === b.imageUrl)}>
+            {[...CURATED_BACKGROUNDS.filter((b) => b.imageUrl), { id: 'paper', name: 'Paper', imageUrl: '/studio/paper.webp' }, ...VIDEO_STILLS].map((b) => (
+              <button key={b.id} type="button" aria-pressed={mark(b.imageUrl!)} onClick={() => put({ url: b.imageUrl!, kind: 'image', label: b.name })} className={tile(mark(b.imageUrl!))}>
                 <img src={b.imageUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                {count(b.imageUrl!)}
                 <span className={name}>{b.name}</span>
               </button>
             ))}
           </div>
         )}
-        {kind === 'colours' && (
+        {tab === 'colours' && (
           <div className="grid grid-cols-5 gap-1.5">
             {CURATED_BACKGROUNDS.filter((b) => b.gradientCss).map((b) => (
-              <button key={b.id} type="button" aria-pressed={current === b.gradientCss} onClick={() => pick(b.gradientCss!)} className={tile(current === b.gradientCss)} style={{ background: b.gradientCss }}>
+              <button key={b.id} type="button" aria-pressed={current === b.gradientCss} onClick={() => put({ url: b.gradientCss!, kind: 'image', label: b.name })} className={tile(current === b.gradientCss)} style={{ background: b.gradientCss }}>
                 <span className={name}>{b.name}</span>
               </button>
             ))}
           </div>
         )}
-        {kind === 'mine' && (
-          <>
-            {error && <p role="alert" className="mb-1.5 rounded-lg bg-amber-500/15 px-3 py-1.5 text-[13px] text-amber-100">{error}</p>}
-            <input ref={file} type="file" accept="image/*,video/mp4,video/webm,video/quicktime" className="hidden" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
-            <div className="grid grid-cols-4 gap-1.5">
-              <button type="button" disabled={uploading !== null} onClick={() => file.current?.click()} className={`${BTN} h-[82px] flex-col text-[12px] font-semibold`}>
-                {uploading !== null ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Upload className="h-5 w-5" aria-hidden="true" />} {uploading !== null ? `${uploading}%` : 'Upload'}
-              </button>
-              {(media ?? []).map((m) => (
-                <button key={m.id} type="button" aria-pressed={s.backgroundMediaId === m.id} onClick={() => ed.change(() => ({ backgroundMediaId: m.id }))} className={`${tile(s.backgroundMediaId === m.id)} bg-black/40`}>
-                  {thumbs[m.id] ? <img src={thumbs[m.id]} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <Film className="mx-auto h-6 w-6 text-[#F2C94C]" aria-hidden="true" />}
-                  <span className={name}>{m.fileName ?? m.assetType}</span>
-                </button>
-              ))}
-            </div>
-            {media?.length === 0 && <Note>Pictures and videos you upload appear here.</Note>}
-          </>
-        )}
-        {kind === 'adjust' && (
-          <>
-            <Slider label="Blur" value={layout.backgroundBlur} min={0} max={20} onChange={(v) => setLayout(ed, { backgroundBlur: v }, 'blur')} />
-            <Slider label="Dark edges" value={layout.vignetteIntensity} min={0} max={100} unit="%" onChange={(v) => setLayout(ed, { vignetteIntensity: v }, 'vig')} />
-            <Slider label="Darken" value={Math.round((layout.overlayOpacity ?? 0) * 100)} min={0} max={90} unit="%" onChange={(v) => setLayout(ed, { overlayColor: layout.overlayColor ?? '#000000', overlayOpacity: v / 100 }, 'dark')} />
-            <Colours label="Tint" value={layout.overlayColor ?? '#000000'} onChange={(c) => setLayout(ed, { overlayColor: c, overlayOpacity: layout.overlayOpacity || 0.35 }, 'tint')} />
-            <Switch label="Slow zoom in the finished video" on={layout.kenBurnsZoom} onChange={(v) => setLayout(ed, { kenBurnsZoom: v })} />
-          </>
-        )}
+        {tab === 'mine' && <MediaGrid ed={ed} show="visual" current={clips ? null : s.backgroundMediaId} onPick={putMine} />}
+        {tab === 'windows' && <StagePanel ed={ed} pane={pane} setPane={setPane} />}
       </Body>
     </div>
   );
@@ -355,6 +329,13 @@ export function TextPanel({ ed, tab, setTab }: { ed: Editor; tab: TextTab; setTa
       <Body>
         {tab === 'arabic' && (
           <>
+            <Chips
+              label="Show"
+              value={d.textMode ?? 'ayah'}
+              items={[['ayah', 'Ayah by ayah'], ['phrase', 'A few words at a time'], ['page', 'All on one page']] as const}
+              onChange={(m) => ed.design({ textMode: m })}
+            />
+            {d.textMode === 'phrase' && <Slider label="Words at a time" value={d.phraseWords ?? 4} min={1} max={12} onChange={(v) => ed.design({ phraseWords: v }, 'pw')} />}
             <Slider label="Size" value={t.arabicFontSize} min={12} max={70} onChange={(v) => setTypo(ed, { arabicFontSize: v }, 'as')} />
             <div className="mb-1.5 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]" role="radiogroup" aria-label="Font">
               {ARABIC_FONTS.map((f) => (
@@ -378,6 +359,7 @@ export function TextPanel({ ed, tab, setTab }: { ed: Editor; tab: TextTab; setTa
         {tab === 'translation' && (
           <>
             <Switch label="Show the translation" on={ed.snap!.showTranslation} onChange={(v) => ed.change(() => ({ showTranslation: v }))} />
+            <Switch label="Ayah reference at the end, like (1:7)" on={d.showReference === true} onChange={(v) => ed.design({ showReference: v })} />
             {langs.length > 0 && <Chips label={busy ? 'Changing the translation…' : 'Translation'} value={ed.project?.translationId ?? null} items={langs.map((l) => [l.id, l.name] as const)} onChange={(id) => void language(id)} />}
             <Slider label="Size" value={t.translationFontSize} min={7} max={36} onChange={(v) => setTypo(ed, { translationFontSize: v }, 'ts')} />
             <Chips label="Font" value={t.translationFontFamily ?? 'Inter'} items={TRANSLATION_FONTS.map((f) => [f.family, f.label] as const)} onChange={(f) => setTypo(ed, { translationFontFamily: f })} />
@@ -390,12 +372,19 @@ export function TextPanel({ ed, tab, setTab }: { ed: Editor; tab: TextTab; setTa
         {tab === 'ayahBadge' && (
           <>
             <Switch label="Show the ayah number" on={d.showAyahNumber !== false} onChange={(v) => ed.design({ showAyahNumber: v })} />
-            <Slider label="Size" value={layout.ayahBadgeScale ?? 1} min={0.4} max={3} step={0.05} onChange={(v) => setLayout(ed, { ayahBadgeScale: v }, 'bs')} />
+            <Chips label="Where" value={d.ayahNumberStyle ?? 'inline'} items={[['inline', 'At the end of the ayah'], ['badge', 'Alone, as a large sign']] as const} onChange={(v) => ed.design({ ayahNumberStyle: v, showAyahNumber: true })} />
+            {d.ayahNumberStyle === 'badge' && <Slider label="Size" value={layout.ayahBadgeScale ?? 1} min={0.4} max={3} step={0.05} onChange={(v) => setLayout(ed, { ayahBadgeScale: v }, 'bs')} />}
             <Colours label="Colour" value={t.ayahBadgeColor ?? t.highlightColor} onChange={(c) => setTypo(ed, { ayahBadgeColor: c, ayahBadgeTextColor: c }, 'bc')} />
           </>
         )}
         {tab === 'layout' && (
           <>
+            <Switch
+              label="Text and translation together in one card"
+              on={layout.textBlock === 'card'}
+              onChange={(v) => ed.design((x) => ({ layout: { ...layoutOf(x), textBlock: v ? 'card' : 'apart', ...(v ? { arabicY: 50 } : { arabicY: 46, translationY: 70 }) }, typography: { ...typoOf(x), arabicPanel: v ? { color: '#101418', opacity: 0.6, radius: 14, padding: 12 } : null } }))}
+            />
+            {(t.arabicPanel || layout.textBlock === 'card') && <Slider label="Card darkness" value={Math.round((t.arabicPanel?.opacity ?? 0) * 100)} min={0} max={100} unit="%" onChange={(v) => setTypo(ed, { arabicPanel: v ? { color: '#101418', radius: 14, padding: 12, ...(t.arabicPanel ?? {}), opacity: v / 100 } : null }, 'po')} />}
             <Chips label="Where the texts stand" value={null as string | null} items={LAYOUT_PRESETS.map((p) => [p.id, p.label] as const)} onChange={(id) => ed.design((x) => applyLayoutPreset({ ...x, layout: layoutOf(x), typography: typoOf(x) }, id!))} />
             <p className="mb-1 text-[12.5px] text-white/70">Colours together</p>
             <div className="grid grid-cols-4 gap-1.5">
@@ -428,6 +417,7 @@ export function HighlightPanel({ ed }: { ed: Editor }) {
       <Switch label="Light up each word with the voice" on={d.autoWordHighlight !== false} onChange={(v) => ed.design({ autoWordHighlight: v })} />
       <Chips label="Effect" value={d.highlightEffect as string} items={HIGHLIGHT_EFFECTS.map((h) => [h.id as string, h.label] as const)} onChange={(id) => ed.design({ highlightEffect: id as ProjectDesignConfig['highlightEffect'], autoWordHighlight: true })} />
       <Colours label="Colour" value={t.highlightColor} onChange={(c) => setTypo(ed, { highlightColor: c }, 'hc')} />
+      <Switch label="A hand points at each word" on={d.pointer === true} onChange={(v) => ed.design({ pointer: v })} />
       <Slider label="Timing" value={d.highlightOffsetMs ?? 0} min={-500} max={500} step={10} unit="ms" onChange={(v) => ed.design({ highlightOffsetMs: v }, 'ho')} />
       <Note>Timing moves the light of all words earlier (left) or later (right). Single words are corrected with Sync.</Note>
     </Body>
@@ -444,11 +434,10 @@ const GROUPS = [
   ['shape', 'Shapes'],
   ['icon', 'Icons'],
 ] as const;
-const newId = (p: string) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-
 export function ElementsPanel({ ed, onSelect }: { ed: Editor; onSelect: (id: string) => void }) {
-  const [tab, setTab] = useState<(typeof GROUPS)[number][0] | 'border' | 'info'>('ornament');
-  const layout = layoutOf(ed.snap!.design);
+  const [tab, setTab] = useState<(typeof GROUPS)[number][0] | 'emoji' | 'info'>('emoji');
+  const [typing, setTyping] = useState(false);
+  const mark = ed.snap!.design.branding?.watermarkText ?? '';
   const add = (el: Omit<DesignElementItem, 'id' | 'enabled' | 'xPct' | 'scale' | 'opacity' | 'color'>) => {
     const id = newId('el');
     ed.design((d) => ({ elements: [...(d.elements ?? []), { id, enabled: true, xPct: 50, scale: 1, opacity: 1, color: '#D4AF6A', ...el }] }));
@@ -456,21 +445,18 @@ export function ElementsPanel({ ed, onSelect }: { ed: Editor; onSelect: (id: str
   };
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Tabs value={tab} onChange={setTab} items={[...GROUPS, ['border', 'Video frame'], ['info', 'Info'] as const]} />
+      <Tabs value={tab} onChange={setTab} items={[['emoji', 'Emoji'], ['info', 'Names & info'], ...GROUPS] as Array<readonly [(typeof GROUPS)[number][0] | 'emoji' | 'info', string]>} />
       <Body>
-        {tab === 'border' ? (
-          <>
-            <div className="mb-1.5 grid grid-cols-4 gap-1.5">
-              {FRAMES.map(([k, label]) => (
-                <button key={k} type="button" aria-pressed={layout.frameBorder === k} onClick={() => setLayout(ed, { frameBorder: k })} className={`${layout.frameBorder === k ? ON_BTN : BTN} h-10 px-1 text-[12px]`}>
-                  <span className="truncate">{label}</span>
-                </button>
-              ))}
-            </div>
-            <Colours label="Colour" value={layout.frameColor ?? '#D4AF6A'} onChange={(c) => setLayout(ed, { frameColor: c }, 'fc')} />
-            <Slider label="Distance" value={layout.frameInset ?? 9} min={0} max={40} onChange={(v) => setLayout(ed, { frameInset: v }, 'fi')} />
-          </>
+        {tab === 'emoji' ? (
+          <div className="grid grid-cols-7 gap-1.5">
+            {STICKERS.map((x) => (
+              <button key={x.id} type="button" aria-label={`Add ${x.label}`} onClick={() => add({ type: 'media', label: x.label, yPct: 26, url: x.url, mediaKind: 'image', aspect: 1, baseWidth: 46 })} className={`${BTN} h-[50px]`}>
+                <img src={x.url} alt="" loading="lazy" className="h-8 w-8" />
+              </button>
+            ))}
+          </div>
         ) : tab === 'info' ? (
+          <>
           <div className="grid grid-cols-3 gap-1.5">
             {(
               [
@@ -486,7 +472,29 @@ export function ElementsPanel({ ed, onSelect }: { ed: Editor; onSelect: (id: str
                 <Plus className="h-4 w-4 text-[#F2C94C]" aria-hidden="true" /> {label}
               </button>
             ))}
+            <button type="button" onClick={() => add({ type: 'surah_header', variant: 'title', label: 'Title', yPct: 13 })} className={`${BTN} h-12 text-[13px]`}>
+              <Plus className="h-4 w-4 text-[#F2C94C]" aria-hidden="true" /> Surah title
+            </button>
           </div>
+          <div className="flex h-12 items-center gap-2.5">
+            <span className="min-w-0 flex-1 truncate text-[13px] text-white/85">Your name on the video</span>
+            <button type="button" onClick={() => setTyping(true)} className={`${BTN} h-9 max-w-[60%] px-3 text-[13px]`}>
+              <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" /> <span className="truncate">{mark || 'Add'}</span>
+            </button>
+          </div>
+          {typing && (
+            <TypeSheet
+              title="Your name or @channel"
+              value={mark}
+              maxLength={64}
+              onClose={() => setTyping(false)}
+              onDone={(v) => {
+                ed.design((x) => ({ branding: { watermarkPosition: 'bottom-center', showChannelBadge: false, ...(x.branding ?? {}), watermarkText: v.trim() } }));
+                setTyping(false);
+              }}
+            />
+          )}
+          </>
         ) : (
           <div className="grid grid-cols-6 gap-1.5">
             {ELEMENT_LIBRARY.filter((e) => e.category === tab).map((e) => (
@@ -498,6 +506,31 @@ export function ElementsPanel({ ed, onSelect }: { ed: Editor; onSelect: (id: str
         )}
       </Body>
     </div>
+  );
+}
+
+export function FramePanel({ ed }: { ed: Editor }) {
+  const layout = layoutOf(ed.snap!.design);
+  const on = layout.frameBorder !== 'none';
+  return (
+    <Body>
+      <Switch label="Border line around the video" on={on} onChange={(v) => setLayout(ed, { frameBorder: v ? 'gold-thin' : 'none' })} />
+      {on ? (
+        <>
+          <div className="mb-1.5 grid grid-cols-4 gap-1.5">
+            {FRAMES.filter(([k]) => k !== 'none').map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={layout.frameBorder === k} onClick={() => setLayout(ed, { frameBorder: k })} className={`${layout.frameBorder === k ? ON_BTN : BTN} h-10 px-1 text-[12px]`}>
+                <span className="truncate">{label}</span>
+              </button>
+            ))}
+          </div>
+          <Colours label="Colour" value={layout.frameColor ?? '#D4AF6A'} onChange={(c) => setLayout(ed, { frameColor: c }, 'fc')} />
+          <Slider label="Distance" value={layout.frameInset ?? 9} min={0} max={40} onChange={(v) => setLayout(ed, { frameInset: v }, 'fi')} />
+        </>
+      ) : (
+        <Note>The video has no border line.</Note>
+      )}
+    </Body>
   );
 }
 
@@ -513,7 +546,7 @@ export function addText(ed: Editor, text: string, player: Player): string | null
 }
 
 /** The selected text or element: look, time, order, copy, delete. */
-export function LayerPanel({ ed, id, onSelect }: { ed: Editor; id: string; onSelect: (id: string | null) => void }) {
+export function LayerPanel({ ed, id, onSelect, onCut }: { ed: Editor; id: string; onSelect: (id: string | null) => void; onCut: (elementId: string) => void }) {
   const [typing, setTyping] = useState(false);
   const isClip = id.startsWith('clip:');
   const clip = isClip ? ed.textClips.find((c) => `clip:${c.id}` === id) : undefined;
@@ -544,9 +577,14 @@ export function LayerPanel({ ed, id, onSelect }: { ed: Editor; id: string; onSel
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="mb-1.5 flex shrink-0 gap-1.5 overflow-x-auto [scrollbar-width:none]">
-        {clip && (
+        {(clip || el?.type === 'link') && (
           <button type="button" onClick={() => setTyping(true)} className={`${BTN} h-9 shrink-0 px-3 text-[13px] font-semibold`}>
-            <Pencil className="h-4 w-4" aria-hidden="true" /> Edit text
+            <Pencil className="h-4 w-4" aria-hidden="true" /> {clip ? 'Edit text' : 'Change'}
+          </button>
+        )}
+        {el?.type === 'media' && el.mediaKind === 'image' && el.mediaId && (
+          <button type="button" onClick={() => onCut(el.id)} className={`${BTN} h-9 shrink-0 px-3 text-[13px] font-semibold`}>
+            <Scissors className="h-4 w-4" aria-hidden="true" /> Cut out
           </button>
         )}
         {(
@@ -584,17 +622,44 @@ export function LayerPanel({ ed, id, onSelect }: { ed: Editor; id: string; onSel
           el && (
             <>
               <Slider label="Size" value={el.scale} min={0.1} max={6} step={0.05} onChange={(v) => setEl({ scale: v }, 'es')} />
-              <Colours label="Colour" value={el.color} onChange={(c) => setEl({ color: c }, 'ec')} />
+              {el.type === 'link' && <Chips label="Look" value={el.variant ?? 'pill'} items={LINK_LOOKS} onChange={(v) => setEl({ variant: v })} />}
+              {el.type === 'media' ? (
+                el.mediaId && (
+                  <>
+                    <Chips label="Shape" value={el.shape ?? 'none'} items={[['none', 'As it is'], ['rounded', 'Round corners'], ['circle', 'Circle']] as const} onChange={(v) => setEl({ shape: v })} />
+                    {el.mediaKind === 'image' && el.shape && el.shape !== 'none' && <Switch label="Line around it" on={Boolean(el.outline)} onChange={(v) => setEl({ outline: v ? '#FFFFFF' : null })} />}
+                    {el.mediaKind === 'image' && el.outline && <Colours label="Line colour" value={el.outline} onChange={(c) => setEl({ outline: c }, 'eol')} />}
+                    {el.mediaKind === 'video' && <Slider label="Starts at" value={(el.trimMs ?? 0) / 1000} min={0} max={60} step={0.5} unit="s" onChange={(v) => setEl({ trimMs: v * 1000 }, 'et')} />}
+                    {el.mediaKind === 'video' && <Note>A video always lies under pictures, stickers and texts. Its own sound is not used.</Note>}
+                  </>
+                )
+              ) : (
+                el.type !== 'doodle' && el.variant !== 'qr' && <Colours label="Colour" value={el.color} onChange={(c) => setEl({ color: c }, 'ec')} />
+              )}
               <Slider label="See-through" value={Math.round(el.opacity * 100)} min={5} max={100} unit="%" onChange={(v) => setEl({ opacity: v / 100 }, 'eo')} />
               <Slider label="Turn" value={el.rotation ?? 0} min={-180} max={180} unit="°" onChange={(v) => setEl({ rotation: v }, 'er')} />
               <Switch label="Mirror" on={el.flipX === true} onChange={(v) => setEl({ flipX: v })} />
               <Switch label="Show during the whole video" on={!timed} onChange={(v) => setEl(v ? { startMs: null, endMs: null } : { startMs: 0, endMs: Math.round(Math.min(ed.durationMs, Math.max(3000, ed.durationMs / 2))) })} />
               <Chips label="Comes in with" value={el.animIn ?? 'none'} items={ANIMATION_PRESETS.map((a) => [a.id as string, a.label] as const)} onChange={(a) => setEl({ animIn: a })} />
+              <Chips label="Goes out with" value={el.animOut ?? 'none'} items={ANIMATION_PRESETS.map((a) => [a.id as string, a.label] as const)} onChange={(a) => setEl({ animOut: a })} />
             </>
           )
         )}
         <Note>{timed ? 'Drag the yellow ends in the timeline to choose when it shows.' : 'Move it with one finger. Two fingers change its size and turn it.'}</Note>
       </Body>
+      {typing && el && (
+        <TypeSheet
+          title="Link, @name or phone number"
+          maxLength={200}
+          value={el.text ?? ''}
+          onClose={() => setTyping(false)}
+          onDone={(v) => {
+            setTyping(false);
+            const text = v.trim();
+            if (text) void qrFields(text).then((q) => setEl({ text, label: text.slice(0, 80), ...q }), () => undefined);
+          }}
+        />
+      )}
       {typing && clip && (
         <TypeSheet
           title="Your text"
@@ -610,42 +675,6 @@ export function LayerPanel({ ed, id, onSelect }: { ed: Editor; id: string; onSel
         />
       )}
     </div>
-  );
-}
-
-/* ── Effects ── */
-
-export function EffectsPanel({ ed }: { ed: Editor }) {
-  const d = ed.snap!.design;
-  const [typing, setTyping] = useState(false);
-  const mark = d.branding?.watermarkText ?? '';
-  return (
-    <Body>
-      <Chips label="From ayah to ayah" value={d.transition ?? 'crossfade'} items={TRANSITION_PRESETS.map((t) => [t.id as string, t.label] as const)} onChange={(t) => ed.design({ transition: t, textAnimIn: undefined, textAnimOut: undefined })} />
-      <Slider label="Duration" value={d.transitionMs ?? 450} min={0} max={1500} step={50} unit="ms" onChange={(v) => ed.design({ transitionMs: v }, 'tm')} />
-      <Chips label="Text comes in with" value={d.textAnimIn ?? ''} items={ANIMATION_PRESETS.map((a) => [a.id as string, a.label] as const)} onChange={(a) => ed.design({ textAnimIn: a })} />
-      <Chips label="Text goes out with" value={d.textAnimOut ?? ''} items={ANIMATION_PRESETS.map((a) => [a.id as string, a.label] as const)} onChange={(a) => ed.design({ textAnimOut: a })} />
-      <Chips label="Colour filter" value={d.filter ?? 'none'} items={FILTER_PRESETS.map((f) => [f.id, f.label] as const)} onChange={(f) => ed.design({ filter: f })} />
-      <Switch label="Floating light particles" on={d.particlesEnabled === true} onChange={(v) => ed.design({ particlesEnabled: v })} />
-      <div className="flex h-11 items-center gap-2.5">
-        <span className="min-w-0 flex-1 truncate text-[13px] text-white/85">Your name on the video</span>
-        <button type="button" onClick={() => setTyping(true)} className={`${BTN} h-9 max-w-[60%] px-3 text-[13px]`}>
-          <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" /> <span className="truncate">{mark || 'Add'}</span>
-        </button>
-      </div>
-      {typing && (
-        <TypeSheet
-          title="Your name or @channel"
-          value={mark}
-          maxLength={64}
-          onClose={() => setTyping(false)}
-          onDone={(v) => {
-            ed.design((x) => ({ branding: { watermarkPosition: 'bottom-center', showChannelBadge: false, ...(x.branding ?? {}), watermarkText: v.trim() } }));
-            setTyping(false);
-          }}
-        />
-      )}
-    </Body>
   );
 }
 

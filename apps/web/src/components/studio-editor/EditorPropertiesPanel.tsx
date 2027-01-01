@@ -105,7 +105,7 @@ export function EditorPropertiesPanel({
     vignetteIntensity: 45,
     backgroundBlur: 0,
     kenBurnsZoom: true,
-    frameBorder: 'gold-thin' as const,
+    frameBorder: 'none' as const,
   };
 
   return (

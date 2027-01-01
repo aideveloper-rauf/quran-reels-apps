@@ -10,7 +10,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderSceneFrame, sceneKeyTimes, type Scene } from '@quran-reels/scene';
+import { renderSceneFrame, renderSceneShade, sceneKeyTimes, type Scene } from '@quran-reels/scene';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const FONTSOURCE_DIR = path.join(REPO_ROOT, 'node_modules', '@fontsource');
@@ -18,6 +18,8 @@ const FONTSOURCE_DIR = path.join(REPO_ROOT, 'node_modules', '@fontsource');
 export interface SceneOverlayResult {
   concatPath: string;
   frameCount: number;
+  /** Tint and dark edges as a picture of their own, for videos laid over the background. */
+  shadePath: string | null;
   /** Frames include the background (finished frames, JPEG); otherwise transparent PNG overlays. */
   opaque: boolean;
 }
@@ -52,6 +54,8 @@ function sceneFontFamilies(scene: Scene): string[] {
   set.add(scene.arabic.style.fontFamily);
   set.add(scene.translation.style.fontFamily);
   for (const c of scene.customTexts) set.add(c.style.fontFamily);
+  for (const e of scene.elements) if (e.text) set.add(e.text.style.fontFamily);
+  if (scene.captions) set.add(scene.captions.style.fontFamily); if (scene.elements.some((e) => e.variant === 'title')) set.add('Playfair Display');
   return Array.from(set);
 }
 
@@ -98,6 +102,7 @@ async function openBrowserPage(
   fontCss: string,
   families: string[],
   backgroundDataUrl: string | null,
+  images: Record<string, string>,
 ): Promise<BrowserPage> {
   await fs.mkdir(profileDir, { recursive: true });
   const proc = spawn(
@@ -195,10 +200,21 @@ html,body{margin:0;padding:0;background:${backgroundDataUrl ? `#000 url(${backgr
       awaitPromise: true,
     });
 
-    return {
-      async capture(html: string) {
+    // Pictures are handed to the page once; the frames name them by a short address.
+    for (const [address, data] of Object.entries(images)) {
+      await sendCdp('Runtime.evaluate', {
+        expression: `(async()=>{const q=(self.__pics??=new Map());const b=atob(${JSON.stringify(data.slice(data.indexOf(',') + 1))});const a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);const u=URL.createObjectURL(new Blob([a],{type:${JSON.stringify(/^data:([^;,]+)/.exec(data)?.[1] ?? 'image/png')}}));const im=new Image();im.src=u;await im.decode().catch(()=>0);(self.__keep??=[]).push(im);q.set(${JSON.stringify(address)},u);return true})()`,
+        awaitPromise: true,
+      });
+    }
+    const hasImages = Object.keys(images).length > 0;
+
+    const take = async (html: string): Promise<Buffer> => {
+        // Two animation frames: the first one runs before the new picture is painted.
         await sendCdp('Runtime.evaluate', {
-          expression: `document.getElementById('root').innerHTML = ${JSON.stringify(html)}; document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => r(true))))`,
+          expression: hasImages
+            ? `(async()=>{let h=${JSON.stringify(html)};for(const[k,v]of self.__pics)h=h.split(k).join(v);const e=document.getElementById('root');e.innerHTML=h;await Promise.all([...e.querySelectorAll('img')].map(i=>i.decode().catch(()=>0)));await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(0))));return true})()`
+            : `document.getElementById('root').innerHTML = ${JSON.stringify(html)}; document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))))`,
           awaitPromise: true,
         });
         const shot = (await sendCdp('Page.captureScreenshot', {
@@ -208,9 +224,8 @@ html,body{margin:0;padding:0;background:${backgroundDataUrl ? `#000 url(${backgr
           clip: { x: 0, y: 0, width, height, scale: 1 },
         })) as { data: string };
         return Buffer.from(shot.data, 'base64');
-      },
-      close,
     };
+    return { capture: take, close };
   } catch (err) {
     close();
     throw err;
@@ -240,6 +255,8 @@ export async function renderSceneOverlayWithBrowser(
     fps: number;
     /** Prepared still background: frames are rendered complete (opaque) instead of as overlays. */
     backgroundDataUrl?: string | null;
+    /** Pictures on the video: the address used in the scene, and the picture as a data address. */
+    images?: Record<string, string>;
     onProgress?: (done: number, total: number) => void;
   },
 ): Promise<SceneOverlayResult | null> {
@@ -270,7 +287,7 @@ export async function renderSceneOverlayWithBrowser(
   const workers = overlayConcurrency(frames.length);
   const pages = await Promise.allSettled(
     Array.from({ length: workers }, (_, k) =>
-      openBrowserPage(browserBin, path.join(workDir, `chrome-profile-${k}`), width, height, fontCss, families, bgUrl),
+      openBrowserPage(browserBin, path.join(workDir, `chrome-profile-${k}`), width, height, fontCss, families, bgUrl, opts.images ?? {}),
     ),
   );
   const ready = pages.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
@@ -279,7 +296,12 @@ export async function renderSceneOverlayWithBrowser(
     throw first?.reason ?? new Error('No headless browser could be started');
   }
 
+  let shadePath: string | null = null;
   try {
+    if (scene.videoOverlays.length && !opaque) {
+      shadePath = path.join(workDir, 'shade.png');
+      await fs.writeFile(shadePath, await ready[0].capture(renderSceneShade(scene, { width, height })));
+    }
     let next = 0;
     let done = 0;
     let reported = 0;
@@ -319,5 +341,5 @@ export async function renderSceneOverlayWithBrowser(
   lines.push(`file '${frames[frames.length - 1].file}'`); // makes the last duration apply
   const concatPath = path.join(workDir, 'overlay.ffconcat');
   await fs.writeFile(concatPath, lines.join('\n') + '\n');
-  return { concatPath, frameCount: frames.length, opaque };
+  return { concatPath, frameCount: frames.length, opaque, shadePath };
 }

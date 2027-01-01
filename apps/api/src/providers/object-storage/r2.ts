@@ -35,18 +35,16 @@ export function resolveLocalObjectPath(objectKey: string): string {
   return resolved;
 }
 
-export function signLocalObjectToken(objectKey: string, expiresAtMs: number): string {
-  return crypto
-    .createHmac('sha256', env.JWT_SECRET)
-    .update(`${objectKey}:${expiresAtMs}`)
-    .digest('hex');
-}
+/** The web server in front of the API accepts 80 MB in one upload (Cloudflare 100 MB). */
+export const MAX_SITE_UPLOAD_BYTES = 75 * 1024 * 1024;
 
-export function verifyLocalObjectToken(objectKey: string, expiresAtMs: number, token: string): boolean {
-  if (Date.now() > expiresAtMs) return false;
-  const expected = signLocalObjectToken(objectKey, expiresAtMs);
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(token.padEnd(expected.length).slice(0, expected.length))) &&
-    token.length === expected.length;
+/** Signs one use of one file: reading it under a name, or writing it with a type. */
+function signFileToken(use: 'get' | 'put', objectKey: string, extra: string, expiresAtMs: number): string {
+  return crypto.createHmac('sha256', env.JWT_SECRET).update(JSON.stringify(['file', use, objectKey, extra, expiresAtMs])).digest('hex');
+}
+export function verifyFileToken(use: 'get' | 'put', objectKey: string, extra: string, expiresAtMs: number, token: string): boolean {
+  if (!Number.isFinite(expiresAtMs) || Date.now() > expiresAtMs || !/^[0-9a-f]{64}$/.test(token)) return false;
+  return crypto.timingSafeEqual(Buffer.from(signFileToken(use, objectKey, extra, expiresAtMs)), Buffer.from(token));
 }
 
 function getS3Client(): S3Client {
@@ -76,32 +74,28 @@ export function generateSafeObjectKey(assetType: 'video' | 'image' | 'audio', fi
   return `uploads/${assetType}/${randomId}.${safeExt}`;
 }
 
-export async function createPresignedUploadUrl(params: {
-  objectKey: string;
-  mimeType: string;
-  expiresInSeconds?: number;
-}): Promise<{ url: string; expiresAt: string }> {
-  const expiresIn = params.expiresInSeconds ?? 600;
-  const expiresAtMs = Date.now() + expiresIn * 1000;
-  const expiresAt = new Date(expiresAtMs).toISOString();
-
-  if (isLocalStorageDriver()) {
-    const token = signLocalObjectToken(params.objectKey, expiresAtMs);
-    const url = `/api/v1/media/local-upload?key=${encodeURIComponent(params.objectKey)}&exp=${expiresAtMs}&sig=${token}`;
-    return { url, expiresAt };
-  }
-
-  const client = getS3Client();
-  const command = new PutObjectCommand({
-    Bucket: env.R2_BUCKET_NAME,
-    Key: params.objectKey,
-    ContentType: params.mimeType,
-  });
-
-  const url = await getSignedUrl(client, command, { expiresIn });
-  return { url, expiresAt };
+/** An address of our own site where the browser may upload this one file (see files.router.ts). */
+export function createUploadUrl(params: { objectKey: string; mimeType: string; expiresInSeconds?: number }): { url: string; expiresAt: string } {
+  const exp = Date.now() + (params.expiresInSeconds ?? 600) * 1000;
+  const q = new URLSearchParams({ key: params.objectKey, type: params.mimeType, exp: String(exp), sig: signFileToken('put', params.objectKey, params.mimeType, exp) });
+  return { url: `/api/v1/files/put?${q}`, expiresAt: new Date(exp).toISOString() };
 }
 
+/** An address of our own site where the browser may read this file, or save it under a name. */
+export function createFileUrl(params: { objectKey: string; expiresInSeconds?: number; downloadFileName?: string }): { url: string; expiresAt: string } {
+  const exp = Date.now() + (params.expiresInSeconds ?? 300) * 1000;
+  const name = params.downloadFileName === undefined ? '' : params.downloadFileName.replace(/[^\w\- .]+/g, '').trim() || 'quran-video.mp4';
+  const q = new URLSearchParams({ key: params.objectKey, exp: String(exp), sig: signFileToken('get', params.objectKey, name, exp), ...(name ? { name } : {}) });
+  return { url: `/api/v1/files/get?${q}`, expiresAt: new Date(exp).toISOString() };
+}
+
+/** The store's own address, for this server only. */
+export async function createStoreUrl(use: 'get' | 'put', objectKey: string, mimeType?: string): Promise<string> {
+  const at = { Bucket: env.R2_BUCKET_NAME, Key: objectKey };
+  return getSignedUrl(getS3Client(), use === 'get' ? new GetObjectCommand(at) : new PutObjectCommand({ ...at, ContentType: mimeType }), { expiresIn: 300 });
+}
+
+/** The store's own address. Browser pages need `createFileUrl`: the store refuses requests from our site. */
 export async function createPresignedDownloadUrl(params: {
   objectKey: string;
   expiresInSeconds?: number;
@@ -113,9 +107,7 @@ export async function createPresignedDownloadUrl(params: {
   const expiresAt = new Date(expiresAtMs).toISOString();
 
   if (isLocalStorageDriver()) {
-    const token = signLocalObjectToken(params.objectKey, expiresAtMs);
-    const url = `/api/v1/media/local-download?key=${encodeURIComponent(params.objectKey)}&exp=${expiresAtMs}&sig=${token}`;
-    return { url, expiresAt };
+    return createFileUrl(params);
   }
 
   const client = getS3Client();

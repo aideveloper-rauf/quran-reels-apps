@@ -1,7 +1,5 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import express, { Router } from 'express';
+import { Router } from 'express';
 import type mysql from 'mysql2/promise';
 import { z } from 'zod';
 import { UploadIntentRequestSchema, type MediaAssetItem } from '@quran-reels/shared-types';
@@ -9,76 +7,14 @@ import { isObjectStorageConfigured } from '../../config/env.js';
 import { getMysqlPool } from '../../database/mysql.js';
 import { requireAuth } from '../../middleware/auth.js';
 import {
-  createPresignedDownloadUrl,
-  createPresignedUploadUrl,
+  createFileUrl,
+  createUploadUrl,
   deleteStoredObject,
   generateSafeObjectKey,
-  isLocalStorageDriver,
-  resolveLocalObjectPath,
-  verifyLocalObjectToken,
   verifyUploadedObject,
 } from '../../providers/object-storage/r2.js';
 
 export const mediaRouter = Router();
-
-// Dev-only signed local upload/download endpoints (never active in production)
-mediaRouter.put(
-  '/local-upload',
-  express.raw({ type: '*/*', limit: '250mb' }),
-  async (req, res, next) => {
-    try {
-      if (!isLocalStorageDriver()) {
-        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Endpoint not available.' } });
-        return;
-      }
-
-      const key = typeof req.query.key === 'string' ? req.query.key : '';
-      const exp = Number(req.query.exp);
-      const sig = typeof req.query.sig === 'string' ? req.query.sig : '';
-
-      if (!key || !Number.isFinite(exp) || !sig || !verifyLocalObjectToken(key, exp, sig)) {
-        res.status(403).json({
-          error: { code: 'INVALID_SIGNATURE', message: 'Invalid or expired local upload signature.' },
-        });
-        return;
-      }
-
-      const destPath = resolveLocalObjectPath(key);
-      await fs.mkdir(path.dirname(destPath), { recursive: true });
-      const bodyBuffer = Buffer.isBuffer(req.body) ? req.body : Buffer.from([]);
-      await fs.writeFile(destPath, bodyBuffer);
-
-      res.status(200).end();
-    } catch (err) {
-      next(err);
-    }
-  },
-);
-
-mediaRouter.get('/local-download', async (req, res, next) => {
-  try {
-    if (!isLocalStorageDriver()) {
-      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Endpoint not available.' } });
-      return;
-    }
-
-    const key = typeof req.query.key === 'string' ? req.query.key : '';
-    const exp = Number(req.query.exp);
-    const sig = typeof req.query.sig === 'string' ? req.query.sig : '';
-
-    if (!key || !Number.isFinite(exp) || !sig || !verifyLocalObjectToken(key, exp, sig)) {
-      res.status(403).json({
-        error: { code: 'INVALID_SIGNATURE', message: 'Invalid or expired local download signature.' },
-      });
-      return;
-    }
-
-    const filePath = resolveLocalObjectPath(key);
-    res.sendFile(filePath);
-  } catch (err) {
-    next(err);
-  }
-});
 
 mediaRouter.use(requireAuth);
 
@@ -156,7 +92,7 @@ mediaRouter.post('/upload-intent', async (req, res, next) => {
 
     const mediaId = crypto.randomUUID();
     const objectKey = generateSafeObjectKey(parsed.data.assetType, parsed.data.fileName);
-    const { url, expiresAt } = await createPresignedUploadUrl({
+    const { url, expiresAt } = createUploadUrl({
       objectKey,
       mimeType: parsed.data.mimeType,
       expiresInSeconds: 600,
@@ -354,9 +290,9 @@ mediaRouter.get('/:mediaId/stream-url', async (req, res, next) => {
       return;
     }
 
-    const signed = await createPresignedDownloadUrl({
+    const signed = createFileUrl({
       objectKey: String(rows[0].object_key),
-      expiresInSeconds: 900,
+      expiresInSeconds: 6 * 3600,
     });
     res.json({ streamUrl: signed.url, expiresAt: signed.expiresAt });
   } catch (err) {

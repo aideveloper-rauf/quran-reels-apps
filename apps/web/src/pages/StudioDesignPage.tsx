@@ -901,6 +901,7 @@ export function StudioDesignPage({
 
             <div className="xl:col-span-3 xl:h-[720px]">
               <DesignLivePreviewPanel
+                accessToken={accessToken}
                 aspectRatio={aspectRatio}
                 template={activeTemplate}
                 backgroundMediaUrl={backgroundMediaUrl}
@@ -1148,6 +1149,7 @@ export function StudioDesignPage({
               <X className="h-4 w-4" />
             </button>
             <DesignLivePreviewPanel
+              accessToken={accessToken}
               aspectRatio={aspectRatio}
               template={activeTemplate}
               backgroundMediaUrl={backgroundMediaUrl}

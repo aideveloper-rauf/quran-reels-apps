@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildScene, filterCss, ISTIADHA_TEXT, unitPx } from '@quran-reels/scene';
+import { designMediaIds, StageMedia, useMediaUrls } from '../components/scene/StageMedia.tsx';
 import { SceneCanvas, type GesturePhase, type LayerAction, type LayerTransformPatch } from '../components/scene/SceneCanvas.tsx';
 import { ScenePropertiesPanel, type TextLayerPatch } from '../components/scene/ScenePropertiesPanel.tsx';
 import type { TextPreset } from '../components/scene/CreativeAssetSections.tsx';
@@ -801,7 +802,7 @@ export function StudioEditorPage({
     vignetteIntensity: 45,
     backgroundBlur: 0,
     kenBurnsZoom: true,
-    frameBorder: 'gold-thin' as const,
+    frameBorder: 'none' as const,
   };
   const typo = design.typography ?? {
     arabicFontFamily: 'Amiri' as const,
@@ -818,6 +819,7 @@ export function StudioEditorPage({
   const accentHex = THEME_ACCENTS[design.themeColor] ?? '#D4AF6A';
 
   // ---- Shared scene (identical to the MP4 renderer) -----------------------------------
+  const mediaUrls = useMediaUrls(accessToken, designMediaIds(design));
   const scene = useMemo(() => {
     const translations: Record<number, string> = {};
     for (const a of ayahs) if (a.translationText) translations[a.ayahNumber] = a.translationText;
@@ -839,6 +841,7 @@ export function StudioEditorPage({
             }));
           })();
     return buildScene({
+      mediaUrls,
       intro: istiadhaIntro ? { text: ISTIADHA_TEXT } : null,
       design: design as unknown as Record<string, unknown>,
       words: sourceWords.map((w) => ({
@@ -866,7 +869,7 @@ export function StudioEditorPage({
         reciterName: reciterName ?? '',
       },
     });
-  }, [ayahs, tracks, design, timings, clips, arabicTrackVisible, transTrackVisible, ayahBadgeVisible, elementsVisible, totalDurationMs, reciterName, istiadhaIntro]);
+  }, [ayahs, tracks, design, timings, clips, arabicTrackVisible, transTrackVisible, ayahBadgeVisible, elementsVisible, totalDurationMs, reciterName, istiadhaIntro, mediaUrls]);
 
   // Docked timeline height (desktop), persisted like an NLE panel layout.
   const [timelineHeight, setTimelineHeight] = useState<number>(() => {
@@ -1321,6 +1324,7 @@ export function StudioEditorPage({
 
 
   const backgroundNode = (
+    <StageMedia scene={scene} urls={mediaUrls} timeMs={currentTimeMs} playing={playing} width={stageCanvas.width} height={stageCanvas.height}>
                       <div className="absolute inset-0 bg-[#07111F]">
                     {/* Background Video or Image / Gradient */}
                     {backgroundMediaUrl && selectedMediaAsset?.assetType === 'video' ? (
@@ -1361,6 +1365,7 @@ export function StudioEditorPage({
                       ))
                     )}
                       </div>
+    </StageMedia>
   );
 
   return (
