@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { setPageSeo } from '../seo.ts';
 import { CONTACT_EMAIL } from '../site/contact.ts';
 import { DOCS, LAST_UPDATED, type LegalDoc } from './legalDocs.ts';
 
@@ -7,8 +8,8 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
   const content = DOCS[doc];
 
   useEffect(() => {
-    document.title = `${content.title} — Quran Studio`;
-  }, [content.title]);
+    setPageSeo({ title: `${content.title} | Quran Studio`, description: `${content.title} of Quran Studio.`, path: doc === 'sources' ? '/content-sources' : `/${doc}` });
+  }, [content.title, doc]);
 
   return (
     <div className="min-h-[70vh] bg-[#07111F] px-4 py-12 text-[#F5F1E8]">

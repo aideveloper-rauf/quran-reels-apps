@@ -34,6 +34,8 @@
     <meta name="format-detection" content="telephone=no" />
     <!-- Fonts are self-hosted (see src/main.tsx); no third-party font requests. -->
     <style>
+      /* A font of the device: a web font arriving later would move every line. */
+      #root>main,#root>main *{font-family:system-ui,sans-serif}
       #root>main a{color:#E9C46A;text-decoration:underline}
       /* Branded loading screen over the search-engine text until the app starts (main.tsx removes it).
          CSS-only fallback: it hides itself after 10 s even if the app never starts. */

@@ -189,3 +189,20 @@ test("Isti'adha intro shows before Ayah 1 without an Ayah badge, and is skipped 
   const without = renderSceneFrame(buildScene({ ...base, words: late, durationMs: 7000 }), 1000, { width: 1080, height: 1920 });
   assert.ok(!without.includes('data-intro') && without.includes('data-layer="arabic"'));
 });
+
+test('a repeated phrase moves the highlight back without doubling the text', () => {
+  const words = [1, 2, 3].map((id, i) => ({ wordId: id, ayahNumber: 1, token: `w${id}`, startMs: i * 1000 + (id === 3 ? 2000 : 0), endMs: i * 1000 + 1000 + (id === 3 ? 2000 : 0) }));
+  const scene = buildScene({ design: {}, words, repeats: [{ wordId: 1, startMs: 2000, endMs: 3000 }, { wordId: 9, startMs: 0, endMs: 5 }], translations: {}, durationMs: 6000 });
+  const plain = buildScene({ design: {}, words, translations: {}, durationMs: 6000 });
+  const at = (s: typeof scene, t: number) => renderSceneFrame(s, t, { width: 288, height: 512 });
+  assert.notEqual(at(scene, 2500), at(plain, 2500)); // back on word 1, not still on word 2
+  assert.equal((at(scene, 2500).match(/w1/g) ?? []).length, (at(plain, 2500).match(/w1/g) ?? []).length);
+  assert.ok(sceneKeyTimes(scene, 30).includes(2000));
+});
+
+test('words that are not in the voice (20 ms) never light up', () => {
+  const words = [0, 20].map((ms, i) => ({ wordId: i + 1, ayahNumber: 1, token: `w${i + 1}`, startMs: ms, endMs: ms + 20 })).concat([{ wordId: 3, ayahNumber: 1, token: 'w3', startMs: 500, endMs: 1000 }]);
+  const frame = (t: number, on: boolean) => renderSceneFrame(buildScene({ design: { autoWordHighlight: on }, words, translations: {}, durationMs: 2000 }), t, { width: 288, height: 512 });
+  assert.equal(frame(300, true), frame(300, false));
+  assert.notEqual(frame(700, true), frame(700, false));
+});

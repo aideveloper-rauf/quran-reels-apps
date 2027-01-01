@@ -104,6 +104,15 @@ export const READINGS: Reading[] = [
   },
 ];
 export const NARRATORS = READINGS.flatMap((r) => r.narrators);
+/** The narration of a recording ("quran-warsh"): Warsh from Nafi'. Recordings of Ya'qub do not say which of his two narrators they follow. */
+export function narrationName(identifier: string | null): Two | null {
+  const key = identifier?.replace(/^quran-/, '');
+  if (!key) return null;
+  const reading = READINGS.find((r) => r.narrators.some((n) => n.key === key));
+  if (!reading) return null;
+  const own = reading.narrators.filter((n) => n.key === key);
+  return own.length > 1 ? reading.name : [`${own[0].name[0]} from ${reading.name[0]}`, `${own[0].name[1]} عن ${reading.name[1]}`];
+}
 export const narratorOf = (id: string | null) => NARRATORS.find((n) => n.id === id);
 export const readingOf = (n: Narrator) => READINGS.find((r) => r.narrators.includes(n))!;
 /** The narrations that can be compared ayah by ayah, in the order of the readings. */

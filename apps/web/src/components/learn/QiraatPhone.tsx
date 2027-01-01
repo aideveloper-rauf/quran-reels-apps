@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpenText, ChartNoAxesColumn, GraduationCap, Headphones, Info, Search } from 'lucide-react';
-import { LESSONS, MODULES, NARRATORS, READINGS } from '../qiraat/qiraat.ts';
+import { LESSONS, MODULES, NARRATORS, narrationName, READINGS } from '../qiraat/qiraat.ts';
 import { Loading, useLocalState } from '../site/PageKit.tsx';
 import rehal from '../../assets/app/rehal.webp';
 import { slugOf, useReciters } from '../app/store.ts';
@@ -13,7 +13,7 @@ export function QiraatPhone() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<'overview' | 'readers' | 'reciters'>('overview');
   const [progress, setProgress] = useLocalState<{ done: number[]; lesson: number }>('qs.qiraat.progress', { done: [], lesson: 2 });
-  const { reciters } = useReciters();
+  const { reciters } = useReciters(true);
   useEffect(() => void window.scrollTo(0, 0), [tab]);
   const open = (i: number) => {
     const l = LESSONS[i];
@@ -116,13 +116,13 @@ export function QiraatPhone() {
         ))}
       {tab === 'reciters' &&
         (reciters.length ? (
-          NARRATORS.map((n) => {
+          NARRATORS.map((n, i) => {
             // The hundred and more of Hafs are in the library of reciters.
-            const list = n.key && n.key !== 'hafs' ? reciters.filter((r) => r.narratorIdentifier === `quran-${n.key}`) : [];
+            const list = n.key && n.key !== 'hafs' && NARRATORS.findIndex((x) => x.key === n.key) === i ? reciters.filter((r) => r.narratorIdentifier === `quran-${n.key}`) : [];
             return (
               list.length > 0 && (
                 <section key={n.id}>
-                  <Heading>{say(n.name)}</Heading>
+                  <Heading>{say(narrationName(`quran-${n.key}`) ?? n.name)}</Heading>
                   {list.map((r) => (
                     <Row key={r.identifier} icon={Headphones} title={ar ? r.name : r.englishName} to={`/reciters/${slugOf(r.identifier)}`} />
                   ))}

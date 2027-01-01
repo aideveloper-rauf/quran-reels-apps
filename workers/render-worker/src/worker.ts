@@ -12,6 +12,20 @@ import { generateQuranAssScript, type AssOverlayItem } from './ass-generator.js'
 import { buildScene, filterFfmpeg, ISTIADHA_TEXT, outputSize, unitPx } from '@quran-reels/scene';
 import { renderSceneOverlayWithBrowser } from './overlay-renderer.js';
 
+/** alignment_jobs.repeats_json: [[wordId, startMs, endMs], ...], phrases the reciter says again. */
+function parseRepeats(value: unknown): Array<{ wordId: number; startMs: number; endMs: number }> {
+  let v = value;
+  if (typeof v === 'string') {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(v)) return [];
+  return v.filter((r) => Array.isArray(r) && r.length === 3).map((r) => ({ wordId: Number(r[0]), startMs: Number(r[1]), endMs: Number(r[2]) }));
+}
+
 const CATEGORY_IMAGE_MAP: Record<string, string> = {
   dark_luxury: '/images/tpl-night-moon.jpg',
   classic: '/images/hero-arch-mosque.jpg',
@@ -292,7 +306,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
 
     // Load latest approved alignment job only (prevent duplicate/repeating Ayahs)
     const [latestAjRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT id FROM alignment_jobs
+      `SELECT id, repeats_json FROM alignment_jobs
        WHERE project_id = ? AND status = 'approved'
        ORDER BY created_at DESC LIMIT 1`,
       [projectId],
@@ -675,6 +689,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         startMs: Number(w.start_ms),
         endMs: Number(w.end_ms),
       })),
+      repeats: parseRepeats(latestAjRows[0].repeats_json),
       translations: translationsByAyah,
       customTextClips: clipRows
         .filter((c) => c.is_visible)

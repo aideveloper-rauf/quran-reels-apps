@@ -86,6 +86,15 @@
   box-shadow: var(--q-ring, none);
 }
 
+/* The first words of a visit, until their fonts are there (mushafFont.ts). */
+.q-wait :is(.q-word, .q-sign) {
+  visibility: hidden;
+}
+/* With the spaces between them, which would otherwise be seen as moving; apart, for browsers without :has(). */
+.q-wait :is(.q-text:has(.q-word, .q-glyph), :has(> .q-word), :has(> .q-glyph)) {
+  visibility: hidden;
+}
+
 /* Where ayahs run on in one paragraph, the ayah is shaded too: its shade, then the word's box, then all the words. */
 .q-flow .q-lit::before {
   z-index: 0;
@@ -295,3 +304,23 @@ html {
   --ap-on: #fbbf24;
   --ap-sheet: #211405;
 }
+
+/* The built words of a page (components/site/PageText.tsx). */
+.page-text { color: #cbd5e1; font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; }
+.page-text h2 { margin: 30px 0 8px; color: #f5f1e8; font-size: 20px; font-weight: 700; line-height: 1.35; }
+.page-text h2:first-child { margin-top: 0; }
+.page-text > h3 { margin: 26px 0 6px; color: #f5f1e8; font-weight: 700; }
+.page-article h1 { margin: 10px 0 14px; color: #f5f1e8; font-size: clamp(25px, 5vw, 36px); font-weight: 700; line-height: 1.25; }
+.page-text p { margin-top: 8px; }
+.page-text a { color: #e9c46a; text-decoration: underline; text-underline-offset: 3px; }
+.page-text ul { display: grid; gap: 6px 18px; margin-top: 10px; padding: 0; list-style: none; }
+.page-text ol { margin-top: 10px; padding-inline-start: 26px; list-style: decimal; }
+.page-text ol > li { margin-top: 14px; }
+.page-text .q { margin-top: 16px; font-family: 'Amiri', 'Traditional Arabic', serif; color: #fff; font-size: 25px; line-height: 2.1; text-align: start; }
+.page-text .names { display: grid; gap: 10px 22px; }
+.page-text .names > li { margin-top: 0; }
+.page-text .names b { margin-inline: 4px 10px; font-family: 'Amiri', serif; color: #f5d27a; font-size: 25px; font-weight: 400; line-height: 1.7; }
+.page-text details { margin-top: 10px; padding: 12px 16px; border: 1px solid rgb(255 255 255 / 0.1); border-radius: 16px; background: rgb(255 255 255 / 0.03); }
+.page-text summary { cursor: pointer; color: #f5f1e8; font-weight: 600; }
+.page-text summary h3 { display: inline; }
+@media (min-width: 640px) { .page-text ul, .page-text .names { grid-template-columns: 1fr 1fr; } }

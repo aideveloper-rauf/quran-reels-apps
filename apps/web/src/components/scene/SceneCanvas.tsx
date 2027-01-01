@@ -40,6 +40,10 @@ interface SceneCanvasProps {
   showSafeZone?: boolean;
   /** Assets dragged from the library panel and dropped onto the canvas. */
   onDropAsset?: (payload: { kind: 'element'; key: string; label: string }, at: { x: number; y: number }) => void;
+  /** The canvas stands in a screen turned a quarter clockwise (phone Studio held upright). */
+  rotated?: boolean;
+  /** Bigger handles, and two fingers resize and turn the selected layer. */
+  touch?: boolean;
 }
 
 interface LayerGeom {
@@ -87,6 +91,7 @@ type Gesture =
   | { kind: 'scale'; id: string; cx: number; cy: number; d0: number }
   | { kind: 'rotate'; id: string; cx: number; cy: number }
   | { kind: 'width'; id: string; cx: number }
+  | { kind: 'pinch'; id: string; d0: number; a0: number; rot0: number; turned: boolean }
   | { kind: 'stretch'; id: string; axis: 'x' | 'y'; cx: number; cy: number; rot: number; d0: number };
 
 export function SceneCanvas({
@@ -102,7 +107,16 @@ export function SceneCanvas({
   onAction,
   showSafeZone = false,
   onDropAsset,
+  rotated = false,
+  touch = false,
 }: SceneCanvasProps) {
+  // All positions below are in the canvas's own directions, also when the screen is turned.
+  const at = (e: { clientX: number; clientY: number }) => (rotated ? { x: e.clientY, y: -e.clientX } : { x: e.clientX, y: e.clientY });
+  const rootBox = useCallback(() => {
+    const r = rootRef.current!.getBoundingClientRect();
+    return rotated ? { left: r.top, top: -r.right, width: r.height, height: r.width } : { left: r.left, top: r.top, width: r.width, height: r.height };
+  }, [rotated]);
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
   const [dropHover, setDropHover] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<HTMLDivElement | null>(null);
@@ -133,10 +147,10 @@ export function SceneCanvas({
 
   const toClientCenter = useCallback(
     (g: LayerGeom) => {
-      const r = rootRef.current!.getBoundingClientRect();
+      const r = rootBox();
       return { cx: r.left + (g.x / 100) * r.width, cy: r.top + (g.y / 100) * r.height, rect: r };
     },
-    [],
+    [rootBox],
   );
 
   function beginGesture(e: ReactPointerEvent, g: Gesture) {
@@ -149,6 +163,19 @@ export function SceneCanvas({
 
   function handlePointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     if (!interactive || e.button !== 0) return;
+    if (touch) {
+      fingers.current.set(e.pointerId, at(e));
+      // A second finger: resize and turn what is selected.
+      if (fingers.current.size === 2 && selectedId) {
+        const g0 = layerGeom(scene, selectedId);
+        if (!g0) return;
+        if (gestureRef.current) onTransform(gestureRef.current.id, {}, 'end');
+        const [a, b] = [...fingers.current.values()];
+        beginGesture(e, { kind: 'pinch', id: selectedId, d0: Math.hypot(b.x - a.x, b.y - a.y), a0: Math.atan2(b.y - a.y, b.x - a.x), rot0: g0.rotation, turned: false });
+        return;
+      }
+      if (fingers.current.size > 2) return;
+    }
     rootRef.current?.focus({ preventScroll: true });
     // Topmost UNLOCKED layer under the pointer (locked layers are click-through, like Canva/Figma).
     const hit = document
@@ -163,16 +190,29 @@ export function SceneCanvas({
     onSelect(id);
     const g = layerGeom(scene, id);
     if (!g) return;
-    beginGesture(e, { kind: 'move', id, startX: e.clientX, startY: e.clientY, x0: g.x, y0: g.y });
+    beginGesture(e, { kind: 'move', id, startX: at(e).x, startY: at(e).y, x0: g.x, y0: g.y });
   }
 
   function handlePointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+    const p = at(e);
+    if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, p);
     const g = gestureRef.current;
     if (!g || !rootRef.current) return;
-    const rect = rootRef.current.getBoundingClientRect();
+    const rect = rootBox();
+    if (g.kind === 'pinch') {
+      if (fingers.current.size < 2) return;
+      const [a, b] = [...fingers.current.values()];
+      const factor = Math.max(0.1, Math.min(10, Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1, g.d0)));
+      let turn = ((Math.atan2(b.y - a.y, b.x - a.x) - g.a0) * 180) / Math.PI;
+      turn = ((turn + 540) % 360) - 180;
+      // Resizing must not tilt the text by accident: it turns only after a clear twist.
+      if (Math.abs(turn) > 12) g.turned = true;
+      onTransform(g.id, { scaleFactor: Number(factor.toFixed(3)), ...(g.turned && g.id !== 'ayahBadge' ? { rotation: Math.round(((g.rot0 + turn + 540) % 360) - 180) } : {}) }, 'move');
+      return;
+    }
     if (g.kind === 'move') {
-      let x = g.x0 + ((e.clientX - g.startX) / rect.width) * 100;
-      let y = g.y0 + ((e.clientY - g.startY) / rect.height) * 100;
+      let x = g.x0 + ((p.x - g.startX) / rect.width) * 100;
+      let y = g.y0 + ((p.y - g.startY) / rect.height) * 100;
       const snapV = !e.altKey && Math.abs(x - 50) < SNAP_PCT;
       const snapH = !e.altKey && Math.abs(y - 50) < SNAP_PCT;
       if (snapV) x = 50;
@@ -180,28 +220,29 @@ export function SceneCanvas({
       setGuides({ v: snapV, h: snapH });
       onTransform(g.id, { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) }, 'move');
     } else if (g.kind === 'scale') {
-      const d = Math.hypot(e.clientX - g.cx, e.clientY - g.cy);
+      const d = Math.hypot(p.x - g.cx, p.y - g.cy);
       const factor = Math.max(0.1, Math.min(10, d / Math.max(1, g.d0)));
       onTransform(g.id, { scaleFactor: Number(factor.toFixed(3)) }, 'move');
     } else if (g.kind === 'rotate') {
-      let deg = (Math.atan2(e.clientY - g.cy, e.clientX - g.cx) * 180) / Math.PI + 90;
+      let deg = (Math.atan2(p.y - g.cy, p.x - g.cx) * 180) / Math.PI + 90;
       if (deg > 180) deg -= 360;
       const snapTo = Math.round(deg / 45) * 45;
       if (!e.altKey && Math.abs(deg - snapTo) < 4) deg = snapTo;
       if (e.shiftKey) deg = Math.round(deg / 15) * 15;
       onTransform(g.id, { rotation: Math.round(deg) }, 'move');
     } else if (g.kind === 'stretch') {
-      const d = axisDistance(e.clientX, e.clientY, g.cx, g.cy, g.rot, g.axis);
+      const d = axisDistance(p.x, p.y, g.cx, g.cy, g.rot, g.axis);
       const factor = Math.max(0.05, Math.min(20, d / Math.max(1, g.d0)));
       onTransform(g.id, g.axis === 'x' ? { stretchXFactor: Number(factor.toFixed(3)) } : { stretchYFactor: Number(factor.toFixed(3)) }, 'move');
     } else if (g.kind === 'width') {
-      const wPx = Math.abs(e.clientX - g.cx) * 2;
+      const wPx = Math.abs(p.x - g.cx) * 2;
       const pct = Math.max(10, Math.min(100, (wPx / rect.width) * 100));
       onTransform(g.id, { widthPct: Number(pct.toFixed(1)) }, 'move');
     }
   }
 
   function endGesture(e: ReactPointerEvent<HTMLDivElement>) {
+    fingers.current.delete(e.pointerId);
     const g = gestureRef.current;
     if (!g) return;
     gestureRef.current = null;
@@ -243,7 +284,7 @@ export function SceneCanvas({
     if (selectedId && !layerGeom(scene, selectedId)) onSelect(null);
   }, [scene, selectedId, onSelect]);
 
-  const handleSize = 10;
+  const handleSize = touch ? 20 : 10;
   const showBox = interactive && geom && box;
   // Keep the floating toolbar inside the canvas: below the layer, or above it near the bottom edge.
   const toolbarAbove = geom ? geom.y > 72 : false;
@@ -311,8 +352,9 @@ export function SceneCanvas({
           style={{
             left: `${geom.x}%`,
             top: `${geom.y}%`,
-            width: box.w * geom.sx,
-            height: box.h * geom.sy,
+            // On a phone the handles stay around a small element instead of covering it.
+            width: Math.max(touch ? 58 : 0, box.w * geom.sx),
+            height: Math.max(touch && geom.stretchable ? 58 : 0, box.h * geom.sy),
             transform: `translate(-50%, -50%) rotate(${geom.rotation}deg)`,
           }}
         >
@@ -324,7 +366,7 @@ export function SceneCanvas({
               title="Resize"
               onPointerDown={(e) => {
                 const { cx, cy } = toClientCenter(geom);
-                beginGesture(e, { kind: 'scale', id: selectedId, cx, cy, d0: Math.hypot(e.clientX - cx, e.clientY - cy) });
+                beginGesture(e, { kind: 'scale', id: selectedId, cx, cy, d0: Math.hypot(at(e).x - cx, at(e).y - cy) });
               }}
               className="pointer-events-auto absolute rounded-full border-2 border-[#07111F] bg-[#F7E3A3]"
               style={{
@@ -348,13 +390,13 @@ export function SceneCanvas({
                 onPointerDown={(e) => {
                   const { cx, cy } = toClientCenter(geom);
                   if (geom.stretchable) {
-                    beginGesture(e, { kind: 'stretch', id: selectedId, axis: 'x', cx, cy, rot: geom.rotation, d0: axisDistance(e.clientX, e.clientY, cx, cy, geom.rotation, 'x') });
+                    beginGesture(e, { kind: 'stretch', id: selectedId, axis: 'x', cx, cy, rot: geom.rotation, d0: axisDistance(at(e).x, at(e).y, cx, cy, geom.rotation, 'x') });
                   } else {
                     beginGesture(e, { kind: 'width', id: selectedId, cx });
                   }
                 }}
                 className="pointer-events-auto absolute top-1/2 -translate-y-1/2 rounded-full border-2 border-[#07111F] bg-[#F7E3A3]"
-                style={{ width: 7, height: 18, [side === 'w' ? 'left' : 'right']: -3.5, cursor: 'ew-resize' }}
+                style={{ width: touch ? 12 : 7, height: touch ? 26 : 18, [side === 'w' ? 'left' : 'right']: touch ? -6 : -3.5, cursor: 'ew-resize' }}
               />
             ))}
           {geom.stretchable &&
@@ -365,10 +407,10 @@ export function SceneCanvas({
                 title="Stretch height"
                 onPointerDown={(e) => {
                   const { cx, cy } = toClientCenter(geom);
-                  beginGesture(e, { kind: 'stretch', id: selectedId, axis: 'y', cx, cy, rot: geom.rotation, d0: axisDistance(e.clientX, e.clientY, cx, cy, geom.rotation, 'y') });
+                  beginGesture(e, { kind: 'stretch', id: selectedId, axis: 'y', cx, cy, rot: geom.rotation, d0: axisDistance(at(e).x, at(e).y, cx, cy, geom.rotation, 'y') });
                 }}
                 className="pointer-events-auto absolute left-1/2 -translate-x-1/2 rounded-full border-2 border-[#07111F] bg-[#F7E3A3]"
-                style={{ width: 18, height: 7, [side === 'n' ? 'top' : 'bottom']: -3.5, cursor: 'ns-resize' }}
+                style={{ width: touch ? 26 : 18, height: touch ? 12 : 7, [side === 'n' ? 'top' : 'bottom']: touch ? -6 : -3.5, cursor: 'ns-resize' }}
               />
             ))}
           {selectedId !== 'ayahBadge' && (
@@ -381,8 +423,8 @@ export function SceneCanvas({
                   const { cx, cy } = toClientCenter(geom);
                   beginGesture(e, { kind: 'rotate', id: selectedId, cx, cy });
                 }}
-                className="pointer-events-auto absolute left-1/2 flex h-5 w-5 -translate-x-1/2 cursor-grab items-center justify-center rounded-full border-2 border-[#07111F] bg-[#F7E3A3] text-[#07111F]"
-                style={{ top: -30 }}
+                className={`pointer-events-auto absolute left-1/2 flex ${touch ? 'h-7 w-7' : 'h-5 w-5'} -translate-x-1/2 cursor-grab items-center justify-center rounded-full border-2 border-[#07111F] bg-[#F7E3A3] text-[#07111F]`}
+                style={{ top: touch ? -42 : -30 }}
               >
                 <RotateCw className="h-3 w-3" />
               </span>

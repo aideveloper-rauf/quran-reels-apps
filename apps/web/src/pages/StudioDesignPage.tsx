@@ -127,6 +127,7 @@ export function StudioDesignPage({
   const [recitationDurationMs, setRecitationDurationMs] = useState(0);
   const [ayahs, setAyahs] = useState<SyncCanonicalAyah[]>([]);
   const [timings, setTimings] = useState<WordTimingEntry[]>([]);
+  const [repeats, setRepeats] = useState<Array<{ wordId: number; startMs: number; endMs: number }> | undefined>();
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
 
   // Design State
@@ -414,6 +415,7 @@ export function StudioDesignPage({
         setProjects(projListRes.projects);
         setAyahs(latestSync.ayahs);
         setTimings(latestSync.alignment?.words ?? []);
+        setRepeats(latestSync.alignment?.repeats);
         setReciterName(latestSync.project.reciterName);
         setRecitationDurationMs(latestSync.project.recitationDurationMs);
 
@@ -907,6 +909,7 @@ export function StudioDesignPage({
                 showTranslation={showTranslation}
                 ayahs={ayahs}
                 timings={timings}
+                repeats={repeats}
                 streamUrl={streamUrl}
                 durationMs={recitationDurationMs}
                 onOpenFullscreen={() => setFullscreenOpen(true)}
@@ -1153,6 +1156,7 @@ export function StudioDesignPage({
               showTranslation={showTranslation}
               ayahs={ayahs}
               timings={timings}
+              repeats={repeats}
               streamUrl={streamUrl}
               durationMs={recitationDurationMs}
               onOpenFullscreen={() => setFullscreenOpen(false)}

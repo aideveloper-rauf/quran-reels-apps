@@ -469,7 +469,7 @@ export function RecitationListPanel({
                         </>
                       )}
                       <span>•</span>
-                      <span>{rec.quraniReciter ? 'Qurani.ai' : rec.licenseType}</span>
+                      <span>{rec.licenseType}</span>
                     </div>
                   </div>
                 </div>

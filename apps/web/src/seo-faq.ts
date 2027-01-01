@@ -233,4 +233,40 @@ export const SECTION_FAQ: Record<string, { en: Qa[]; ar: Qa[] }> = {
       ['هل صانع المقاطع القرآنية مجاني؟', 'نعم. وتُحفظ الملفات المرفوعة والمقاطع الجاهزة 24 ساعة، فنزّل مقطعك حين يكتمل.'],
     ],
   },
+  '/99-names-of-allah': {
+    en: [
+      ['What does Asma ul Husna mean?', 'Asma ul Husna (al-Asma’ al-Husna) means “the Most Beautiful Names”. The expression is used in the Quran for the names of Allah, for example in 7:180, 17:110, 20:8 and 59:24.'],
+      ['How many names of Allah are there?', 'A hadith in Sahih al-Bukhari and Sahih Muslim speaks of ninety-nine names, one hundred less one. This page shows the well-known list of 99.'],
+    ],
+    ar: [],
+  },
+  '/ayatul-kursi': {
+    en: [
+      ['Where is Ayatul Kursi in the Quran?', 'Ayatul Kursi is ayah 255 of Surah Al-Baqarah (2:255), in the third juz.'],
+      ['What does Ayatul Kursi mean?', '“Kursi” is usually translated as footstool or chair, so the name means “the Verse of the Kursi”. The ayah speaks of the oneness of Allah, His life, knowledge and power over the heavens and the earth.'],
+      ['How can I listen to Ayatul Kursi?', 'Open Surah Al-Baqarah at ayah 255 on Quran Studio, choose a reciter and press play. The words are lit as they are recited.'],
+    ],
+    ar: [],
+  },
+  '/quranic-duas': {
+    en: [
+      ['What are the Rabbana duas?', 'They are supplications in the Quran that begin with the word “Rabbana”, which means “our Lord”. One of the best known is in Surah Al-Baqarah, 2:201.'],
+      ['Where do these duas come from?', 'Each one is taken from an ayah of the Quran. Its surah and ayah number stand under it, with a link to read and hear it in its place.'],
+    ],
+    ar: [],
+  },
+  '/40-hadith-nawawi': {
+    en: [
+      ['How many hadiths are in the 40 Hadith of an-Nawawi?', 'There are 42 hadiths, although the collection is known as the Forty.'],
+      ['Who was Imam an-Nawawi?', 'Yahya ibn Sharaf an-Nawawi (631–676 AH / 1233–1277 CE) was a scholar of hadith and Shafi‘i law from Nawa in Syria. He also wrote Riyad as-Salihin.'],
+    ],
+    ar: [],
+  },
+  '/40-hadith-qudsi': {
+    en: [
+      ['What is a hadith qudsi?', 'A hadith in which the Prophet Muhammad ﷺ relates words of Allah.'],
+      ['What is the difference between a hadith qudsi and the Quran?', 'The Quran is the word of Allah in its exact wording and is recited in prayer. A hadith qudsi is not part of the Quran and is not recited in prayer in its place.'],
+    ],
+    ar: [],
+  },
 };

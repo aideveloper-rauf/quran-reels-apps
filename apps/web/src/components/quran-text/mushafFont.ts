@@ -33,9 +33,32 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l);
 };
 
+/**
+ * The first words of a visit stay unseen (index.css, .q-wait) until their fonts are there, so the lines do not jump as each
+ * font arrives. Never longer than 1.5 seconds: after that the text font shows, as it does on a slow or lost connection.
+ */
+let waiting = true;
+let pending = 0;
+let limit = 0;
+function show() {
+  waiting = false;
+  window.clearTimeout(limit);
+  document.documentElement.classList.remove('q-wait');
+}
+function begin() {
+  pending += 1;
+  if (waiting && !limit) limit = window.setTimeout(show, 1500);
+}
+/** After the list of words the browser needs a moment to say which pages are near the screen. */
+function done(wait = 0) {
+  pending -= 1;
+  if (waiting) window.setTimeout(() => pending === 0 && show(), wait);
+}
+
 export function setMushafFont(use: boolean) {
   if (on === use) return;
   on = use;
+  document.documentElement.classList.toggle('q-wait', use && waiting);
   tell();
 }
 
@@ -53,6 +76,7 @@ function again(key: string, load: () => void) {
 function loadSurah(s: number) {
   if (surahs.has(s) || s < 1 || s > 114) return;
   surahs.add(s);
+  begin();
   fetch(`/qcf/w/${s}.json`)
     .then((r) => (r.ok ? (r.json() as Promise<Row[]>) : Promise.reject(new Error(String(r.status)))))
     .then((rows) => {
@@ -70,12 +94,14 @@ function loadSurah(s: number) {
     .catch(() => {
       surahs.delete(s);
       again(`w${s}`, () => loadSurah(s));
-    });
+    })
+    .finally(() => done(150));
 }
 
 function loadPage(page: number) {
   if (pages.has(page) || typeof FontFace === 'undefined') return;
   pages.set(page, 'loading');
+  begin();
   // The line metrics of the text font: a line does not grow or move when the drawing takes the place of the text.
   const font = new FontFace(family(page), `url(/qcf/p${page}.woff2)`, { ascentOverride: '136%', descentOverride: '73%', lineGapOverride: '0%' });
   font
@@ -88,7 +114,8 @@ function loadPage(page: number) {
     .catch(() => {
       pages.delete(page);
       again(`p${page}`, () => loadPage(page));
-    });
+    })
+    .finally(() => done());
 }
 
 // A long surah has up to 48 pages: only those near the screen are fetched.

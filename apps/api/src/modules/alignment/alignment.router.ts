@@ -15,8 +15,10 @@ import {
   isLocalStorageDriver,
   resolveLocalObjectPath,
 } from '../../providers/object-storage/r2.js';
-import { requestAlignment, requestAlignmentWithIntro } from './local-aligner.js';
+import { requestAlignment, requestAlignmentWithIntro } from './local-aligner.js';
+
 import { parseAyahTimings } from '../../integrations/qurani/qurani-recitation.js';
+import { parseMeasuredTimings, timingsForWords, type MeasuredTimings } from '../../integrations/recitations/measured-timings.js';
 
 /** Whether the project's recitation starts with the Isti'adha (project setting). */
 function projectIstiadha(settingsJson: unknown): boolean {
@@ -62,6 +64,73 @@ async function alignmentAudioSource(objectKey: unknown, externalUrl?: unknown): 
 }
 
 export const alignmentRouter = Router();
+
+/** Inserts all word timings of a job in one go (hundreds of single inserts made Auto Sync slow). */
+async function insertWordTimings(conn: mysql.PoolConnection, jobId: string, words: Array<[wordId: number, startMs: number, endMs: number, confidence: number]>): Promise<void> {
+  for (let i = 0; i < words.length; i += 500) {
+    await conn.query('INSERT INTO word_timings (alignment_job_id, word_id, start_ms, end_ms, confidence, is_manual_override) VALUES ?', [
+      words.slice(i, i + 500).map(([id, s, e, c]) => [jobId, id, s, e, c, false]),
+    ]);
+  }
+}
+
+/** A finished sync from the word times that came with the recitation: ready at once, nothing is measured. */
+async function saveMeasuredSync(
+  pool: mysql.Pool,
+  p: { projectId: string; recitationId: string; reading: string; userId: string; measured: MeasuredTimings; ayahCount: number },
+): Promise<string> {
+  const jobId = crypto.randomUUID();
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.query(
+      `INSERT INTO alignment_jobs
+         (id, project_id, recitation_id, model_version, reading, status, overall_confidence, repeats_json, approved_by_user_id, approved_at)
+       VALUES (?, ?, ?, 'published word times', ?, 'approved', ?, ?, ?, CURRENT_TIMESTAMP(3))`,
+      [
+        jobId,
+        p.projectId,
+        p.recitationId,
+        p.reading,
+        p.measured.words.reduce((n, w) => n + w[3], 0) / p.measured.words.length,
+        p.measured.repeats.length ? JSON.stringify(p.measured.repeats) : null,
+        p.userId,
+      ],
+    );
+    await insertWordTimings(conn, jobId, p.measured.words);
+    await conn.query(`UPDATE projects SET recitation_id = ?, status = 'verification_pending' WHERE id = ?`, [p.recitationId, p.projectId]);
+    await recordRevision(conn, {
+      projectId: p.projectId,
+      alignmentJobId: jobId,
+      actionType: 'Auto Sync',
+      summary: 'Word times of this recording, as published',
+      ayahCount: p.ayahCount,
+      wordCount: p.measured.words.length,
+      userId: p.userId,
+    });
+    await conn.commit();
+    return jobId;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+/** alignment_jobs.repeats_json as the web app reads it. */
+function repeatsOf(value: unknown): Array<{ wordId: number; startMs: number; endMs: number }> {
+  let v = value;
+  if (typeof v === 'string') {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(v)) return [];
+  return v.filter((r) => Array.isArray(r) && r.length === 3).map((r) => ({ wordId: Number(r[0]), startMs: Number(r[1]), endMs: Number(r[2]) }));
+}
 
 async function recordRevision(
   conn: mysql.PoolConnection | mysql.Pool,
@@ -188,7 +257,7 @@ alignmentRouter.post('/projects/:projectId/alignment', requireAuth, requirePermi
     }
 
     const [recRows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, reading, duration_ms, object_key, external_stream_url, surah_number, ayah_timings_json FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',
+      'SELECT id, reading, duration_ms, object_key, external_stream_url, surah_number, ayah_timings_json, word_timings_json FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',
       [recitationId, req.authUser!.userId],
     );
     if (recRows.length === 0) {
@@ -294,13 +363,7 @@ alignmentRouter.post('/projects/:projectId/alignment', requireAuth, requirePermi
         ],
       );
 
-      for (const w of workerResult.words) {
-        await conn.query(
-          `INSERT INTO word_timings (alignment_job_id, word_id, start_ms, end_ms, confidence, is_manual_override)
-           VALUES (?, ?, ?, ?, ?, FALSE)`,
-          [jobId, w.wordId, w.startMs, w.endMs, w.confidence],
-        );
-      }
+      await insertWordTimings(conn, jobId, workerResult.words.map((w) => [w.wordId, w.startMs, w.endMs, w.confidence]));
 
       await conn.query(
         `UPDATE projects SET recitation_id = ?, status = 'aligning' WHERE id = ?`,
@@ -340,7 +403,7 @@ alignmentRouter.get('/alignment/:jobId', requireAuth, async (req, res, next) => 
 
     const [jobRows] = await pool.query<mysql.RowDataPacket[]>(
       `SELECT aj.id, aj.project_id, aj.recitation_id, aj.model_version, aj.reading,
-              aj.status, aj.overall_confidence, aj.error_message, aj.approved_at
+              aj.status, aj.overall_confidence, aj.repeats_json, aj.error_message, aj.approved_at
        FROM alignment_jobs aj
        INNER JOIN projects p ON p.id = aj.project_id AND p.user_id = ?
        WHERE aj.id = ?`,
@@ -386,6 +449,7 @@ alignmentRouter.get('/alignment/:jobId', requireAuth, async (req, res, next) => 
       errorMessage: j.error_message ? String(j.error_message) : null,
       approvedAt: j.approved_at ? new Date(j.approved_at).toISOString() : null,
       words,
+      repeats: repeatsOf(j.repeats_json),
     };
 
     res.json({ alignment: detail });
@@ -601,7 +665,7 @@ alignmentRouter.get('/projects/:projectId/alignment/latest', requireAuth, async 
     }));
 
     const [jobRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT id, project_id, recitation_id, model_version, reading, status, overall_confidence, error_message, approved_at
+      `SELECT id, project_id, recitation_id, model_version, reading, status, overall_confidence, repeats_json, error_message, approved_at
        FROM alignment_jobs
        WHERE project_id = ?
        ORDER BY created_at DESC
@@ -643,6 +707,7 @@ alignmentRouter.get('/projects/:projectId/alignment/latest', requireAuth, async 
           confidence: Number(w.confidence),
           isManualOverride: Boolean(w.is_manual_override),
         })),
+        repeats: repeatsOf(j.repeats_json),
       };
     }
 
@@ -727,7 +792,7 @@ alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, requir
     }
 
     const [recRows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, reading, duration_ms, object_key, external_stream_url, surah_number, ayah_timings_json FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',
+      'SELECT id, reading, duration_ms, object_key, external_stream_url, surah_number, ayah_timings_json, word_timings_json FROM recitations WHERE id = ? AND (uploaded_by_user_id IS NULL OR uploaded_by_user_id = ?)',
       [recitationId, req.authUser!.userId],
     );
     if (recRows.length === 0) {
@@ -775,6 +840,14 @@ alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, requir
     // Where each Ayah starts (word index), so boundaries can snap to real pauses.
     const segmentStarts = wordRows.map((w, i) => (i > 0 && w.seq !== wordRows[i - 1].seq ? i : -1)).filter((i) => i > 0);
 
+    const known = parseMeasuredTimings(recitation.word_timings_json);
+    const measured = known ? timingsForWords(known, canonicalWords.map((w) => w.wordId)) : null;
+    if (measured) {
+      const readyId = await saveMeasuredSync(pool, { projectId, recitationId, reading: String(project.edition_reading), userId, measured, ayahCount });
+      res.status(201).json({ jobId: readyId, status: 'approved' });
+      return;
+    }
+
     const jobId = crypto.randomUUID();
     await pool.query(
       `INSERT INTO alignment_jobs
@@ -812,13 +885,7 @@ alignmentRouter.post('/projects/:projectId/alignment/start', requireAuth, requir
         const conn = await pool.getConnection();
         try {
           await conn.beginTransaction();
-          for (const w of workerResult.words) {
-            await conn.query(
-              `INSERT INTO word_timings (alignment_job_id, word_id, start_ms, end_ms, confidence, is_manual_override)
-               VALUES (?, ?, ?, ?, ?, FALSE)`,
-              [jobId, w.wordId, w.startMs, w.endMs, w.confidence],
-            );
-          }
+          await insertWordTimings(conn, jobId, workerResult.words.map((w) => [w.wordId, w.startMs, w.endMs, w.confidence]));
           await conn.query(
             `UPDATE alignment_jobs
              SET model_version = ?, status = 'needs_review', overall_confidence = ?, error_message = NULL

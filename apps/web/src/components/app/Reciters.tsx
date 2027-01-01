@@ -6,6 +6,7 @@ import type { DiscoverReciter } from '@quran-reels/shared-types';
 import { setPageSeo } from '../../seo.ts';
 import { listenStorage } from '../listen/listenData.ts';
 import { ReciterAvatar } from '../listen/ListenChrome.tsx';
+import { narrationName } from '../qiraat/qiraat.ts';
 import { norm } from '../search/search.ts';
 import { useLocalState } from '../site/PageKit.tsx';
 import night from '../../assets/app/night.webp';
@@ -39,7 +40,7 @@ export function ReciterLibrary() {
   const { say } = useSay();
   const text = useReciterText();
   const navigate = useNavigate();
-  const { reciters, failed } = useReciters();
+  const { reciters, failed } = useReciters(true);
   const [tab, setTab] = useState<'all' | 'known' | 'region' | 'az'>('all');
   const [q, setQ] = useState('');
   const [grid, setGrid] = useLocalState('qs.reciters.grid', false);
@@ -49,7 +50,7 @@ export function ReciterLibrary() {
 
   const groups = useMemo(() => {
     const s = norm(q.trim());
-    let list = reciters.filter((r) => (!onlyFav || fav.includes(r.identifier)) && (!s || norm(`${r.name} ${r.englishName} ${r.nationality?.en ?? ''} ${r.nationality?.ar ?? ''}`).includes(s)));
+    let list = reciters.filter((r) => (onlyFav ? fav.includes(r.identifier) : r.isQuranRecitation) && (!s || norm(`${r.name} ${r.englishName} ${r.nationality?.en ?? ''} ${r.nationality?.ar ?? ''}`).includes(s)));
     const byName = (a: DiscoverReciter, b: DiscoverReciter) => text.name(a).localeCompare(text.name(b));
     if (tab === 'known') list = list.filter((r) => rank(r) < 999).sort((a, b) => rank(a) - rank(b));
     else if (tab === 'all') list = [...list].sort((a, b) => rank(a) - rank(b) || Number(b.syncReady ?? false) - Number(a.syncReady ?? false) || byName(a, b));
@@ -157,9 +158,11 @@ export function ReciterProfile() {
   const { say, ar } = useSay();
   const text = useReciterText();
   const navigate = useNavigate();
-  const { reciters, failed } = useReciters();
+  const { reciters, failed } = useReciters(true);
   const r = reciters.find((x) => slugOf(x.identifier) === slug);
   const id = r?.identifier ?? '';
+  const other = Boolean(r && !r.isQuranRecitation);
+  const narration = r ? narrationName(r.narratorIdentifier) : null;
   const surahs = useSurahs();
   const names = useNames(surahs);
   const saved = useSaved();
@@ -168,7 +171,8 @@ export function ReciterProfile() {
   const [tab, setTab] = useState<'surahs' | 'lists' | 'about'>('surahs');
   const [copied, setCopied] = useState(false);
   useEffect(() => {
-    if (r) setPageSeo({ title: `${r.englishName} — Listen to the Quran | Quran Studio`, description: `Listen to the Quran recited by ${r.englishName}: all 114 surahs, free.`, path: `/reciters/${slug}` });
+    if (r) setPageSeo({ title: `${r.englishName}${other && narration ? ` (${narration[0]})` : ''} — Listen to the Quran | Quran Studio`, description: `Listen to the Quran recited by ${r.englishName}: all 114 surahs, free.`, path: `/reciters/${slug}` });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r, slug]);
   const mine = lists.filter((p) => p.items.some((i) => i.reciter === id));
   const kept = saved.filter((s) => s.reciter === id);
@@ -208,7 +212,7 @@ export function ReciterProfile() {
       }
     >
       {!r ? (
-        (failed || reciters.length > 0) && <Empty icon={UserRound}>{say(['This reciter was not found.', 'لم يُعثر على هذا القارئ.'])}</Empty>
+        failed || reciters.length > 0 ? <Empty icon={UserRound}>{say(['This reciter was not found.', 'لم يُعثر على هذا القارئ.'])}</Empty> : <div className="min-h-dvh" />
       ) : (
         <>
           <Hero src={kaaba} className="h-[190px]">
@@ -221,6 +225,7 @@ export function ReciterProfile() {
                     {flag(r.nationality?.code)} {text.country(r)}
                   </p>
                 )}
+                {other && narration && <p className="mt-1 text-[15px] text-[#FDE68A] [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">{say(narration)}</p>}
                 {text.style(r) && <p className="mt-2 w-fit rounded-full border border-[#EAB93C]/80 bg-black/50 px-3 py-1 text-[14px] text-[#FDE68A]">{text.style(r)}</p>}
               </div>
             </div>
@@ -245,7 +250,7 @@ export function ReciterProfile() {
             <ul>
               {surahs.map((s) => (
                 <li key={s.surahNumber} className={`${CARD} mb-2 [content-visibility:auto] [contain-intrinsic-size:auto_64px]`}>
-                  <button type="button" onClick={() => navigate(`/listen/${s.surahNumber}?reciter=${id}&play=1`)} className="flex min-h-[62px] w-full items-center gap-3.5 px-3 text-start">
+                  <button type="button" onClick={() => navigate(other ? `/qiraat?n=${(r.narratorIdentifier ?? '').replace(/^quran-/, '')}&surah=${s.surahNumber}&ayah=1&reciter=${id}` : `/listen/${s.surahNumber}?reciter=${id}&play=1`)} className="flex min-h-[62px] w-full items-center gap-3.5 px-3 text-start">
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#B8923F]/60 bg-black/25 text-[15px] font-bold tabular-nums text-[#FACC15]">{s.surahNumber}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[16.5px] font-semibold text-white">{names.surah(s.surahNumber)}</span>
@@ -267,7 +272,7 @@ export function ReciterProfile() {
           {tab === 'about' && (
             <>
               {text.country(r) && <Row icon={UserRound} title={say(['Country', 'البلد'])} right={<span className="text-[15px] text-[#E3ECE9]">{text.country(r)}</span>} />}
-              <Row icon={BookOpen} title={say(['Narration', 'الرواية'])} right={<span className="text-[15px] text-[#E3ECE9]">{say(['Hafs from ‘Asim', 'حفص عن عاصم'])}</span>} />
+              <Row icon={BookOpen} title={say(['Narration', 'الرواية'])} right={<span className="text-[15px] text-[#E3ECE9]">{say(narration ?? ['Not given', 'غير مذكورة'])}</span>} />
               {text.style(r) && <Row icon={Waves} title={say(['Style', 'نوع التلاوة'])} right={<span className="text-[15px] text-[#E3ECE9]">{text.style(r)}</span>} />}
               <p className="mt-2 text-[14px] leading-relaxed text-[#9FB5AE]">{say(['Only facts given by our sources are shown. Recitations and their credits are listed on the sources page.', 'لا نعرض إلا ما ذكرته مصادرنا. تجد مصادر التلاوات في صفحة المصادر.'])}</p>
               <Link to="/content-sources" className="mt-1 inline-block py-2 text-[15px] text-[#FDE68A] underline">

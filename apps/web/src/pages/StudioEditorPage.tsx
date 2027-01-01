@@ -171,6 +171,8 @@ export function StudioEditorPage({
   const [fontSize, setFontSize] = useState(28);
   const [textColor, setTextColor] = useState('#F5F1E8');
   const [highlightColor, setHighlightColor] = useState('#D4AF6A');
+  /** Phrases the reciter says again: the highlight goes back with the voice. */
+  const [repeats, setRepeats] = useState<Array<{ wordId: number; startMs: number; endMs: number }> | undefined>();
   const [alignment, setAlignment] = useState<'left' | 'center' | 'right'>('center');
   const [lineSpacing, setLineSpacing] = useState(1.85);
   const [audioVolume, setAudioVolume] = useState(0.9);
@@ -239,6 +241,7 @@ export function StudioEditorPage({
         setProjectTitle(proj.title || 'Untitled Quran Video');
         setAyahs(syncRes.ayahs);
         setTimings(syncRes.alignment?.words ?? []);
+        setRepeats(syncRes.alignment?.repeats);
         setReciterName(syncRes.project.reciterName);
         setTotalDurationMs(editorRes.totalDurationMs);
         setTracks(editorRes.tracks);
@@ -845,6 +848,7 @@ export function StudioEditorPage({
         startMs: w.startMs,
         endMs: w.endMs,
       })),
+      repeats: timings.length > 0 ? repeats : undefined,
       translations,
       customTextClips: clips
         .filter((c) => typeof c.properties?.customText === 'string' && trackVisible.get(c.trackId) !== false)

@@ -63,7 +63,7 @@ export function AyahEnd({ surah, ayah, className = 'text-[#E9C46A]' }: { surah: 
         <Drawn glyph={glyph}>{arabic(ayah)}</Drawn>
       ) : (
         // Drawn, not written with the sign U+06DD: Safari puts the number beside that sign, not inside it.
-        <span ref={ref} className="relative inline-flex h-[1.3em] w-[1.3em] items-center justify-center align-middle leading-none">
+        <span ref={ref} className="q-sign relative inline-flex h-[1.3em] w-[1.3em] items-center justify-center align-middle leading-none">
           <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
             <rect x="7.5" y="7.5" width="25" height="25" rx="2" />
             <rect x="7.5" y="7.5" width="25" height="25" rx="2" transform="rotate(45 20 20)" />

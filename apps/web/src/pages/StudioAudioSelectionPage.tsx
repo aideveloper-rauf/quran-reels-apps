@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import type {
   ProjectSummary,
   DiscoverReciter,
+  StudioReciterOption,
   Recitation,
   TemplateItem,
   UserProfile,
@@ -192,9 +193,8 @@ export function StudioAudioSelectionPage({
     void fetchRecitations();
   }, [fetchRecitations]);
 
-  // Real reciters from Qurani.ai, shown inside the Recitation Library. Only those that can serve
-  // the project's ayahs are listed: reciters with per-ayah audio for any selection (exact ayah
-  // timing), reciters with whole-surah audio only when the whole surah is selected.
+  // The reciters of our own catalogue, shown inside the Recitation Library. The server says which of
+  // them can serve the project's ayahs (any part of a surah is cut from the whole recording).
   const [quraniReciters, setQuraniReciters] = useState<DiscoverReciter[]>([]);
   const [surahAyahCounts, setSurahAyahCounts] = useState<Map<number, number>>(new Map());
   const [preparing, setPreparing] = useState<{ name: string; ayahs: number } | null>(null);
@@ -205,7 +205,7 @@ export function StudioAudioSelectionPage({
       .reciters()
       .then((r) => !cancelled && setQuraniReciters(r.reciters.filter((x) => x.isQuranRecitation)))
       .catch(() => {
-        /* Qurani.ai unavailable: the library still lists our own recordings */
+        /* the library still lists our own recordings */
       });
     api
       .getSurahs()
@@ -226,43 +226,56 @@ export function StudioAudioSelectionPage({
     return { surah: surahsInProject[0], from, to, wholeSurah: Boolean(count) && from === 1 && to === count, count: count ?? to };
   }, [projectVerses, surahAyahCounts]);
 
+  const [usable, setUsable] = useState<Map<string, StudioReciterOption>>(new Map());
+  useEffect(() => {
+    if (!selectionRange || !surahAyahCounts.size) return;
+    let cancelled = false;
+    api.discover
+      .studioReciters(selectionRange.surah, selectionRange.from, selectionRange.to)
+      .then((r) => !cancelled && setUsable(new Map(r.reciters.filter((x) => !x.tooLong).map((x) => [x.identifier, x]))))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectionRange, surahAyahCounts]);
+
   const quraniEntries = useMemo<Recitation[]>(() => {
     if (!selectionRange) return [];
     const q = searchQuery.trim().toLowerCase();
     return quraniReciters
-      .filter((r) => r.perAyahAudio || (selectionRange.wholeSurah && r.wholeSurahAudio))
+      .filter((r) => usable.has(r.identifier))
       .filter((r) => !readingFilter || readingFilter === 'hafs_an_asim')
       .filter((r) => !styleFilter || (r.recitationType ?? '').toLowerCase() === styleFilter.toLowerCase())
       .filter((r) => !q || r.englishName.toLowerCase().includes(q) || r.name.includes(searchQuery.trim()))
       .map((r) => ({
-        id: `qurani:${r.identifier}`,
-        reciterId: `qurani:${r.identifier}`,
+        id: `rec:${r.identifier}`,
+        reciterId: `rec:${r.identifier}`,
         reciterName: r.englishName,
         reciterNameArabic: r.name,
         style: r.recitationType,
         surahNumber: selectionRange.surah,
-        ayahStart: r.perAyahAudio ? selectionRange.from : 1,
-        ayahEnd: r.perAyahAudio ? selectionRange.to : selectionRange.count,
+        ayahStart: selectionRange.from,
+        ayahEnd: selectionRange.to,
         reading: 'hafs_an_asim',
-        durationMs: 0,
-        licenseType: 'Qurani.ai (free, non-commercial)',
-        attributionText: `Recitation: ${r.englishName} — audio via Qurani.ai`,
+        durationMs: usable.get(r.identifier)?.durationMs ?? 0,
+        licenseType: 'MP3Quran.net',
+        attributionText: `Recitation: ${r.englishName}, MP3Quran.net`,
         isUserUpload: false,
         hasAudioStream: true,
         reciterImageUrl: r.imageUrl,
         reciterCountry: r.nationality?.en ?? null,
         quraniReciter: r.identifier,
-        exactAyahTiming: r.perAyahAudio,
+        exactAyahTiming: usable.get(r.identifier)?.words === true,
       }));
-  }, [quraniReciters, selectionRange, readingFilter, styleFilter, searchQuery]);
+  }, [quraniReciters, usable, selectionRange, readingFilter, styleFilter, searchQuery]);
 
-  /** Photo/country for a prepared Qurani.ai recording (its reciter id is "qurani:<edition>"). */
+  /** Photo/country for a prepared recording (its reciter id is "rec:<id>", older ones "qurani:<id>"). */
   const decorate = useCallback(
     (rec: Recitation): Recitation => {
-      const id = rec.reciterId?.startsWith('qurani:') ? rec.reciterId.slice(7) : null;
+      const id = /^(?:rec|qurani):(.+)$/.exec(rec.reciterId ?? '')?.[1] ?? null;
       const info = id ? quraniReciters.find((r) => r.identifier === id) : null;
       return info
-        ? { ...rec, reciterImageUrl: info.imageUrl, reciterCountry: info.nationality?.en ?? null, exactAyahTiming: info.perAyahAudio }
+        ? { ...rec, reciterImageUrl: info.imageUrl, reciterCountry: info.nationality?.en ?? null, exactAyahTiming: Boolean(info.syncReady || info.ayahSync) }
         : rec;
     },
     [quraniReciters],
@@ -318,7 +331,7 @@ export function StudioAudioSelectionPage({
 
   /** The list row to highlight: a prepared Qurani.ai recording highlights its reciter's row. */
   const listSelectedId =
-    selectedRecitation?.reciterId?.startsWith('qurani:') && activeTab === 'library' ? selectedRecitation.reciterId : selectedRecitationId;
+    activeTab === 'library' && selectedRecitation?.reciterId && /^(?:rec|qurani):/.test(selectedRecitation.reciterId) ? selectedRecitation.reciterId : selectedRecitationId;
 
   // Fetch stream URL & run backend compatibility check whenever selection changes
   useEffect(() => {
@@ -401,7 +414,7 @@ export function StudioAudioSelectionPage({
           : code === 'RIWAYAH_NOT_SUPPORTED' || code === 'NUMBERING_DIFFERS'
             ? 'Different riwayah'
             : code.startsWith('PROVIDER') || code === 'AUDIO_DOWNLOAD_FAILED'
-              ? 'Qurani.ai is not responding'
+              ? 'The recitation library is not responding'
               : `${entry.reciterName ?? 'This reciter'} could not be prepared`;
       setPrepareError({ title, message: `${message}${message.includes('choose') || message.includes('Choose') ? '' : ' Please choose another reciter.'}` });
     } finally {

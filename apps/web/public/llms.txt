@@ -10,7 +10,8 @@ Quranic Arabic on Quran Studio is served read-only from an approved, versioned U
 - [All 114 surahs]({{SITE_URL}}/quran): surah and juz list, search, reciters, translations, tafsir, playlists, bookmarks, repeat and memorization.
 - [Listen — beautiful Quran recitation]({{SITE_URL}}/listen): famous reciters such as Mishary Rashid Alafasy, Mahmoud Khalil Al-Husary and Mohamed Siddiq Al-Minshawi; Quran MP3 download.
 - [Reciters]({{SITE_URL}}/reciters): more than 160 reciters by name and country, each with a page of their own.
-- [Juz and Hizb]({{SITE_URL}}/juz): the 30 juz, 60 hizb and 240 quarters.
+- [Juz and Hizb]({{SITE_URL}}/juz): the 30 juz, 60 hizb and 240 quarters. Any juz with Arabic text and English translation: {{SITE_URL}}/juz/{1–30}, e.g. [Juz Amma]({{SITE_URL}}/juz/30).
+- [Ayatul Kursi]({{SITE_URL}}/ayatul-kursi): Quran 2:255 in Arabic with translation and the meaning of every word.
 - [Qira'at]({{SITE_URL}}/qiraat): the Quran in the authentic narrations — Hafs, Warsh, Qalun, ad-Duri and more.
 - [Manzil]({{SITE_URL}}/manzil): the ayat recited for protection and ruqyah, with recitation.
 - Any surah: {{SITE_URL}}/quran/{surah number 1–114}; a specific ayah: {{SITE_URL}}/quran/{surah}?ayah={ayah}, e.g. {{SITE_URL}}/quran/2?ayah=255 (Ayat al-Kursi).
@@ -20,6 +21,9 @@ Quranic Arabic on Quran Studio is served read-only from an approved, versioned U
 
 - [Hadith Library]({{SITE_URL}}/hadith): Sahih al-Bukhari, Sahih Muslim, Jami' at-Tirmidhi, Sunan Abu Dawud, Sunan Ibn Majah, Sunan an-Nasa'i, Mishkat al-Masabih and more, in Arabic with translations in English, Urdu, Tamil, Bengali, Indonesian, Turkish, French and Russian; search hadith by meaning; hadith explained (HadeethEnc).
 - [Dua Library]({{SITE_URL}}/duas): authentic duas from the Quran and Sunnah in 27 categories, with Arabic, transliteration, meaning and source reference.
+- [Duas from the Quran]({{SITE_URL}}/quranic-duas): 56 duas with Arabic, transliteration, meaning, surah and ayah.
+- [99 Names of Allah]({{SITE_URL}}/99-names-of-allah): Arabic, transliteration and meaning.
+- [40 Hadith an-Nawawi]({{SITE_URL}}/40-hadith-nawawi) and [40 Hadith Qudsi]({{SITE_URL}}/40-hadith-qudsi): complete, in Arabic and English.
 - [Daily Adhkar]({{SITE_URL}}/daily-adhkar): morning and evening adhkar, after salah and before sleep, with a tasbeeh counter.
 - [Children's Quran]({{SITE_URL}}/kids/quran): short surahs for kids to listen to and memorise, everyday duas for children.
 - [Islamic Quiz]({{SITE_URL}}/competitions): quizzes on the 99 Names of Allah, surah meanings, surah order and ayah counts.

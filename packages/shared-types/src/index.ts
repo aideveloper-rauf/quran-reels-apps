@@ -539,6 +539,8 @@ export interface AlignmentJobDetail {
   errorMessage: string | null;
   approvedAt: string | null;
   words: WordTimingEntry[];
+  /** Phrases the reciter says again: the highlight goes back to these words. Not editable. */
+  repeats?: Array<{ wordId: number; startMs: number; endMs: number }>;
 }
 
 export interface AlignmentRevisionItem {
@@ -963,8 +965,24 @@ export interface DiscoverRecitationImport {
   recitation: Recitation;
   /** True when an identical earlier import was reused. */
   reused: boolean;
-  /** True when ayah boundaries are exact (built from per-ayah files), so Auto Sync uses them. */
+  /** True when ayah boundaries are known, so Auto Sync uses them. */
   exactAyahTimings: boolean;
+  /** True when the recording brought its own word times: Auto Sync is done at once. */
+  measuredWords?: boolean;
+}
+
+/** A reciter who can be used for the chosen ayahs (GET /discover/studio-reciters). */
+export interface StudioReciterOption {
+  identifier: string;
+  name: string;
+  nameArabic: string;
+  style: string;
+  /** How long these ayahs take; null when only the word times are known. */
+  durationMs: number | null;
+  /** Word times are published: the sync is ready at once. */
+  words: boolean;
+  /** Longer than a video can be. */
+  tooLong: boolean;
 }
 
 export interface DiscoverStatus {

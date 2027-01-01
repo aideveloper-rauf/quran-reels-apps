@@ -32,15 +32,16 @@ export function usePlaylists() {
   return [list, save] as const;
 }
 
-export function useReciters() {
+/** The reciters of Hafs, whom every player here can follow; `all` adds the other narrations, which play on the Qira'at page. */
+export function useReciters(all = false) {
   const [list, setList] = useState<DiscoverReciter[]>([]);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     api.discover
       .reciters()
-      .then((r) => setList(r.reciters.filter((x) => x.isQuranRecitation)))
+      .then((r) => setList(r.reciters.filter((x) => x.isQuranRecitation || (all && x.language === 'ar' && x.wholeSurahAudio))))
       .catch(() => setFailed(true));
-  }, []);
+  }, [all]);
   return { reciters: list, failed };
 }
 export function useEditions(type: 'translation' | 'tafsir') {

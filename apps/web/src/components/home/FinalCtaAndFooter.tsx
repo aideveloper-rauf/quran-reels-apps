@@ -1,4 +1,4 @@
-import { SectionFaq } from '../site/SectionFaq.tsx';
+import { PageText } from '../site/PageText.tsx';
 import { ArrowRight, Globe, Play, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BrandLogo } from '../BrandLogo.tsx';
@@ -37,14 +37,26 @@ const COLUMNS: Array<{ title: string; links: FooterLink[] }> = [
       { label: 'Read the Quran', to: '/quran' },
       { label: 'Listen to Recitation', to: '/listen' },
       { label: 'Daily Islamic Newsletter', to: '/daily-newsletter' },
+      { label: '30 Juz of the Quran', to: '/juz' },
       { label: 'Creator Studio', to: '/app/studio' },
       { label: 'FAQ', to: '/#faq' },
     ],
   },
   {
+    title: 'Read on one page',
+    links: [
+      { label: 'Ayatul Kursi', to: '/ayatul-kursi' },
+      { label: '99 Names of Allah', to: '/99-names-of-allah' },
+      { label: 'Duas from the Quran', to: '/quranic-duas' },
+      { label: '40 Hadith an-Nawawi', to: '/40-hadith-nawawi' },
+      { label: '40 Hadith Qudsi', to: '/40-hadith-qudsi' },
+      { label: 'Juz Amma', to: '/juz/30' },
+    ],
+  },
+  {
     title: 'About',
     links: [
-      { label: 'About Quran Studio', to: '/#about' },
+      { label: 'About Quran Studio', to: '/about' },
       { label: 'Sadaka Now', to: '/sadaqah' },
       { label: 'Content Sources & Authenticity', to: '/content-sources' },
       { label: 'Editorial Policy', to: '/content-sources' },
@@ -65,7 +77,7 @@ const COLUMNS: Array<{ title: string; links: FooterLink[] }> = [
 export function FinalCtaAndFooter({ showCta = true }: { showCta?: boolean } = {}) {
   return (
     <>
-      <SectionFaq />
+      <PageText />
       {showCta && (
         <section className="relative overflow-hidden bg-[#07111F] py-14 text-center md:py-16">
           <img

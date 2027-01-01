@@ -7,6 +7,7 @@ import { IosInstallSheet, useInstallApp } from '../components/InstallApp.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { GraduationCap, Headphones, List, ListMusic, Search, X } from 'lucide-react';
+import { PageText } from '../components/site/PageText.tsx';
 import { SiteHeader } from '../components/site/SiteHeader.tsx';
 import { ListenBanner, ListenSidePanel, ListenStage } from '../components/listen/ListenStage.tsx';
 import type { DiscoverEdition, DiscoverReciter, QuranAyah, QuranSurah } from '@quran-reels/shared-types';
@@ -72,7 +73,8 @@ function ListenPage({ isAuthenticated }: { isAuthenticated: boolean }) {
     return PANELS.includes(p) ? p : null;
   });
   const isMobile = useIsMobile();
-  const listenMode = useLocation().pathname.startsWith('/listen');
+  const { pathname } = useLocation();
+  const listenMode = pathname.startsWith('/listen');
   const [focusedAyah, setFocusedAyah] = useState<number | null>(linkAyah);
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
   const [activePlaylist, setActivePlaylist] = useState<{ id: string; index: number } | null>(() => {
@@ -342,8 +344,10 @@ function ListenPage({ isAuthenticated }: { isAuthenticated: boolean }) {
   useEffect(() => {
     if (!meta) return;
     const s = { number: meta.surahNumber, translit: meta.nameTransliteration, arabic: meta.nameArabic, english: meta.nameEnglish, ayahs: meta.ayahCount, makki: meta.revelationPlace === 'makkah' };
-    setPageSeo({ ...surahSeo(s, lang === 'ar'), path: `/quran/${meta.surahNumber}` });
-  }, [meta, lang]);
+    // /listen and /quran without a number are pages of their own, not the surah that happens to be open in them.
+    const own = pathname.replace(/\/+$/, '');
+    setPageSeo({ ...surahSeo(s, lang === 'ar'), path: own === '/listen' || own === '/quran' ? own : `/quran/${meta.surahNumber}` });
+  }, [meta, lang, pathname]);
 
   // Lock-screen info.
   useEffect(() => {
@@ -529,7 +533,7 @@ function ListenPage({ isAuthenticated }: { isAuthenticated: boolean }) {
       )}
 
       {phone && !listenMode ? (
-        <main>
+        <main className="min-h-[100dvh]">
           <Reader {...phone} view={READ_VIEWS.find((v) => v === view) ?? 'read'} />
         </main>
       ) : phone && LISTEN_VIEWS.some((v) => v === view) ? (
@@ -537,7 +541,7 @@ function ListenPage({ isAuthenticated }: { isAuthenticated: boolean }) {
           <ListenScreen {...phone} view={view as ListenView} />
         </main>
       ) : listenMode && isMobile ? (
-        <main>
+        <main className="min-h-[calc(100dvh-92px)]">
           <MobileListen
             player={player}
             meta={meta}
@@ -619,6 +623,7 @@ function ListenPage({ isAuthenticated }: { isAuthenticated: boolean }) {
         <div className="min-h-0 min-w-0 lg:col-span-2 xl:col-span-1">{settingsPanel}</div>
       </main>
       )}
+      {!view && <PageText />}
 
       {player.error && (
         <div role="alert" className={`fixed inset-x-3 ${isMobile ? (listenMode ? 'bottom-[100px]' : 'bottom-[150px]') : 'bottom-24'} z-40 mx-auto flex max-w-xl items-start gap-3 rounded-xl border border-rose-400/40 bg-[#2A0F16]/95 px-4 py-3 text-sm text-rose-100 shadow-2xl`}>

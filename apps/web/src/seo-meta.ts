@@ -287,8 +287,8 @@ export const SECTION_SEO: SectionSeo[] = [
     route: '/manzil',
     name: 'Manzil',
     nameAr: 'المنزل',
-    title: 'Manzil — Ayat for Protection and Ruqyah with Audio | Quran Studio',
-    description: 'The Manzil: the ayat of the Quran recited for protection and healing, with verified Arabic text, translation and recitation, and a daily tracker.',
+    title: 'Manzil Dua — Full Arabic Text, Translation & Audio | Quran Studio',
+    description: 'Read and listen to the full Manzil: ayat from 14 surahs recited for protection and as ruqyah, in Arabic with English translation and recitation.',
     titleAr: 'المنزل — آيات التحصين والرقية مع التلاوة | Quran Studio',
     descriptionAr: 'المنزل: آيات من القرآن الكريم تُقرأ للتحصين والرقية، بالنص العربي الموثّق مع الترجمة والتلاوة ومتابعة يومية.',
     keywords: ['Manzil', 'Manzil dua', 'ruqyah', 'ayat for protection', 'Quran for protection'],
@@ -433,6 +433,58 @@ export const QURAN_SEO = {
 };
 
 /** One surah, for the built page and the live one. */
+/** Other names or spellings people search a surah by. */
+const ALSO: Record<number, string> = { 9: "Bara'ah", 17: 'Bani Israil', 36: 'Yaseen', 41: 'Ha Mim Sajdah', 94: 'Al-Inshirah', 111: 'Al-Lahab' };
+
+/** The juz known by a name of their own. */
+export const JUZ_NAMES: Record<number, [en: string, ar: string]> = { 28: ["Juz Qad Sami'a", 'جزء قد سمع'], 29: ['Juz Tabarak', 'جزء تبارك'], 30: ['Juz Amma', 'جزء عمّ'] };
+
+export function juzSeo(j: number, ar: boolean) {
+  const name = JUZ_NAMES[j]?.[ar ? 1 : 0];
+  return ar
+    ? { title: `الجزء ${j}${name ? ` (${name})` : ''} من القرآن الكريم — النص الكامل والسور | Quran Studio`, description: `اقرأ الجزء ${j} من القرآن الكريم كاملًا بالرسم العثماني الموثّق، مع سوره وآياته، وافتح أي سورة للاستماع إلى التلاوة. مجانًا ودون حساب.` }
+    : { title: `Juz ${j}${name ? ` (${name})` : ''} — Arabic Text, Translation & Surahs | Quran Studio`, description: `Read juz ${j}${name ? ` (${name})` : ''} of the Quran in Arabic with English translation: where it starts and ends, its surahs and ayahs, with recitation for every surah. Free, no account.` };
+}
+
+/** Single-subject pages (seo/content.ts holds their text). English only. */
+export const ARTICLE_SEO: { route: string; name: string; title: string; description: string; intro: string }[] = [
+  {
+    route: '/99-names-of-allah',
+    name: '99 Names of Allah',
+    title: '99 Names of Allah (Asma ul Husna) — Arabic & Meaning | Quran Studio',
+    description: 'All 99 Names of Allah (Asma ul Husna) in Arabic with transliteration and English meaning, in one list, from Ar-Rahman to As-Saboor.',
+    intro: 'The 99 Names of Allah, called Asma ul Husna (the Most Beautiful Names), listed in their usual order with the Arabic, the transliteration and the meaning in English.',
+  },
+  {
+    route: '/ayatul-kursi',
+    name: 'Ayatul Kursi',
+    title: 'Ayatul Kursi (Quran 2:255) — Arabic, Translation & Word Meaning | Quran Studio',
+    description: 'Ayatul Kursi in verified Uthmani Arabic, with English translation and the meaning word by word. It is ayah 255 of Surah Al-Baqarah. Read and listen free.',
+    intro: 'Ayatul Kursi (the Verse of the Footstool) is ayah 255 of Surah Al-Baqarah, the second surah of the Quran. Here it is in Arabic, with its translation and the meaning of each word.',
+  },
+  {
+    route: '/quranic-duas',
+    name: 'Duas from the Quran',
+    title: 'Quranic Duas — 56 Duas from the Quran with Arabic & Meaning | Quran Studio',
+    description: 'Duas from the Quran, among them the Rabbana duas, each with Arabic, transliteration, English meaning and the surah and ayah it comes from.',
+    intro: 'Duas in the words of the Quran, among them those that begin with Rabbana (“our Lord”). Each one has the Arabic, a transliteration, the meaning and its surah and ayah.',
+  },
+  {
+    route: '/40-hadith-nawawi',
+    name: '40 Hadith an-Nawawi',
+    title: '40 Hadith Nawawi — All 42 Hadiths in Arabic & English | Quran Studio',
+    description: 'The complete 40 Hadith of Imam an-Nawawi (al-Arba’in an-Nawawiyyah): all 42 hadiths in Arabic with English translation and their sources, on one page.',
+    intro: 'The Forty Hadith of Imam an-Nawawi (died 676 AH / 1277 CE) is a short collection of hadiths on the foundations of Islam. Although it is called “forty”, it has 42 hadiths. All of them are here in Arabic and English.',
+  },
+  {
+    route: '/40-hadith-qudsi',
+    name: '40 Hadith Qudsi',
+    title: '40 Hadith Qudsi — Complete, in Arabic & English | Quran Studio',
+    description: 'Forty Hadith Qudsi in Arabic with English translation and their sources, complete on one page. What a hadith qudsi is and how it differs from the Quran.',
+    intro: 'A hadith qudsi is a hadith in which the Prophet Muhammad ﷺ relates words of Allah. It is not part of the Quran. These forty are here complete, in Arabic and English, with the book each is taken from.',
+  },
+];
+
 export function surahSeo(s: { number: number; translit: string; arabic: string; english: string; ayahs: number; makki: boolean }, ar: boolean) {
   return ar
     ? {
@@ -440,8 +492,8 @@ export function surahSeo(s: { number: number; translit: string; arabic: string; 
         description: `اقرأ سورة ${s.arabic} واستمع إليها: السورة رقم ${s.number} في المصحف، عدد آياتها ${s.ayahs}، ${s.makki ? 'مكية' : 'مدنية'}. النص العثماني الموثّق مع إبراز الكلمات أثناء التلاوة والتفسير والترجمة وتحميل MP3.`,
       }
     : {
-        title: `Surah ${s.translit} (${s.arabic}) — ${s.english} | Read & Listen with Audio`,
-        description: `Read and listen to Surah ${s.translit} (${s.english}), surah ${s.number} of the Quran — ${s.ayahs} ayahs, ${s.makki ? 'Makki' : 'Madani'}. Verified Arabic text with word-by-word recitation, translation, tafsir and MP3 download. Free on Quran Studio.`,
+        title: `Surah ${s.translit}${ALSO[s.number] ? ` (${ALSO[s.number]})` : ''} ${s.arabic} — Arabic, English Translation & Audio`,
+        description: `Read Surah ${s.translit} (${s.english}) in Arabic with English translation and listen word by word. Surah ${s.number}, ${s.ayahs} ayahs, ${s.makki ? 'Makki' : 'Madani'}. Tafsir and MP3 download, free.`,
       };
 }
 
@@ -449,6 +501,10 @@ export function surahSeo(s: { number: number; translit: string; arabic: string; 
 export function seoFor(path: string, lang: string): { title: string; description: string } | null {
   const ar = lang === 'ar';
   if (path === '/') return ar ? { title: HOME_SEO.titleAr, description: HOME_SEO.descriptionAr } : { title: HOME_SEO.title, description: HOME_SEO.description };
+  const juz = /^\/juz\/(\d+)$/.exec(path);
+  if (juz) return juzSeo(Number(juz[1]), ar);
+  const article = ARTICLE_SEO.find((x) => x.route === path);
+  if (article) return { title: article.title, description: article.description };
   const s = path === '/quran' ? QURAN_SEO : SECTION_SEO.find((x) => x.route === path);
   if (!s) return null;
   return ar ? { title: s.titleAr, description: s.descriptionAr } : { title: s.title, description: s.description };

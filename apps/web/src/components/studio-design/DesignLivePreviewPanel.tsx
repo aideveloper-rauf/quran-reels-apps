@@ -24,6 +24,8 @@ interface DesignLivePreviewPanelProps {
   showTranslation: boolean;
   ayahs: SyncCanonicalAyah[];
   timings: WordTimingEntry[];
+  /** Phrases the reciter says again (the highlight goes back with the voice). */
+  repeats?: Array<{ wordId: number; startMs: number; endMs: number }>;
   streamUrl: string | null;
   durationMs: number;
   onOpenFullscreen: () => void;
@@ -82,6 +84,7 @@ export function DesignLivePreviewPanel({
   showTranslation,
   ayahs,
   timings,
+  repeats,
   streamUrl,
   durationMs,
   onOpenFullscreen,
@@ -203,6 +206,7 @@ export function DesignLivePreviewPanel({
       intro: istiadhaIntro ? { text: ISTIADHA_TEXT } : null,
       design: visualDesign as unknown as Record<string, unknown>,
       words: previewWords(ayahs, timings, Math.max(1000, audioDurationMs || durationMs)),
+      repeats,
       translations,
       visibility: {
         arabic: isLayerVisible('arabic'),
@@ -214,7 +218,7 @@ export function DesignLivePreviewPanel({
       meta: { surahName: ayahs[0]?.surahNameTransliteration ?? '', surahNumber: ayahs[0]?.surahNumber ?? 0 },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [design, ayahs, timings, showTranslation, layerMap, audioDurationMs, durationMs, istiadhaIntro]);
+  }, [design, ayahs, timings, repeats, showTranslation, layerMap, audioDurationMs, durationMs, istiadhaIntro]);
 
   const screenRef = useRef<HTMLDivElement | null>(null);
   const [screen, setScreen] = useState({ w: 288, h: 512 });
@@ -271,6 +275,16 @@ export function DesignLivePreviewPanel({
 
   // Plays with the recitation when there is one, otherwise on a wall clock (visual preview).
   const clockRef = useRef<number | null>(null);
+  // The browser reports the time of a recording only about four times a second, which made the
+  // highlight late: while it plays, the time is read for every picture.
+  useEffect(() => {
+    if (!playing || !streamUrl) return;
+    let raf = requestAnimationFrame(function tick() {
+      if (audioRef.current) setCurrentTimeMs(Math.round(audioRef.current.currentTime * 1000));
+      raf = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [playing, streamUrl]);
   useEffect(() => () => {
     if (clockRef.current !== null) cancelAnimationFrame(clockRef.current);
   }, []);

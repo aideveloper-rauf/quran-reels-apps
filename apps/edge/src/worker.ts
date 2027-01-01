@@ -625,6 +625,7 @@ const SITE = 'quranstudio.org';
 const MOVED: Record<string, string> = {
   '/kids': '/kids/quran', '/quiz': '/competitions', '/recitations': '/reciters', '/recitation': '/reciters', '/qari': '/reciters', '/adhkar': '/daily-adhkar', '/azkar': '/daily-adhkar',
   '/dua': '/duas', '/hadid': '/hadith', '/hadiths': '/hadith', '/tajweed': '/learn/tajweed', '/courses': '/learn/courses', '/prayer-times': '/ummah', '/qibla': '/ummah', '/quran-studio': '/', '/home': '/',
+  '/99-names': '/99-names-of-allah', '/asma-ul-husna': '/99-names-of-allah', '/names-of-allah': '/99-names-of-allah', '/ayat-al-kursi': '/ayatul-kursi', '/juz-amma': '/juz/30', '/rabbana-duas': '/quranic-duas', '/40-hadith': '/40-hadith-nawawi', '/nawawi': '/40-hadith-nawawi',
   '/surah': '/quran', '/studio': '/quran-video-maker', '/video-maker': '/quran-video-maker', '/my/about': '/about', '/sadaka': '/sadaqah', '/sadaqa': '/sadaqah', '/sadaka-now': '/sadaqah', '/donate': '/sadaqah', '/my/contact': '/contact', '/privacy-policy': '/privacy',
 };
 /** Screens of one person (sign-in, library, settings, Studio): open, but not for search results. */

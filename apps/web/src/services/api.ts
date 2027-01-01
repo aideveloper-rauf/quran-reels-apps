@@ -34,6 +34,7 @@ import type {
   RendererCapabilities,
   StudioSummaryStats,
   SyncCanonicalAyah,
+  StudioReciterOption,
   TemplateItem,
   TranslationItem,
   UploadIntentResponse,
@@ -475,7 +476,12 @@ export const api = {
       const path = `/discover/word-timings?reciter=${encodeURIComponent(reciter)}&surah=${surah}&v=12`;
       return cachedStatic(path, () => request<DiscoverWordTimings>(path));
     },
-    /** Builds a project recitation from a Qurani.ai Hafs reciter (exact ayah bounds for Auto Sync). */
+    /** Who can be used for these ayahs in a video, and how long each one takes. */
+    studioReciters: (surah: number, from: number, to: number) => {
+      const path = `/discover/studio-reciters?surah=${surah}&from=${from}&to=${to}`;
+      return cachedStatic(path, () => request<{ reciters: StudioReciterOption[] }>(path));
+    },
+    /** Cuts the chosen ayahs from a catalogue reciter's recording, with its word times. */
     importRecitation: (accessToken: string, body: { reciter: string; surah: number; from: number; to: number }) =>
       request<DiscoverRecitationImport>('/discover/recitations', {
         method: 'POST',

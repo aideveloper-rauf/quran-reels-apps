@@ -9,6 +9,7 @@ import { SiteHeader } from './components/site/SiteHeader.tsx';
 import { FinalCtaAndFooter } from './components/home/FinalCtaAndFooter.tsx';
 import { BellHost } from './components/app/BellHost.tsx';
 import { SiteTabBar, useIsMobile } from './components/mobile/MobileTabBar.tsx';
+import { useIsPhone } from './components/studio-phone/editor/stage.tsx';
 
 /** The same site header (and, for content pages, footer) on every public page. */
 function WithSite({ children, signedIn, footer = false }: { children: ReactElement; signedIn: boolean; footer?: boolean }) {
@@ -111,6 +112,7 @@ const StudioPhone = lazyPage(() => import('./components/studio-phone/StudioPhone
 const AdminApp = lazy(() => import('./admin/AdminApp.tsx').then((m) => ({ default: m.AdminApp })));
 /** The admin panel: admin.quranstudio.org, or /admin on a test server. */
 const IS_ADMIN = typeof window !== 'undefined' && (window.location.hostname.startsWith('admin.') || (window.location.hostname !== 'quranstudio.org' && /^\/admin(\/|$)/.test(window.location.pathname)));
+const ArticlePage = lazy(() => import('./pages/ArticlePage.tsx').then((m) => ({ default: m.ArticlePage })));
 const KidsPage = lazy(() => import('./pages/KidsPage.tsx').then((m) => ({ default: m.KidsPage })));
 import { upcomingFeatures } from './features.ts';
 
@@ -124,6 +126,7 @@ import { api, apiRequest, restoreSession, setAuthSessionHandlers } from './servi
 import { AppErrorBoundary, lazyPage } from './components/app/resilience.tsx';
 import { UpdateNotice } from './components/app/UpdateNotice.tsx';
 import { BackSteps } from './site/back.ts';
+import { ARTICLE_SEO } from './seo-meta.ts';
 
 /**
  * Downloads every studio step's code in the background once a user is signed in, so moving from
@@ -298,11 +301,11 @@ const STUDIO_ROUTES: Array<{ path: string; Page: ComponentType<StudioPageProps> 
 const PHONE_SECTIONS = new Set(['home', 'projects', 'exports', 'templates']);
 
 /**
- * One Studio address. On a phone it shows the app design's screen, which saves to the same
- * project; `?full=1` opens the full computer tool instead (word editor, timeline…).
+ * One Studio address. On a phone it opens the sideways phone editor, which saves to the same
+ * project; `?full=1` opens the computer tool instead.
  */
 function StudioRoute({ path, Page, user, accessToken, onLogout }: { path: string; Page: ComponentType<StudioPageProps>; user: UserProfile; accessToken: string; onLogout: () => void }) {
-  const phone = useIsMobile();
+  const phone = useIsPhone();
   const [sp] = useSearchParams();
   const phoneScreen = phone && sp.get('full') !== '1' && (path !== '/app/studio' || PHONE_SECTIONS.has(sp.get('section') ?? 'home'));
   if (phoneScreen) {
@@ -460,6 +463,8 @@ export default function App() {
             ['/qiraat', QiraatPage],
             ['/competitions', QuizPage],
             ['/kids/*', KidsPage],
+            ['/juz/:n', ArticlePage],
+            ...ARTICLE_SEO.map((x) => [x.route, ArticlePage] as const),
           ] as const
         ).map(([path, Page]) => (
           <Route

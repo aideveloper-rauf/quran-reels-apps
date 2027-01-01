@@ -11,7 +11,7 @@ import { z } from 'zod';
 import type { DiscoverPassageKind } from '@quran-reels/shared-types';
 import { SURAHS_114 } from '../../database/surahs-data.js';
 import { QuraniProviderError } from '../../integrations/qurani/qurani.client.js';
-import { importQuraniRecitation } from '../../integrations/qurani/qurani-recitation.js';
+import { importCatalogRecitation, studioReciters } from '../../integrations/recitations/studio-recitation.js';
 import { getAyahTimings, getWordTimings } from '../../integrations/qurani/ayah-timings.js';
 import { requireAuth } from '../../middleware/auth.js';
 import {
@@ -211,7 +211,7 @@ const ImportBody = z.object({
   to: z.coerce.number().int().min(1),
 });
 
-/** Builds a project recitation from a Qurani.ai Hafs reciter's per-ayah audio (exact ayah bounds). */
+/** Cuts the chosen ayahs out of a catalogue reciter's recording, with their published word times. */
 discoverRouter.post('/recitations', requireAuth, async (req, res, next) => {
   try {
     const parsed = ImportBody.safeParse(req.body);
@@ -219,9 +219,24 @@ discoverRouter.post('/recitations', requireAuth, async (req, res, next) => {
       res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'reciter, surah, from and to are required.' } });
       return;
     }
-    const result = await importQuraniRecitation({ userId: req.authUser!.userId, ...parsed.data });
+    const result = await importCatalogRecitation({ userId: req.authUser!.userId, ...parsed.data });
     res.setHeader('Cache-Control', CACHE.none);
     res.status(result.reused ? 200 : 201).json(result);
+  } catch (err) {
+    handleError(err, res, next);
+  }
+});
+
+/** Reciters who can be used for these ayahs in a video. */
+discoverRouter.get('/studio-reciters', async (req, res, next) => {
+  try {
+    const q = ImportBody.omit({ reciter: true }).parse(req.query);
+    if (q.to < q.from || q.to > SURAHS_114[q.surah - 1].ayahs) {
+      res.status(400).json({ error: { code: 'INVALID_RANGE', message: 'Choose ayahs within the surah.' } });
+      return;
+    }
+    res.setHeader('Cache-Control', CACHE.short);
+    res.json({ reciters: await studioReciters(q.surah, q.from, q.to) });
   } catch (err) {
     handleError(err, res, next);
   }

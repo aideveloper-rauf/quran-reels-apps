@@ -7,29 +7,9 @@ import type { DiscoverAyahTimings } from '@quran-reels/shared-types';
 import { api } from '../../services/api.ts';
 import { useClockValue, useListenPlayer } from '../listen/useListenPlayer.ts';
 import type { ListenPrefs } from '../listen/listenData.ts';
+import { MANZIL, ayahCount, type ManzilSurah } from './passages.ts';
 
-export interface ManzilSurah {
-  surah: number;
-  ranges: [from: number, to: number][];
-}
-export const MANZIL: ManzilSurah[] = [
-  { surah: 1, ranges: [[1, 7]] },
-  { surah: 2, ranges: [[1, 5], [163, 163], [255, 257], [284, 286]] },
-  { surah: 3, ranges: [[18, 18], [26, 27]] },
-  { surah: 7, ranges: [[54, 56]] },
-  { surah: 17, ranges: [[110, 111]] },
-  { surah: 23, ranges: [[115, 118]] },
-  { surah: 37, ranges: [[1, 11]] },
-  { surah: 55, ranges: [[33, 40]] },
-  { surah: 59, ranges: [[21, 24]] },
-  { surah: 72, ranges: [[1, 4]] },
-  { surah: 109, ranges: [[1, 6]] },
-  { surah: 112, ranges: [[1, 4]] },
-  { surah: 113, ranges: [[1, 5]] },
-  { surah: 114, ranges: [[1, 6]] },
-];
-export const ayahCount = (m: ManzilSurah) => m.ranges.reduce((n, [a, b]) => n + b - a + 1, 0);
-export const TOTAL_AYAHS = MANZIL.reduce((n, m) => n + ayahCount(m), 0);
+export * from './passages.ts';
 export const rangesText = (m: ManzilSurah, digits: (n: number) => string, comma: string) =>
   m.ranges.map(([a, b]) => (a === b ? digits(a) : `${digits(a)} – ${digits(b)}`)).join(comma);
 

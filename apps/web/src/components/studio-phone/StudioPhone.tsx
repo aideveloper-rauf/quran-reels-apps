@@ -1,35 +1,32 @@
-/** The phone screen for each Studio address (the computer keeps the full Studio). */
+/** The Studio on a phone: every address opens in the same sideways editor (the computer keeps its own). */
 import { useSearchParams } from 'react-router-dom';
-import { PhoneStudioAudio, PhoneStudioHome, PhoneStudioQuran, PhoneStudioSetup, PhoneStudioSync } from './StudioPhoneFlow.tsx';
-import { PhoneStudioDesign, PhoneStudioEditor } from './StudioPhoneDesign.tsx';
-import { PhoneStudioExport, PhoneStudioExports, PhoneStudioHelper, PhoneStudioProjects, PhoneStudioTemplates } from './StudioPhoneExport.tsx';
+import { LandscapeStage } from './editor/stage.tsx';
+import { PhoneEditor, type Tool } from './editor/PhoneEditor.tsx';
+import { PhoneHome, PhoneNew } from './editor/PhoneHome.tsx';
+
+/** The computer Studio has a page per step; here each is a tool of the one editor. */
+const TOOL_OF: Record<string, Tool> = {
+  '/app/studio/new': 'format',
+  '/app/studio/quran': 'quran',
+  '/app/studio/audio': 'reciter',
+  '/app/studio/sync': 'sync',
+  '/app/studio/design': 'template',
+};
 
 export default function StudioPhone({ path, accessToken }: { path: string; accessToken: string }) {
   const [sp] = useSearchParams();
-  const p = { accessToken };
-  switch (path) {
-    case '/app/studio/new':
-      return <PhoneStudioSetup {...p} />;
-    case '/app/studio/quran':
-      return <PhoneStudioQuran {...p} />;
-    case '/app/studio/audio':
-      return <PhoneStudioAudio {...p} />;
-    case '/app/studio/sync':
-      return <PhoneStudioSync {...p} />;
-    case '/app/studio/design':
-      return <PhoneStudioDesign {...p} />;
-    case '/app/studio/editor':
-      return <PhoneStudioEditor {...p} />;
-    case '/app/studio/export':
-      return <PhoneStudioExport {...p} />;
-    case '/app/studio/assistant':
-      return <PhoneStudioHelper {...p} />;
-    default: {
-      const section = sp.get('section');
-      if (section === 'projects') return <PhoneStudioProjects {...p} />;
-      if (section === 'exports') return <PhoneStudioExports {...p} />;
-      if (section === 'templates') return <PhoneStudioTemplates />;
-      return <PhoneStudioHome {...p} />;
-    }
-  }
+  const projectId = sp.get('projectId');
+  const section = sp.get('section');
+  const isHome = path === '/app/studio' || path === '/app/studio/assistant';
+  return (
+    <LandscapeStage>
+      {isHome ? (
+        <PhoneHome accessToken={accessToken} section={section === 'exports' || section === 'templates' ? section : 'home'} />
+      ) : projectId ? (
+        <PhoneEditor key={projectId} accessToken={accessToken} projectId={projectId} openTool={TOOL_OF[path] ?? null} openExport={path === '/app/studio/export'} />
+      ) : (
+        <PhoneNew accessToken={accessToken} />
+      )}
+    </LandscapeStage>
+  );
 }

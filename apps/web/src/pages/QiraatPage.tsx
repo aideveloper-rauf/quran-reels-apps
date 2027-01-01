@@ -192,6 +192,9 @@ function QiraatDesk({ isAuthenticated }: { isAuthenticated: boolean }) {
     const surah = Math.min(114, Math.max(1, Number(params.get('surah')) || 1));
     // `n` was the narration in earlier links.
     const old = NARRATORS.find((n) => n.key && n.key === params.get('n'));
+    // From a reciter's own page: that recording.
+    const who = params.get('reciter');
+    if (old && who && /^ar\.[\w.-]{3,96}$/.test(who)) setChosen((c) => ({ ...c, [old.key!]: who }));
     void go({ narrator: narratorOf(params.get('r')) ?? old ?? narratorOf('warsh')!, surah, hafs: Number(params.get('ayah')) || (surah === 1 ? 4 : 1) });
     const change = () => setFull(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', change);

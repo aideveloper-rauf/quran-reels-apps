@@ -159,6 +159,8 @@ export interface SceneCustomText {
 export interface Scene {
   durationMs: number;
   words: SceneWord[];
+  /** Words said again by the reciter: only the highlight uses these, never the text. */
+  repeats: SceneWord[];
   ayahOrder: number[];
   ayahStartMs: Map<number, number>;
   ayahEndMs: Map<number, number>;
@@ -206,6 +208,8 @@ export interface Scene {
 export interface SceneInput {
   design: Record<string, unknown> | null | undefined;
   words: SceneWord[];
+  /** Times at which the reciter says a word again (wordId from `words`). */
+  repeats?: Array<{ wordId: number; startMs: number; endMs: number }>;
   translations: Record<number, string> | Map<number, string>;
   customTextClips?: Array<{
     id: string;
@@ -300,6 +304,16 @@ export function buildScene(input: SceneInput): Scene {
       ayahStartMs.set(w.ayahNumber, w.startMs);
     }
     ayahEndMs.set(w.ayahNumber, Math.max(ayahEndMs.get(w.ayahNumber) ?? 0, w.endMs));
+  }
+  const byWordId = new Map(words.map((w) => [w.wordId, w]));
+  const repeats = (input.repeats ?? []).flatMap((r): SceneWord[] => {
+    const w = byWordId.get(r.wordId);
+    return w && r.endMs > r.startMs ? [{ ...w, startMs: r.startMs, endMs: r.endMs }] : [];
+  });
+  for (const r of repeats) {
+    // A repeat of the last words keeps the ayah "being recited" until it is over.
+    const next = ayahOrder[ayahOrder.indexOf(r.ayahNumber) + 1];
+    if (next === undefined || r.startMs < (ayahStartMs.get(next) ?? 0)) ayahEndMs.set(r.ayahNumber, Math.max(ayahEndMs.get(r.ayahNumber) ?? 0, r.endMs));
   }
   const translations =
     input.translations instanceof Map
@@ -438,6 +452,7 @@ export function buildScene(input: SceneInput): Scene {
   return {
     durationMs: Math.max(1, num(input.durationMs, 60000, 1, 1e8)),
     words,
+    repeats,
     ayahOrder,
     ayahStartMs,
     ayahEndMs,
@@ -606,13 +621,20 @@ export function activeAyahAt(scene: Scene, t: number): { ayah: number; start: nu
   return { ayah, start, end };
 }
 
+/** Words this short are in the text but not in the voice (a Bismillah the reciter leaves out). */
+const UNSAID_MS = 20;
+
 function activeWordId(scene: Scene, ayah: number, t: number): number | null {
   const ayahEnd = scene.ayahEndMs.get(ayah) ?? 0;
   if (t > ayahEnd) return null;
   let id: number | null = null;
-  for (const w of scene.words) {
-    if (w.ayahNumber !== ayah) continue;
-    if (w.startMs <= t) id = w.wordId;
+  let at = -1;
+  for (const list of [scene.words, scene.repeats]) {
+    for (const w of list) {
+      if (w.ayahNumber !== ayah || w.startMs > t || w.startMs < at || w.endMs - w.startMs <= UNSAID_MS) continue;
+      id = w.wordId;
+      at = w.startMs;
+    }
   }
   return id;
 }
@@ -636,7 +658,7 @@ export function sceneKeyTimes(scene: Scene, fps: number, maxFrames = 6000): numb
   const build = () => {
     set.clear();
     set.add(0);
-    for (const w of scene.words) {
+    for (const w of [...scene.words, ...scene.repeats]) {
       add(w.startMs);
       add(w.endMs);
     }
