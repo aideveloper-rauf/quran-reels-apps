@@ -648,7 +648,7 @@ export function LayerPanel({ ed, id, onSelect, onCut }: { ed: Editor; id: string
         <Note>{timed ? 'Drag the yellow ends in the timeline to choose when it shows.' : 'Move it with one finger. Two fingers change its size and turn it.'}</Note>
       </Body>
       {typing && el && (
-        <TypeSheet
+        <TypeSheet link
           title="Link, @name or phone number"
           maxLength={200}
           value={el.text ?? ''}

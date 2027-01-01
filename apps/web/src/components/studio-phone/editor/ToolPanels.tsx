@@ -538,7 +538,7 @@ export function LinkPanel({ ed, onSelect }: { ed: Editor; onSelect: (id: string)
         <Plus className="h-4 w-4" aria-hidden="true" /> Write the link, @name or number
       </button>
       <Note>Inside a video a link cannot be tapped: viewers read it or scan the QR code. Put the same link in the text of your post as well.</Note>
-      {typing && <TypeSheet title="Link, @name or phone number" value="" maxLength={200} placeholder="quranstudio.org or @yourname" onClose={() => setTyping(false)} onDone={(v) => {
+      {typing && <TypeSheet link title="Link, @name or phone number" value="" maxLength={200} placeholder="quranstudio.org or @yourname" onClose={() => setTyping(false)} onDone={(v) => {
         setTyping(false);
         if (v.trim()) void add(v.trim());
       }} />}

@@ -154,7 +154,7 @@ export function Stepper({ label, value, min, max, onChange }: { label: string; v
         <Plus className="h-4 w-4" aria-hidden="true" />
       </button>
       {typing && (
-        <TypeSheet
+        <TypeSheet number
           title={`${label} (${min} to ${max})`}
           value={String(value)}
           maxLength={3}

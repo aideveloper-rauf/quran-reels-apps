@@ -5,9 +5,10 @@
  *
  * Inside a turned screen the finger's position must be turned too: use `useLocal()`.
  */
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { Check, X } from 'lucide-react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal, flushSync } from 'react-dom';
+import { Check, ClipboardPaste, Keyboard as KeyboardIcon, Smartphone, X } from 'lucide-react';
+import { beforeCursor, Keyboard, type KeyPage } from './Keyboard';
 
 export const PHONE_QUERY = '(pointer: coarse) and (max-height: 500px), (max-width: 767px)';
 
@@ -49,7 +50,8 @@ export function useLocal() {
   return useMemo(() => ({ rotated, point: (e: { clientX: number; clientY: number }) => toLocal(rotated, e), box: (el: Element) => boxOf(rotated, el) }), [rotated]);
 }
 
-const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
+/** The phone's keyboard may be open (never for a box that uses our own keys). */
+const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '') && (document.activeElement as HTMLElement).inputMode !== 'none';
 
 /** The full screen of the phone Studio, always wider than high. */
 export function LandscapeStage({ children }: { children: ReactNode }) {
@@ -126,48 +128,164 @@ function useFreeArea() {
   return area;
 }
 
+/** Which keyboard was used last: our own sideways one (English or Arabic) or the phone's. */
+const KEYS = 'qs.studio.keyboard';
+const lastKeys = (): 'en' | 'ar' | 'phone' => {
+  try {
+    const k = localStorage.getItem(KEYS);
+    if (k === 'en' || k === 'ar' || k === 'phone') return k;
+  } catch {
+    /* private mode */
+  }
+  return document.documentElement.lang === 'ar' ? 'ar' : 'en';
+};
+const keepKeys = (k: string) => {
+  try {
+    localStorage.setItem(KEYS, k);
+  } catch {
+    /* private mode */
+  }
+};
+
 /**
- * Typing. The window lies the same way as the Studio. The phone's own keyboard follows the phone
- * and cannot be turned by a page, so the window fills exactly the room the keyboard leaves free.
+ * Typing. The phone's own keyboard follows the phone and cannot be turned by a page, so text and keys
+ * always lie the same way: sideways with the Studio's own keyboard, or both upright with the phone's.
  */
-export function TypeSheet({ title, value, placeholder, maxLength = 120, multiline, onDone, onClose, done = 'Done' }: { title: string; value: string; placeholder?: string; maxLength?: number; multiline?: boolean; onDone: (v: string) => void; onClose: () => void; done?: string }) {
+export function TypeSheet({ title, value, placeholder, maxLength = 120, multiline, link, number, onDone, onClose, done = 'Done' }: { title: string; value: string; placeholder?: string; maxLength?: number; multiline?: boolean; /** An address or a name: no capital letter at the start. */ link?: boolean; /** Opens with the digits. */ number?: boolean; onDone: (v: string) => void; onClose: () => void; done?: string }) {
   const [v, setV] = useState(value);
-  const rotated = useRotated();
+  const turned = useRotated();
   const area = useFreeArea();
-  const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const [phoneKeys, setPhoneKeys] = useState(() => lastKeys() === 'phone');
+  const [page, setPageNow] = useState<KeyPage>(() => (number ? 'num' : !link && lastKeys() === 'ar' ? 'ar' : 'en'));
+  const [note, setNote] = useState('');
+  const own = turned && !phoneKeys;
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const cursor = useRef<number | null>(null);
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
     ref.current?.select();
   }, []);
-  const field = 'w-full rounded-xl border border-white/20 bg-black/30 px-3.5 text-[17px] text-white outline-none focus:border-[#F2C94C]';
+  // After a key of ours the cursor stands behind the new letter.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || cursor.current === null) return;
+    if (document.activeElement !== el) el.focus({ preventScroll: true });
+    el.setSelectionRange(cursor.current, cursor.current);
+    if (cursor.current === v.length) el.scrollTop = el.scrollHeight;
+    cursor.current = null;
+  }, [v]);
+  const clean = (t: string) => (multiline ? t : t.replace(/\s*\n\s*/g, ' '));
+  const put = (from: number, to: number, text: string) => {
+    const now = ref.current!.value;
+    const add = text.slice(0, Math.max(0, maxLength - (now.length - (to - from))));
+    cursor.current = from + add.length;
+    setV(now.slice(0, from) + add + now.slice(to));
+  };
+  const onKey = (k: string) => {
+    const el = ref.current;
+    if (!el) return;
+    setNote('');
+    const [a, b] = [el.selectionStart, el.selectionEnd];
+    if (k === 'back') {
+      const n = a === b ? beforeCursor(el.value.slice(0, a)) : 0;
+      if (a !== b || n) put(a - n, b, '');
+    } else if (k === 'enter') {
+      if (multiline) put(a, b, '\n');
+      else onDone(el.value);
+    } else put(a, b, k);
+  };
+  const setPage = (p: KeyPage) => {
+    setPageNow(p);
+    if (p === 'en' || p === 'ar') keepKeys(p);
+  };
+  const paste = async () => {
+    const el = ref.current!;
+    const [a, b] = [el.selectionStart, el.selectionEnd];
+    try {
+      const t = clean(await navigator.clipboard.readText());
+      if (t) put(a, b, t);
+      else setNote('Nothing is copied yet');
+    } catch {
+      setNote('Hold your finger on the text box and choose Paste');
+    }
+  };
+  const swap = () => {
+    const phone = !phoneKeys;
+    keepKeys(phone ? 'phone' : page === 'ar' ? 'ar' : 'en');
+    // The phone opens its keyboard only for a box that gets the cursor during the tap itself.
+    const place = ref.current?.selectionStart ?? v.length;
+    flushSync(() => setPhoneKeys(phone));
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.setSelectionRange(place, place);
+  };
+  const at = ref.current && document.activeElement === ref.current ? ref.current.selectionStart : v.length;
+  const before = (cursor.current ?? at) >= v.length ? v : v.slice(0, at);
+  const capital = !link && (!before || /([.!?]\s|\n)$/.test(before));
+  const tool = 'flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-[14px] font-semibold active:bg-white/20';
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[80] bg-black/80" onClick={onClose}>
-     <div className="fixed" style={rotated ? { top: area.top, left: area.w, width: area.h, height: area.w, transform: 'rotate(90deg)', transformOrigin: '0 0' } : { top: area.top, left: 0, width: area.w, height: area.h }}>
-      <form
-        onClick={(e) => e.stopPropagation()}
-        onSubmit={(e) => {
-          e.preventDefault();
-          onDone(v);
-        }}
-        className={rotated ? 'flex h-full flex-col bg-[#0B1F1A] pb-3 pe-4 pt-3 text-white' : 'mx-auto max-w-xl rounded-b-3xl border-b border-white/15 bg-[#0B1F1A] px-4 pb-4 text-white'}
-        style={rotated ? { paddingLeft: 'calc(env(safe-area-inset-top, 0px) + 12px)' } : { paddingTop: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
-      >
-        <div className="mb-2.5 flex items-center gap-2">
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full active:bg-white/10">
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <h2 className="flex-1 truncate text-center text-[16px] font-semibold">{title}</h2>
-          <button type="submit" className="flex h-11 items-center gap-1.5 rounded-full bg-[#F2C94C] px-4 text-[15px] font-bold text-[#1A1405]">
-            <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /> {done}
-          </button>
-        </div>
-        {multiline ? (
-          <textarea ref={ref} dir="auto" rows={3} value={v} maxLength={maxLength} placeholder={placeholder} aria-label={title} onChange={(e) => setV(e.target.value)} className={`${field} resize-none py-2.5 leading-relaxed ${rotated ? 'min-h-0 flex-1' : ''}`} />
-        ) : (
-          <input ref={ref} dir="auto" enterKeyHint="done" value={v} maxLength={maxLength} placeholder={placeholder} aria-label={title} onChange={(e) => setV(e.target.value)} className={`${field} h-12`} />
-        )}
-      </form>
-     </div>
+      <div className="fixed" style={own ? { top: area.top, left: area.w, width: area.h, height: area.w, transform: 'rotate(90deg)', transformOrigin: '0 0' } : { top: area.top, left: 0, width: area.w, height: area.h }}>
+        <form
+          onClick={(e) => e.stopPropagation()}
+          onSubmit={(e) => {
+            e.preventDefault();
+            onDone(v);
+          }}
+          className={own ? 'flex h-full flex-col bg-[#0B1F1A] pb-2.5 pt-2 text-white' : 'mx-auto max-w-xl rounded-b-3xl border-b border-white/15 bg-[#0B1F1A] px-4 pb-4 text-white'}
+          style={own ? { paddingLeft: 'calc(env(safe-area-inset-top, 0px) + 10px)', paddingRight: 'calc(env(safe-area-inset-bottom, 0px) + 10px)' } : { paddingTop: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
+        >
+          <div className="mb-2 flex items-center gap-2">
+            <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:bg-white/10">
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <h2 aria-live="polite" className={`min-w-0 flex-1 truncate text-[16px] font-semibold ${own ? '' : 'text-center'} ${note ? 'text-[#F2C94C]' : ''}`}>{note || title}</h2>
+            {own && (
+              <button type="button" onClick={paste} className={tool}>
+                <ClipboardPaste className="h-4 w-4" aria-hidden="true" /> Paste
+              </button>
+            )}
+            {own && (
+              <button type="button" onClick={swap} className={tool}>
+                <Smartphone className="h-4 w-4" aria-hidden="true" /> Phone keyboard
+              </button>
+            )}
+            <button type="submit" className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#F2C94C] px-4 text-[15px] font-bold text-[#1A1405]">
+              <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /> {done}
+            </button>
+          </div>
+          <textarea
+            key={own ? 'own' : 'phone'}
+            ref={ref}
+            dir="auto"
+            rows={multiline ? 3 : 1}
+            inputMode={own ? 'none' : number ? 'decimal' : undefined}
+            enterKeyHint={multiline ? undefined : 'done'}
+            autoCapitalize={link ? 'none' : undefined}
+            value={v}
+            maxLength={maxLength}
+            placeholder={placeholder}
+            aria-label={title}
+            onChange={(e) => setV(clean(e.target.value))}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || multiline || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              onDone(v);
+            }}
+            className={`w-full resize-none rounded-xl border border-white/20 bg-black/30 px-3.5 py-2.5 text-[17px] leading-relaxed text-white outline-none focus:border-[#F2C94C] ${own ? 'min-h-0 flex-1 select-text' : ''}`}
+          />
+          {own ? (
+            <div className="mt-2 h-[58%] shrink-0">
+              <Keyboard page={page} setPage={setPage} capital={capital} enter={multiline ? 'line' : 'done'} onKey={onKey} />
+            </div>
+          ) : (
+            turned && (
+              <button type="button" onClick={swap} className={`${tool} mt-2`}>
+                <KeyboardIcon className="h-4 w-4" aria-hidden="true" /> Sideways keyboard
+              </button>
+            )
+          )}
+        </form>
+      </div>
     </div>,
     document.body,
   );
