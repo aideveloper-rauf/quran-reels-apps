@@ -45,6 +45,8 @@ interface PaneOpts {
   durationMs: number;
   /** Colour and blur, the same for all clips. */
   look: string[];
+  /** Tint and dark edges, drawn into the pieces. */
+  shade: string | null;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -54,6 +56,9 @@ interface PaneOpts {
  * of the video, and the texts are then missing until their next change.)
  */
 const LABELS = 'setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709';
+
+/** For pieces that are read once more right after: large, but quick to write and to read. */
+export const FOR_READING = ['-preset', 'ultrafast', '-tune', 'fastdecode', '-crf', '17'];
 
 const num = (v: number) => Number(v.toFixed(6)).toString();
 
@@ -109,7 +114,7 @@ export async function renderPanes(o: PaneOpts): Promise<Array<{ path: string; x:
       jobs.push({
         out,
         make: () =>
-          exec(o.bin, ['-y', ...inputs, '-filter_complex', `${graph};[v]${LABELS}[out]`, '-map', '[out]', '-frames:v', String(frames), '-r', String(o.fps), '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-pix_fmt', 'yuv420p', '-g', String(o.fps), '-video_track_timescale', '90000', out]),
+          exec(o.bin, ['-y', ...inputs, ...(o.shade ? ['-i', o.shade] : []), '-filter_complex', o.shade ? `${graph};[${inputs.filter((x) => x === '-i').length}:v]crop=${w}:${h}:${px}:${py},format=yuva420p[dark];[v][dark]overlay=0:0:format=yuv420:eof_action=repeat,${LABELS}[out]` : `${graph};[v]${LABELS}[out]`, '-map', '[out]', '-frames:v', String(frames), '-r', String(o.fps), '-an', '-c:v', 'libx264', ...FOR_READING, '-pix_fmt', 'yuv420p', '-g', String(o.fps), '-video_track_timescale', '90000', out]),
       });
     };
     if (!spans.length) add(at(o.durationMs), ['-f', 'lavfi', '-i', `color=c=0x091624:s=${w}x${h}:r=${o.fps}`], '[0:v]format=yuv420p[v]');

@@ -10,7 +10,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderSceneFrame, renderSceneShade, sceneKeyTimes, type Scene } from '@quran-reels/scene';
+import { renderSceneLayers, renderSceneShade, sceneKeyTimes, wrapSceneLayers, type Scene } from '@quran-reels/scene';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const FONTSOURCE_DIR = path.join(REPO_ROOT, 'node_modules', '@fontsource');
@@ -18,8 +18,11 @@ const FONTSOURCE_DIR = path.join(REPO_ROOT, 'node_modules', '@fontsource');
 export interface SceneOverlayResult {
   concatPath: string;
   frameCount: number;
-  /** Tint and dark edges as a picture of their own, for videos laid over the background. */
-  shadePath: string | null;
+  /** Where the text pictures lie: they show only the part of the picture that changes. */
+  x: number;
+  y: number;
+  /** Everything on the video that never changes (frame, ornaments, logo), drawn once. */
+  still: { path: string; x: number; y: number } | null;
   /** Frames include the background (finished frames, JPEG); otherwise transparent PNG overlays. */
   opaque: boolean;
 }
@@ -87,7 +90,18 @@ async function buildFontFaceCss(families: string[]): Promise<string> {
   return blocks.join('\n');
 }
 
+export interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 interface BrowserPage {
+  /** The smallest area that holds everything these frames draw, shadows and glow included. */
+  measure(htmls: string[]): Promise<Area | null>;
+  /** From now on only this part of the picture is drawn. */
+  show(area: Area): Promise<void>;
   /** Shows the frame HTML and returns an image of the whole canvas (PNG with alpha, or JPEG). */
   capture(html: string): Promise<Buffer>;
   close(): void;
@@ -209,6 +223,33 @@ html,body{margin:0;padding:0;background:${backgroundDataUrl ? `#000 url(${backgr
     }
     const hasImages = Object.keys(images).length > 0;
 
+    let view: Area = { x: 0, y: 0, width, height };
+    const show = async (a: Area) => {
+      if (a.x === view.x && a.y === view.y && a.width === view.width && a.height === view.height) return;
+      view = a;
+      await sendCdp('Emulation.setDeviceMetricsOverride', { width: a.width, height: a.height, deviceScaleFactor: 1, mobile: false });
+      await sendCdp('Runtime.evaluate', {
+        expression: `(()=>{for(const e of [document.documentElement,document.body]){e.style.width='${a.width}px';e.style.height='${a.height}px'}const r=document.getElementById('root');r.style.cssText='position:absolute;left:${-a.x}px;top:${-a.y}px;width:${width}px;height:${height}px'})()`,
+      });
+    };
+    const measure = async (htmls: string[]): Promise<Area | null> => {
+      const r = (await sendCdp('Runtime.evaluate', {
+        // Shadows, glow and the long strokes of Arabic letters reach outside an element's own box.
+        expression: `(()=>{const root=document.getElementById('root');let l=1e9,t=1e9,r=-1e9,b=-1e9;const px=s=>Math.max(0,...[...s.matchAll(/(-?[\\d.]+)px/g)].map(m=>Math.abs(m[1])));
+for(const h of ${JSON.stringify(htmls)}){root.innerHTML=h;const o=root.getBoundingClientRect();for(const e of root.firstElementChild.querySelectorAll('*')){const q=e.getBoundingClientRect();if(!q.width&&!q.height)continue;const c=getComputedStyle(e);const p=8+3*Math.max(px(c.textShadow),px(c.boxShadow),px(c.filter))+(e.textContent.trim()?parseFloat(c.fontSize)*.7:0)+px(c.webkitTextStrokeWidth||'');l=Math.min(l,q.left-o.left-p);t=Math.min(t,q.top-o.top-p);r=Math.max(r,q.right-o.left+p);b=Math.max(b,q.bottom-o.top+p)}}
+root.innerHTML='';return r<l?null:[l,t,r,b]})()`,
+        returnByValue: true,
+      })) as { result?: { value?: [number, number, number, number] | null } };
+      const v = r.result?.value;
+      if (!v) return null;
+      // Even numbers: the colours of a video are stored for every second point.
+      const x = Math.max(0, Math.floor(v[0] / 2) * 2);
+      const y = Math.max(0, Math.floor(v[1] / 2) * 2);
+      const w = Math.min(width, Math.ceil(v[2] / 2) * 2) - x;
+      const h = Math.min(height, Math.ceil(v[3] / 2) * 2) - y;
+      return w > 1 && h > 1 ? { x, y, width: w, height: h } : null;
+    };
+
     const take = async (html: string): Promise<Buffer> => {
         // Two animation frames: the first one runs before the new picture is painted.
         await sendCdp('Runtime.evaluate', {
@@ -221,11 +262,10 @@ html,body{margin:0;padding:0;background:${backgroundDataUrl ? `#000 url(${backgr
           // Finished frames: JPEG is ~4x faster to capture than PNG. Overlays need PNG alpha.
           ...(backgroundDataUrl ? { format: 'jpeg', quality: 90 } : { format: 'png' }),
           optimizeForSpeed: true,
-          clip: { x: 0, y: 0, width, height, scale: 1 },
         })) as { data: string };
         return Buffer.from(shot.data, 'base64');
     };
-    return { capture: take, close };
+    return { capture: take, measure, show, close };
   } catch (err) {
     close();
     throw err;
@@ -246,6 +286,18 @@ function overlayConcurrency(frameCount: number): number {
   return Math.max(1, Math.min(n, Math.ceil(frameCount / 8)));
 }
 
+/** The layers that are the same in every frame and lie below everything that changes. */
+export function splitStill(frames: string[][]): { same: string[]; rest: string[][] } {
+  const z = (layer: string) => Number(/z-index:(-?\d+)/.exec(layer)?.[1] ?? 0);
+  const sets = frames.map((f) => new Set(f));
+  const common = new Set((frames[0] ?? []).filter((l) => l && sets.every((s) => s.has(l))));
+  let lowest = Infinity;
+  for (const f of frames) for (const l of f) if (l && !common.has(l)) lowest = Math.min(lowest, z(l));
+  const same = (frames[0] ?? []).filter((l) => common.has(l) && z(l) < lowest);
+  const taken = new Set(same);
+  return { same, rest: frames.map((f) => f.filter((l) => l && !taken.has(l))) };
+}
+
 export async function renderSceneOverlayWithBrowser(
   workDir: string,
   opts: {
@@ -257,6 +309,8 @@ export async function renderSceneOverlayWithBrowser(
     backgroundDataUrl?: string | null;
     /** Pictures on the video: the address used in the scene, and the picture as a data address. */
     images?: Record<string, string>;
+    /** Called early with the tint and dark edges as a picture (null = none), so the background can be made meanwhile. */
+    onShade?: (file: string | null) => void;
     onProgress?: (done: number, total: number) => void;
   },
 ): Promise<SceneOverlayResult | null> {
@@ -268,17 +322,18 @@ export async function renderSceneOverlayWithBrowser(
   const opaque = Boolean(bgUrl);
 
   // Every distinct frame, in time order (an unchanged frame simply lasts longer).
-  const frames: Array<{ file: string; startMs: number; html: string }> = [];
+  const frames: Array<{ file: string; startMs: number; html: string; layers: string[] }> = [];
   let prevHtml = '';
   // Animations (verse transitions, element entrances) are drawn at 15 pictures a second; each
   // picture shows for 2 video frames. Halves the captures, the slowest step on our server.
   // RENDER_ANIMATION_FPS=30 restores one picture per frame.
   const animFps = Math.min(opts.fps, Number(process.env.RENDER_ANIMATION_FPS) || 15);
   for (const t of sceneKeyTimes(scene, animFps)) {
-    const html = renderSceneFrame(scene, t, { width, height });
+    const layers = renderSceneLayers(scene, t, { width, height });
+    const html = wrapSceneLayers(layers, { width, height });
     if (html === prevHtml) continue;
     prevHtml = html;
-    frames.push({ file: `frame_${String(frames.length).padStart(5, '0')}.${opaque ? 'jpg' : 'png'}`, startMs: t, html });
+    frames.push({ file: `frame_${String(frames.length).padStart(5, '0')}.${opaque ? 'jpg' : 'png'}`, startMs: t, html, layers });
   }
   if (frames.length === 0) return null;
 
@@ -296,11 +351,40 @@ export async function renderSceneOverlayWithBrowser(
     throw first?.reason ?? new Error('No headless browser could be started');
   }
 
-  let shadePath: string | null = null;
+  let area: Area = { x: 0, y: 0, width, height };
+  let still: SceneOverlayResult['still'] = null;
   try {
-    if (scene.videoOverlays.length && !opaque) {
-      shadePath = path.join(workDir, 'shade.png');
-      await fs.writeFile(shadePath, await ready[0].capture(renderSceneShade(scene, { width, height })));
+    if (!opaque) {
+      const size = { width, height };
+      const wrap = (layers: string[]) => wrapSceneLayers(layers, size);
+      const first = ready[0];
+      const empty = wrapSceneLayers([''], size);
+      const shade = renderSceneShade(scene, size);
+      let shadePath: string | null = null;
+      if (shade !== empty) {
+        shadePath = path.join(workDir, 'shade.png');
+        await fs.writeFile(shadePath, await first.capture(shade));
+      }
+      opts.onShade?.(shadePath);
+
+      const { same, rest } = splitStill(frames.map((f) => f.layers.slice(1)));
+      const stillArea = same.length ? await first.measure([wrap(same)]) : null;
+      if (stillArea) {
+        await first.show(stillArea);
+        const file = path.join(workDir, 'still.png');
+        await fs.writeFile(file, await first.capture(wrap(same)));
+        still = { path: file, x: stillArea.x, y: stillArea.y };
+      }
+      // What is left changes: frames that are now alike become one longer frame.
+      const kept: typeof frames = [];
+      frames.forEach((f, i) => {
+        const html = wrap(rest[i]);
+        if (kept.length && kept[kept.length - 1].html === html) return;
+        kept.push({ ...f, html, file: `frame_${String(kept.length).padStart(5, '0')}.png` });
+      });
+      frames.splice(0, frames.length, ...kept);
+      area = (await first.measure(frames.map((f) => f.html))) ?? { x: 0, y: 0, width: 2, height: 2 };
+      await Promise.all(ready.map((p) => p.show(area)));
     }
     let next = 0;
     let done = 0;
@@ -341,5 +425,5 @@ export async function renderSceneOverlayWithBrowser(
   lines.push(`file '${frames[frames.length - 1].file}'`); // makes the last duration apply
   const concatPath = path.join(workDir, 'overlay.ffconcat');
   await fs.writeFile(concatPath, lines.join('\n') + '\n');
-  return { concatPath, frameCount: frames.length, opaque, shadePath };
+  return { concatPath, frameCount: frames.length, opaque, x: area.x, y: area.y, still };
 }

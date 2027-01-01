@@ -1426,13 +1426,23 @@ export function elementBoxAt(e: SceneElement, t: number, durationMs: number): { 
  * Returns a self-contained HTML fragment sized `width x height`.
  */
 export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): string {
+  return wrapSceneLayers(renderSceneLayers(scene, t, size), size);
+}
+
+/** Layers of `renderSceneLayers` as one picture. */
+export const wrapSceneLayers = (layers: string[], size: RenderSize): string =>
+  `<div class="qr-scene" style="position:relative;width:${size.width}px;height:${size.height}px;overflow:hidden;pointer-events:none">${layers.join('')}</div>`;
+
+/**
+ * The same picture as separate layers. The video maker draws those that never change only once.
+ * The shade (tint, dark edges) is always the first one, empty when there is none or when videos
+ * lie between it and the rest.
+ */
+export function renderSceneLayers(scene: Scene, t: number, size: RenderSize): string[] {
   const u = unitPx(size.width, size.height);
   const out: string[] = [];
-  out.push(
-    `<div class="qr-scene" style="position:relative;width:${size.width}px;height:${size.height}px;overflow:hidden;pointer-events:none">`,
-  );
 
-  if (!scene.videoOverlays.length) out.push(shadeMarkup(scene, u));
+  out.push(scene.videoOverlays.length ? '' : shadeMarkup(scene, u));
 
   const border = frameBorderCss(scene.frameBorder, u, scene.frame);
   if (border) out.push(`<div style="${border}"></div>`);
@@ -1564,8 +1574,7 @@ export function renderSceneFrame(scene: Scene, t: number, size: RenderSize): str
     );
   }
 
-  out.push('</div>');
-  return out.join('');
+  return out;
 }
 
 /** Output pixel size for an aspect ratio + resolution preset. */

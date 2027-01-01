@@ -324,3 +324,12 @@ html {
 .page-text summary { cursor: pointer; color: #f5f1e8; font-weight: 600; }
 .page-text summary h3 { display: inline; }
 @media (min-width: 640px) { .page-text ul, .page-text .names { grid-template-columns: 1fr 1fr; } }
+
+/* Silent background videos are pictures, not players: an iPhone must not draw its own play button on them. */
+video:not([controls])::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
+}
+video:not([controls])::-webkit-media-controls {
+  display: none !important;
+}

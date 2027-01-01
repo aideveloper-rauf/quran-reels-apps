@@ -9,13 +9,13 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { createPortal } from 'react-dom';
 import { Check, X } from 'lucide-react';
 
-const QUERY = '(pointer: coarse) and (max-height: 500px), (max-width: 767px)';
+export const PHONE_QUERY = '(pointer: coarse) and (max-height: 500px), (max-width: 767px)';
 
 /** A phone, upright or on its side (a phone on its side is wider than the site's phone width). */
 export function useIsPhone(): boolean {
-  const [on, setOn] = useState(() => typeof window !== 'undefined' && window.matchMedia(QUERY).matches);
+  const [on, setOn] = useState(() => typeof window !== 'undefined' && window.matchMedia(PHONE_QUERY).matches);
   useEffect(() => {
-    const mq = window.matchMedia(QUERY);
+    const mq = window.matchMedia(PHONE_QUERY);
     const set = () => setOn(mq.matches);
     set();
     mq.addEventListener('change', set);
@@ -104,28 +104,53 @@ export function LandscapeStage({ children }: { children: ReactNode }) {
   );
 }
 
+/** The part of the window the keyboard leaves free. */
+function useFreeArea() {
+  const read = () => {
+    const v = window.visualViewport;
+    return { top: v?.offsetTop ?? 0, w: window.innerWidth, h: v?.height ?? window.innerHeight };
+  };
+  const [area, setArea] = useState(read);
+  useEffect(() => {
+    const v = window.visualViewport;
+    const set = () => setArea(read());
+    v?.addEventListener('resize', set);
+    v?.addEventListener('scroll', set);
+    window.addEventListener('resize', set);
+    return () => {
+      v?.removeEventListener('resize', set);
+      v?.removeEventListener('scroll', set);
+      window.removeEventListener('resize', set);
+    };
+  }, []);
+  return area;
+}
+
 /**
- * Typing: the phone's keyboard is always upright when the phone is, so the text field is shown
- * upright as well, above the keyboard, whatever way the Studio is turned.
+ * Typing. The window lies the same way as the Studio. The phone's own keyboard follows the phone
+ * and cannot be turned by a page, so the window fills exactly the room the keyboard leaves free.
  */
 export function TypeSheet({ title, value, placeholder, maxLength = 120, multiline, onDone, onClose, done = 'Done' }: { title: string; value: string; placeholder?: string; maxLength?: number; multiline?: boolean; onDone: (v: string) => void; onClose: () => void; done?: string }) {
   const [v, setV] = useState(value);
+  const rotated = useRotated();
+  const area = useFreeArea();
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   useEffect(() => {
-    ref.current?.focus();
+    ref.current?.focus({ preventScroll: true });
     ref.current?.select();
   }, []);
   const field = 'w-full rounded-xl border border-white/20 bg-black/30 px-3.5 text-[17px] text-white outline-none focus:border-[#F2C94C]';
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[80] bg-black/80" onClick={onClose}>
+     <div className="fixed" style={rotated ? { top: area.top, left: area.w, width: area.h, height: area.w, transform: 'rotate(90deg)', transformOrigin: '0 0' } : { top: area.top, left: 0, width: area.w, height: area.h }}>
       <form
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
           onDone(v);
         }}
-        className="mx-auto max-w-xl rounded-b-3xl border-b border-white/15 bg-[#0B1F1A] px-4 pb-4 text-white"
-        style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
+        className={rotated ? 'flex h-full flex-col bg-[#0B1F1A] pb-3 pe-4 pt-3 text-white' : 'mx-auto max-w-xl rounded-b-3xl border-b border-white/15 bg-[#0B1F1A] px-4 pb-4 text-white'}
+        style={rotated ? { paddingLeft: 'calc(env(safe-area-inset-top, 0px) + 12px)' } : { paddingTop: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
       >
         <div className="mb-2.5 flex items-center gap-2">
           <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full active:bg-white/10">
@@ -137,11 +162,12 @@ export function TypeSheet({ title, value, placeholder, maxLength = 120, multilin
           </button>
         </div>
         {multiline ? (
-          <textarea ref={ref} dir="auto" rows={3} value={v} maxLength={maxLength} placeholder={placeholder} aria-label={title} onChange={(e) => setV(e.target.value)} className={`${field} resize-none py-2.5 leading-relaxed`} />
+          <textarea ref={ref} dir="auto" rows={3} value={v} maxLength={maxLength} placeholder={placeholder} aria-label={title} onChange={(e) => setV(e.target.value)} className={`${field} resize-none py-2.5 leading-relaxed ${rotated ? 'min-h-0 flex-1' : ''}`} />
         ) : (
           <input ref={ref} dir="auto" enterKeyHint="done" value={v} maxLength={maxLength} placeholder={placeholder} aria-label={title} onChange={(e) => setV(e.target.value)} className={`${field} h-12`} />
         )}
       </form>
+     </div>
     </div>,
     document.body,
   );

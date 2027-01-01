@@ -468,7 +468,8 @@ export function PhoneEditor({ accessToken, projectId, openTool, openExport }: { 
           </>
         )}
         <aside aria-label="Video" className={`relative shrink-0 ${full ? 'flex-1' : 'border-s border-white/10'} bg-black`} style={full ? undefined : { width: ratio === '9:16' ? '27%' : ratio === '1:1' ? '36%' : '42%' }}>
-          <VideoStage ed={ed} player={player} selected={selected} onSelect={select} plain={full} over={drawing ? (z) => <DoodleCanvas {...z} pen={pen} strokes={strokes} onStroke={(x) => setStrokes((l) => [...l, x].slice(0, 120))} /> : undefined} />
+          {/* The export window has its own preview: two at once would be too many videos for a phone. */}
+          {!exporting && <VideoStage ed={ed} player={player} selected={selected} onSelect={select} plain={full} over={drawing ? (z) => <DoodleCanvas {...z} pen={pen} strokes={strokes} onStroke={(x) => setStrokes((l) => [...l, x].slice(0, 120))} /> : undefined} />}
           <button type="button" aria-label={full ? 'Back to editing' : 'Full screen'} onClick={() => (drawing || setSelected(null), setFull((f) => !f))} className="absolute bottom-1 right-1 flex h-11 w-11 items-center justify-center rounded-full bg-black/55">
             {full ? <Minimize2 className="h-5 w-5" aria-hidden="true" /> : <Maximize2 className="h-4 w-4" aria-hidden="true" />}
           </button>

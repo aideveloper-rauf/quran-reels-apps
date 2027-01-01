@@ -40,9 +40,8 @@ function Ring({ pct, children }: { pct: number | null; children: ReactNode }) {
 }
 
 /** The finished video plays by itself; until it does, the picture of the editor stays. */
-function Finished({ video }: { video: VideoFile }) {
+function Finished({ video, on, setOn }: { video: VideoFile; on: boolean; setOn: (v: boolean) => void }) {
   const [src, setSrc] = useState('');
-  const [on, setOn] = useState(false);
   useEffect(() => {
     if (!video.file) return setSrc(video.url);
     const u = URL.createObjectURL(video.file);
@@ -66,6 +65,8 @@ export function ExportSheet({ ed, player, onClose, onFix }: { ed: Editor; player
   const [note, setNote] = useState<string | null>(null);
   const [video, setVideo] = useState<VideoFile | null>(null);
   const [loaded, setLoaded] = useState(0);
+  /** The finished video is playing in place of the preview. */
+  const [shown, setShown] = useState(false);
   const title = ed.project!.title;
 
   useEffect(() => {
@@ -140,6 +141,7 @@ export function ExportSheet({ ed, player, onClose, onFix }: { ed: Editor; player
   const again = () => {
     setJob(null);
     setVideo(null);
+    setShown(false);
     setNote(null);
     setError(null);
   };
@@ -160,8 +162,8 @@ export function ExportSheet({ ed, player, onClose, onFix }: { ed: Editor; player
       <div className="flex h-full items-center justify-center gap-8 px-14 py-3">
         <div className="h-full max-w-[46%] shrink-0" style={{ aspectRatio: `${a} / ${b}`, ...(a >= b ? { height: 'auto', width: a > b ? '46%' : undefined, maxHeight: '100%' } : {}) }}>
           <Ring pct={pct === null || video ? null : pct}>
-            <VideoStage ed={ed} player={player} plain />
-            {video && <Finished video={video} />}
+            {!shown && <VideoStage ed={ed} player={player} plain />}
+            {video && <Finished video={video} on={shown} setOn={setShown} />}
           </Ring>
         </div>
 

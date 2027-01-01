@@ -9,7 +9,8 @@ import { SiteHeader } from './components/site/SiteHeader.tsx';
 import { FinalCtaAndFooter } from './components/home/FinalCtaAndFooter.tsx';
 import { BellHost } from './components/app/BellHost.tsx';
 import { SiteTabBar, useIsMobile } from './components/mobile/MobileTabBar.tsx';
-import { useIsPhone } from './components/studio-phone/editor/stage.tsx';
+import { PHONE_QUERY, useIsPhone } from './components/studio-phone/editor/stage.tsx';
+import { forgetStudio, lastProjects, quickTemplates } from './components/studio-phone/studioCache.ts';
 
 /** The same site header (and, for content pages, footer) on every public page. */
 function WithSite({ children, signedIn, footer = false }: { children: ReactElement; signedIn: boolean; footer?: boolean }) {
@@ -70,12 +71,15 @@ function PageHit() {
 }
 
 /** The public section pages load in the background after the first page, so opening one from the menu is instant. */
+const onPhone = () => typeof window !== 'undefined' && window.matchMedia(PHONE_QUERY).matches;
+const loadStudioPhone = () => import('./components/studio-phone/StudioPhone.tsx');
 let sitePrefetched = false;
 function prefetchSitePages() {
   if (sitePrefetched) return;
   sitePrefetched = true;
   const load = () => {
     for (const imp of [
+      ...(STUDIO_ENABLED && onPhone() ? [loadStudioPhone] : []),
       () => import('./pages/QuranListenPage.tsx'),
       () => import('./pages/DuasPages.tsx'),
       () => import('./pages/DuaLibraryPage.tsx'),
@@ -108,7 +112,7 @@ const ManzilPage = lazy(() => import('./pages/ManzilPage.tsx').then((m) => ({ de
 const QiraatPage = lazy(() => import('./pages/QiraatPage.tsx').then((m) => ({ default: m.QiraatPage })));
 const QuizPage = lazy(() => import('./pages/QuizPage.tsx').then((m) => ({ default: m.QuizPage })));
 const AccountPhone = lazy(() => import('./components/app/Account.tsx').then((m) => ({ default: m.AccountPhone })));
-const StudioPhone = lazyPage(() => import('./components/studio-phone/StudioPhone.tsx'), 'default');
+const StudioPhone = lazyPage(loadStudioPhone, 'default');
 const AdminApp = lazy(() => import('./admin/AdminApp.tsx').then((m) => ({ default: m.AdminApp })));
 /** The admin panel: admin.quranstudio.org, or /admin on a test server. */
 const IS_ADMIN = typeof window !== 'undefined' && (window.location.hostname.startsWith('admin.') || (window.location.hostname !== 'quranstudio.org' && /^\/admin(\/|$)/.test(window.location.pathname)));
@@ -134,7 +138,8 @@ import { ARTICLE_SEO } from './seo-meta.ts';
  */
 let studioPrefetched = false;
 function prefetchStudioPages() {
-  if (studioPrefetched) return;
+  // A phone has its own Studio and never uses these pages.
+  if (studioPrefetched || onPhone()) return;
   studioPrefetched = true;
   const load = () => {
     for (const imp of [
@@ -163,6 +168,12 @@ const QuranListenPage = lazyPage(() => import('./pages/QuranListenPage.tsx'), 'Q
 const StudioHomePage = lazyPage(() => import('./pages/StudioHomePage.tsx'), 'StudioHomePage');
 const StudioQuranSelectionPage = lazyPage(() => import('./pages/StudioQuranSelectionPage.tsx'), 'StudioQuranSelectionPage');
 const StudioSetupPage = lazyPage(() => import('./pages/StudioSetupPage.tsx'), 'StudioSetupPage');
+
+// The Studio opened directly on a phone: its code and templates load together with the sign-in check, not after it.
+if (STUDIO_ENABLED && onPhone() && window.location.pathname.startsWith('/app/studio')) {
+  void loadStudioPhone().catch(() => undefined);
+  void quickTemplates().catch(() => undefined);
+}
 
 /** Error boundary that resets when the route changes (needs to live inside the router). */
 function RoutedErrorBoundary({ children }: { children: ReactElement }) {
@@ -206,7 +217,19 @@ function RequireAuth({
   children: (props: { user: UserProfile; accessToken: string }) => ReactElement;
 }) {
   const location = useLocation();
-  if (!authReady) return <FullScreenLoader />;
+  const phone = useIsPhone();
+  if (!authReady) {
+    // Someone who used the Studio on this phone before sees their videos at once, while the sign-in is checked.
+    if (phone && location.pathname === '/app/studio' && !location.search && lastProjects())
+      return (
+        <div dir="ltr" data-no-translate className="contents">
+          <Suspense fallback={<FullScreenLoader label="Loading studio…" />}>
+            <StudioPhone path="/app/studio" accessToken="" />
+          </Suspense>
+        </div>
+      );
+    return <FullScreenLoader />;
+  }
   if (!user || !accessToken) {
     return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
@@ -347,6 +370,7 @@ export default function App() {
       },
       onExpired: () => {
         if (cancelled) return;
+        forgetStudio();
         setUser(null);
         setAccessToken(null);
       },
@@ -377,11 +401,13 @@ export default function App() {
   }, [accessToken]);
 
   function handleAuthenticated(auth: AuthResponse) {
+    forgetStudio();
     setUser(auth.user);
     setAccessToken(auth.accessToken);
   }
 
   async function handleLogout() {
+    forgetStudio();
     await api.logout().catch(() => undefined);
     setUser(null);
     setAccessToken(null);

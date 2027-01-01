@@ -10,7 +10,7 @@ import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 import { generateQuranAssScript, type AssOverlayItem } from './ass-generator.js';
 import { buildScene, gradeCube, isPlain, ISTIADHA_TEXT, outputSize, unitPx, type Scene } from '@quran-reels/scene';
-import { fileMs, filterPath, Graph, layOver, mixAudio, renderPanes, type SoundTrack, type SourceFile } from './background.js';
+import { fileMs, filterPath, FOR_READING, Graph, layOver, mixAudio, renderPanes, type SoundTrack, type SourceFile } from './background.js';
 import { renderSceneOverlayWithBrowser } from './overlay-renderer.js';
 
 /** alignment_jobs.repeats_json: [[wordId, startMs, endMs], ...], phrases the reciter says again. */
@@ -197,10 +197,11 @@ const BG_CACHE_MB = Number(process.env.RENDER_BG_CACHE_MB) || 3000;
  * look, ONCE per loop (at most 15 s) and kept in a cache. Grading every frame of the whole video
  * instead was the slowest part of a moving-background render. Returns null to grade per frame.
  */
-async function prepareOwnVideoBackground(ffmpegBin: string, url: string, srcPath: string, vf: string[], fps: number): Promise<string | null> {
+async function prepareOwnVideoBackground(ffmpegBin: string, url: string, srcPath: string, vf: string[], fps: number, shade: string | null): Promise<string | null> {
   try {
     const st = await fs.stat(srcPath);
-    const key = crypto.createHash('sha1').update(`${url}|${st.size}|${vf.join(',')}|${fps}`).digest('hex').slice(0, 24);
+    const dark = shade ? crypto.createHash('sha1').update(await fs.readFile(shade)).digest('hex') : '';
+    const key = crypto.createHash('sha1').update(`2|${url}|${st.size}|${vf.join(',')}|${fps}|${dark}`).digest('hex').slice(0, 24);
     await fs.mkdir(BG_CACHE_DIR, { recursive: true });
     const out = path.join(BG_CACHE_DIR, `${key}.mp4`);
     try {
@@ -212,7 +213,7 @@ async function prepareOwnVideoBackground(ffmpegBin: string, url: string, srcPath
       // not prepared yet
     }
     const tmp = `${out}.${process.pid}.${Date.now()}.part.mp4`;
-    await execFileAsync(ffmpegBin, ['-y', '-i', srcPath, '-vf', [...vf, `fps=${fps}`].join(','), '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p', '-g', String(fps), tmp]);
+    await execFileAsync(ffmpegBin, ['-y', '-i', srcPath, ...(shade ? ['-i', shade, '-filter_complex', `[0:v]${[...vf, `fps=${fps}`, 'format=yuv420p'].join(',')}[a];[1:v]format=yuva420p[b];[a][b]overlay=0:0:format=yuv420:eof_action=repeat`] : ['-vf', [...vf, `fps=${fps}`].join(',')]), '-an', '-c:v', 'libx264', ...FOR_READING, '-pix_fmt', 'yuv420p', '-g', String(fps), tmp]);
     await fs.rename(tmp, out);
     void pruneBgCache();
     return out;
@@ -855,9 +856,14 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
     }
     // Our own moving backgrounds: grade one loop (cached) while the text frames are drawn.
     const ownVideoBg = isVideoBg && !usesAsset && isOwnBackgroundVideo(presetOrTemplateImg);
-    const videoBgPrep = ownVideoBg ? prepareOwnVideoBackground(ffmpegBin, presetOrTemplateImg, bgLocalPath, videoVfParts, fps) : Promise.resolve(null);
+    // The dark edges are drawn into the background, unless a moving effect lies between the two.
+    let shadeKnown: (file: string | null) => void = () => undefined;
+    let shadeFile: string | null = null;
+    const shadeReady = new Promise<string | null>((r) => (shadeKnown = r));
+    const shadeInside = !fxFile && (ownVideoBg || Boolean(scene.stage));
+    const videoBgPrep = ownVideoBg ? shadeReady.then((f) => prepareOwnVideoBackground(ffmpegBin, presetOrTemplateImg, bgLocalPath, videoVfParts, fps, shadeInside ? f : null)) : Promise.resolve(null);
     const panesReady = scene.stage
-      ? renderPanes({ bin: ffmpegBin, dir: workDir, stage: scene.stage, files, width, height, fps, durationMs: durationSec * 1000, look: [...colourParts, ...(blurPx > 0 ? [`gblur=sigma=${(blurPx * sceneUnit).toFixed(2)}`] : [])] })
+      ? shadeReady.then((f) => renderPanes({ shade: shadeInside ? f : null, bin: ffmpegBin, dir: workDir, stage: scene.stage!, files, width, height, fps, durationMs: durationSec * 1000, look: [...colourParts, ...(blurPx > 0 ? [`gblur=sigma=${(blurPx * sceneUnit).toFixed(2)}`] : [])] }))
       : null;
     // A failure is reported where the result is awaited, not as a crash while the texts are drawn.
     panesReady?.catch(() => undefined);
@@ -873,12 +879,14 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         fps,
         backgroundDataUrl: sounds.length || voiceVolume !== 1 ? null : preparedBgDataUrl,
         images,
+        onShade: (f) => shadeKnown((shadeFile = f)),
         onProgress: (done, total) => void setProgress(20 + Math.round((done / total) * 50)),
       });
     } catch (browserErr) {
       console.warn('Scene overlay renderer failed, falling back to ASS subtitles:', browserErr);
       sceneOverlay = null;
     }
+    shadeKnown(shadeFile);
     if (!sceneOverlay && process.env.NODE_ENV === 'production') {
       console.warn('[render] No headless Chrome found (set CHROME_PATH). Output will use the simplified ASS fallback.');
     }
@@ -889,7 +897,7 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
 
     const ffmpegArgs: string[] = ['-y'];
     let layeredCall = false;
-    if (sceneOverlay && !sceneOverlay.opaque && (layered || sounds.length || voiceVolume !== 1)) {
+    if (sceneOverlay && !sceneOverlay.opaque) {
       // The full picture: background (or clips), effect, videos on top, texts, and all sounds.
       const g = new Graph();
       let v: string;
@@ -910,9 +918,13 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
         const i = preparedStill ? g.input('-i', preparedStill) : g.input('-f', 'lavfi', '-i', `color=c=0x091624:s=${width}x${height}:r=${fps}:d=1`);
         v = g.add([`${i}:v`], `format=yuv420p,setsar=1,loop=loop=-1:size=1:start=0,fps=${fps},setpts=N/${fps}/TB`);
       }
-      v = await layOver(g, v, { bin: ffmpegBin, dir: workDir, scene, width, height, fps, durationMs, fxFile, shadeFile: sceneOverlay.shadePath, files });
+      v = await layOver(g, v, { bin: ffmpegBin, dir: workDir, scene, width, height, fps, durationMs, fxFile, shadeFile: shadeInside && (panes || preparedVideoBg) ? null : shadeFile, files });
+      if (sceneOverlay.still) {
+        const fixed = g.input('-i', sceneOverlay.still.path);
+        v = g.add([v, g.add([`${fixed}:v`], 'format=yuva420p')], `overlay=${sceneOverlay.still.x}:${sceneOverlay.still.y}:format=yuv420:eof_action=repeat`);
+      }
       const text = g.input('-f', 'concat', '-safe', '0', '-i', sceneOverlay.concatPath);
-      v = g.add([v, g.add([`${text}:v`], 'format=yuva420p')], 'overlay=0:0:format=yuv420:eof_action=repeat');
+      v = g.add([v, g.add([`${text}:v`], 'format=yuva420p')], `overlay=${sceneOverlay.x}:${sceneOverlay.y}:format=yuv420:eof_action=repeat`);
       const voice = hasAudioFile ? g.input('-i', audioLocalPath) : g.input('-f', 'lavfi', '-i', `anullsrc=r=48000:cl=stereo:d=${durationSec}`);
       const a = mixAudio(g, `${voice}:a`, voiceVolume, sounds, durationMs);
       ffmpegArgs.push(...g.inputs, '-filter_complex', g.steps.join(';'), '-map', `[${v}]`, '-map', `[${a}]`);
@@ -944,17 +956,6 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       // Each distinct picture is encoded once and held until the next one (variable frame rate,
       // like phone recordings): about 3x faster than repeating it 30 times a second, same quality.
       ffmpegArgs.push('-vf', 'format=yuv420p', '-fps_mode', 'vfr', '-g', '50', '-map', '0:v:0', '-map', '1:a:0');
-    } else if (sceneOverlay) {
-      ffmpegArgs.push('-f', 'concat', '-safe', '0', '-i', sceneOverlay.concatPath);
-      ffmpegArgs.push(
-        '-filter_complex',
-        // Blend in YUV (much cheaper than RGBA at 1080x1920 per frame).
-        `[0:v]${(isVideoBg ? (preparedVideoBg ? ['setsar=1'] : videoVfParts) : baseVfParts).join(',')},format=yuv420p${stillLoop}[bg];[2:v]format=yuva420p[ov];[bg][ov]overlay=0:0:format=yuv420:eof_action=repeat[vout]`,
-        '-map',
-        '[vout]',
-        '-map',
-        '1:a:0',
-      );
     } else {
       const vfParts = [...baseVfParts];
       if (stillLoop) vfParts.push('format=yuv420p', stillLoop.slice(1));
@@ -971,6 +972,9 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       );
     }
 
+    const moving = isVideoBg || layeredCall;
+    // Far above what any app keeps of an uploaded video, but no needlessly huge files.
+    const peak = Math.max(6, Math.round(((14 * width * height) / (1080 * 1920)) * (fps > 30 ? 1.5 : 1)));
     // veryfast: ~3x quicker than medium; for these mostly-still frames the quality is the same
     // (SSIM 0.99 against the old settings at a similar file size).
     ffmpegArgs.push(
@@ -980,11 +984,12 @@ async function processNextRenderJob(pool: mysql.Pool): Promise<boolean> {
       '-c:v',
       'libx264',
       '-preset',
-      // A moving background is encoded at every frame (395 for 13 s, against ~100 distinct pictures
-      // over a still): superfast is ~37% quicker there and looks the same (SSIM 0.996), crf 21 keeps the size down.
-      isVideoBg || layeredCall ? process.env.RENDER_X264_PRESET_VIDEO || 'superfast' : process.env.RENDER_X264_PRESET || 'veryfast',
+      // A moving background is encoded at every frame. Measured on our server (10 s, 1080x1920): superfast
+      // 17.5 s, ultrafast with CABAC and deblocking 11.8 s at the same size and hardly any difference to see.
+      moving ? process.env.RENDER_X264_PRESET_VIDEO || 'ultrafast' : process.env.RENDER_X264_PRESET || 'veryfast',
       '-crf',
-      isVideoBg || layeredCall ? '21' : width * height > 1920 * 1080 ? '18' : '20',
+      moving ? '22' : width * height > 1920 * 1080 ? '18' : '20',
+      ...(moving ? ['-x264-params', 'cabac=1:deblock=0,0', '-maxrate', `${peak}M`, '-bufsize', `${peak * 2}M`] : []),
       '-profile:v',
       'high',
       '-pix_fmt',

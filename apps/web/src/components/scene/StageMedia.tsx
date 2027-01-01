@@ -5,7 +5,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { clipSpans, clipStates, elementBoxAt, filterCss, moveAt, renderSceneShade, stagePanes, unitPx, type ClipState, type Scene } from '@quran-reels/scene';
 import { api } from '../../services/api.ts';
-import { BACKGROUND_VIDEOS } from '../studio-design/backgroundVideos.ts';
+import { BACKGROUND_VIDEOS, videoPoster } from '../studio-design/backgroundVideos.ts';
 
 /* ── Addresses of uploaded files ── */
 
@@ -45,13 +45,39 @@ export const clipSrc = (c: { url?: string; mediaId?: string }, urls: Record<stri
 
 /* ── A silent video that follows the editor's clock ── */
 
-const SyncVideo = memo(function SyncVideo({ src, at, playing, speed = 1, className, style }: { src: string; at: number; playing: boolean; speed?: number; className?: string; style?: React.CSSProperties }) {
+/**
+ * An iPhone in Low Power Mode starts a video only from a tap. Every tap in the editor therefore
+ * starts the silent videos that could not start alone, and makes the others ready for Play.
+ */
+const ready = new WeakSet<HTMLVideoElement>();
+export function wakeVideos(root: ParentNode) {
+  for (const v of root.querySelectorAll('video')) {
+    if (!v.muted || v.controls || !v.paused) continue;
+    if (v.autoplay) void v.play().catch(() => undefined);
+    else if (!ready.has(v))
+      void v
+        .play()
+        .then(() => {
+          ready.add(v);
+          if (v.dataset.on !== '1') v.pause();
+        })
+        .catch(() => undefined);
+  }
+}
+
+const SyncVideo = memo(function SyncVideo({ src, poster, at, playing, speed = 1, className, style }: { src: string; /** Shown while the video loads, instead of black. */ poster?: string; at: number; playing: boolean; speed?: number; className?: string; style?: React.CSSProperties }) {
   const ref = useRef<HTMLVideoElement | null>(null);
+  /** The phone did not let it play: it is then moved picture by picture with the clock. */
+  const refused = useRef(false);
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
     v.playbackRate = speed;
-    if (playing) void v.play().catch(() => undefined);
+    refused.current = false;
+    if (playing)
+      void v.play().catch((e: Error) => {
+        refused.current = e.name === 'NotAllowedError';
+      });
     else v.pause();
   }, [playing, speed, src]);
   useEffect(() => {
@@ -62,12 +88,14 @@ const SyncVideo = memo(function SyncVideo({ src, at, playing, speed = 1, classNa
     let off = Math.abs(v.currentTime - want);
     if (Number.isFinite(len)) off = Math.min(off, Math.abs(len - off));
     // While playing it only has to stay close; while still, the exact picture counts.
-    if (off > (playing ? 0.45 : 0.04) && !v.seeking) v.currentTime = want;
+    if (off > (playing && !(refused.current && v.paused) ? 0.45 : 0.04) && !v.seeking) v.currentTime = want;
   }, [at, playing]);
   return (
     <video
       ref={ref}
       src={src}
+      poster={poster}
+      data-on={playing ? '1' : '0'}
       muted
       loop
       playsInline
@@ -91,7 +119,7 @@ function Clip({ s, src, playing }: { s: ClipState; src: string | undefined; play
   const style = { transform: m.scale !== 1 || m.x ? `scale(${m.scale.toFixed(4)}) translateX(${(m.x * 100).toFixed(3)}%)` : undefined };
   return (
     <div className="absolute inset-0 overflow-hidden" style={{ opacity: s.opacity, transform: s.shift ? `translateX(${(s.shift * 100).toFixed(2)}%)` : undefined }}>
-      {!src ? null : s.clip.kind === 'video' ? <SyncVideo src={src} at={(s.clip.trimMs ?? 0) + s.localMs * (s.clip.speed ?? 1)} speed={s.clip.speed ?? 1} playing={playing && s.opacity > 0} className={FILL} style={style} /> : <img src={src} alt="" draggable={false} className={FILL} style={style} />}
+      {!src ? null : s.clip.kind === 'video' ? <SyncVideo src={src} poster={videoPoster(s.clip.url) ?? undefined} at={(s.clip.trimMs ?? 0) + s.localMs * (s.clip.speed ?? 1)} speed={s.clip.speed ?? 1} playing={playing && s.opacity > 0} className={FILL} style={style} /> : <img src={src} alt="" draggable={false} className={FILL} style={style} />}
     </div>
   );
 }

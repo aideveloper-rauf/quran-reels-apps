@@ -11,6 +11,7 @@ import { designMediaIds, useMediaUrls } from '../../scene/StageMedia.tsx';
 import { previewWords } from '../../studio-design/DesignLivePreviewPanel.tsx';
 import { templateDesign } from '../../studio-design/templateDefaults.ts';
 import { DEFAULT_DESIGN, errText, type ProjectState } from '../kit.tsx';
+import { quickTemplates } from '../studioCache.ts';
 
 /** What undo brings back. Words, reciter and ayahs are not part of it: they live on the server. */
 interface Snapshot {
@@ -91,7 +92,7 @@ export function useEditor(token: string, projectId: string) {
 
   const load = useCallback(async () => {
     try {
-      const [p, sync, tpl, ed] = await Promise.all([api.getProject(token, projectId), api.getLatestProjectAlignment(token, projectId), api.getTemplates(), api.getEditorState(token, projectId)]);
+      const [p, sync, tpl, ed] = await Promise.all([api.getProject(token, projectId), api.getLatestProjectAlignment(token, projectId), quickTemplates(), api.getEditorState(token, projectId)]);
       const s = p.project.settings;
       setProject(p.project);
       setTemplates(tpl.templates);

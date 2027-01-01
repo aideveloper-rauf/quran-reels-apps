@@ -4,7 +4,7 @@ import { filterCss, unitPx } from '@quran-reels/scene';
 import { applyDesignTransform, gestureStartFor, type GestureStart } from '../../scene/designLayers.ts';
 import { BackgroundMedia } from '../../scene/BackgroundMedia.tsx';
 import { SceneCanvas, type GesturePhase, type LayerTransformPatch } from '../../scene/SceneCanvas.tsx';
-import { StageMedia, useMediaUrls } from '../../scene/StageMedia.tsx';
+import { StageMedia, useMediaUrls, wakeVideos } from '../../scene/StageMedia.tsx';
 import { videoPoster } from '../../studio-design/backgroundVideos.ts';
 import { templateBackground, templateImage } from '../../studio-design/templateDefaults.ts';
 import { layoutOf } from './design.ts';
@@ -39,6 +39,12 @@ export function VideoStage({ ed, player, selected = null, onSelect = () => undef
     const ro = new ResizeObserver(set);
     ro.observe(el);
     return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    // Before the button's own work, so that Play finds the videos ready.
+    const tap = () => root.current && wakeVideos(root.current);
+    document.addEventListener('click', tap, true);
+    return () => document.removeEventListener('click', tap, true);
   }, []);
   const mediaId = snap.backgroundMediaId;
   const own = useMediaUrls(ed.token, mediaId ? [mediaId] : []);

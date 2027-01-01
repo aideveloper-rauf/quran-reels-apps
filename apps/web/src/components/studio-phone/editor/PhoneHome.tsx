@@ -12,6 +12,7 @@ import { Tabs } from './controls.tsx';
 import { AyahPicker, BTN, MAIN_BTN, ON_BTN, ReciterPicker, SearchButton, useSurahList, type Range, type ReciterPick } from './Pickers.tsx';
 import { loadVideoFile, saveVideo, shareVideo, type VideoFile } from './saveVideo.ts';
 import { setReciter, versesOf } from './useEditor.ts';
+import { keepProjects, lastProjects, lastTemplates, quickTemplates } from '../studioCache.ts';
 
 type Section = 'home' | 'exports' | 'templates';
 const ICO = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:bg-white/10';
@@ -51,8 +52,8 @@ const Alert = ({ children }: { children: ReactNode }) => (children ? <p role="al
 
 function Projects({ token }: { token: string }) {
   const navigate = useNavigate();
-  const [items, setItems] = useState<ProjectSummary[] | null>(null);
-  const [templates, setTemplates] = useState<TemplateItem[]>([]);
+  const [items, setItems] = useState<ProjectSummary[] | null>(lastProjects);
+  const [templates, setTemplates] = useState<TemplateItem[]>(() => lastTemplates() ?? []);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<'all' | 'open' | 'done' | 'fav'>('all');
   const [menu, setMenu] = useState<ProjectSummary | null>(null);
@@ -60,18 +61,28 @@ function Projects({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(
-    () =>
-      Promise.all([api.listProjects(token, 1, 100), api.getTemplates()])
-        .then(([p, t]) => {
+    // No token yet: the session is still being restored and last time's list is shown.
+    async () => {
+      if (!token) return;
+      await api
+        .listProjects(token, 1, 100)
+        .then((p) => {
           setItems(p.projects);
-          setTemplates(t.templates);
+          keepProjects(p.projects);
         })
-        .catch((err) => setError(errText(err, 'Your videos could not be loaded.'))),
+        .catch((err) => setError(errText(err, 'Your videos could not be loaded.')));
+    },
     [token],
   );
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    // The pictures of the list; the list itself does not wait for them.
+    quickTemplates()
+      .then((t) => setTemplates(t.templates))
+      .catch(() => undefined);
+  }, []);
   const done = (p: ProjectSummary) => p.status === 'completed' || p.isRendered === true;
   const n = q.toLowerCase();
   const shown = (items ?? []).filter((p) => (tab === 'all' || (tab === 'open' ? !done(p) : tab === 'done' ? done(p) : p.isFavorite)) && (!n || p.title.toLowerCase().includes(n) || (p.quranReference ?? '').toLowerCase().includes(n)));
@@ -80,7 +91,7 @@ function Projects({ token }: { token: string }) {
     setSure(false);
   };
   async function run(what: 'fav' | 'copy' | 'delete') {
-    if (!menu) return;
+    if (!menu || !token) return;
     setBusy(true);
     setError(null);
     try {
